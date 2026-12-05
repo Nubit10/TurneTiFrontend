@@ -1,0 +1,181 @@
+'use client'
+
+import { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { X } from '@phosphor-icons/react'
+import { cn } from '@/lib/ui'
+import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
+
+type ModalProps = {
+  open: boolean
+  onClose: () => void
+  title?: string
+  description?: string
+  headerIcon?: React.ReactNode
+  headerAction?: React.ReactNode
+  children: React.ReactNode
+  footer?: React.ReactNode
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+}
+
+const sizes = {
+  sm: 'max-w-sm',
+  md: 'max-w-md',
+  lg: 'max-w-lg',
+  xl: 'max-w-2xl',
+  '2xl': 'max-w-5xl',
+}
+
+const focusableSelector = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+/**
+ * Ventanas abiertas, de la de abajo a la de arriba. Una ventana puede abrir
+ * otra encima (la confirmacion de desvincular un televisor dentro de la ventana
+ * de pantallas de Ajustes): Escape y Tab son solo de la de arriba, o Escape
+ * cerraria las dos y Tab sacaria el foco de la confirmacion.
+ */
+const ventanasAbiertas: symbol[] = []
+
+function esLaDeArriba(ventana: symbol) {
+  return ventanasAbiertas[ventanasAbiertas.length - 1] === ventana
+}
+
+export default function Modal({ open, onClose, title, description, headerIcon, headerAction, children, footer, size = 'md' }: ModalProps) {
+  const dialogRef = useRef<HTMLElement>(null)
+  const onCloseRef = useRef(onClose)
+  const titleId = useId()
+  const descriptionId = useId()
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!open) return
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const liberarDesplazamiento = bloqueoDeDesplazamiento.bloquear()
+    const estaVentana = Symbol('ventana')
+    ventanasAbiertas.push(estaVentana)
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (!esLaDeArriba(estaVentana)) return
+      if (event.key === 'Escape') {
+        // Un control de dentro ya uso el Escape (cerrar su lista): la ventana
+        // sigue abierta. `stopPropagation` no basta: React y esta escucha
+        // pueden estar en el mismo nodo (`document`).
+        if (!event.defaultPrevented) onCloseRef.current()
+        return
+      }
+
+      if (event.key !== 'Tab') return
+      const dialog = dialogRef.current
+      if (!dialog) return
+
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.getAttribute('aria-hidden') !== 'true')
+
+      if (!focusable.length) {
+        event.preventDefault()
+        dialog.focus()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+
+      if (event.shiftKey && (active === dialog || active === first || !dialog.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    const focusFrame = requestAnimationFrame(() => dialogRef.current?.focus())
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      cancelAnimationFrame(focusFrame)
+      liberarDesplazamiento()
+      document.removeEventListener('keydown', handleKeyDown)
+      ventanasAbiertas.splice(ventanasAbiertas.indexOf(estaVentana), 1)
+      if (previouslyFocused?.isConnected) previouslyFocused.focus()
+    }
+  }, [open])
+
+  if (!open) return null
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 md:items-center md:p-4">
+      <button
+        type="button"
+        aria-hidden="true"
+        tabIndex={-1}
+        // El fondo se oscurece Y se desenfoca un poco. Oscurecer solo deja la
+        // pantalla de atras perfectamente legible compitiendo con el dialogo.
+        // Un desenfoque corto la empuja hacia atras sin ocultarla: se sigue
+        // viendo DONDE estabas —no es una pantalla nueva, es una capa
+        // encima— pero ya no se puede leer, asi que la atencion cae sola en
+        // la ventana. Es la diferencia entre tapar y enfocar.
+        className="absolute inset-0 cursor-default bg-slate-950/40 backdrop-blur-[2px] animate-funde"
+        onClick={onClose}
+      />
+      <section
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-describedby={description ? descriptionId : undefined}
+        aria-label={title ? undefined : 'Ventana de dialogo'}
+        tabIndex={-1}
+        className={cn(
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-[var(--sombra-modal)] outline-none animate-ventana-entra md:rounded-2xl',
+          sizes[size],
+        )}
+      >
+        {/* En el celular el dialogo sale de abajo como una hoja: el tirador lo
+            dice sin palabras. Es solo visual; se cierra con la X o el fondo. */}
+        <div className="flex shrink-0 justify-center pt-2.5 md:hidden" aria-hidden="true">
+          <span className="h-1.5 w-12 rounded-full bg-slate-200" />
+        </div>
+        {title ? (
+          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+            <div className="flex min-w-0 items-start gap-3">
+              {headerIcon}
+              <div className="min-w-0">
+                <h2 id={titleId} className="text-base font-semibold leading-6 tracking-[-0.01em] text-slate-900">{title}</h2>
+                {description ? <p id={descriptionId} className="mt-1 text-[13px] leading-5 text-slate-500">{description}</p> : null}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {headerAction}
+              <button onClick={onClose} className="-mr-1.5 -mt-0.5 grid h-8 w-8 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-[.96]" aria-label="Cerrar">
+                <X size={16} weight="bold" />
+              </button>
+            </div>
+          </header>
+        ) : null}
+        {/* The body owns the only mobile scroll. Variable-height headers and optional
+            footers stay visible without relying on a hard-coded header height. */}
+        {/* Sin contenido (una confirmacion de una sola linea) no queda un hueco vacio entre cabecera y pie. */}
+        {children ? (
+          <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">{children}</div>
+        ) : null}
+        {footer ? (
+          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-6 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 md:pb-3.5">
+            {footer}
+          </footer>
+        ) : null}
+      </section>
+    </div>,
+    document.body,
+  )
+}

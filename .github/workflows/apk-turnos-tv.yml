@@ -1,0 +1,167 @@
+# Compila la APK de la app del televisor (android-pantalla/) en los servidores
+# de GitHub, sin instalar nada en el PC.
+#
+# Se lanza a mano: pestaña Actions -> "APK Turnos TV" -> Run workflow (la
+# direccion ya viene puesta). Al terminar, la APK queda:
+#   - como GitHub Release "tv-<numero>", con los archivos turnos-tv.apk y
+#     turnos-tv.json (versionCode y version). En la VPS se publica con un solo
+#     comando: deploy/actualizar-apk.sh (ver docs/app-televisor.md);
+#   - y en "Artifacts" de esa ejecucion, como antes.
+#
+# Dos jobs: "compilar" (solo lectura, el checkout no guarda el token) y
+# "publicar", el unico con permiso de escritura, que solo crea el Release.
+#
+# LA APK ES UN CASCARON: todo el diseño llega del servidor, asi que solo se
+# vuelve a compilar si cambia el codigo de android-pantalla/.
+#
+# Una APK con firma de PRUEBA sale como "pre-release": actualizar-apk.sh la
+# ignora (no se puede instalar encima de la firmada).
+#
+# FIRMA. Con los secretos del repositorio TURNOS_KEYSTORE_BASE64,
+# TURNOS_KEYSTORE_CLAVE, TURNOS_KEY_ALIAS y TURNOS_KEY_CLAVE (ver
+# android-pantalla/crear-keystore.sh), sale firmada con la llave propia y se
+# puede distribuir y actualizar. Sin ellos sale firmada con una llave de
+# PRUEBA distinta en cada ejecucion: sirve para probar, pero para instalar otra
+# encima hay que desinstalar la anterior.
+name: APK Turnos TV
+
+on:
+  workflow_dispatch:
+    inputs:
+      servidor_url:
+        description: 'Direccion del sistema, con https y sin barra al final'
+        required: true
+        default: 'https://turnossanrafael.com'
+        type: string
+      nombre_version:
+        description: 'Version que se ve (ej. 1.0.0). Vacio: 1.2.<numero de esta ejecucion>'
+        required: false
+        type: string
+
+# Por defecto nadie escribe en el repositorio. Solo el job "publicar", que no
+# compila ni ejecuta codigo del repositorio, recibe permiso para crear el
+# Release: asi un paso de la compilacion (gradle, plugins) no puede usar un
+# token con escritura.
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      firma: ${{ steps.nombrar.outputs.firma }}
+      version: ${{ steps.nombrar.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # El token no se queda guardado en .git/config para los pasos siguientes.
+          persist-credentials: false
+
+      - name: Comprobar la direccion
+        env:
+          URL_SERVIDOR: ${{ inputs.servidor_url }}
+        run: |
+          case "$URL_SERVIDOR" in
+            https://*) ;;
+            *) echo "::error::La direccion tiene que empezar por https://"; exit 1 ;;
+          esac
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Preparar la firma
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TURNOS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/turnos-tv.p12"
+            echo "TURNOS_KEYSTORE=$RUNNER_TEMP/turnos-tv.p12" >> "$GITHUB_ENV"
+            echo "FIRMA=firmada" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin el secreto TURNOS_KEYSTORE_BASE64 la APK sale con firma de PRUEBA: sirve para probar, no para distribuir."
+            echo "FIRMA=prueba" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar la APK
+        working-directory: android-pantalla
+        env:
+          TURNOS_KEYSTORE_CLAVE: ${{ secrets.TURNOS_KEYSTORE_CLAVE }}
+          TURNOS_KEY_ALIAS: ${{ secrets.TURNOS_KEY_ALIAS }}
+          TURNOS_KEY_CLAVE: ${{ secrets.TURNOS_KEY_CLAVE }}
+          URL_SERVIDOR: ${{ inputs.servidor_url }}
+          NOMBRE_VERSION: ${{ inputs.nombre_version }}
+          CODIGO_VERSION: ${{ github.run_number }}
+        run: |
+          gradle assembleRelease --no-daemon \
+            -PservidorUrl="$URL_SERVIDOR" \
+            -PcodigoVersion="$CODIGO_VERSION" \
+            ${NOMBRE_VERSION:+-PnombreVersion="$NOMBRE_VERSION"}
+
+      - name: Nombrar la APK
+        id: nombrar
+        env:
+          CODIGO_VERSION: ${{ github.run_number }}
+          NOMBRE_VERSION: ${{ inputs.nombre_version }}
+        run: |
+          VERSION="${NOMBRE_VERSION:-1.2.$CODIGO_VERSION}"
+          cp android-pantalla/app/build/outputs/apk/release/app-release.apk "turnos-tv-$CODIGO_VERSION-$FIRMA.apk"
+          mkdir -p publicar
+          cp "turnos-tv-$CODIGO_VERSION-$FIRMA.apk" publicar/turnos-tv.apk
+          printf '{"versionCode":%s,"versionName":"%s","firma":"%s"}\n' "$CODIGO_VERSION" "$VERSION" "$FIRMA" > publicar/turnos-tv.json
+          echo "firma=$FIRMA" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "versionCode: $CODIGO_VERSION, version $VERSION ($FIRMA)" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turnos-tv-${{ github.run_number }}-${{ env.FIRMA }}
+          path: turnos-tv-*.apk
+          retention-days: 30
+          if-no-files-found: error
+
+      # Lo que publica el job siguiente: la APK con nombre fijo y su ficha.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: publicar
+          path: publicar/
+          retention-days: 1
+          if-no-files-found: error
+
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # El unico con escritura: no hace checkout ni compila, solo sube lo ya compilado.
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: publicar
+          path: publicar
+
+      - name: Publicar como GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CODIGO_VERSION: ${{ github.run_number }}
+          FIRMA: ${{ needs.compilar.outputs.firma }}
+          VERSION: ${{ needs.compilar.outputs.version }}
+        run: |
+          PRUEBA=""
+          [ "$FIRMA" = "firmada" ] || PRUEBA="--prerelease"
+          gh release create "tv-$CODIGO_VERSION" publicar/turnos-tv.apk publicar/turnos-tv.json \
+            --title "Turnos TV $VERSION" \
+            --notes "APK del televisor, versionCode $CODIGO_VERSION, firma $FIRMA. En la VPS: sudo bash /srv/turnos/deploy/actualizar-apk.sh" \
+            --target "$GITHUB_SHA" $PRUEBA

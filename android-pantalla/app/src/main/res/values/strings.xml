@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Turnos TV</string>
+    <string name="sin_conexion">Sin conexión con el sistema de turnos</string>
+    <string name="reintentando">Reconectando… (nuevo intento en %1$d s)</string>
+    <string name="reconectando">Reconectando…</string>
+    <string name="webview_vieja">El navegador interno de este televisor (Android System WebView %1$d) es demasiado antiguo para mostrar la cartelera.\n\nActualícelo desde Play Store buscando «Android System WebView» y vuelva a abrir Turnos TV.</string>
+    <string name="salir">Pulse ATRÁS otra vez para salir</string>
+    <string name="version_nueva_titulo">Hay una versión nueva de Turnos TV</string>
+    <string name="version_nueva_mensaje">Versión %1$s disponible (tiene la %2$s).</string>
+    <string name="version_nueva_downloader">\n\nInstálela de nuevo con la app Downloader, con el mismo código de siempre.</string>
+    <string name="actualizar">Actualizar</string>
+    <string name="mas_tarde">Más tarde</string>
+    <string name="entendido">Entendido</string>
+    <string name="descargando">Descargando la versión nueva…</string>
+    <string name="permitir_instalar">Permita que Turnos TV instale aplicaciones y vuelva a pulsar Actualizar.</string>
+    <string name="fallo_actualizacion">No se pudo instalar la versión nueva. Inténtelo más tarde o reinstale con Downloader.</string>
+</resources>

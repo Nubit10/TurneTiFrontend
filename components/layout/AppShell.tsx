@@ -1,0 +1,504 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
+import { CalendarBlank, CaretLeft, CaretRight, Clock, List, SignOut, UserCircle } from '@phosphor-icons/react'
+import { logoutAction } from '@/app/actions/auth'
+import { NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
+import type { RolUsuario } from '@/lib/usuarios/types'
+import type { ModoAccesoProfesional } from '@/lib/turnos/types'
+import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
+import { tieneMiCuenta } from '@/lib/permissions/rutas'
+import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
+import { navDelUsuario, rolLabels, type NavSection } from './navigation'
+import { cn } from '@/lib/ui'
+import VigiaDeInactividad from './VigiaDeInactividad'
+import AvisoBloqueosDePin, { veBloqueosDePin } from './AvisoBloqueosDePin'
+
+type AppShellProps = {
+  rol: RolUsuario
+  nombreUsuario?: string | null
+  area?: string | null
+  title: string
+  description: string
+  /** Secciones permitidas del usuario; `null` = las propias de su rol. */
+  secciones?: string[] | null
+  /** Cuenta de demostracion: ve la simulacion y no tiene "Mi cuenta". */
+  demostracion?: boolean
+  /** Como entran los medicos: decide si el menu muestra Enlaces o PIN. */
+  modoAcceso?: ModoAccesoProfesional
+  /** Los nombres que el hospital le puso a las secciones en Ajustes. */
+  nombresSecciones?: NombresSecciones
+  children: React.ReactNode
+}
+
+const CLAVE_SIDEBAR = 'turnos-sidebar-colapsado'
+
+
+function esActiva(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+/**
+ * Fecha y hora de la jornada, en la hora de Colombia. Solo se pinta en el
+ * navegador: la del servidor no coincidiria con la del cliente al hidratar.
+ */
+function FechaYHora() {
+  const [ahora, setAhora] = useState<Date | null>(null)
+  useEffect(() => {
+    setAhora(new Date())
+    const id = setInterval(() => setAhora(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+  if (!ahora) return null
+
+  const fecha = new Intl.DateTimeFormat('es-CO', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'America/Bogota',
+  }).format(ahora)
+  const hora = new Intl.DateTimeFormat('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Bogota',
+  }).format(ahora)
+
+  // Texto gris y sin iconos de color: es contexto, no una accion.
+  return (
+    <div className="flex items-center gap-4 text-[13px] text-slate-500">
+      <span className="flex items-center gap-1.5">
+        <CalendarBlank size={15} className="text-slate-400" aria-hidden="true" />
+        <span className="sr-only">Hoy,</span>
+        <span className="font-medium first-letter:uppercase">{fecha}</span>
+      </span>
+      <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+      <span className="flex items-center gap-1.5">
+        <Clock size={15} className="text-slate-400" aria-hidden="true" />
+        <span className="font-medium tabular-nums text-slate-700">{hora}</span>
+      </span>
+    </div>
+  )
+}
+
+/** Rotulo de un grupo del menu con su icono; con la barra plegada solo lo oye el lector de pantalla. */
+function RotuloDeGrupo({ id, seccionNav, oculto }: { id: string; seccionNav: NavSection; oculto: boolean }) {
+  return (
+    <p
+      id={id}
+      className={cn(
+        /*
+          A 10px y en mayusculas, la negra maxima cierra los huecos de las
+          letras y la palabra se vuelve un borron; en semi-negrita mantiene la
+          presencia y se lee. El espaciado amplio se queda, que es lo que hace
+          legible una mayuscula pequena.
+        */
+        'px-2.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400',
+        oculto && 'lg:sr-only',
+      )}
+    >
+      {seccionNav.label}
+    </p>
+  )
+}
+
+/**
+ * Red de seguridad del desplazamiento: al cambiar de pantalla o al volver a la
+ * app (PWA traida del segundo plano, boton atras del navegador) la pagina no
+ * puede quedar trabada por un bloqueo que ninguna ventana abierta reclama.
+ */
+function useRedDeSeguridadDelDesplazamiento(pathname: string) {
+  useEffect(() => {
+    bloqueoDeDesplazamiento.limpiarSiQuedoTrabado()
+  }, [pathname])
+
+  useEffect(() => {
+    const limpiar = () => bloqueoDeDesplazamiento.limpiarSiQuedoTrabado()
+    window.addEventListener('pageshow', limpiar)
+    document.addEventListener('visibilitychange', limpiar)
+    return () => {
+      window.removeEventListener('pageshow', limpiar)
+      document.removeEventListener('visibilitychange', limpiar)
+    }
+  }, [])
+}
+
+export default function AppShell({
+  rol,
+  nombreUsuario,
+  area,
+  title,
+  description,
+  secciones,
+  demostracion = false,
+  modoAcceso,
+  nombresSecciones,
+  children,
+}: AppShellProps) {
+  const pathname = usePathname()
+  const [sidebarColapsado, setSidebarColapsado] = useState(false)
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
+  const [cerrandoSesion, setCerrandoSesion] = useState(false)
+
+  useEffect(() => {
+    setSidebarColapsado(localStorage.getItem(CLAVE_SIDEBAR) === 'true')
+  }, [])
+
+  useEffect(() => {
+    setMenuMovilAbierto(false)
+  }, [pathname])
+
+  useRedDeSeguridadDelDesplazamiento(pathname)
+
+  useEffect(() => {
+    if (!menuMovilAbierto) return
+    return bloqueoDeDesplazamiento.bloquear()
+  }, [menuMovilAbierto])
+
+  function alternarSidebar() {
+    setSidebarColapsado((actual) => {
+      const siguiente = !actual
+      localStorage.setItem(CLAVE_SIDEBAR, String(siguiente))
+      return siguiente
+    })
+  }
+
+  async function cerrarSesion() {
+    if (cerrandoSesion) return
+
+    setCerrandoSesion(true)
+    try {
+      await logoutAction()
+    } catch (error) {
+      console.error('No se pudo cerrar la sesion.', error)
+      setCerrandoSesion(false)
+    }
+  }
+
+  const iniciales = (nombreUsuario || rolLabels[rol]).slice(0, 2).toUpperCase()
+
+  const seccionesNav = navDelUsuario({ rol, secciones, demostracion, modoAcceso, nombresSecciones })
+  const hrefActivo = seccionesNav
+    .flatMap((seccionNav) => seccionNav.items.map((item) => item.href))
+    .filter((href) => esActiva(pathname, href))
+    .sort((a, b) => b.length - a.length)[0]
+
+  // Se pinta dos veces (barra de movil y de escritorio): el prefijo evita ids repetidos.
+  const navegacion = (prefijo: string) => (
+    <>
+      {seccionesNav.map((seccionNav, indice) => {
+        const items = seccionNav.items
+        const idRotulo = `${prefijo}-grupo-${indice}`
+
+        return (
+        <div
+          key={seccionNav.label}
+          // Los grupos se separan con aire, no con lineas.
+          className={cn(indice > 0 && 'pt-1', sidebarColapsado && indice > 0 && 'lg:border-t lg:border-slate-200 lg:pt-3')}
+        >
+          <RotuloDeGrupo id={idRotulo} seccionNav={seccionNav} oculto={sidebarColapsado} />
+          <div
+            role="group"
+            aria-labelledby={idRotulo}
+            className={cn('mt-1.5 space-y-0.5', sidebarColapsado && 'lg:mt-0 lg:flex lg:flex-col lg:items-center lg:gap-1 lg:space-y-0')}
+          >
+            {items.map((item) => {
+              const activa = item.href === hrefActivo
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={sidebarColapsado ? item.label : undefined}
+                  className={cn(
+                    /*
+                      LA SECCION ACTIVA PESA MAS QUE LAS DEMAS.
+                      Antes todas iban en negrita y solo cambiaba el fondo, asi
+                      que "donde estoy" dependia de un solo indicio. Ahora la
+                      activa sube de grosor y las otras bajan a peso medio: se
+                      distingue de un vistazo incluso de reojo, y el menu deja
+                      de leerse como un bloque uniforme de texto grueso.
+
+                      El encogido responde en 110ms, no en los 150 genericos.
+                    */
+                    'group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm',
+                    /*
+                      El color responde en el acto al pasar y al pulsar: la
+                      curva de la casa es la misma que usa el resto del sistema,
+                      y a 220ms el cambio se nota sin llamar la atencion.
+                    */
+                    'transition-[background-color,color] duration-[var(--suave)] ease-[var(--curva)]',
+                    'active:scale-[.98] active:transition-transform active:duration-[var(--toque)]',
+                    sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:px-0 lg:py-0',
+                    /*
+                      LA SECCION ACTIVA ES UNA PASTILLA AZUL, NO UN HUECO BLANCO.
+
+                      En blanco sobre el fondo oscuro parecia un agujero
+                      recortado en la barra y, de lejos, competia con el logo,
+                      que tambien es blanco. En el teal de la marca tampoco
+                      funcionaba: la barra entera ya es teal, asi que la pastilla
+                      se confundia con su propio fondo. El azul de acento es el
+                      unico color de la barra que no esta en ninguna otra parte
+                      de ella, y por eso se ve antes que nada.
+
+                      El degradado es minimo —dos tonos vecinos— pero es lo que
+                      hace que la pastilla se lea como una tecla iluminada y no
+                      como un rectangulo relleno. Hace el trabajo que aqui no
+                      puede hacer una sombra: las sombras en botones y enlaces
+                      estan desactivadas en todo el sistema (ver globals.css).
+                    */
+                    /*
+                      Barra clara (spec de rediseño, §3.3): la activa es un
+                      fondo gris suave con el texto en tinta y el icono en el
+                      teal de la marca; las demas, gris medio.
+
+                      Barra en el AZUL DEL LOGO (pedido del usuario, nov. 2026):
+                      la activa es una pieza blanca con el texto en el azul
+                      profundo; las demas, blanco sobre el azul.
+                    */
+                    /*
+                      Turnetix (dic. 2026), al estilo Terram: barra blanca, la
+                      activa en azul suave con el texto en azul profundo; las
+                      demas en gris pizarra.
+                    */
+                    activa
+                      ? 'bg-brand-50 font-semibold text-brand-900'
+                      : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+                  )}
+                  aria-current={activa ? 'page' : undefined}
+                >
+                  <item.icon
+                    size={18}
+                    weight={activa ? 'fill' : 'regular'}
+                    className={cn('shrink-0', activa ? 'text-brand-700' : 'text-slate-500 group-hover:text-slate-700')}
+                  />
+                  <span className={cn('whitespace-nowrap', sidebarColapsado && 'lg:hidden')}>{item.label}</span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+        )
+      })}
+    </>
+  )
+
+  /**
+   * MI CUENTA, JUNTO A CERRAR SESION Y NO DENTRO DEL MENU.
+   *
+   * No es una seccion del sistema (no se reparte ni se quita: la necesita todo
+   * el que tiene cuenta), asi que no sale del catalogo de `navDelUsuario`. Va
+   * al pie, donde ya se buscan las cosas de la propia cuenta.
+   */
+  const enlaceMiCuenta = (
+    <Link
+      href="/mi-cuenta"
+      title="Mi cuenta"
+      className={cn(
+        'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition active:scale-[.98]',
+        esActiva(pathname, '/mi-cuenta')
+          ? 'bg-brand-50 font-semibold text-brand-900'
+          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+        sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
+      )}
+    >
+      <UserCircle size={18} className="shrink-0 text-slate-500" />
+      <span className={cn('whitespace-nowrap', sidebarColapsado && 'lg:hidden')}>Mi cuenta</span>
+    </Link>
+  )
+
+  const botonSalir = (
+    <button
+      type="button"
+      onClick={cerrarSesion}
+      disabled={cerrandoSesion}
+      className={cn(
+        'flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-slate-700 transition hover:bg-red-50 hover:text-red-700 active:scale-[.98] disabled:cursor-wait disabled:opacity-70',
+        sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
+      )}
+      aria-busy={cerrandoSesion}
+      title="Cerrar sesión"
+    >
+      <SignOut size={18} className="shrink-0 text-slate-500" />
+      <span className={cn(sidebarColapsado && 'lg:hidden')}>
+        {cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión'}
+      </span>
+    </button>
+  )
+
+  /*
+    El pie de la barra se separa del menu con una linea tenue. Ni la cuenta ni
+    la salida son secciones del sistema, y sin esa separacion "Cerrar sesion"
+    se leia como una seccion mas del menu, justo debajo de la ultima.
+  */
+  const pieDeBarra = (
+    <div
+      className={cn(
+        'mt-3 space-y-0.5 border-t border-slate-200 pt-3',
+        sidebarColapsado && 'lg:flex lg:flex-col lg:items-center lg:space-y-1',
+      )}
+    >
+      {/* Quien tiene la sesion abierta: al pie, como en cualquier panel. */}
+      <div className={cn('mb-2 flex items-center gap-2.5 px-2.5', sidebarColapsado && 'lg:mb-1 lg:justify-center lg:px-0')}>
+        <span
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white"
+          title={sidebarColapsado ? `${nombreUsuario || rolLabels[rol]} · ${rolLabels[rol]}` : undefined}
+        >
+          {iniciales}
+        </span>
+        <span className={cn('min-w-0 flex-1', sidebarColapsado && 'lg:hidden')}>
+          <span className="block truncate text-sm font-medium text-slate-900">{nombreUsuario || rolLabels[rol]}</span>
+          <span className="block truncate text-xs text-slate-500">{rolLabels[rol]}</span>
+        </span>
+      </div>
+      {tieneMiCuenta(rol, demostracion) ? enlaceMiCuenta : null}
+      {botonSalir}
+    </div>
+  )
+
+  /** La institucion de la cuenta, como la "Organizacion" de Terram. */
+  const tarjetaInstitucion = (
+    <div
+      className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')}
+      title={NOMBRE_INSTITUCION}
+    >
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-slate-900 text-[11px] font-semibold text-white">
+        SR
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Institución</span>
+        <span className="block truncate text-sm font-medium text-slate-900">{NOMBRE_INSTITUCION}</span>
+      </span>
+    </div>
+  )
+
+  return (
+    <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">
+      <button
+        type="button"
+        aria-label="Cerrar menu"
+        className={cn(
+          'fixed inset-0 z-40 touch-none bg-slate-950/40 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden',
+          menuMovilAbierto ? 'opacity-100' : 'pointer-events-none opacity-0',
+        )}
+        onClick={() => setMenuMovilAbierto(false)}
+      />
+
+      <aside
+        id="menu-lateral"
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[82vw] flex-col border-r border-slate-200 bg-white px-3 py-4 text-slate-900 shadow-2xl transition-transform duration-300 ease-out lg:hidden',
+          menuMovilAbierto ? 'translate-x-0' : '-translate-x-full',
+        )}
+        aria-hidden={!menuMovilAbierto}
+        inert={!menuMovilAbierto}
+      >
+        <div className="flex items-center justify-between gap-3 px-1">
+          <LogoTurnetix subtitulo="Panel" />
+          <button
+            type="button"
+            onClick={() => setMenuMovilAbierto(false)}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
+            aria-label="Ocultar menu"
+          >
+            <CaretLeft size={16} weight="bold" />
+          </button>
+        </div>
+
+        {tarjetaInstitucion}
+        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto pr-1">{navegacion('nav-movil')}</nav>
+        {pieDeBarra}
+      </aside>
+
+      {/*
+        BARRA LATERAL TURNETIX (dic. 2026), al estilo del panel de Terram:
+        blanca, con filo derecho gris, la marca arriba, la institucion debajo
+        y las secciones agrupadas.
+      */}
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-slate-200 bg-white py-4 text-slate-900 transition-[width,padding] duration-300 lg:flex',
+          sidebarColapsado ? 'w-[72px] px-3' : 'w-[256px] px-3',
+        )}
+      >
+        <div className={cn('flex h-10 items-center px-1', sidebarColapsado && 'justify-center px-0')}>
+          {sidebarColapsado ? <MarcaTurnetix className="size-9" /> : <LogoTurnetix subtitulo="Panel" />}
+        </div>
+        {tarjetaInstitucion}
+
+        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto pr-0.5">{navegacion('nav-escritorio')}</nav>
+        {pieDeBarra}
+      </aside>
+
+      <section
+        inert={menuMovilAbierto}
+        className={cn('min-w-0 transition-[padding] duration-300', sidebarColapsado ? 'lg:pl-[72px]' : 'lg:pl-[256px]')}
+      >
+        {/* Barra de movil: material claro traslucido, con su filo inferior. */}
+        <div className="material-chrome sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-slate-200/80 px-3 text-slate-900 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMenuMovilAbierto(true)}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-[.98]"
+              aria-label="Abrir menu"
+              aria-expanded={menuMovilAbierto}
+              aria-controls="menu-lateral"
+            >
+              <List size={22} />
+            </button>
+            <MarcaTurnetix className="size-7 shrink-0" />
+            <span className="truncate text-sm font-semibold">{title}</span>
+          </div>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white">
+            {iniciales}
+          </span>
+        </div>
+
+        <header>
+          {/*
+            BARRA SUPERIOR: una franja blanca y fina con plegar, las migas y la
+            fecha. El titulo baja al lienzo, alineado con el contenido.
+          */}
+          <div className="sticky top-0 z-20 hidden h-14 items-center gap-3 border-b border-slate-200/70 bg-white/80 px-4 backdrop-blur-md supports-[not(backdrop-filter:blur(1px))]:bg-white lg:flex xl:px-6">
+            <button
+              type="button"
+              onClick={alternarSidebar}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-500 transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-100 hover:text-slate-900 active:scale-[.98] active:transition-transform active:duration-[var(--toque)]"
+              aria-label={sidebarColapsado ? 'Expandir menu lateral' : 'Contraer menu lateral'}
+              aria-expanded={!sidebarColapsado}
+              title={sidebarColapsado ? 'Expandir menu lateral' : 'Contraer menu lateral'}
+            >
+              <List size={18} />
+            </button>
+            <span aria-hidden="true" className="h-5 w-px bg-slate-200" />
+            <nav aria-label="Ubicacion" className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
+              <span>{rolLabels[rol]}</span>
+              {area ? (
+                <>
+                  <CaretRight size={12} className="shrink-0 text-slate-300" />
+                  <span className="truncate">{area}</span>
+                </>
+              ) : null}
+              <CaretRight size={12} className="shrink-0 text-slate-300" />
+              <span className="truncate font-medium text-slate-900">{title}</span>
+            </nav>
+            <span className="flex-1" />
+            <FechaYHora />
+          </div>
+
+          <div className="mx-auto w-full max-w-[1520px] px-4 pt-5 md:px-7 md:pt-7 xl:px-8">
+            <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] text-slate-900 md:text-2xl">{title}</h1>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
+          </div>
+        </header>
+
+        <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">
+          {veBloqueosDePin(rol, demostracion) ? <AvisoBloqueosDePin /> : null}
+          {children}
+        </div>
+      </section>
+    </main>
+  )
+}

@@ -1,0 +1,496 @@
+'use client'
+
+/**
+ * Administracion de modulos: consultorios y ventanillas (seccion 15).
+ *
+ * Un modulo con servicio es un consultorio de ese servicio; un modulo sin
+ * servicio es una ventanilla generica que sirve para cualquier fila compartida.
+ *
+ * SOLO HOY (nov. 2026), con el mismo diseno que Profesionales: las cuatro
+ * cifras arriba y la fecha fija. Lo que se uso en dias anteriores se consulta
+ * en Historial (`/admin/historial`).
+ */
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { DoorOpen, Gear, MagnifyingGlass, Plus } from '@phosphor-icons/react/dist/ssr'
+import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Badge } from '@/components/ui/Badge'
+import Modal from '@/components/ui/Modal'
+import { PieDeVentana } from '@/components/ui/PasosDeVentana'
+import ConfirmModal from '@/components/ui/ConfirmModal'
+import EmptyState from '@/components/ui/EmptyState'
+import { toast } from '@/components/ui/toast'
+import { Campo, Entrada, Interruptor, Seleccion, Tabla, TablaSkeleton } from '@/components/admin/Campos'
+import { CeldaActividad, useActividadDelDia } from '@/components/admin/ActividadDelDia'
+import { EtiquetaDeHoy } from '@/components/admin/EtiquetaDeHoy'
+import { TarjetasDeResumen } from '@/components/admin/TarjetasDeResumen'
+import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { resumirCatalogo } from '@/lib/turnos/resumen-catalogo'
+import type { Modulo, Servicio } from '@/lib/turnos/types'
+import { ordenarModulos } from '@/lib/turnos/orden-consultorios'
+import { consultoriosSinNumero, numeroDelFormulario, numeroDelNombre, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
+import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
+import { UnificarConsultorios } from '@/components/admin/UnificarConsultorios'
+import { CeldaMedicoDeLaJornada, HoyEnEsteConsultorio, useOcupacionDeHoy } from '@/components/admin/OcupacionDeConsultorios'
+import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
+import { jornadaDeAhora, porCadaJornada, type JornadaDePestana, type RangoDePestana } from '@/lib/turnos/pestanas-de-jornada'
+import { consultoriosDeLaJornada, contarOcupados } from '@/lib/turnos/ocupacion-de-consultorios'
+import { FILTRO_VACIO, filtrarConsultorios, hayFiltro, opcionesDeServicio } from '@/lib/turnos/filtro-de-consultorios'
+import { BarraDeFiltros } from '@/components/admin/BarraDeFiltros'
+import { useValorConRetraso } from '@/lib/hooks'
+
+const COLUMNAS = ['Consultorio', 'Servicio', 'Médico en la jornada', 'Hoy', 'Estado']
+
+const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consultorios ocupados' }
+
+type Formulario = { nombre: string; servicioId: string; numero: string }
+
+const FORMULARIO_VACIO: Formulario = { nombre: '', servicioId: '', numero: '' }
+
+export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
+  const [modulos, setModulos] = useState<Modulo[]>([])
+  const [servicios, setServicios] = useState<Servicio[]>([])
+  const [cargando, setCargando] = useState(true)
+  const [abierto, setAbierto] = useState(false)
+  const [editando, setEditando] = useState<Modulo | null>(null)
+  const [formulario, setFormulario] = useState<Formulario>(FORMULARIO_VACIO)
+  const [guardando, setGuardando] = useState(false)
+  // Que consultorio esta a punto de apagarse, esperando confirmacion.
+  const [aDesactivar, setADesactivar] = useState<Modulo | null>(null)
+  const [desactivando, setDesactivando] = useState(false)
+  const [asignandoNumeros, setAsignandoNumeros] = useState(false)
+  const [unificando, setUnificando] = useState(false)
+  const cerrarUnificar = useCallback(() => setUnificando(false), [])
+  const repetidos = useMemo(() => numerosRepetidos(modulos), [modulos])
+  const sinNumero = useMemo(
+    () => consultoriosSinNumero(modulos, new Set(servicios.filter((s) => s.activo).map((s) => s.id))),
+    [modulos, servicios],
+  )
+
+  /**
+   * Hoy, y lo que cada consultorio tiene agendado hoy.
+   *
+   * El catalogo lo va llenando la carga del reporte del hospital y ahi todo
+   * entra activo y ahi se queda, asi que "Activo" acaba queriendo decir "existe
+   * en el hospital". La pregunta de todos los dias es otra —"que consultorios
+   * trabajan hoy"— y sin esto la tabla no la podia contestar.
+   */
+  const {
+    fecha,
+    actividad,
+    cargando: cargandoActividad,
+    error: errorActividad,
+  } = useActividadDelDia('porModulo')
+
+  // Cada pestaña con todos los consultorios y quien los ocupa hoy en esa
+  // jornada: el orden del hospital se conserva y los inactivos van al final.
+  const [jornadaActiva, setJornadaActiva] = useState<JornadaDePestana>(jornadaDeAhora)
+  const ocupacion = useOcupacionDeHoy(fecha)
+
+  const nombreServicio = useCallback(
+    (id?: string | null) =>
+      id ? (servicios.find((s) => s.id === id)?.nombre ?? 'Servicio eliminado') : 'Ventanilla general',
+    [servicios],
+  )
+
+  // Filtros de la tabla, como en Profesionales. Se aplican antes de repartir
+  // por jornada para que los contadores de las pestañas cuenten lo filtrado.
+  const [busqueda, setBusqueda] = useState(FILTRO_VACIO.texto)
+  const [servicioFiltro, setServicioFiltro] = useState(FILTRO_VACIO.servicioId)
+  const busquedaDiferida = useValorConRetraso(busqueda, 250)
+  const filtro = useMemo(() => ({ texto: busquedaDiferida, servicioId: servicioFiltro }), [busquedaDiferida, servicioFiltro])
+  const filtrando = hayFiltro(filtro)
+  const opcionesDelFiltro = useMemo(() => opcionesDeServicio(modulos, servicios), [modulos, servicios])
+  const filtrados = useMemo(
+    () => filtrarConsultorios(modulos, filtro, { nombreServicio, ocupantes: ocupacion.ocupantes ?? [] }),
+    [modulos, filtro, nombreServicio, ocupacion.ocupantes],
+  )
+
+  function limpiarFiltros() {
+    setBusqueda(FILTRO_VACIO.texto)
+    setServicioFiltro(FILTRO_VACIO.servicioId)
+  }
+
+  const porJornada = useMemo(
+    () => porCadaJornada((jornada) => consultoriosDeLaJornada(filtrados, ocupacion.ocupantes ?? [], jornada)),
+    [filtrados, ocupacion.ocupantes],
+  )
+  const pestanas = jornadas.map((rango) => ({
+    ...rango,
+    contador: ocupacion.ocupantes ? contarOcupados(porJornada[rango.jornada]) : null,
+  }))
+  const pagina = usePaginacion(porJornada[jornadaActiva], [jornadaActiva, filtro])
+
+  const resumen = useMemo(
+    () => resumirCatalogo(modulos, (modulo) => Boolean(actividad[modulo.id])),
+    [modulos, actividad],
+  )
+
+  const cargar = useCallback(async () => {
+    try {
+      const [m, s] = await Promise.all([
+        pedir<{ modulos: Modulo[] }>('/api/turnos/modulos?todos=1'),
+        pedir<{ servicios: Servicio[] }>('/api/turnos/servicios?todos=1'),
+      ])
+      setModulos(ordenarModulos(m.modulos, s.servicios))
+      setServicios(s.servicios)
+    } catch (error) {
+      toast.error('No se pudieron cargar los consultorios', mensajeDeError(error))
+    } finally {
+      setCargando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    cargar()
+  }, [cargar])
+
+  function abrirNuevo() {
+    setEditando(null)
+    setFormulario(FORMULARIO_VACIO)
+    setAbierto(true)
+  }
+
+  function abrirEdicion(modulo: Modulo) {
+    setEditando(modulo)
+    // Solo el puesto a mano: el leido del nombre va de pista. Asi renombrar
+    // CONS 01 -> CONS 02 sin tocar el campo no deja fijo el 1.
+    setFormulario({ nombre: modulo.nombre, servicioId: modulo.servicioId ?? '', numero: modulo.numero ? String(modulo.numero) : '' })
+    setAbierto(true)
+  }
+
+  async function guardar(evento: React.FormEvent) {
+    evento.preventDefault()
+    setGuardando(true)
+
+    const leido = numeroDelFormulario(formulario.numero, formulario.nombre)
+    if ('error' in leido) {
+      toast.error('Revisa el numero', leido.error)
+      setGuardando(false)
+      return
+    }
+    const cuerpo = { nombre: formulario.nombre, servicioId: formulario.servicioId || null, numero: leido.numero }
+
+    try {
+      if (editando) {
+        await pedir(`/api/turnos/modulos/${editando.id}`, { method: 'PATCH', body: JSON.stringify(cuerpo) })
+        toast.success('Consultorio actualizado', formulario.nombre)
+      } else {
+        await pedir('/api/turnos/modulos', { method: 'POST', body: JSON.stringify({ ...cuerpo, activo: true }) })
+        toast.success('Consultorio creado', formulario.nombre)
+      }
+      setAbierto(false)
+      await cargar()
+    } catch (error) {
+      toast.error('No se pudo guardar', mensajeDeError(error))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  /**
+   * Se avisa ANTES de apagarlo, no despues. Desactivar un consultorio lo borra
+   * del televisor de la sala de espera, que es por donde el paciente sabe a que
+   * puerta entrar; el servidor ademas lo rechaza si hay un turno siendo
+   * atendido ahi, pero el resto de las veces el efecto es silencioso y el
+   * interruptor no lo deja ver.
+   *
+   * Con el `ConfirmModal` del sistema, no con el cuadro del navegador: era la
+   * unica confirmacion del sistema que se salia del patron, y la del navegador
+   * ni se puede leer con el estilo del resto ni respeta el foco de la pantalla.
+   */
+  async function cambiarEstado(modulo: Modulo, activo: boolean) {
+    if (!activo) {
+      setADesactivar(modulo)
+      return
+    }
+
+    await aplicarEstado(modulo, true)
+  }
+
+  async function aplicarEstado(modulo: Modulo, activo: boolean) {
+    try {
+      await pedir(`/api/turnos/modulos/${modulo.id}`, { method: 'PATCH', body: JSON.stringify({ activo }) })
+      setModulos((previos) => previos.map((m) => (m.id === modulo.id ? { ...m, activo } : m)))
+      toast.info(activo ? 'Consultorio activado' : 'Consultorio desactivado', modulo.nombre)
+    } catch (error) {
+      toast.error('No se pudo cambiar el estado', mensajeDeError(error))
+    }
+  }
+
+  async function confirmarDesactivar() {
+    if (!aDesactivar) return
+
+    setDesactivando(true)
+    try {
+      await aplicarEstado(aDesactivar, false)
+      setADesactivar(null)
+    } finally {
+      setDesactivando(false)
+    }
+  }
+
+  return (
+    <>
+      <TarjetasDeResumen
+        resumen={resumen}
+        iconoTotal={DoorOpen}
+        detalles={{ total: 'Consultorios y ventanillas', inactivos: 'No se les asignan turnos' }}
+      />
+
+      <Card padded={false} className="mb-5 overflow-hidden rounded-xl">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-4 md:px-5">
+          <EtiquetaDeHoy fecha={fecha} />
+          <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-slate-500">
+            Un consultorio puede estar activo en el catalogo y no usarse hoy: la columna
+            &laquo;Hoy&raquo; sale de las citas, no del interruptor.
+          </p>
+        </div>
+        <BarraDeFiltros
+          etiqueta="Consultorio"
+          placeholder="Consultorio, servicio o medico"
+          descripcionBusqueda="Buscar consultorio"
+          busqueda={busqueda}
+          alBuscar={setBusqueda}
+          servicioId={servicioFiltro}
+          alElegirServicio={setServicioFiltro}
+          servicios={opcionesDelFiltro}
+          filtrando={filtrando}
+          alLimpiar={limpiarFiltros}
+        />
+      </Card>
+
+      {sinNumero.length > 0 ? (
+        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50">
+          <p className="text-sm text-amber-900">
+            {sinNumero.length === 1 ? '1 consultorio en uso no tiene' : `${sinNumero.length} consultorios en uso no tienen`} numero
+            para el televisor: {sinNumero.map((m) => m.nombre).join(', ')}.
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setAsignandoNumeros(true)}>
+            Asignar numeros
+          </Button>
+        </Card>
+      ) : null}
+
+      {repetidos.length > 0 ? (
+        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50">
+          <p className="text-sm text-amber-900">
+            Numeros repetidos en un mismo servicio:{' '}
+            {repetidos.map((r) => `${r.numero} (${r.nombres.join(', ')})`).join('; ')}. En el televisor se verian
+            dos puertas con el mismo numero.
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setUnificando(true)}>
+            Unificar consultorios
+          </Button>
+        </Card>
+      ) : null}
+
+      <NumerosQueFaltan
+        todos={modulos}
+        modulos={sinNumero}
+        abierto={asignandoNumeros}
+        onClose={() => setAsignandoNumeros(false)}
+        onGuardado={() => {
+          setAsignandoNumeros(false)
+          void cargar()
+        }}
+      />
+
+      <UnificarConsultorios
+        abierto={unificando}
+        onClose={cerrarUnificar}
+        onUnificado={() => {
+          void cargar()
+          void ocupacion.recargar()
+        }}
+      />
+
+      <Card padded={false}>
+        <CardHeader>
+          <div className="min-w-0">
+            <CardTitle>Consultorios y ventanillas ({filtrados.length})</CardTitle>
+            <CardDescription>Los puntos donde se llama y se atiende a los pacientes</CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setUnificando(true)}>
+              Unificar consultorios
+            </Button>
+            <Button size="sm" onClick={abrirNuevo}>
+              <Plus size={17} weight="bold" />
+              Nuevo consultorio
+            </Button>
+          </div>
+        </CardHeader>
+        <div className="px-6 pt-2">
+          <PestanasDeJornada
+            idBase="modulos-jornada"
+            pestanas={pestanas}
+            activa={jornadaActiva}
+            alCambiar={setJornadaActiva}
+            queSeCuenta={CONSULTORIOS_OCUPADOS}
+          />
+        </div>
+        <PanelDeJornada idBase="modulos-jornada" activa={jornadaActiva}>
+          <CardContent padded={false}>
+            {cargando ? (
+              <TablaSkeleton columnas={COLUMNAS} />
+            ) : modulos.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={Gear}
+                  title="Sin consultorios"
+                  description="Crea los consultorios y ventanillas donde se atiende a los pacientes."
+                />
+              </div>
+            ) : filtrados.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={MagnifyingGlass}
+                  title="Ningun consultorio coincide"
+                  description="Prueba con otro nombre, otro servicio o quita algun filtro."
+                  action={
+                    <Button variant="secondary" onClick={limpiarFiltros}>
+                      Limpiar filtros
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <Tabla columnas={COLUMNAS}>
+                  {pagina.visibles.map(({ modulo, medicos }) => (
+                    <tr
+                      key={modulo.id}
+                      onClick={() => abrirEdicion(modulo)}
+                      className="cursor-pointer hover:bg-slate-50"
+                    >
+                      <td className="px-4 py-3 font-semibold text-slate-900">{modulo.nombre}</td>
+                      <td className="px-4 py-3 text-slate-600">{nombreServicio(modulo.servicioId)}</td>
+                      <td className="px-4 py-3">
+                        <CeldaMedicoDeLaJornada
+                          medicos={medicos}
+                          cargando={ocupacion.ocupantes === null}
+                          error={ocupacion.error}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <CeldaActividad
+                          actividad={actividad[modulo.id]}
+                          cargando={cargandoActividad}
+                          error={errorActividad}
+                        />
+                      </td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-3">
+                          <Interruptor
+                            activo={modulo.activo}
+                            onChange={(valor) => cambiarEstado(modulo, valor)}
+                            etiqueta={`Activar ${modulo.nombre}`}
+                          />
+                          <Badge tone={modulo.activo ? 'green' : 'slate'}>
+                            {modulo.activo ? 'Activo' : 'Inactivo'}
+                          </Badge>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </Tabla>
+                <Paginacion {...pagina} />
+              </>
+            )}
+          </CardContent>
+        </PanelDeJornada>
+      </Card>
+
+      <Modal
+        open={abierto}
+        onClose={() => setAbierto(false)}
+        title={editando ? 'Editar consultorio' : 'Nuevo consultorio'}
+        description="Es el lugar al que se dirige el paciente: un consultorio o una ventanilla."
+      >
+        <form onSubmit={guardar} className="space-y-4">
+          {editando ? (
+            <HoyEnEsteConsultorio modulo={editando} ocupantes={ocupacion.ocupantes} error={ocupacion.error} />
+          ) : null}
+
+          <Campo etiqueta="Nombre">
+            <Entrada
+              value={formulario.nombre}
+              onChange={(e) => setFormulario((f) => ({ ...f, nombre: e.target.value }))}
+              placeholder="Consultorio 5"
+              required
+              minLength={3}
+            />
+          </Campo>
+
+          <Campo
+            etiqueta="Número en el televisor"
+            // Lo que se OYE no se pone aqui: va en Ajustes > Voz del llamado, por consultorio.
+            ayuda={`${
+              formulario.numero.trim() || numeroDelNombre(formulario.nombre) !== null
+                ? `En el televisor: Consultorio ${formulario.numero.trim() || numeroDelNombre(formulario.nombre)}.`
+                : 'Sin número: el paciente no encontrará este consultorio en el televisor.'
+            } Lo que dice la voz se cambia en Ajustes > Voz del llamado.`}
+          >
+            <Entrada
+              inputMode="numeric"
+              maxLength={3}
+              value={formulario.numero}
+              onChange={(e) => setFormulario((f) => ({ ...f, numero: e.target.value }))}
+              placeholder={numeroDelNombre(formulario.nombre) !== null ? `Leido del nombre: ${numeroDelNombre(formulario.nombre)}` : 'Sin numero en el nombre'}
+            />
+          </Campo>
+
+          <Campo
+            etiqueta="Servicio"
+            ayuda="Deja 'Ventanilla general' si sirve para cualquier fila por orden de llegada."
+          >
+            <Seleccion
+              value={formulario.servicioId}
+              onChange={(e) => setFormulario((f) => ({ ...f, servicioId: e.target.value }))}
+            >
+              <option value="">Ventanilla general</option>
+              {/*
+                Solo servicios ACTIVOS: el catalogo se pide completo para poder
+                mostrar el nombre de un servicio apagado en la tabla, pero
+                asignarle un consultorio nuevo no tendria sentido. Si el modulo
+                que se esta editando ya cuelga de uno apagado, se mantiene en la
+                lista para no cambiarselo sin querer al guardar.
+              */}
+              {servicios
+                .filter((servicio) => servicio.activo || servicio.id === formulario.servicioId)
+                .map((servicio) => (
+                  <option key={servicio.id} value={servicio.id}>
+                    {servicio.nombre}
+                    {servicio.activo ? '' : ' (inactivo)'}
+                  </option>
+                ))}
+            </Seleccion>
+          </Campo>
+
+          <PieDeVentana>
+            <Button type="button" variant="secondary" onClick={() => setAbierto(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={guardando}>
+              {editando ? 'Guardar cambios' : 'Crear consultorio'}
+            </Button>
+          </PieDeVentana>
+        </form>
+      </Modal>
+
+      <ConfirmModal
+        open={!!aDesactivar}
+        onClose={() => setADesactivar(null)}
+        onConfirm={confirmarDesactivar}
+        loading={desactivando}
+        title={`Desactivar ${aDesactivar?.nombre ?? ''}`}
+        description="Deja de aparecer en la pantalla de la sala de espera y no se le podran asignar turnos. Los doctores asignados aqui no podran llamar pacientes: si alguno tiene pacientes hoy, primero asignale otro consultorio en Profesionales. El historico no se pierde y se puede volver a activar cuando haga falta."
+        confirmLabel="Desactivar"
+        danger
+      />
+    </>
+  )
+}

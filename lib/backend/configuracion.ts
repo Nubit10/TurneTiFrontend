@@ -1,0 +1,30 @@
+/**
+ * La configuracion del sistema, leida del Backend desde el servidor del
+ * Frontend (Server Components). `GET /api/turnos/configuracion` exige sesion.
+ */
+import 'server-only'
+import { cache } from 'react'
+import type { ConfiguracionSistema, ModoAccesoProfesional } from '@/lib/turnos/types'
+import { pedirAlBackend } from './servidor'
+
+/**
+ * Leida UNA vez por peticion aunque la pidan el marco de la pagina y la pagina
+ * misma. `null` si no se pudo leer: quien la usa cae en los valores de fabrica
+ * en vez de dejar la pantalla sin abrir.
+ */
+export const configuracionDeLaPeticion = cache(
+  (): Promise<ConfiguracionSistema | null> =>
+    pedirAlBackend<ConfiguracionSistema>('/api/turnos/configuracion').catch(() => null),
+)
+
+/**
+ * Como entran los medicos. Hoy el unico modo es `PIN` (`MODOS_ACCESO_PROFESIONAL`),
+ * asi que las paginas publicas (login, /medico), que no tienen sesion para
+ * leer la configuracion, lo asumen. Si el Backend agrega otro modo, debe
+ * exponerlo en una lectura publica (pendiente en SPEC-03).
+ */
+export const MODO_ACCESO_PUBLICO: ModoAccesoProfesional = 'PIN'
+
+export async function modoAccesoDeLaSesion(): Promise<ModoAccesoProfesional | undefined> {
+  return (await configuracionDeLaPeticion())?.accesoProfesionales
+}

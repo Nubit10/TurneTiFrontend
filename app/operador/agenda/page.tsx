@@ -1,0 +1,26 @@
+import RoleShell from '@/components/layout/RoleShell'
+import AgendaCitasClient from '@/components/citas/AgendaCitasClient'
+import { auth } from '@/lib/auth'
+import { ACCION_CAMBIAR_PROFESIONAL, puedeCambiarConsultorioHabitual, puedeHacerAccion } from '@/lib/permissions/rutas'
+
+export const metadata = { title: 'Agenda de citas' }
+
+export default async function AgendaPage() {
+  // Solo decide si se ofrece el boton; el servidor vuelve a exigir la llave.
+  const session = await auth()
+  const puedeCambiarProfesional = session?.user ? puedeHacerAccion(session.user, ACCION_CAMBIAR_PROFESIONAL) : false
+  const puedeCambiarHabitual = session?.user ? puedeCambiarConsultorioHabitual(session.user) : false
+  return (
+    <RoleShell
+      rol="OPERADOR"
+      seccion="/operador/agenda"
+      title="Agenda de citas"
+      description="Registra al paciente y asignale un profesional. La cita se convierte en turno cuando el paciente llega."
+    >
+      <AgendaCitasClient
+        puedeCambiarProfesional={puedeCambiarProfesional}
+        puedeCambiarConsultorioHabitual={puedeCambiarHabitual}
+      />
+    </RoleShell>
+  )
+}

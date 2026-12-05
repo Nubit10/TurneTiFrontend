@@ -1,0 +1,223 @@
+/**
+ * Sesion de funcionarios (Auth.js v5) contra el Backend externo.
+ *
+ * Patron de VibetelFrontEnd: el proveedor de credenciales NO valida nada aqui,
+ * le pasa usuario y contrasena al Backend (`POST /api/auth/login`) y guarda en
+ * el JWT de la sesion el token que este devuelve. Ese token viaja despues como
+ * `Authorization: Bearer` en cada peticion al Backend (ver `proxy.ts` y
+ * `lib/backend/servidor.ts`).
+ *
+ * Diferencia con Vibetel, a proposito: el token del Backend NO se copia a la
+ * sesion que lee el navegador (`useSession`). Vive solo en la cookie cifrada
+ * de Auth.js, y lo lee el servidor del Frontend. Asi un script inyectado en la
+ * pagina no puede robarlo (ver ADR-0002).
+ *
+ * Lo que sigue en el Frontend es solo de la SESION, no del negocio: el cierre
+ * por inactividad y el tope de 12 h (`lib/seguridad/sesion-personal.ts`). El
+ * freno de intentos, el registro de actividad y la revalidacion de la cuenta
+ * son del Backend: si desactiva la cuenta o revoca el token, la siguiente
+ * peticion recibe 401 y la pantalla lo trata como sesion caida.
+ */
+import NextAuth, { CredentialsSignin } from 'next-auth'
+import CredentialsProvider from 'next-auth/providers/credentials'
+import type { JWT } from 'next-auth/jwt'
+import type { RolUsuario } from '@/lib/usuarios/types'
+import { loginSchema } from '@/lib/validators/auth'
+import { useSecureAuthCookies } from './auth-cookies'
+import {
+  TOPE_ABSOLUTO_MS,
+  inactividadDelRol,
+  marcasDeInicio,
+  renovarMarcas,
+  sonMarcasValidas,
+  vigenteHasta,
+} from '@/lib/seguridad/sesion-personal'
+import { estaRevocada, revocarSesion } from '@/lib/seguridad/revocados'
+import { BackendNoDisponible, ErrorDelBackend, pedirAlBackend } from '@/lib/backend/servidor'
+import { codigoDelNegocio, cuerpoDeIngreso, debeRenovarElToken, formaDelCuerpo, leerRespuestaDeIngreso } from '@/lib/backend/adaptador-ingreso'
+import {
+  RUTA_LOGIN_BACKEND,
+  RUTA_LOGOUT_BACKEND,
+  RUTA_RENOVAR_BACKEND,
+  type CodigoDeEspera,
+  type RespuestaDeIngreso,
+} from '@/lib/contratos/autenticacion'
+
+/** El Backend no respondio: no se le dice al funcionario "contrasena incorrecta". */
+class FuenteUsuariosNoDisponible extends CredentialsSignin {
+  code = 'fuente_no_disponible'
+}
+
+/** La cuenta o la red estan en espera por intentos fallidos (lo decide el Backend). */
+class IngresoEnEspera extends CredentialsSignin {
+  constructor(codigo: CodigoDeEspera) {
+    super()
+    this.code = codigo
+  }
+}
+
+const duracionSesionSegundos = TOPE_ABSOLUTO_MS / 1000
+
+function codigoDeEspera(cuerpo: unknown): CodigoDeEspera {
+  const codigo = cuerpo && typeof cuerpo === 'object' && 'codigo' in cuerpo ? cuerpo.codigo : null
+  return codigo === 'origen_en_espera' ? 'origen_en_espera' : 'cuenta_en_espera'
+}
+
+async function ingresarEnElBackend(usuario: string, password: string): Promise<RespuestaDeIngreso | null> {
+  try {
+    const respuesta = await pedirAlBackend<unknown>(RUTA_LOGIN_BACKEND, {
+      method: 'POST',
+      token: null,
+      cuerpo: cuerpoDeIngreso(usuario, password),
+    })
+    const ingreso = leerRespuestaDeIngreso(respuesta)
+    if (!ingreso) {
+      // El Backend acepto las credenciales pero su respuesta no se entiende:
+      // no se abre una sesion a medias. Solo se registran los nombres de las llaves.
+      console.error(`[auth] respuesta de login no reconocida: ${formaDelCuerpo(respuesta)}`)
+      throw new FuenteUsuariosNoDisponible()
+    }
+    if (process.env.NODE_ENV !== 'production') {
+      // Solo en desarrollo, y nunca el token ni la contrasena: confirma que el login vino completo.
+      console.info(`[auth] login 200 de ${ingreso.usuario.usuario} (${ingreso.usuario.rol}), token recibido, negocio: ${codigoDelNegocio(respuesta) ?? 'sin negocio'}`)
+    }
+    return ingreso
+  } catch (error) {
+    if (error instanceof FuenteUsuariosNoDisponible) throw error
+    // Sin la contrasena: solo el codigo y el mensaje del Backend, para no quedarse con "CredentialsSignin".
+    if (error instanceof ErrorDelBackend) console.warn(`[auth] el Backend rechazo el login: ${error.status} ${error.message}`)
+    if (error instanceof BackendNoDisponible) console.warn('[auth] el Backend no respondio al login:', error.cause)
+    if (error instanceof ErrorDelBackend && (error.status === 400 || error.status === 401)) return null
+    if (error instanceof ErrorDelBackend && error.status === 429) throw new IngresoEnEspera(codigoDeEspera(error.cuerpo))
+    if (error instanceof BackendNoDisponible || error instanceof ErrorDelBackend) throw new FuenteUsuariosNoDisponible()
+    throw error
+  }
+}
+
+/**
+ * Pide un token nuevo antes de que venza el actual (dura 2 h; el Backend lo
+ * renueva hasta 12 h desde el login). Si no se puede, sigue el actual hasta
+ * que venza: no se cierra la sesion por un corte momentaneo.
+ */
+async function renovarEnElBackend(token: JWT) {
+  if (typeof token.accessToken !== 'string' || typeof token.expiraEn !== 'number') return
+  if (!debeRenovarElToken(token.expiraEn)) return
+  try {
+    const renovado = leerRespuestaDeIngreso(
+      await pedirAlBackend<unknown>(RUTA_RENOVAR_BACKEND, { token: token.accessToken }),
+    )
+    if (!renovado) return
+    token.accessToken = renovado.token
+    token.expiraEn = renovado.expiraEn
+    token.rol = renovado.usuario.rol
+    token.area = renovado.usuario.area
+    token.secciones = renovado.usuario.secciones
+  } catch (error) {
+    if (error instanceof ErrorDelBackend) console.warn(`[auth] no se pudo renovar el token: ${error.status} ${error.message}`)
+  }
+}
+
+/** Avisa al Backend que el token ya no vale. Si no responde, el token cae igual al vencer. */
+async function cerrarEnElBackend(token: JWT | null | undefined) {
+  if (!token) return
+  if (sonMarcasValidas(token)) revocarSesion(token.sesionId, token.iniciada + TOPE_ABSOLUTO_MS)
+  if (!token.accessToken) return
+  await pedirAlBackend(RUTA_LOGOUT_BACKEND, { method: 'POST', token: token.accessToken }).catch(() => undefined)
+}
+
+function vigenciaDelToken(token: JWT, esActividad: boolean) {
+  const ahora = Date.now()
+  if (token.sesionId === undefined && token.iniciada === undefined) Object.assign(token, marcasDeInicio(ahora))
+  return renovarMarcas(token, { ahora, inactividadMs: inactividadDelRol(token.rol), estaRevocada, esActividad })
+}
+
+export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesion } = NextAuth({
+  secret: process.env.NEXTAUTH_SECRET,
+  trustHost: true,
+  useSecureCookies: useSecureAuthCookies,
+  session: { strategy: 'jwt', maxAge: duracionSesionSegundos },
+  pages: { signIn: '/auth/login' },
+  events: {
+    async signOut(mensaje) {
+      if ('token' in mensaje) await cerrarEnElBackend(mensaje.token)
+    },
+  },
+  logger: {
+    error(error) {
+      // Cookie de una sesion anterior a un cambio de NEXTAUTH_SECRET: se ignora y se pide entrar de nuevo.
+      if (error.name === 'JWTSessionError') {
+        console.warn('[auth] cookie de sesion antigua o ilegible: se ignora y se pide iniciar sesion de nuevo.')
+        return
+      }
+      console.error('[auth]', error)
+    },
+  },
+  providers: [
+    CredentialsProvider({
+      name: 'credentials',
+      credentials: {
+        usuario: { label: 'Usuario', type: 'text' },
+        password: { label: 'Contrasena', type: 'password' },
+      },
+      async authorize(credentials) {
+        const leido = loginSchema.safeParse({ usuario: credentials?.usuario, password: credentials?.password })
+        if (!leido.success) return null
+
+        const ingreso = await ingresarEnElBackend(leido.data.usuario, leido.data.password)
+        if (!ingreso) return null
+
+        const { usuario } = ingreso
+        return {
+          id: usuario.id,
+          name: usuario.nombre,
+          usuario: usuario.usuario,
+          rol: usuario.rol,
+          area: usuario.area,
+          secciones: usuario.secciones ?? null,
+          esDemostracion: usuario.esDemostracion,
+          accessToken: ingreso.token,
+          expiraEn: ingreso.expiraEn,
+        }
+      },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, user, trigger }) {
+      if (user) {
+        token.sub = user.id
+        token.usuario = user.usuario
+        token.rol = user.rol
+        token.area = user.area
+        token.secciones = user.secciones ?? null
+        token.demostracion = user.esDemostracion ?? false
+        token.accessToken = user.accessToken
+        token.expiraEn = user.expiraEn
+        Object.assign(token, marcasDeInicio(Date.now()))
+      }
+
+      if (!user) await renovarEnElBackend(token)
+
+      // El token del Backend vencido: no hay sesion que valga aunque la cookie siga viva.
+      if (typeof token.expiraEn === 'number' && token.expiraEn <= Date.now()) return null
+
+      // Solo `update` es actividad (lo dispara `registrarActividad`). Lo que manda
+      // el cliente en `update` NO se copia al token.
+      const marcas = vigenciaDelToken(token, trigger === 'update')
+      if (!marcas) return null
+      Object.assign(token, marcas)
+      return token
+    },
+
+    async session({ session, token }) {
+      session.user.id = token.sub as string
+      session.user.usuario = token.usuario as string
+      session.user.rol = token.rol as RolUsuario
+      session.user.area = token.area as string | null
+      session.user.secciones = (token.secciones as string[] | null) ?? null
+      session.user.demostracion = token.demostracion === true
+      session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
+      // `token.accessToken` NO se copia aqui: no debe llegar al navegador.
+      return session
+    },
+  },
+})

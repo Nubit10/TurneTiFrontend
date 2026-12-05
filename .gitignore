@@ -1,0 +1,66 @@
+﻿# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+.env
+
+/postgres/
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env*.local
+.env.bak*
+*.bak-*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+.env*
+
+# El ejemplo SI se versiona: documenta que variables hay que poner al desplegar.
+# Nunca lleva valores reales.
+!.env.example
+
+# App del televisor (android-pantalla/): lo que genera Gradle o Android Studio,
+# y NUNCA el keystore de firma ni sus claves.
+/android-pantalla/.gradle/
+/android-pantalla/.idea/
+/android-pantalla/**/build/
+/android-pantalla/local.properties
+*.p12
+*.jks
+*.keystore
+*.p12.base64
+
+# Caches que npm deja en /srv/turnos (home del usuario turnos en la VPS).
+/.npm/
+/.cache/
+
+# APK de prueba servida desde el PC local (nunca se versiona).
+/public/descargas/

@@ -1,0 +1,63 @@
+/**
+ * Como se reparten las casillas en el televisor, para CUALQUIER televisor.
+ *
+ * No se sabe que televisor va a tener la sala: 720p, 1080p, 4K, un monitor 4:3
+ * o uno puesto en vertical. La distribucion se calcula con el espacio REAL
+ * (medido en la pagina), el tamaño de la pantalla y el numero de consultorios:
+ *
+ *   - nunca se recorta, solapa ni oculta ninguna casilla, ni hace scroll;
+ *   - la letra es la mayor que quepa, medida contra la pantalla y nunca por
+ *     debajo de lo que se lee desde el fondo de la sala
+ *     (ver `legibilidad-pantalla.ts`);
+ *   - si con el minimo no caben, se reparten en mas bloques de tabla;
+ *   - y solo como ultimo recurso, en paginas que rotan solas.
+ *
+ * Este archivo es la puerta de entrada: el calculo de la tabla (con las
+ * columnas que haya elegido el administrador) vive en
+ * `distribucion-cartelera.ts` y aqui lo que se comparte, la rotacion de paginas.
+ */
+
+export { MAXIMO_EN_UNA_PANTALLA, MINIMO_TEXTO, ladoCorto, type Espacio } from './legibilidad-pantalla'
+export {
+  ALTO_LINEA_EM,
+  CAJITA_ALTO_EM,
+  CAJITA_ESCALA,
+  ICONO_TITULO_EM,
+  RANGO_DE_LETRA,
+  RESERVA_NOMBRE_EM,
+  altoDeEncabezado,
+  fuenteDeTitulo,
+  planDeCartelera,
+  tituloConIcono,
+  type ColumnaAMedir,
+  type PlanDeCartelera,
+} from './distribucion-cartelera'
+
+// --- Rotacion de paginas ---------------------------------------------------------
+
+export interface EstadoDePagina {
+  pagina: number
+  /** Cuando toca pasar a la siguiente pagina (ms). */
+  cambioEn: number
+}
+
+/**
+ * Que pagina mostrar ahora.
+ *
+ * Sin llamados, rota cada `msPorPagina`. PERO SIGUE AL LLAMADO: si el
+ * consultorio que acaba de llamar esta en otra pagina, salta a ella en el
+ * acto. Antes sonaba la campana y el turno no aparecia hasta que la rotacion
+ * llegara a su pagina (hasta 10 s por cada pagina de por medio), y el resalte
+ * podia apagarse antes. Tras el salto, la pagina se queda al menos lo que dura
+ * el resalte y despues vuelve a contar desde cero.
+ */
+export function decidirPagina(
+  estado: EstadoDePagina,
+  entrada: { paginas: number; ahora: number; msPorPagina: number; llamado?: { pagina: number; retenerMs: number } },
+): EstadoDePagina {
+  const { paginas, ahora, msPorPagina, llamado } = entrada
+  if (paginas <= 1) return { pagina: 0, cambioEn: ahora + msPorPagina }
+  if (llamado) return { pagina: llamado.pagina % paginas, cambioEn: ahora + llamado.retenerMs + msPorPagina }
+  if (ahora >= estado.cambioEn) return { pagina: (estado.pagina + 1) % paginas, cambioEn: ahora + msPorPagina }
+  return { pagina: estado.pagina % paginas, cambioEn: estado.cambioEn }
+}

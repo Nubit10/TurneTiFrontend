@@ -1,0 +1,117 @@
+import type { Icon } from '@phosphor-icons/react'
+import {
+  Buildings,
+  CalendarBlank,
+  CalendarPlus,
+  ChartBar,
+  ClockCounterClockwise,
+  FileText,
+  Flask,
+  GearSix,
+  Headset,
+  Key,
+  LockKey,
+  Pulse,
+  ShieldCheck,
+  SlidersHorizontal,
+  Megaphone,
+  MonitorPlay,
+  Stack,
+  Stethoscope,
+  Television,
+  Ticket,
+  User,
+  UserFocus,
+  Users,
+} from '@phosphor-icons/react'
+import { agruparSecciones, seccionesDelMenu, type GrupoDeSeccion, type SeccionSistema } from '@/lib/permissions/rutas'
+import { conNombresPersonalizados, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
+import type { ModoAccesoProfesional } from '@/lib/turnos/types'
+import type { RolUsuario } from '@/lib/usuarios/types'
+
+export type NavItem = SeccionSistema & { icon: Icon }
+
+export type NavSection = {
+  label: GrupoDeSeccion
+  /** Icono pequeno junto al rotulo del grupo. */
+  icon: Icon
+  items: NavItem[]
+}
+
+export const rolLabels: Record<RolUsuario, string> = {
+  ADMINISTRADOR: 'Administrador',
+  OPERADOR: 'Operador',
+}
+
+/**
+ * Icono de cada seccion. El catalogo (href, etiqueta, grupo, rol) vive en
+ * `lib/permissions/rutas.ts`; aqui solo se le pone la cara, porque los iconos
+ * no se pueden importar desde el servidor.
+ */
+const iconos: Record<string, Icon> = {
+  '/admin/turnos': Ticket,
+  '/admin/citas': CalendarBlank,
+  '/admin/pines': Key,
+  '/admin/equipos-bloqueados': LockKey,
+  '/admin/reportes': FileText,
+  '/admin/historial': ClockCounterClockwise,
+
+  '/admin/servicios': Stack,
+  '/admin/modulos': Stethoscope,
+  '/admin/profesionales': User,
+  '/admin/usuarios': Users,
+  '/admin/pantalla': MonitorPlay,
+  '/admin/ajustes': GearSix,
+  '/admin/pantallas': Television,
+  '/admin/pruebas': Flask,
+  '/operador/agenda': CalendarPlus,
+  '/operador/admisiones': UserFocus,
+  '/operador/pantalla': MonitorPlay,
+  '/operador': Megaphone,
+}
+
+/** Icono de cada grupo del menu: acompana al rotulo, del mismo color. */
+const iconosDeGrupo: Record<GrupoDeSeccion, Icon> = {
+  Operación: Pulse,
+  Administración: Buildings,
+  Seguridad: ShieldCheck,
+  'Informes y registros': ChartBar,
+  Sistema: SlidersHorizontal,
+  Pruebas: Flask,
+  Atención: Headset,
+  'Permisos especiales': Key,
+}
+
+/** Icono de respaldo: una seccion sin icono no debe romper el menu. */
+const ICONO_POR_DEFECTO: Icon = Ticket
+
+/** Quien pide el menu y con que nombres de seccion. */
+export type UsuarioDelMenu = {
+  rol: RolUsuario
+  secciones?: string[] | null
+  demostracion?: boolean
+  modoAcceso?: ModoAccesoProfesional
+  nombresSecciones?: NombresSecciones
+}
+
+/**
+ * Menu que le corresponde a un usuario, agrupado como en el catalogo y con
+ * los nombres que el hospital le puso a cada seccion en Ajustes.
+ *
+ * Que secciones entran lo decide `seccionesDelMenu` (permisos, modo de acceso
+ * y las que viven dentro de Ajustes), que se prueba sin iconos. Los grupos que
+ * quedan vacios no se devuelven.
+ */
+export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
+  const { rol, secciones, demostracion = false, modoAcceso, nombresSecciones } = usuario
+  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, demostracion, modoAcceso), nombresSecciones)
+  return agruparSecciones(visibles).map(({ grupo, items }) => ({
+    label: grupo,
+    icon: iconosDeGrupo[grupo],
+    items: items.map(conIcono),
+  }))
+}
+
+function conIcono(seccion: SeccionSistema): NavItem {
+  return { ...seccion, icon: iconos[seccion.href] ?? ICONO_POR_DEFECTO }
+}

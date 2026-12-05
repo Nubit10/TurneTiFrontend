@@ -1,0 +1,49 @@
+/**
+ * CONTRATO CON EL BACKEND: inicio y cierre de sesion de funcionarios.
+ * NO CAMBIAR EL CONTRATO SOLO AQUI (ver `docs/specs/SPEC-03-contrato-backend.md`).
+ *
+ *   POST /api/auth/login   { username, password }  (solo esos dos campos)
+ *     200 -> RespuestaDeIngreso (traducida por `lib/backend/adaptador-ingreso.ts`:
+ *            el Backend real responde en ingles y con roles ADMIN/OPERATOR)
+ *     401 -> usuario o contrasena incorrectos
+ *     429 -> demasiados intentos fallidos: esperar hasta 15 minutos
+ *     503 -> la fuente de usuarios no responde
+ *
+ *   GET  /api/auth/check-status (Bearer) -> la misma respuesta con un token
+ *     nuevo. El token dura 2 h; se renueva hasta 12 h desde el login.
+ *
+ *   GET  /api/auth/sections (Bearer) -> catalogo de secciones del menu.
+ *     `sections === null` en el usuario = las de su rol (ADMIN ve todo).
+ *
+ *   POST /api/auth/logout  (Authorization: Bearer <token>)
+ *     204 -> el token deja de valer en el Backend
+ *
+ * Cualquier otra ruta privada responde 401 si el token vencio, se revoco o la
+ * cuenta se desactivo: el Frontend lo trata como "sesion caida".
+ */
+import type { RolUsuario } from '@/lib/usuarios/types'
+
+export interface UsuarioDeLaSesion {
+  id: string
+  nombre: string
+  usuario: string
+  rol: RolUsuario
+  area: string | null
+  /** Secciones del menu permitidas para OPERADOR; `null` = todas. */
+  secciones: string[] | null
+  esDemostracion: boolean
+}
+
+export interface RespuestaDeIngreso {
+  /** Token de acceso del Backend (Bearer). */
+  token: string
+  /** Epoch ms en que el token vence. */
+  expiraEn: number
+  usuario: UsuarioDeLaSesion
+}
+
+export type CodigoDeEspera = 'cuenta_en_espera' | 'origen_en_espera'
+
+export const RUTA_LOGIN_BACKEND = '/api/auth/login'
+export const RUTA_LOGOUT_BACKEND = '/api/auth/logout'
+export const RUTA_RENOVAR_BACKEND = '/api/auth/check-status'
