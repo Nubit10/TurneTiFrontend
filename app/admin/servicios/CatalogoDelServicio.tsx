@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { toast } from '@/components/ui/toast'
 import { Campo, Entrada, Interruptor } from '@/components/admin/Campos'
-import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { cuerpoDeCambiosDelElemento, cuerpoNuevoElemento } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import type { Servicio } from '@/lib/turnos/types'
 
@@ -47,28 +48,31 @@ interface Props {
   servicio: Servicio
   elementos: ElementoDelCatalogo[]
   textos: TextosDelCatalogo
+  /** Sin la seccion `services` del Backend: la lista se ve, sin botones. */
+  puedeEditar: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo. */
   alCambiar: () => Promise<void>
 }
 
 interface DeLaFila {
+  puedeEditar: boolean
   textos: TextosDelCatalogo
   alCambiar: () => Promise<void>
 }
 
-export default function CatalogoDelServicio({ servicio, elementos, textos, alCambiar }: Props) {
+export default function CatalogoDelServicio({ servicio, elementos, textos, puedeEditar, alCambiar }: Props) {
   const propios = elementos.filter((e) => e.servicioId === servicio.id)
 
   return (
     <div className="space-y-4">
       <p className="text-xs leading-5 text-slate-500">{textos.descripcion}</p>
-      <Nuevo servicio={servicio} textos={textos} alCambiar={alCambiar} />
+      {puedeEditar ? <Nuevo servicio={servicio} textos={textos} puedeEditar alCambiar={alCambiar} /> : null}
       {propios.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-200 px-4 py-4 text-center text-sm text-slate-500">{textos.vacio}</p>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {propios.map((elemento) => (
-            <Fila key={elemento.id} elemento={elemento} textos={textos} alCambiar={alCambiar} />
+            <Fila key={elemento.id} elemento={elemento} textos={textos} puedeEditar={puedeEditar} alCambiar={alCambiar} />
           ))}
         </ul>
       )}
@@ -84,7 +88,7 @@ function Nuevo({ servicio, textos, alCambiar }: DeLaFila & { servicio: Servicio 
     evento.preventDefault()
     setGuardando(true)
     try {
-      await pedir(textos.ruta, { method: 'POST', body: JSON.stringify({ nombre, servicioId: servicio.id }) })
+      await pedir(textos.ruta, { method: 'POST', body: JSON.stringify(cuerpoNuevoElemento(nombre, servicio.id)) })
       toast.success(textos.creado, nombre.trim())
       setNombre('')
       await alCambiar()
@@ -108,8 +112,10 @@ function Nuevo({ servicio, textos, alCambiar }: DeLaFila & { servicio: Servicio 
   )
 }
 
-function Fila({ elemento, textos, alCambiar }: DeLaFila & { elemento: ElementoDelCatalogo }) {
+function Fila({ elemento, textos, puedeEditar, alCambiar }: DeLaFila & { elemento: ElementoDelCatalogo }) {
   const [nombre, setNombre] = useState<string | null>(null)
+  /** El 400 del Backend al borrar: se muestra y se ofrece desactivar. */
+  const [noSeBorro, setNoSeBorro] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [borrando, setBorrando] = useState(false)
@@ -122,7 +128,12 @@ function Fila({ elemento, textos, alCambiar }: DeLaFila & { elemento: ElementoDe
       setConfirmando(false)
       await alCambiar()
     } catch (error) {
-      toast.error(textos.noEliminado, mensajeDeError(error))
+      if (error instanceof ErrorApi && error.status === 400) {
+        setConfirmando(false)
+        setNoSeBorro(error.message)
+      } else {
+        toast.error(textos.noEliminado, mensajeDeError(error))
+      }
     } finally {
       setBorrando(false)
     }
@@ -130,7 +141,7 @@ function Fila({ elemento, textos, alCambiar }: DeLaFila & { elemento: ElementoDe
 
   async function cambiar(cambios: { nombre?: string; activo?: boolean }, aviso: string) {
     try {
-      await pedir(`${textos.ruta}/${elemento.id}`, { method: 'PATCH', body: JSON.stringify(cambios) })
+      await pedir(`${textos.ruta}/${elemento.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeCambiosDelElemento(cambios)) })
       toast.info(aviso, cambios.nombre?.trim() ?? elemento.nombre)
       await alCambiar()
       return true
@@ -174,22 +185,55 @@ function Fila({ elemento, textos, alCambiar }: DeLaFila & { elemento: ElementoDe
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
-      <span className="min-w-0 flex-1 basis-32 truncate font-semibold text-slate-900">{elemento.nombre}</span>
-      <Badge tone={elemento.activo ? 'green' : 'slate'}>{elemento.activo ? 'Activo' : 'Inactivo'}</Badge>
-      <Interruptor
-        activo={elemento.activo}
-        onChange={async (activo) => {
-          await cambiar({ activo }, activo ? textos.activado : textos.desactivado)
-        }}
-        etiqueta={`${elemento.activo ? 'Desactivar' : 'Activar'} ${elemento.nombre}`}
-      />
-      <Button size="sm" variant="ghost" onClick={() => setNombre(elemento.nombre)} aria-label={`Renombrar ${elemento.nombre}`}>
-        <PencilSimple size={16} />
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setConfirmando(true)} aria-label={`Eliminar ${elemento.nombre}`}>
-        <Trash size={16} />
-      </Button>
+    <li className={`px-3 py-2.5 ${elemento.activo ? '' : 'bg-slate-50/70'}`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className={`min-w-0 flex-1 basis-32 truncate font-semibold ${elemento.activo ? 'text-slate-900' : 'text-slate-400 line-through decoration-slate-300'}`}>
+          {elemento.nombre}
+        </span>
+        <Badge tone={elemento.activo ? 'green' : 'slate'}>{elemento.activo ? 'Activo' : 'Inactivo'}</Badge>
+        {puedeEditar ? (
+          <>
+            {elemento.activo ? (
+              <Interruptor
+                activo
+                onChange={async () => {
+                  await cambiar({ activo: false }, textos.desactivado)
+                }}
+                etiqueta={`Desactivar ${elemento.nombre}`}
+              />
+            ) : (
+              <Button size="sm" variant="secondary" onClick={() => void cambiar({ activo: true }, textos.activado)}>
+                Reactivar
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setNombre(elemento.nombre)} aria-label={`Renombrar ${elemento.nombre}`}>
+              <PencilSimple size={16} />
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(true)} aria-label={`Eliminar ${elemento.nombre}`}>
+              <Trash size={16} />
+            </Button>
+          </>
+        ) : null}
+      </div>
+      {noSeBorro ? (
+        <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span className="min-w-0 flex-1 basis-48 font-semibold">{noSeBorro}</span>
+          {elemento.activo ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                if (await cambiar({ activo: false }, textos.desactivado)) setNoSeBorro(null)
+              }}
+            >
+              Desactivar en su lugar
+            </Button>
+          ) : null}
+          <Button size="sm" variant="ghost" onClick={() => setNoSeBorro(null)}>
+            Cerrar
+          </Button>
+        </div>
+      ) : null}
       <ConfirmModal
         open={confirmando}
         onClose={() => setConfirmando(false)}

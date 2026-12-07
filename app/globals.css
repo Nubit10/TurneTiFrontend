@@ -595,3 +595,28 @@
 .stagger {
   animation-delay: calc(min(var(--i, 0), 12) * 45ms);
 }
+
+/* Foto de la pantalla de ingreso (1448x1086): se ve entera, pegada abajo,
+   y el espacio sobrante arriba toma el color de la pared. Solo si el panel
+   es más ancho que la foto se recorta (cubre), anclada arriba. */
+.ingreso-foto {
+  container-type: size;
+  background: linear-gradient(to right, rgb(225 228 240), rgb(199 208 225));
+}
+.ingreso-foto img {
+  object-fit: contain;
+  object-position: bottom;
+}
+@container (min-aspect-ratio: 1448 / 1086) {
+  .ingreso-foto img {
+    object-fit: cover;
+    object-position: top;
+  }
+}
+
+/* Pagina de inicio (SPEC-06): los enlaces de la cabecera bajan suave. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(#inicio) {
+    scroll-behavior: smooth;
+  }
+}

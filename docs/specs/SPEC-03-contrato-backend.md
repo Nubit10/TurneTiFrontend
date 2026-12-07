@@ -181,3 +181,9 @@ que quedaron como DTO.
 2. Login, logout y `401` se comportan como dice la tabla de autenticación.
 3. Los tres canales SSE entregan `EventoTurno` a través del proxy.
 4. `npm run verify` en verde.
+
+## Servicios, programas y especialidades (6-dic-2026)
+
+Conectados en `/admin/servicios`: `/api/services`, `/api/programs`,
+`/api/specialties`. Detalle y reglas en `SPEC-07-programas-y-especialidades.md`
+y `lib/contratos/catalogo-de-servicios.ts`.

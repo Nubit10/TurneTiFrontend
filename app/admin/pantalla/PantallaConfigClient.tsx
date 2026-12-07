@@ -6,7 +6,8 @@ import { Slider } from '@/components/ui/slider'
  * y 11). Se usa en dos lugares con el MISMO componente: la pestana "Sala de
  * espera" de la ventana de pantallas de Ajustes (administrador) y la ruta
  * `/admin/pantalla`, que queda para el operador al que se le dio esta seccion
- * sin Ajustes (solo volumen; el fondo se lo descarta el servidor).
+ * sin Ajustes (solo volumen: el Backend ignora los demas campos de quien
+ * solo tiene la seccion `display`).
  *
  * Lo que se configura de vez en cuando —si suena el llamado, la entrada de los
  * medicos y los horarios— esta en "Ajustes" (`app/admin/ajustes`), que es solo
@@ -15,7 +16,7 @@ import { Slider } from '@/components/ui/slider'
  * segundo en guardar recibe el aviso de que cambio, en vez de pisarla.
  */
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ArrowSquareOut, MonitorPlay, SpeakerHigh } from '@phosphor-icons/react/dist/ssr'
 import Link from 'next/link'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -23,28 +24,26 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Loader'
 import { toast } from '@/components/ui/toast'
 import { Campo } from '@/components/admin/Campos'
-import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { mensajeDeError } from '@/lib/api/cliente'
 import { sonarCampana } from '@/lib/turnos/anuncio'
 import { nombreDeSeccion } from '@/lib/permissions/nombres-secciones'
-import type { ConfiguracionGuardada } from '@/lib/turnos/types'
-import ElegirFondo from './ElegirFondo'
+import type { AjustesDelNegocio } from '@/lib/ajustes-del-negocio/backend'
+import { useAjustesDelNegocio } from '@/app/admin/ajustes/useAjustesDelNegocio'
 
 type Props = {
-  /** Solo quien entra a Ajustes; a los demas el servidor les descarta el fondo. */
+  /** Solo quien entra a Ajustes. El fondo aun no lo guarda el Backend: se avisa. */
   puedeCambiarFondo: boolean
   /** Para que Ajustes adopte la version nueva y su siguiente guardado no choque con esta. */
-  alGuardar?: (configuracion: ConfiguracionGuardada) => void
+  alGuardar?: (configuracion: AjustesDelNegocio) => void
 }
 
 export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: Props) {
-  const [configuracion, setConfiguracion] = useState<ConfiguracionGuardada | null>(null)
+  // Ajustes del negocio en el Backend (`/api/settings`); aqui solo se cambia el volumen.
+  const { ajustes: configuracion, guardar: guardarEnElBackend } = useAjustesDelNegocio()
+  /** El volumen elegido y aun sin guardar; `null` = el guardado. */
+  const [volumenElegido, setVolumenElegido] = useState<number | null>(null)
   const [guardando, setGuardando] = useState(false)
-
-  useEffect(() => {
-    pedir<{ configuracion: ConfiguracionGuardada }>('/api/turnos/configuracion')
-      .then((data) => setConfiguracion(data.configuracion))
-      .catch((error) => toast.error('No se pudo cargar la configuracion', mensajeDeError(error)))
-  }, [])
+  const volumen = volumenElegido ?? configuracion?.volumen ?? 1
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -52,21 +51,13 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
 
     setGuardando(true)
     try {
-      // El volumen, el fondo y la version: es lo unico que se cambia aqui (el
-      // fondo solo lo guarda el administrador; ver `cambiosPermitidos`). La
-      // respuesta trae la configuracion con su marca nueva y se adopta, para que
-      // el siguiente guardado no parezca el de una version vieja.
-      const guardada = await pedir<{ configuracion: ConfiguracionGuardada }>('/api/turnos/configuracion', {
-        method: 'PUT',
-        body: JSON.stringify({
-          actualizadoEn: configuracion.actualizadoEn,
-          volumen: configuracion.volumen,
-          ...(puedeCambiarFondo ? { fondoPantalla: configuracion.fondoPantalla } : {}),
-        }),
-      })
-      setConfiguracion(guardada.configuracion)
-      alGuardar?.(guardada.configuracion)
-      toast.success('Configuracion guardada', 'La pantalla toma los cambios en su proximo llamado.')
+      // Solo `{ version, volume }`: es lo unico que puede cambiar quien tiene
+      // la seccion `display`. La respuesta trae la version nueva y se adopta.
+      const resultado = await guardarEnElBackend({ volumen })
+      setVolumenElegido(null)
+      if (resultado === 'conflicto') return
+      alGuardar?.(resultado)
+      toast.success('Volumen guardado', 'La pantalla toma el cambio en su proximo llamado.')
     } catch (error) {
       toast.error('No se pudo guardar', mensajeDeError(error))
     } finally {
@@ -144,16 +135,13 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
                 .
               </p>
             )}
-            <Campo etiqueta={`Volumen (${Math.round(configuracion.volumen * 100)}%)`}>
+            <Campo etiqueta={`Volumen (${Math.round(volumen * 100)}%)`}>
               <Slider
                 min={0}
                 max={100}
                 paso={5}
-                valor={Math.round(configuracion.volumen * 100)}
-                alCambiar={(valor) => {
-                  const volumen = valor / 100
-                  setConfiguracion((previa) => (previa ? { ...previa, volumen } : previa))
-                }}
+                valor={Math.round(volumen * 100)}
+                alCambiar={(valor) => setVolumenElegido(valor / 100)}
                 disabled={!configuracion.audioActivo}
                 aria-label="Volumen del llamado"
               />
@@ -163,7 +151,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => sonarCampana(configuracion.volumen)}
+                onClick={() => sonarCampana(volumen)}
                 disabled={!configuracion.audioActivo}
               >
                 <SpeakerHigh size={17} weight="bold" />
@@ -174,19 +162,14 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
         </Card>
 
         {puedeCambiarFondo ? (
-          <div className="mt-6">
-            <ElegirFondo
-              valor={configuracion.fondoPantalla}
-              alCambiar={(fondoPantalla) =>
-                setConfiguracion((previa) => (previa ? { ...previa, fondoPantalla } : previa))
-              }
-            />
-          </div>
+          <p className="mt-6 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">
+            El fondo de la pantalla aún no se guarda en el servidor. Se podrá elegir aquí cuando el Backend lo tenga.
+          </p>
         ) : null}
 
         <div className="mt-5 flex justify-end">
           <Button type="submit" loading={guardando}>
-            Guardar configuracion
+            Guardar volumen
           </Button>
         </div>
       </form>

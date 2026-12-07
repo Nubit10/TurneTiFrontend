@@ -41,6 +41,16 @@ const config: Config = {
         'drawer-up': 'drawer-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both',
       },
       colors: {
+        // Pagina de inicio publica (SPEC-06): colores de los bosquejos de Turnetix.
+        inicio: {
+          azul: '#0559f4',
+          'azul-hover': '#0349d0',
+          'azul-suave': '#e7f0ff',
+          tinta: '#181735',
+          'tinta-suave': '#4a5068',
+          fondo: '#eef5fe',
+          borde: '#dbe5f3',
+        },
         /*
          * TOKENS SEMANTICOS (sistema de diseno, docs/diseno/sistema-de-diseno.md).
          * Las pantallas nuevas usan estos nombres y no colores sueltos: cambiar

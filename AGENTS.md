@@ -112,15 +112,29 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-03 Contrato con el Backend | en progreso: login adaptado al Backend real (DigiTurno API) |
 | SPEC-04 Sistema de diseño | propuesta: decisiones D-1, D-2, D-3 |
 | SPEC-05 Tiempo real | propuesta: depende de SPEC-03 |
+| SPEC-07 Programas y especialidades | en progreso: conectado; falta probar por el túnel con `admin` |
+| SPEC-06 Página de inicio pública | en progreso: hecha la página; falta D-2 (indexar) |
+| SPEC-09 Planes | hecha; D-1: pantalla en TV propio; D-2: foto del portátil con módulos reales |
+| SPEC-08 Demo interactiva del digiturno | en progreso: hecha; falta que el dueño la pruebe con sonido |
 
 ## Tablero de tareas
 
 ### Bloqueadas
+- T-07.7 Probar Ajustes por el túnel (pasos 1-6 de la guía, SPEC-07):
+  version, 409, tope de cierre, `offices: "Salas"`. **Falta:** la
+  contraseña de `admin`.
+- T-07.4 Probar programas y especialidades por el túnel (pasos de
+  SPEC-07). **Falta:** la contraseña de `admin` de `hospital-chinu`.
+- T-07.5 Prueba con un operador de solo `professionals`: espera el mapeo de
+  claves de `sections` (`services`…) a rutas del menú (T-03.1).
 - T-02.3 Probar login con `admin`, salida, inactividad y 401 contra el
   Backend real. **Falta:** que el usuario entre con la contraseña de `admin`
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- T-08.3 Probar la demo (`/demo`) con sonido en un equipo con voz en
+  español (Chrome trae "Google español").
+- T-06.3 Resolver D-2 de SPEC-06 (`noindex`).
 - T-04.0 Resolver D-1 (paleta), D-2 (íconos), D-3 (Tailwind 4) de SPEC-04.
 - T-04.1 … T-04.6 Migración visual por fases (SPEC-04).
 - T-05.1 Confirmar si el Backend expone WebSockets (SPEC-05).
@@ -138,6 +152,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   monolito (aún no existen en el Backend).
 
 ### Completadas
+- 6-dic-2026 · SPEC-08 T-08.1/T-08.2 Demo interactiva del digiturno en `/demo`.
+- 6-dic-2026 · SPEC-06 T-06.1/T-06.2 Página de inicio en `/`
+  (`components/inicio/`), app instalada abre en `/auth/redirect`.
 - 5-dic-2026 · SPEC-01 Backend local eliminado, contratos en `lib/contratos/`.
 - 5-dic-2026 · SPEC-02 Auth.js delega en el Backend; token solo en el servidor.
 - 5-dic-2026 · `proxy.ts` reenvía `/api/*` al Backend (+ pruebas).
@@ -151,6 +168,46 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 6-dic-2026 — SPEC-09: tarjetas de planes con el formato del bosquejo
+  (Plan completo / Plan esencial, foto y 4 destacados). Fotos en
+  `public/img/planes/`. Pendiente D-2: foto del portátil con módulos reales.
+
+- 6-dic-2026 — SPEC-07: Ajustes del negocio contra `/api/settings`,
+  `/api/settings/close-rules` y `/api/settings/section-names` (adaptador
+  `lib/ajustes-del-negocio/backend.ts`). Version en cada PUT, 409 recarga.
+  Pantalla del operador solo manda volumen. Menú con nombres del Backend.
+  Voz, columnas, abreviaturas y fondo apagados: el Backend no los guarda.
+  `verify` en verde (1050).
+
+- 6-dic-2026 — Páginas públicas separadas: `/`, `/nosotros`, `/servicios`,
+  `/demo`, `/planes`, `/contacto` (antes una sola con anclas). Nueva
+  `/planes` (SPEC-09): Digiturno + TV y Solo digiturno, tabla comparativa
+  con funciones reales. Pie "© Turnetix · by Nubitech". Correo abre Gmail.
+
+- 6-dic-2026 — Demo en página aparte `/demo` con paso a paso (admisión,
+  espera, llamado, pantalla y voz, atención) y cómo se conectan los equipos;
+  sin "Explorar libremente". Contáctanos sin formulario: WhatsApp
+  +57 320 568 5222 y nubitechsoluciones@gmail.com (D-1 de SPEC-06). Pie sin
+  enlaces. `NEXT_PUBLIC_CONTACTO_CORREO` ya no se usa.
+
+- 6-dic-2026 — SPEC-08: sección "Demo" en la página de inicio (menú,
+  `components/inicio/SeccionDemo.tsx`): televisor de la sala + panel del
+  operador con 5 pacientes ficticios, llamar/rellamar/completar, recorrido
+  guiado, silenciar. Sonido: campana (`sonarCampana`) y voz del navegador
+  (`vozParaHablar`, latina de mujer); sin voz en español, solo campana.
+  Lógica pura en `lib/demo-digiturno/demo.ts`. `verify` en verde (1043).
+
+- 6-dic-2026 — SPEC-07: Servicios, programas y especialidades contra
+  `/api/services`, `/api/programs`, `/api/specialties` (adaptador
+  `lib/catalogo-del-medico/backend.ts`). `TURNOS_API_URL` acepta `/api` al
+  final (el login pedía `/api/api/auth/login`). `MissingSecret` ya no sale:
+  `.env` tiene `NEXTAUTH_SECRET`. `verify` en verde.
+
+- 6-dic-2026 — Página de inicio pública (SPEC-06) según los bosquejos:
+  Inicio, Sobre nosotros, Servicios, Contáctanos. Fotos recortadas de los
+  bosquejos en `public/img/inicio/`. Nueva foto del login, entera en el panel.
+  `verify` en verde.
 
 - 6-dic-2026 — Frontend conectado al Backend DigiTurno (ngrok, `.env.local`).
   Login adaptado (`lib/backend/adaptador-ingreso.ts`), renovación del token,

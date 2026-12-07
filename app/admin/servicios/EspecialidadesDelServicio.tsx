@@ -6,12 +6,13 @@
  * ficha de Profesionales. Una especialidad con medicos asociados no se borra.
  */
 
-import type { Especialidad } from '@/lib/especialidades/repository'
+import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
+import { RUTA_ESPECIALIDADES } from '@/lib/contratos/catalogo-de-servicios'
 import type { Servicio } from '@/lib/turnos/types'
 import CatalogoDelServicio, { type TextosDelCatalogo } from './CatalogoDelServicio'
 
 const TEXTOS: TextosDelCatalogo = {
-  ruta: '/api/turnos/especialidades',
+  ruta: RUTA_ESPECIALIDADES,
   titulo: 'Especialidades',
   descripcion: 'Por ejemplo Pediatria o Ginecologia. Se asignan a cada medico en Profesionales; un medico puede tener especialidades, programas, ambos o ninguno.',
   nuevo: 'Nueva especialidad',
@@ -25,12 +26,13 @@ const TEXTOS: TextosDelCatalogo = {
   activado: 'Especialidad activada',
   desactivado: 'Especialidad desactivada',
   noGuardado: 'No se pudo guardar la especialidad',
-  avisoDeBorrado: 'Se borra del catalogo. Si algun medico la tiene asociada no se puede borrar: en ese caso desactivala.',
+  avisoDeBorrado: 'Se borra del catalogo. Si el servidor no lo deja borrar, te dira por que y podras desactivarlo en su lugar.',
 }
 
 interface Props {
   servicio: Servicio
-  especialidades: Especialidad[]
+  especialidades: ElementoDelCatalogo[]
+  puedeEditar: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo de especialidades. */
   alCambiar: () => Promise<void>
 }

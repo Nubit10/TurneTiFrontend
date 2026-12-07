@@ -12,9 +12,14 @@
  */
 const URL_POR_DEFECTO = 'http://localhost:3001'
 
+/**
+ * La raiz del Backend, sin `/` final y sin `/api`: las rutas del contrato ya
+ * empiezan por `/api/...`. Se acepta la URL escrita con o sin `/api` (el
+ * Swagger la da con `/api`), para no terminar pidiendo `/api/api/...`.
+ */
 export function urlDelBackend(): string {
   const valor = process.env.TURNOS_API_URL?.trim() || URL_POR_DEFECTO
-  return valor.replace(/\/+$/, '')
+  return valor.replace(/\/+$/, '').replace(/\/api$/i, '')
 }
 
 /** URL absoluta en el Backend para una ruta del contrato (`/api/...`). */

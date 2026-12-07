@@ -58,7 +58,7 @@ export function AuthShell({
           <footer className="mx-auto w-full max-w-[400px] text-xs">{pie}</footer>
         </section>
 
-        <aside className="relative hidden overflow-hidden lg:block">
+        <aside className="ingreso-foto relative hidden overflow-hidden lg:block">
           <Image
             src="/img/login-sala.webp"
             alt="Cada paciente, su turno, su consultorio. Una espera más clara y organizada. Sala de espera Turnetix con pantalla de pacientes y consultorios."
@@ -66,7 +66,6 @@ export function AuthShell({
             priority
             sizes="60vw"
             unoptimized
-            className="object-cover object-left-top"
           />
         </aside>
       </div>

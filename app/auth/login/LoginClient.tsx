@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import Link from 'next/link'
-import { ArrowRight, Eye, EyeSlash, Fingerprint, LockKey, User } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowRight, Eye, EyeSlash, Fingerprint, LockKey, User } from '@phosphor-icons/react'
 import { AuthShell, COLORES_INGRESO, FieldIcon, MarcaTurnetix } from '@/components/auth/AuthBrandPanel'
 import { loginSchema, type LoginInput } from '@/lib/validators/auth'
 import { MENSAJES_DE_INGRESO, ingresarConCredenciales } from '@/lib/auth-ingreso'
@@ -65,21 +65,18 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
     <AuthShell
       cabecera={
         <>
-          <MarcaTurnetix />
-          {/*
-            PARA EL MEDICO: entra solo con su PIN, sin usuario ni contrasena.
-            Solo sale con la entrada por PIN encendida (en Ajustes).
-          */}
-          {conPin ? (
-            <Link
-              href="/medico"
-              className="inline-flex items-center gap-3 text-xs font-semibold transition hover:text-brand-600"
-            >
-              <Fingerprint size={16} weight="bold" />
-              Acceso médico con PIN
-              <ArrowRight size={16} weight="bold" />
-            </Link>
-          ) : null}
+          {/* El logo y "Volver al inicio" llevan a la pagina de inicio publica (SPEC-06). */}
+          <Link href="/" aria-label="Turnetix, volver al inicio" className="rounded-lg transition hover:opacity-80">
+            <MarcaTurnetix />
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-medium transition hover:text-brand-600"
+            style={{ color: COLORES_INGRESO.tintaSuave }}
+          >
+            <ArrowLeft size={16} weight="bold" aria-hidden="true" />
+            Volver al inicio
+          </Link>
         </>
       }
       pie={
@@ -182,6 +179,28 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
           {cargando ? 'Validando acceso...' : 'Entrar'}
           <ArrowRight size={22} weight="bold" aria-hidden="true" />
         </button>
+
+        {/*
+          PARA EL MEDICO: entra solo con su PIN, sin usuario ni contrasena.
+          Solo sale con la entrada por PIN encendida (en Ajustes).
+        */}
+        {conPin ? (
+          <>
+            <div className="my-5 flex items-center gap-3 text-sm" style={{ color: COLORES_INGRESO.tintaSuave }}>
+              <span className="h-px flex-1" style={{ backgroundColor: COLORES_INGRESO.borde }} />
+              o
+              <span className="h-px flex-1" style={{ backgroundColor: COLORES_INGRESO.borde }} />
+            </div>
+            <Link
+              href="/medico"
+              className="flex h-14 w-full items-center justify-center gap-3 rounded-[10px] border-2 text-lg font-semibold transition hover:bg-[#eff6ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 active:scale-[.99]"
+              style={{ borderColor: COLORES_INGRESO.primario, color: COLORES_INGRESO.primario }}
+            >
+              <Fingerprint size={22} weight="bold" aria-hidden="true" />
+              Acceso médico
+            </Link>
+          </>
+        ) : null}
 
         <p className="mt-6 border-t pt-5 text-base leading-relaxed" style={{ borderColor: COLORES_INGRESO.borde, color: COLORES_INGRESO.tintaSuave }}>
           ¿Necesitas acceso? Comunícate con el administrador de tu institución.

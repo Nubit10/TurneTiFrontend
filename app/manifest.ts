@@ -24,7 +24,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     short_name: 'Turnos',
     description: 'Sistema de turnos de la ESE Hospital San Rafael de Chinu.',
     lang: 'es',
-    start_url: '/',
+    // La pagina publica vive en '/'; la app instalada abre directo en su pantalla.
+    start_url: '/auth/redirect',
     scope: '/',
     display: 'standalone',
     orientation: 'any',

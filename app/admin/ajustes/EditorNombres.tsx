@@ -19,13 +19,19 @@ import {
   seccionesRenombrables,
   type NombresSecciones,
 } from '@/lib/permissions/nombres-secciones'
+import { RUTAS_RENOMBRABLES } from '@/lib/ajustes-del-negocio/backend'
 
 type Props = {
   nombres: NombresSecciones
   onChange: (nombres: NombresSecciones) => void
 }
 
-const GRUPOS = agruparSecciones(seccionesRenombrables)
+/**
+ * Solo las secciones que el Backend sabe nombrar (llave confirmada en
+ * `RUTA_DE_LA_LLAVE`). Las demas se agregan cuando se mapeen todas las llaves
+ * de `GET /api/auth/sections` (T-03.1).
+ */
+const GRUPOS = agruparSecciones(seccionesRenombrables.filter((seccion) => RUTAS_RENOMBRABLES.includes(seccion.href)))
 
 /** Un campo en blanco es "el de fabrica": se quita la llave en vez de guardar un nombre vacio. */
 function conNombre(nombres: NombresSecciones, href: string, nombre: string): NombresSecciones {

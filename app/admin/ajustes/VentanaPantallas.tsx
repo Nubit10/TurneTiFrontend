@@ -16,7 +16,7 @@ import Modal from '@/components/ui/Modal'
 import { cn } from '@/lib/ui'
 import type { PestanaDePantallas } from '@/lib/permissions/rutas'
 import { nombreDeSeccion, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import type { ConfiguracionGuardada } from '@/lib/turnos/types'
+import type { AjustesDelNegocio } from '@/lib/ajustes-del-negocio/backend'
 import PantallaConfigClient from '../pantalla/PantallaConfigClient'
 import PantallasClient from '../pantallas/PantallasClient'
 import PantallasDemostracionClient from '../pantallas/PantallasDemostracionClient'
@@ -28,7 +28,7 @@ type Props = {
   /** La cuenta de demostracion no ve los televisores reales, solo su PIN de demostracion. */
   esDemostracion: boolean
   alCerrar: () => void
-  alGuardarSala: (configuracion: ConfiguracionGuardada) => void
+  alGuardarSala: (configuracion: AjustesDelNegocio) => void
   /** Las pestanas se llaman como el hospital nombro sus secciones en Ajustes. */
   nombresSecciones: NombresSecciones
 }

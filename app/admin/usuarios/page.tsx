@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import RoleShell from '@/components/layout/RoleShell'
 import { auth } from '@/lib/auth'
 import { alcanceDe } from '@/lib/usuarios/politica-permisos'
-import { configuracionDeLaPeticion } from '@/lib/backend/configuracion'
+import { nombresDeSeccionesDeLaPeticion } from '@/lib/backend/configuracion'
 import UsuariosClient from './UsuariosClient'
 
 export const metadata = { title: 'Usuarios' }
@@ -10,7 +10,7 @@ export const metadata = { title: 'Usuarios' }
 export default async function UsuariosPage() {
   const session = await auth()
   if (!session?.user) redirect('/auth/login')
-  const nombresSecciones = (await configuracionDeLaPeticion())?.nombresSecciones ?? {}
+  const nombresSecciones = await nombresDeSeccionesDeLaPeticion()
 
   return (
     <RoleShell

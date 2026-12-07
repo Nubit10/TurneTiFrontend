@@ -31,8 +31,9 @@ import { TarjetasDeResumen } from '@/components/admin/TarjetasDeResumen'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { resumirCatalogo } from '@/lib/turnos/resumen-catalogo'
 import type { Servicio } from '@/lib/turnos/types'
-import type { Programa } from '@/lib/programas/repository'
-import type { Especialidad } from '@/lib/especialidades/repository'
+import { RUTA_ESPECIALIDADES, RUTA_PROGRAMAS, RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
+import { cuerpoDeServicio, elementosDesdeBackend, serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
+import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import { ETIQUETA_MODO } from './FormularioDelServicio'
 import ModalDelServicio from './ModalDelServicio'
 
@@ -41,13 +42,13 @@ const COLUMNAS = ['Servicio', 'Prefijo', 'Modo de fila', 'Hoy', 'Estado']
 /** Que modal esta abierto: ninguno, el alta, o el de un servicio. */
 type Abierto = { servicio: Servicio | null } | null
 
-export default function ServiciosClient() {
+export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean }) {
   const [servicios, setServicios] = useState<Servicio[]>([])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState<Abierto>(null)
   const pagina = usePaginacion(servicios)
-  const [programas, setProgramas] = useState<Programa[]>([])
-  const [especialidades, setEspecialidades] = useState<Especialidad[]>([])
+  const [programas, setProgramas] = useState<ElementoDelCatalogo[]>([])
+  const [especialidades, setEspecialidades] = useState<ElementoDelCatalogo[]>([])
 
   /**
    * Hoy, y lo que cada servicio tiene agendado hoy.
@@ -67,8 +68,8 @@ export default function ServiciosClient() {
 
   const cargar = useCallback(async () => {
     try {
-      const { servicios: lista } = await pedir<{ servicios: Servicio[] }>('/api/turnos/servicios?todos=1')
-      setServicios(lista)
+      // `all=true`: tambien los inactivos, para poder reactivarlos.
+      setServicios(serviciosDesdeBackend(await pedir<unknown>(`${RUTA_SERVICIOS}?all=true`)))
     } catch (error) {
       toast.error('No se pudieron cargar los servicios', mensajeDeError(error))
     } finally {
@@ -76,24 +77,22 @@ export default function ServiciosClient() {
     }
   }, [])
 
-  // Sin programas (o sin las tablas aun) la lectura devuelve vacio y la
-  // pantalla queda igual que antes; por eso un fallo aqui no avisa.
+  // Todos los programas y especialidades de una vez (activos e inactivos); el
+  // modal de cada servicio filtra los suyos por `servicioId`. Si la lectura
+  // falla se dice: una lista vacia haria creer que el servicio no tiene nada.
   const cargarProgramas = useCallback(async () => {
     try {
-      const respuesta = await pedir<{ programas: Programa[] }>('/api/turnos/programas')
-      setProgramas(respuesta.programas)
-    } catch {
-      setProgramas([])
+      setProgramas(elementosDesdeBackend(await pedir<unknown>(RUTA_PROGRAMAS)))
+    } catch (error) {
+      toast.error('No se pudieron cargar los programas', mensajeDeError(error))
     }
   }, [])
 
-  // Igual que los programas: sin especialidades (o sin tablas) la lectura es vacia.
   const cargarEspecialidades = useCallback(async () => {
     try {
-      const respuesta = await pedir<{ especialidades: Especialidad[] }>('/api/turnos/especialidades')
-      setEspecialidades(respuesta.especialidades)
-    } catch {
-      setEspecialidades([])
+      setEspecialidades(elementosDesdeBackend(await pedir<unknown>(RUTA_ESPECIALIDADES)))
+    } catch (error) {
+      toast.error('No se pudieron cargar las especialidades', mensajeDeError(error))
     }
   }, [])
 
@@ -105,9 +104,9 @@ export default function ServiciosClient() {
 
   async function cambiarEstado(servicio: Servicio, activo: boolean) {
     try {
-      await pedir(`/api/turnos/servicios/${servicio.id}`, {
+      await pedir(`${RUTA_SERVICIOS}/${servicio.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ activo }),
+        body: JSON.stringify(cuerpoDeServicio({ activo })),
       })
       setServicios((previos) => previos.map((s) => (s.id === servicio.id ? { ...s, activo } : s)))
       toast.info(activo ? 'Servicio activado' : 'Servicio desactivado', servicio.nombre)
@@ -140,10 +139,12 @@ export default function ServiciosClient() {
             <CardTitle>Servicios de atencion ({servicios.length})</CardTitle>
             <CardDescription>Toca un servicio para editarlo, ver sus programas y especialidades o eliminarlo</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setAbierto({ servicio: null })}>
-            <Plus size={17} weight="bold" />
-            Nuevo servicio
-          </Button>
+          {puedeEditar ? (
+            <Button size="sm" onClick={() => setAbierto({ servicio: null })}>
+              <Plus size={17} weight="bold" />
+              Nuevo servicio
+            </Button>
+          ) : null}
         </CardHeader>
         <CardContent padded={false}>
           {cargando ? (
@@ -164,6 +165,7 @@ export default function ServiciosClient() {
                     key={servicio.id}
                     servicio={servicio}
                     actividadDelDia={actividadDelDia}
+                    puedeEditar={puedeEditar}
                     onAbrir={() => setAbierto({ servicio })}
                     onCambiarEstado={(activo) => cambiarEstado(servicio, activo)}
                   />
@@ -181,6 +183,7 @@ export default function ServiciosClient() {
           servicio={abierto.servicio}
           programas={programas}
           especialidades={especialidades}
+          puedeEditar={puedeEditar}
           onClose={() => setAbierto(null)}
           recargar={{ servicios: cargar, programas: cargarProgramas, especialidades: cargarEspecialidades }}
         />
@@ -192,6 +195,7 @@ export default function ServiciosClient() {
 interface PropsDeLaFila {
   servicio: Servicio
   actividadDelDia: ReturnType<typeof useActividadDelDia>
+  puedeEditar: boolean
   onAbrir: () => void
   onCambiarEstado: (activo: boolean) => Promise<void>
 }
@@ -201,7 +205,7 @@ interface PropsDeLaFila {
  * llegan a el y leen cada celda por su cuenta. El clic en el resto de la fila
  * tambien lo abre, salvo en el interruptor.
  */
-function FilaDelServicio({ servicio, actividadDelDia, onAbrir, onCambiarEstado }: PropsDeLaFila) {
+function FilaDelServicio({ servicio, actividadDelDia, puedeEditar, onAbrir, onCambiarEstado }: PropsDeLaFila) {
   return (
     <tr onClick={onAbrir} className="group cursor-pointer transition-colors hover:bg-slate-50">
       <td className="px-4 py-3 font-semibold text-slate-900">
@@ -230,7 +234,9 @@ function FilaDelServicio({ servicio, actividadDelDia, onAbrir, onCambiarEstado }
       </td>
       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
-          <Interruptor activo={servicio.activo} onChange={onCambiarEstado} etiqueta={`Activar ${servicio.nombre}`} />
+          {puedeEditar ? (
+            <Interruptor activo={servicio.activo} onChange={onCambiarEstado} etiqueta={`Activar ${servicio.nombre}`} />
+          ) : null}
           <Badge tone={servicio.activo ? 'green' : 'slate'}>{servicio.activo ? 'Activo' : 'Inactivo'}</Badge>
         </div>
       </td>

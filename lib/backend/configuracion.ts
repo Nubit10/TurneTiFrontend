@@ -4,6 +4,8 @@
  */
 import 'server-only'
 import { cache } from 'react'
+import { URL_NOMBRES_DE_SECCIONES, nombresDesdeElBackend } from '@/lib/ajustes-del-negocio/backend'
+import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import type { ConfiguracionSistema, ModoAccesoProfesional } from '@/lib/turnos/types'
 import { pedirAlBackend } from './servidor'
 
@@ -15,6 +17,20 @@ import { pedirAlBackend } from './servidor'
 export const configuracionDeLaPeticion = cache(
   (): Promise<ConfiguracionSistema | null> =>
     pedirAlBackend<ConfiguracionSistema>('/api/turnos/configuracion').catch(() => null),
+)
+
+/**
+ * Como se llama cada seccion del menu en este negocio (`GET
+ * /api/settings/section-names`, cualquier cuenta del negocio): solo las
+ * renombradas; las demas usan el nombre de fabrica. Leida una vez por
+ * peticion, asi el menu cambia en cuanto se guarda en Ajustes. Si falla, los
+ * de fabrica: renombrar no da ni quita permisos.
+ */
+export const nombresDeSeccionesDeLaPeticion = cache(
+  (): Promise<NombresSecciones> =>
+    pedirAlBackend<unknown>(URL_NOMBRES_DE_SECCIONES)
+      .then(nombresDesdeElBackend)
+      .catch(() => ({})),
 )
 
 /**

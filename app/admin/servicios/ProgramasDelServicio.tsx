@@ -7,12 +7,13 @@
  * La pantalla es la de `CatalogoDelServicio`, compartida con especialidades.
  */
 
-import type { Programa } from '@/lib/programas/repository'
+import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
+import { RUTA_PROGRAMAS } from '@/lib/contratos/catalogo-de-servicios'
 import type { Servicio } from '@/lib/turnos/types'
 import CatalogoDelServicio, { type TextosDelCatalogo } from './CatalogoDelServicio'
 
 const TEXTOS: TextosDelCatalogo = {
-  ruta: '/api/turnos/programas',
+  ruta: RUTA_PROGRAMAS,
   titulo: 'Programas',
   descripcion: 'Por ejemplo PYM, Cronicos o Ruta materna. Se asignan a cada medico en Profesionales; el medico sin programa atiende consulta general.',
   nuevo: 'Nuevo programa',
@@ -26,12 +27,13 @@ const TEXTOS: TextosDelCatalogo = {
   activado: 'Programa activado',
   desactivado: 'Programa desactivado',
   noGuardado: 'No se pudo guardar el programa',
-  avisoDeBorrado: 'Se borra del catalogo. Si algun medico lo tiene asociado o lo usa un televisor no se puede borrar: en ese caso desactivalo.',
+  avisoDeBorrado: 'Se borra del catalogo. Si el servidor no lo deja borrar, te dira por que y podras desactivarlo en su lugar.',
 }
 
 interface Props {
   servicio: Servicio
-  programas: Programa[]
+  programas: ElementoDelCatalogo[]
+  puedeEditar: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo de programas. */
   alCambiar: () => Promise<void>
 }

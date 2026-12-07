@@ -16,6 +16,7 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { avisoAntesDeBorrarServicio, type UsosDelServicio } from '@/lib/ui/resumen-plegable'
 import type { Servicio } from '@/lib/turnos/types'
+import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 
 interface Props {
   servicio: Servicio
@@ -32,11 +33,14 @@ export default function ZonaDePeligroDelServicio({ servicio, usos, alEliminar }:
   async function eliminar() {
     setEliminando(true)
     try {
-      await pedir(`/api/turnos/servicios/${servicio.id}`, { method: 'DELETE' })
+      await pedir(`${RUTA_SERVICIOS}/${servicio.id}`, { method: 'DELETE' })
       toast.success('Servicio eliminado', servicio.nombre)
       setConfirmando(false)
       await alEliminar()
     } catch (error) {
+      // El 400 del Backend ("Este servicio no se puede borrar porque tiene
+      // programas.") ya dice que hacer: se muestra tal cual.
+      setConfirmando(false)
       toast.error('No se pudo eliminar', mensajeDeError(error))
     } finally {
       setEliminando(false)

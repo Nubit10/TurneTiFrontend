@@ -1,0 +1,53 @@
+/**
+ * CONTRATO CON EL BACKEND: servicios y su catalogo (programas y especialidades).
+ * NO CAMBIAR EL CONTRATO SOLO AQUI (ver `docs/specs/SPEC-03-contrato-backend.md`
+ * y `docs/specs/SPEC-07-programas-y-especialidades.md`).
+ *
+ * Servicios:
+ *   GET    /api/services?all=true          -> 200, activos e inactivos
+ *   POST   /api/services                   { name, prefix, queueMode, isActive? } -> 201
+ *   PATCH  /api/services/:id               { name?, prefix?, queueMode?, isActive? } -> 200
+ *   DELETE /api/services/:id               -> 204; 400 si tiene programas o
+ *          especialidades (aunque esten inactivos): el mensaje se muestra tal cual.
+ *
+ * Programas y especialidades (mismas reglas, solo cambia la ruta):
+ *   GET    /api/programs[?serviceId=uuid]  -> 200, activos e inactivos, por nombre
+ *   POST   /api/programs                   { name, serviceId } -> 201
+ *   PATCH  /api/programs/:id               { name?, isActive? } -> 200
+ *          (mandar `serviceId` da 400: el servicio no se cambia)
+ *   DELETE /api/programs/:id               -> 204; si da 400 se ofrece desactivar
+ *   Igual con /api/specialties.
+ *
+ * Nombre de 2 a 60 caracteres, unico dentro del servicio sin distinguir
+ * mayusculas. Errores `{ message, error, statusCode }` (`message` string o
+ * array). Listar pide la seccion `services`, `offices` o `professionals`;
+ * crear, editar y borrar, `services`.
+ */
+
+export type ModoDeFilaDelBackend = 'SHARED' | 'BY_PROFESSIONAL'
+
+export interface ServicioDelBackend {
+  id: string
+  name: string
+  prefix: string
+  queueMode: ModoDeFilaDelBackend
+  isActive: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ElementoDelCatalogoDelBackend {
+  id: string
+  name: string
+  serviceId: string
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export const RUTA_SERVICIOS = '/api/services'
+export const RUTA_PROGRAMAS = '/api/programs'
+export const RUTA_ESPECIALIDADES = '/api/specialties'
+
+/** Seccion del Backend que permite crear, editar y borrar servicios y su catalogo. */
+export const SECCION_SERVICIOS = 'services'

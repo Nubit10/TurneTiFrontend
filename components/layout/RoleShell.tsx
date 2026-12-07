@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'
 import { primeraRutaPermitida, puedeVerSeccion, seccionDelModo } from '@/lib/permissions/rutas'
 import { nombreDeSeccion } from '@/lib/permissions/nombres-secciones'
-import { configuracionDeLaPeticion } from '@/lib/backend/configuracion'
+import { configuracionDeLaPeticion, nombresDeSeccionesDeLaPeticion } from '@/lib/backend/configuracion'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import AppShell from './AppShell'
 
@@ -34,7 +34,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
   const configuracion = await configuracionDeLaPeticion()
   const modoAcceso = configuracion?.accesoProfesionales
   // El titulo sigue al nombre que el hospital le puso a la seccion en Ajustes.
-  const nombresSecciones = configuracion?.nombresSecciones ?? {}
+  const nombresSecciones = await nombresDeSeccionesDeLaPeticion()
 
   const permitido =
     (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, demostracion) : rolUsuario === rol) &&

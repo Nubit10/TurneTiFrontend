@@ -69,7 +69,7 @@ import { Skeleton } from '@/components/ui/Loader'
 import { toast } from '@/components/ui/toast'
 import { Campo, Entrada, Interruptor, Seleccion } from '@/components/admin/Campos'
 import { Isotipo } from '@/components/brand/Marca'
-import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { mensajeDeError } from '@/lib/api/cliente'
 import { DURACION_DE_CITA_MAXIMA, DURACION_DE_CITA_MINIMA, duracionDeCitaEscrita, franjasDeJornada } from '@/lib/turnos/tiempo'
 import { columnasActivas, problemaDeAbreviaturas, problemaDeColumnas } from '@/lib/turnos/columnas-cartelera'
 import { cn } from '@/lib/ui'
@@ -84,6 +84,7 @@ import VentanaPantallas from './VentanaPantallas'
 import VentanaRedDelHospital from './VentanaRedDelHospital'
 import VentanaCierreAutomatico from './VentanaCierreAutomatico'
 import PanelVoz from './PanelVoz'
+import { useAjustesDelNegocio } from './useAjustesDelNegocio'
 import { esFaltaDeMigracionDeVoz, resumenDeLaVoz } from '@/lib/turnos/ajustes-de-voz'
 
 /** Los grupos que se editan en una ventana, y los campos que guarda cada uno. */
@@ -122,8 +123,18 @@ type AjustesProps = {
   esDemostracion: boolean
 }
 
+/**
+ * Lo que el Backend todavia no guarda (`CAMPOS_SIN_BACKEND`): la fila se ve
+ * apagada y avisa, en vez de abrir una ventana cuyo "Guardar" no guardaria.
+ */
+const PANELES_SIN_BACKEND: ReadonlySet<Panel> = new Set(['voz', 'columnas', 'abreviaturas'])
+
+function avisarSinBackend() {
+  toast.info('Aún no disponible', 'El servidor todavía no guarda este ajuste. Se habilitará cuando el Backend lo tenga.')
+}
+
 export default function AjustesClient({ pantallasAbiertas, pestanaDePantallas, esDemostracion }: AjustesProps) {
-  const [configuracion, setConfiguracion] = useState<ConfiguracionGuardada | null>(null)
+  const { ajustes: configuracion, adoptar, guardar: guardarEnElBackend } = useAjustesDelNegocio()
   const [panel, setPanel] = useState<Panel | null>(null)
   /** Copia de trabajo de la ventana abierta: cancelar la descarta sin tocar nada. */
   const [borrador, setBorrador] = useState<ConfiguracionGuardada | null>(null)
@@ -136,14 +147,9 @@ export default function AjustesClient({ pantallasAbiertas, pestanaDePantallas, e
   const [vozSinMigrar, setVozSinMigrar] = useState(false)
   const router = useRouter()
 
-  useEffect(() => {
-    pedir<{ configuracion: ConfiguracionGuardada }>('/api/turnos/configuracion')
-      .then((data) => setConfiguracion(data.configuracion))
-      .catch((error) => toast.error('No se pudo cargar la configuracion', mensajeDeError(error)))
-  }, [])
-
   function abrir(cual: Panel) {
     if (!configuracion) return
+    if (PANELES_SIN_BACKEND.has(cual)) return avisarSinBackend()
     setBorrador(configuracion)
     setPanel(cual)
   }
@@ -164,15 +170,13 @@ export default function AjustesClient({ pantallasAbiertas, pestanaDePantallas, e
 
     setGuardando(true)
     try {
-      const guardada = await pedir<{ configuracion: ConfiguracionGuardada }>('/api/turnos/configuracion', {
-        method: 'PUT',
-        body: JSON.stringify({ actualizadoEn: configuracion.actualizadoEn, ...cambios }),
-      })
-      setConfiguracion(guardada.configuracion)
-      // El menu y el titulo los dibuja el servidor: se le pide que los rehaga ya.
-      if (panel === 'nombres') router.refresh()
+      const resultado = await guardarEnElBackend(cambios)
       setPanel(null)
       setBorrador(null)
+      // Conflicto: ya se aviso y se recargo; se vuelve a abrir con lo de ahora.
+      if (resultado === 'conflicto') return
+      // El menu y el titulo los dibuja el servidor: se le pide que los rehaga ya.
+      if (panel === 'nombres') router.refresh()
       toast.success('Ajuste guardado', 'Los cambios ya rigen para todo el hospital.')
     } catch (error) {
       const mensaje = mensajeDeError(error)
@@ -213,24 +217,22 @@ export default function AjustesClient({ pantallasAbiertas, pestanaDePantallas, e
           <Opcion
             icono={<MicrophoneStage size={19} />}
             titulo="Voz del llamado"
-            detalle={resumenDeLaVoz(configuracion.vozLlamado)}
-            apagado={!configuracion.vozLlamado.activa}
+            detalle="Aún no se guarda en el servidor"
+            apagado
             onClick={() => abrir('voz')}
           />
           <Opcion
             icono={<Columns size={19} />}
             titulo="Columnas de la cartelera"
-            detalle={columnasActivas(configuracion.columnasCartelera).map((columna) => columna.titulo).join(' · ')}
+            detalle="Aún no se guarda en el servidor"
+            apagado
             onClick={() => abrir('columnas')}
           />
           <Opcion
             icono={<TextAa size={19} />}
             titulo="Abreviaturas"
-            detalle={
-              configuracion.abreviaturas.length
-                ? configuracion.abreviaturas.map((a) => a.abreviatura).join(' · ')
-                : 'Sin abreviaturas: nombres completos'
-            }
+            detalle="Aún no se guarda en el servidor"
+            apagado
             onClick={() => abrir('abreviaturas')}
           />
         </Seccion>
@@ -342,7 +344,7 @@ export default function AjustesClient({ pantallasAbiertas, pestanaDePantallas, e
         pestanaInicial={pestanaDePantallas}
         esDemostracion={esDemostracion}
         alCerrar={() => setViendoPantallas(false)}
-        alGuardarSala={setConfiguracion}
+        alGuardarSala={adoptar}
         nombresSecciones={configuracion.nombresSecciones}
       />
     </div>
