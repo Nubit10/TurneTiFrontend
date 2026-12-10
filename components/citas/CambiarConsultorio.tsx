@@ -11,7 +11,6 @@
  * mismo, sin cerrar la ventana, para corregir y reintentar.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { z } from 'zod'
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
@@ -22,6 +21,8 @@ import type { AlChocar, ChoqueDeConsultorio } from '@/lib/turnos/cupo-de-consult
 import type { Modulo, Servicio } from '@/lib/turnos/types'
 import TemporalesPendientes, { useTemporalesPendientes } from './TemporalesPendientes'
 import { AvisoDeChoque, BotonesDeChoque, choqueDeLaRespuesta } from './ChoqueDeConsultorio'
+import { rutaHabitual, rutaTemporal } from '@/lib/contratos/agenda-y-consultorios'
+import { cuerpoHabitual, cuerpoTemporal, mensajeDelBackend } from '@/lib/citas/backend'
 
 export interface CambiarConsultorioProps {
   abierto: boolean
@@ -48,7 +49,6 @@ export interface CambiarConsultorioProps {
 }
 
 type Duracion = 'dia' | 'hasta' | 'definitivo'
-const hechoSchema = z.object({ conPacienteEnAtencion: z.boolean(), mensaje: z.string() })
 
 /** Cada duracion va a su ruta: la temporal guarda un plazo, la definitiva cambia la ficha. */
 interface PedidoDeCambio {
@@ -65,11 +65,10 @@ interface PedidoDeCambio {
 function peticionDe(pedido: PedidoDeCambio) {
   const { medicoId, destinoId, alChocar } = pedido
   if (pedido.definitivo) {
-    const cuerpo = { moduloId: destinoId, alChocar, cancelarTemporales: pedido.cancelarTemporales }
-    return { url: `/api/turnos/profesionales/${medicoId}/consultorio-habitual`, cuerpo }
+    return { url: rutaHabitual(medicoId), cuerpo: cuerpoHabitual({ moduloId: destinoId, cancelarTemporales: pedido.cancelarTemporales, alChocar }) }
   }
-  const cuerpo = { moduloId: destinoId, desde: pedido.desde, hasta: pedido.hasta, motivo: pedido.motivo.trim() || undefined, alChocar }
-  return { url: `/api/turnos/profesionales/${medicoId}/consultorio-temporal`, cuerpo }
+  const cuerpo = cuerpoTemporal({ moduloId: destinoId, desde: pedido.desde, hasta: pedido.hasta, motivo: pedido.motivo, alChocar })
+  return { url: rutaTemporal(medicoId), cuerpo }
 }
 
 export default function CambiarConsultorio({
@@ -127,9 +126,7 @@ export default function CambiarConsultorio({
         alChocar,
       })
       const respuesta = await pedir<unknown>(url, { method: 'POST', body: JSON.stringify(cuerpo) })
-      const hecho = hechoSchema.safeParse(respuesta)
-      const mensaje = hecho.success ? hecho.data.mensaje : `${medico.nombre} atiende en ${nombreDestino}.`
-      onHecho(mensaje, hecho.success && hecho.data.conPacienteEnAtencion)
+      onHecho(mensajeDelBackend(respuesta) ?? `${medico.nombre} atiende en ${nombreDestino}.`, false)
     } catch (falla) {
       const enChoque = choqueDeLaRespuesta(falla)
       if (enChoque) setChoques(enChoque)

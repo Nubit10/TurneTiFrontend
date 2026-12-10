@@ -20,6 +20,7 @@ import { toast } from '@/components/ui/toast'
 // El cliente COMPARTIDO, no una copia local: la copia se quedaba fuera del
 // manejo de sesion caducada (ver `lib/api/cliente.ts`).
 import { horaCorta, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import type { ResultadoDeCarga } from '@/lib/api/reintento'
 import { useCargaConReintento, useRecargaEnVivo, useUltimaPeticion } from '@/lib/hooks'
 import { avisoDePacienteYaLlamado, llamarSiguienteDesde } from '@/lib/api/llamado-cliente'
@@ -47,16 +48,13 @@ export default function OperadorClient() {
   const listoParaLlamar = Boolean(moduloId && servicioId)
 
   useEffect(() => {
-    Promise.all([
-      pedir<{ servicios: Servicio[] }>('/api/turnos/servicios'),
-      pedir<{ modulos: Modulo[] }>('/api/turnos/modulos'),
-    ])
+    Promise.all([pedirServicios(), pedirConsultorios()])
       .then(([s, m]) => {
         // Solo ventanillas: los servicios por cita los pasa el profesional
         // desde su propio enlace, no el operador.
-        const compartidos = s.servicios.filter((servicio) => servicio.modoFila === 'COMPARTIDA')
+        const compartidos = s.filter((servicio) => servicio.modoFila === 'COMPARTIDA')
         setServicios(compartidos)
-        setModulos(m.modulos)
+        setModulos(m)
         if (compartidos[0]) setServicioId((actual) => actual || compartidos[0].id)
       })
       .catch((error) => toast.error('No se pudieron cargar los catalogos', error.message))

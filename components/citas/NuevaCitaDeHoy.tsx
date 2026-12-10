@@ -317,9 +317,15 @@ function CitaYaAgendada({ cita, onConfirmarLlegada }: { cita: CitaConMedico; onC
         </span>
       </span>
       {cita.estado === 'PROGRAMADA' ? (
-        <Button type="button" size="sm" onClick={() => onConfirmarLlegada(cita)}>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => onConfirmarLlegada(cita)}
+          disabled={!!cita.noSeAdmisionaPorque}
+          title={cita.noSeAdmisionaPorque ?? undefined}
+        >
           <CheckCircle size={16} weight="bold" aria-hidden />
-          Confirmar llegada
+          Registrar llegada
         </Button>
       ) : null}
     </li>

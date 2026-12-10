@@ -8,7 +8,8 @@ import { useState } from 'react'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { asignacionVigente, plazoVisible } from '@/lib/turnos/consultorio-temporal'
+import { rutaCancelarAsignacion } from '@/lib/contratos/agenda-y-consultorios'
+import { avisoDeCancelacion } from '@/lib/citas/backend'
 import type { ColumnaHorario } from '@/lib/turnos/types'
 import CambiarConsultorio from './CambiarConsultorio'
 import { useConsultoriosTemporales } from './ConsultoriosTemporales'
@@ -21,16 +22,17 @@ export default function ConsultorioDeLaTarjeta({ columna }: { columna: ColumnaHo
   if (!contexto) return null
 
   const { fecha, hoy, soloLectura, puedeCambiarHabitual, asignaciones, modulos, servicios, alCambiar } = contexto
-  const vigente = asignacionVigente(asignaciones, columna.profesionalId, fecha)
-  const consultorio = vigente ? (modulos.find((m) => m.id === vigente.moduloId)?.nombre ?? columna.moduloNombre) : null
-  const moduloActual = modulos.find((m) => m.nombre === columna.moduloNombre)?.id ?? null
+  // Si hubiera dos, manda la ultima de la lista: el Backend ya la eligio para la columna.
+  const vigente = asignaciones.filter((a) => a.profesionalId === columna.profesionalId).at(-1) ?? null
+  const moduloActual = columna.moduloId ?? modulos.find((m) => m.nombre === columna.moduloNombre)?.id ?? null
 
   async function cancelar() {
     if (!vigente) return
     setEnviando(true)
     try {
-      await pedir(`/api/turnos/consultorio-temporal/${vigente.id}`, { method: 'DELETE' })
-      toast.info('Vuelve a su consultorio', `${columna.profesionalNombre} atiende otra vez en su consultorio habitual.`)
+      const respuesta = await pedir<unknown>(rutaCancelarAsignacion(vigente.id), { method: 'POST' })
+      const aviso = avisoDeCancelacion(respuesta, columna.profesionalNombre)
+      toast.info(aviso.titulo, aviso.detalle)
       setCancelando(false)
       alCambiar()
     } catch (falla) {
@@ -44,7 +46,7 @@ export default function ConsultorioDeLaTarjeta({ columna }: { columna: ColumnaHo
     <div className="mt-1.5 space-y-1 text-[11px] font-medium leading-tight">
       {vigente ? (
         <p className="text-amber-700">
-          En {consultorio} {plazoVisible(vigente, fecha, hoy)}
+          En {vigente.consultorio} {vigente.etiqueta}
           {soloLectura ? null : (
             <>
               {' · '}
@@ -70,7 +72,7 @@ export default function ConsultorioDeLaTarjeta({ columna }: { columna: ColumnaHo
           moduloId: vigente?.moduloId ?? moduloActual,
           // La columna trae el consultorio DEL DIA: con un temporal vigente el
           // habitual no se conoce aqui, y el servidor rechaza "ya es su habitual".
-          habitualId: vigente ? null : moduloActual,
+          habitualId: vigente || columna.consultorioTemporal ? null : moduloActual,
         }}
         fecha={fecha}
         hoy={hoy}

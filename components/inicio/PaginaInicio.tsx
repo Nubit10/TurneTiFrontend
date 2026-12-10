@@ -1,5 +1,6 @@
 /**
- * Pagina de inicio publica de Turnetix (SPEC-06): solo la portada. Las demas
+ * Pagina de inicio publica de Turnetix (SPEC-06): la portada y la franja de
+ * aliados (SPEC-10). Las demas
  * secciones del menu son paginas propias (`/nosotros`, `/servicios`, `/demo`,
  * `/planes`, `/contacto`).
  */

@@ -28,9 +28,9 @@ export const metadata: Metadata = {
     title: 'Turnos',
     statusBarStyle: 'black-translucent',
   },
-  // El de la pestaña sale de `app/icon.svg`; este es el del icono en el iPhone,
-  // que es el logo de Ajustes (`/api/marca/logo` del Backend).
-  icons: { apple: '/api/marca/logo?para=icono&tam=180' },
+  // El de la pestaña sale de `app/icon.svg`; este es el del icono en el iPhone:
+  // el logo de fabrica, porque sin sesion no se sabe el negocio (SPEC-29).
+  icons: { apple: '/img/turnetix-marca.png' },
   // Sistema interno del hospital: nunca debe indexarse.
   robots: {
     index: false,

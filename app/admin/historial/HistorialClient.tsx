@@ -8,10 +8,9 @@
  * filtro se recarga sola, con un retraso corto (ver `useValorConRetraso`),
  * igual que Reportes. El tope del periodo lo pone el servidor.
  *
- * MANTENERSE AL DIA SIN RELOJ. Si el periodo incluye hoy, se recarga con los
- * eventos en vivo de los turnos (`useRecargaEnVivo`, el mismo canal de Turnos
- * en curso, que tambien resincroniza al volver a la pestana). Si es solo de
- * dias pasados, basta con recargar al volver a la pestana y con "Actualizar".
+ * Contra el Backend (SPEC-31): `GET /api/history` (ver `lib/informes/backend.ts`).
+ * NO escucha el canal en vivo: recarga al cambiar un filtro y con "Actualizar"
+ * (el Backend responde 429 si se le pide demasiado seguido).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowClockwise, CalendarCheck, UsersThree, Warning } from '@phosphor-icons/react/dist/ssr'
@@ -20,7 +19,8 @@ import { Card } from '@/components/ui/Card'
 import { PanelDePestana, Pestanas, type Pestana } from '@/components/ui/Pestanas'
 import { toast } from '@/components/ui/toast'
 import { hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
-import { useCatalogosDeTurnos, useRecargaEnVivo, useUltimaPeticion, useValorConRetraso } from '@/lib/hooks'
+import { useCatalogosDeTurnos, useUltimaPeticion, useValorConRetraso } from '@/lib/hooks'
+import { consultaDelHistorial, historialDesdeElBackend } from '@/lib/informes/backend'
 import { periodoEnPalabras, rangoDePeriodo, type Periodo } from '@/lib/reportes/resumen'
 import { ESTADOS_EN_HISTORIAL, type Historial } from '@/lib/turnos/historial'
 import { esFechaValida } from '@/lib/turnos/tiempo'
@@ -36,11 +36,6 @@ function filtrosIniciales(): FiltrosHistorial {
   return { desde, hasta, profesionalId: '', servicioId: '', estado: '' }
 }
 
-function consultaDe(filtros: FiltrosHistorial): string {
-  const params = new URLSearchParams()
-  for (const [clave, valor] of Object.entries(filtros)) if (valor) params.set(clave, valor)
-  return `/api/turnos/historial?${params}`
-}
 
 /** Solo entra una fecha que existe: mientras se corrige el selector queda vacio. */
 function cambioValido(cambio: Partial<FiltrosHistorial>): boolean {
@@ -63,8 +58,8 @@ function useHistorial(filtros: FiltrosHistorial) {
     const consulta = consultas.iniciar()
     setCargando(true)
     try {
-      const respuesta = await pedir<Historial>(consultaDe(activos), { signal: consulta.signal })
-      if (consulta.esVigente()) setHistorial(respuesta)
+      const respuesta = await pedir<unknown>(consultaDelHistorial(activos), { signal: consulta.signal })
+      if (consulta.esVigente()) setHistorial(historialDesdeElBackend(respuesta))
     } catch (error) {
       if (!consulta.esVigente()) return
       setHistorial(null)
@@ -80,23 +75,7 @@ function useHistorial(filtros: FiltrosHistorial) {
   }, [buscar, diferidos])
   useEffect(recargar, [recargar])
 
-  const incluyeHoy = diferidos.hasta >= hoyEnColombia()
-  useRecargaEnVivo(recargar, { activo: incluyeHoy })
-  useRecargaAlVolver(recargar, !incluyeHoy)
-
   return { historial, cargando, diferidos, recargar }
-}
-
-/** Dias pasados: sin canal en vivo, se relee al volver a la pestana. */
-function useRecargaAlVolver(recargar: () => void, activo: boolean) {
-  useEffect(() => {
-    if (!activo) return
-    const alVolver = () => {
-      if (document.visibilityState === 'visible') recargar()
-    }
-    document.addEventListener('visibilitychange', alVolver)
-    return () => document.removeEventListener('visibilitychange', alVolver)
-  }, [recargar, activo])
 }
 
 export default function HistorialClient() {
@@ -121,7 +100,7 @@ export default function HistorialClient() {
 
   const pestanas: Pestana<Vista>[] = [
     { id: 'citas', etiqueta: 'Citas', icono: CalendarCheck, contador: cargando ? null : (historial?.citas.length ?? 0) },
-    { id: 'medicos', etiqueta: 'Medicos', icono: UsersThree, contador: cargando ? null : (historial?.medicosPorDia.length ?? 0) },
+    { id: 'medicos', etiqueta: 'Médicos por día', icono: UsersThree, contador: cargando ? null : (historial?.medicosPorDia.length ?? 0) },
   ]
 
   return (
@@ -135,7 +114,7 @@ export default function HistorialClient() {
         alCambiar={cambiar}
       />
       {filtros.desde > filtros.hasta ? <Aviso>La fecha inicial no puede ser posterior a la final.</Aviso> : null}
-      {historial?.truncado ? <Aviso>Hay mas citas de las que se muestran. Acota el periodo o los filtros.</Aviso> : null}
+      {historial?.truncado ? <Aviso>Hay más resultados de los que caben; acota el periodo o filtra.</Aviso> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium text-slate-500">{periodoEnPalabras(filtros.desde, filtros.hasta)}</p>

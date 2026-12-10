@@ -13,6 +13,11 @@
  * ANTES de la confirmacion, la fecha se teclea a mano, y el resumen dice a
  * cuantos dias y a cuantas citas alcanza. No hay deshacer: lo unico que queda
  * despues es el apunte del registro de actividad.
+ *
+ * Contra el Backend (SPEC-15): `GET /appointments/purge` cuenta sin escribir
+ * y `POST /appointments/purge { before, confirmation }` anonimiza. Solo el
+ * rol ADMIN la ve; el Backend vuelve a exigirlo. La fecha escrita la compara
+ * el Backend: si no coincide, su mensaje se muestra tal cual.
  */
 
 import { useCallback, useEffect, useState } from 'react'
@@ -24,13 +29,10 @@ import { Campo, Entrada } from '@/components/admin/Campos'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { useUltimaPeticion, useValorConRetraso } from '@/lib/hooks'
+import { resumenDePurga, rutaDeVistaPrevia, type ResumenDePurga } from '@/lib/citas/carga-del-backend'
 
-interface ResumenPurga {
-  limite: string
-  dias: number
-  citas: number
-  turnos: number
-}
+/** Una respuesta sin la forma del contrato no se toma por un "nada que hacer". */
+const SIN_RESUMEN = 'El servidor no envio el resumen de la purga.'
 
 export default function PurgaDatosModal({
   abierto,
@@ -40,7 +42,7 @@ export default function PurgaDatosModal({
   onCerrar: () => void
 }) {
   const [limite, setLimite] = useState('')
-  const [resumen, setResumen] = useState<ResumenPurga | null>(null)
+  const [resumen, setResumen] = useState<ResumenDePurga | null>(null)
   const [contando, setContando] = useState(false)
   const [confirmacion, setConfirmacion] = useState('')
   const [purgando, setPurgando] = useState(false)
@@ -65,10 +67,9 @@ export default function PurgaDatosModal({
       const vista = vistasPrevias.iniciar()
       setContando(true)
       try {
-        const datos = await pedir<ResumenPurga>(`/api/turnos/citas/purga${fecha ? `?limite=${fecha}` : ''}`, {
-          signal: vista.signal,
-        })
+        const datos = resumenDePurga(await pedir<unknown>(rutaDeVistaPrevia(fecha), { signal: vista.signal }))
         if (!vista.esVigente()) return
+        if (!datos) throw new Error(SIN_RESUMEN)
         setResumen(datos)
         setLimite(datos.limite)
       } catch (error) {
@@ -102,13 +103,17 @@ export default function PurgaDatosModal({
     if (!resumen) return
     setPurgando(true)
     try {
-      const hecho = await pedir<ResumenPurga>('/api/turnos/citas/purga', {
-        method: 'POST',
-        body: JSON.stringify({ limite: resumen.limite, confirmacion }),
-      })
+      const hecho = resumenDePurga(
+        await pedir<unknown>('/api/appointments/purge', {
+          method: 'POST',
+          body: JSON.stringify({ before: resumen.limite, confirmation: confirmacion.trim() }),
+        }),
+      )
       toast.success(
         'Datos de pacientes anonimizados',
-        `${hecho.citas} cita(s) y ${hecho.turnos} turno(s) de ${hecho.dias} dia(s) anteriores al ${hecho.limite}.`,
+        hecho
+          ? `${hecho.citas} cita(s) y ${hecho.turnos} turno(s) de ${hecho.dias} dia(s) anteriores al ${hecho.limite}.`
+          : `Lo anterior al ${resumen.limite}.`,
       )
       onCerrar()
     } catch (error) {
@@ -119,8 +124,8 @@ export default function PurgaDatosModal({
   }
 
   const nadaQueHacer = resumen !== null && resumen.citas === 0 && resumen.turnos === 0
-  const puedePurgar =
-    !!resumen && !nadaQueHacer && !contando && confirmacion.trim() === resumen.limite
+  // Basta con haber escrito algo: si no coincide, el Backend lo dice.
+  const puedePurgar = !!resumen && !nadaQueHacer && !contando && confirmacion.trim() !== ''
   // Paso 2 (confirmar) solo con algo que anonimizar; si deja de haberlo, se vuelve al 1.
   const hayQueConfirmar = !!resumen && !nadaQueHacer && !contando
   const pasoVisible = paso === 2 && hayQueConfirmar ? 2 : 1

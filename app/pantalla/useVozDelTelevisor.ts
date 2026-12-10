@@ -29,6 +29,7 @@ import { diaColombia } from '@/lib/turnos/tiempo'
 import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
 import { portavozSegunElSonido } from '@/lib/turnos/portavoz'
 import { portavozDeEsteNavegador } from './portavoz-del-navegador'
+import { MS_VIGENCIA_DE_LA_VOZ, type VozDelServidor } from '@/lib/voz/backend'
 import { callarTodasLasVoces, escucharLasVoces, limiteDe, motoresDelTelevisor, precargarDelServidor, type PedidoDeVoz } from './motores-de-voz'
 
 const CLAVE_ANUNCIADOS = 'turnos-pantalla-voz-anunciados'
@@ -48,8 +49,15 @@ export interface VozDelTelevisorProps {
   puedeHablar: boolean
   /** La campana del llamado; devuelve si sono. Ya respeta el sonido de aviso. */
   sonarCampana: () => boolean
+  /** La campana que pide el servidor (`voice.bell`, SPEC-26): no depende del aviso de Ajustes. */
+  sonarCampanaDelServidor: () => boolean
   /** Las cabeceras de la sesion del televisor (la de demostracion), leidas al encolar. */
   cabeceras: () => Record<string, string>
+  /**
+   * De donde se baja el audio de un `voice.id` (SPEC-28): el televisor y la
+   * cartelera del personal tienen rutas distintas. Sin ella, no se pide audio.
+   */
+  rutaDelAudio?: (vozId: string) => string
 }
 
 interface PedidoDeLocucion {
@@ -59,6 +67,33 @@ interface PedidoDeLocucion {
   volumen: number
   sonidoDeAviso: boolean
   genero?: GeneroVoz
+  /** La del servidor (SPEC-26); sin ella, la de Ajustes. */
+  velocidad?: number
+  /** Voz del servidor: la campana previa la decide `voice.bell`, no el aviso. */
+  campanaPrevia?: boolean
+  /** Voz del servidor: vale 20 s (`MS_VIGENCIA_DE_LA_VOZ`). */
+  caducaEn?: number
+  /** Voz del servidor: de donde se baja su audio (SPEC-28). */
+  rutaAudio?: string | null
+}
+
+/**
+ * Lo que se encola con la voz del servidor. `sonidoDeAviso` encendido: si no
+ * hay voz en español, en el ultimo intento suena la campana sola.
+ */
+function pedidoDelServidor(voz: VozDelServidor, rutaDelAudio?: (vozId: string) => string): PedidoDeLocucion {
+  return {
+    identidad: voz.id,
+    rutaAudio: rutaDelAudio ? rutaDelAudio(voz.id) : null,
+    clave: null,
+    texto: voz.texto,
+    volumen: voz.volumen,
+    sonidoDeAviso: true,
+    campanaPrevia: voz.campana,
+    genero: voz.genero,
+    velocidad: voz.velocidad,
+    caducaEn: Date.now() + MS_VIGENCIA_DE_LA_VOZ,
+  }
 }
 
 const almacenLocal = {
@@ -67,13 +102,16 @@ const almacenLocal = {
 }
 
 function sigueEnPantalla(casillas: CasillaPantalla[], locucion: LocucionDelTelevisor): boolean {
+  if (locucion.caducaEn !== undefined) return Date.now() <= locucion.caducaEn
   if (locucion.clave === null) return true
   const casilla = casillas.find((c) => claveDeCasilla(c) === locucion.clave)
   return casilla !== undefined && identidadDelLlamado(casilla) === locucion.identidad
 }
 
 function intentarDecir(locucion: LocucionDelTelevisor, intento: number) {
-  const motores = motoresDelTelevisor(motoresDelIntento(intento, { campanaYaSono: locucion.campanaAntes, sonidoDeAviso: locucion.sonidoDeAviso }))
+  // El motor `servidor` solo baja audio si el llamado trae `rutaAudio` (SPEC-28); si no, pasa al siguiente.
+  const nombres = motoresDelIntento(intento, { campanaYaSono: locucion.campanaAntes, sonidoDeAviso: locucion.sonidoDeAviso })
+  const motores = motoresDelTelevisor(nombres)
   return hablarConLaCadena(motores, locucion, programadorReal)
 }
 
@@ -113,7 +151,6 @@ function useColaDeVoz(quienDice: QuienDice) {
       new ColaDeVoz<LocucionDelTelevisor>({
         reproducir: (locucion, senal) => decir(quienDice, locucion, senal),
         msTope: (locucion) => msTopeDeLaLocucion(limiteDe(locucion)),
-        precargar: precargarDelServidor,
         detener: callarTodasLasVoces,
         sigueEnPantalla: (locucion) => sigueEnPantalla(casillasActuales(), locucion),
         alDescartar: contadorDeDescartes(),
@@ -150,7 +187,16 @@ function usePortavoz(puedeHablar: boolean, alTomarLaVoz: () => void) {
   return useCallback(() => portavoz.esQuienHabla(), [portavoz])
 }
 
-export function useVozDelTelevisor({ casillasActuales, configuracionActual, puedeSonar, puedeHablar, sonarCampana, cabeceras }: VozDelTelevisorProps) {
+export function useVozDelTelevisor({
+  casillasActuales,
+  configuracionActual,
+  puedeSonar,
+  puedeHablar,
+  sonarCampana,
+  sonarCampanaDelServidor,
+  cabeceras,
+  rutaDelAudio,
+}: VozDelTelevisorProps) {
   const [anunciados] = useState(() => new LlamadosAnunciados(almacenLocal, () => diaColombia(new Date())))
   const [sinDecir] = useState(() => new LlamadosSinDecir())
   const cola = useColaDeVoz({ anunciados, casillasActuales })
@@ -158,10 +204,22 @@ export function useVozDelTelevisor({ casillasActuales, configuracionActual, pued
   const encolar = useCallback(
     (pedido: PedidoDeLocucion) => {
       const { vozLlamado, volumen } = configuracionActual()
-      const campanaAntes = pedido.sonidoDeAviso && sonarCampana()
-      cola.encolar({ ...pedido, campanaAntes, velocidad: vozLlamado.velocidad, genero: pedido.genero ?? vozLlamado.genero, volumenCampana: volumen, cabeceras: cabeceras(), llegoEn: Date.now() })
+      const campanaAntes = pedido.campanaPrevia === undefined ? pedido.sonidoDeAviso && sonarCampana() : pedido.campanaPrevia && sonarCampanaDelServidor()
+      const locucion: LocucionDelTelevisor = {
+        ...pedido,
+        rutaAudio: pedido.rutaAudio ?? null,
+        campanaAntes,
+        velocidad: pedido.velocidad ?? vozLlamado.velocidad,
+        genero: pedido.genero ?? vozLlamado.genero,
+        volumenCampana: volumen,
+        cabeceras: cabeceras(),
+        llegoEn: Date.now(),
+      }
+      // El audio se pide ya, aunque otro llamado este sonando: la cola lo encuentra listo (SPEC-28).
+      precargarDelServidor(locucion)
+      cola.encolar(locucion)
     },
-    [cola, configuracionActual, sonarCampana, cabeceras],
+    [cola, configuracionActual, sonarCampana, sonarCampanaDelServidor, cabeceras],
   )
 
   const encolarCasilla = useCallback(
@@ -214,7 +272,45 @@ export function useVozDelTelevisor({ casillasActuales, configuracionActual, pued
 
   const callar = useCallback(() => cola.reiniciar(), [cola])
 
+  /**
+   * SPEC-26: dice lo que armo el servidor (`ticket.called.voice`), una sola
+   * vez por `voice.id` (tambien tras recargar: `LlamadosAnunciados`). Si se
+   * espera mas de 20 s, se descarta. `true` si la voz se encargo del llamado
+   * (tambien si ya se dijo o lo dice otra pantalla); `false` si esta pantalla
+   * no puede sonar.
+   */
+  const decirDelServidor = useCallback(
+    (voz: VozDelServidor): boolean => {
+      if (!hablaEstaPantalla()) return true
+      if (!puedeSonar()) return false
+      if (!anunciados.reservar(voz.id)) return true
+      encolar(pedidoDelServidor(voz, rutaDelAudio))
+      return true
+    },
+    [anunciados, encolar, hablaEstaPantalla, puedeSonar, rutaDelAudio],
+  )
+
+  /** `voice.test`: se dice siempre, sin mirar si ya se dijo. */
+  const probarDelServidor = useCallback(
+    (voz: VozDelServidor) => {
+      if (!hablaEstaPantalla() || !puedeSonar()) return
+      encolar(pedidoDelServidor(voz, rutaDelAudio))
+    },
+    [encolar, hablaEstaPantalla, puedeSonar, rutaDelAudio],
+  )
+
+  /** Los llamados de la foto ya no se dicen al recargar o reconectar (SPEC-26). */
+  const darPorDichas = useCallback(
+    (ids: string[]) => {
+      for (const id of ids) anunciados.darPorVisto(id)
+    },
+    [anunciados],
+  )
+
   // Estable entre renders: la pantalla lo usa dentro del manejador del canal,
   // y uno nuevo en cada render rehacia la conexion en vivo.
-  return useMemo(() => ({ anunciarLlamado, probar, callar }), [anunciarLlamado, probar, callar])
+  return useMemo(
+    () => ({ anunciarLlamado, probar, callar, decirDelServidor, probarDelServidor, darPorDichas }),
+    [anunciarLlamado, probar, callar, decirDelServidor, probarDelServidor, darPorDichas],
+  )
 }

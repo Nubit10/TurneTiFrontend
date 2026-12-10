@@ -20,13 +20,11 @@
  * Con red, /tv siempre se pide al servidor (lo nuevo manda); la copia solo se
  * usa si la red falla o el servidor responde con error 5xx.
  *
- * EL LOGO TAMBIEN SE GUARDA (`/api/marca/logo`): es el que se sube en Ajustes y
- * vive en Cloudinary. Sin esta copia, un televisor que arranca sin red
- * mostraria el logo original en vez del del hospital.
+ * EL LOGO DEL NEGOCIO NO SE GUARDA: viene de Cloudinary, otro origen (SPEC-29).
+ * Sin red, la pagina pone el de fabrica de `/img/`, que si esta guardado.
  */
-const CACHE_TV = 'turnos-tv-v1'
+const CACHE_TV = 'turnos-tv-v2'
 const MAXIMO_ARCHIVOS = 150
-const RUTA_LOGO = '/api/marca/logo'
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (evento) => evento.waitUntil(limpiarCachesViejas().then(() => self.clients.claim())))
@@ -42,7 +40,6 @@ self.addEventListener('fetch', (evento) => {
   }
   if (url.pathname.startsWith('/_next/static/')) evento.respondWith(estaticoDelTelevisor(evento))
   else if (url.pathname.startsWith('/img/')) evento.respondWith(imagenDelTelevisor(evento))
-  else if (url.pathname === RUTA_LOGO && !url.searchParams.has('para')) evento.respondWith(logoDelTelevisor(evento))
 })
 
 /** Red primero; sin red o con el servidor caido, la ultima copia del cascaron. */
@@ -86,26 +83,6 @@ async function imagenDelTelevisor(evento) {
     return respuesta
   } catch (error) {
     const copia = await copiaDe(evento.request)
-    if (copia) return copia
-    throw error
-  }
-}
-
-/**
- * El logo: red primero, y la ultima copia si no hay red. La respuesta viene de
- * Cloudinary (la ruta redirige alla), asi que es "opaca": no se puede leer su
- * estado, pero si guardar y mostrar. Se guarda con UNA clave, sin el `?v=` que
- * se le pone al cambiar el logo, para que quede una sola copia.
- */
-async function logoDelTelevisor(evento) {
-  try {
-    const respuesta = await fetch(evento.request)
-    const valida = respuesta.ok || respuesta.type === 'opaque'
-    if (valida && (await loPideElTelevisor(evento.clientId))) await guardar(RUTA_LOGO, respuesta.clone())
-    if (!valida) return (await copiaDe(RUTA_LOGO)) || respuesta
-    return respuesta
-  } catch (error) {
-    const copia = await copiaDe(RUTA_LOGO)
     if (copia) return copia
     throw error
   }

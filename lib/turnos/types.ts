@@ -208,6 +208,11 @@ export interface Profesional {
   /** Cuenta del sistema asociada, si ya la tiene. */
   usuarioId?: string | null
   activo: boolean
+  /**
+   * Donde atiende el dia pedido (`dayOffice` del Backend): el temporal si hay,
+   * si no el habitual. `moduloId` sigue siendo el habitual. Ausente = no se pidio.
+   */
+  consultorioDelDia?: { id: string; nombre: string; temporal: boolean; hasta: string | null } | null
 }
 
 /**
@@ -322,6 +327,15 @@ export interface Cita {
 // reglas del dominio y no de la vista.
 // ---------------------------------------------------------------------------
 
+/** El turno de una cita que ya llego (SPEC-18): codigo, estado y si llego tarde. */
+export interface TurnoDeLaCita {
+  /** Para volver a pedir el comprobante; la agenda puede no traerlo. */
+  id: string | null
+  codigo: string
+  estado: EstadoTurno | null
+  tarde: boolean
+}
+
 /** Una cita colocada en su franja de la parrilla. */
 export interface CitaEnHorario {
   id: string
@@ -349,6 +363,10 @@ export interface CitaEnHorario {
   vecesReprogramada?: number
   /** Hora a la que se le cito la primera vez, si se ha movido. */
   horaCitaOriginal?: string | null
+  /** El turno de la llegada (`ticket` del Backend, SPEC-18), o `null` si no ha llegado. */
+  turno?: TurnoDeLaCita | null
+  /** `cannotAdmitReason`: por que no se le puede registrar la llegada. */
+  noSeAdmisionaPorque?: string | null
   /** Con quien estaba antes del ultimo cambio de profesional, si lo hubo. */
   profesionalAnteriorId?: string | null
   /** El ultimo cambio de profesional: cuando, por que y quien (id de usuario). */
@@ -371,7 +389,11 @@ export interface ColumnaHorario {
   profesionalId: string
   profesionalNombre: string
   servicioNombre: string
+  /** Consultorio donde atiende ESE dia (el temporal, si hay). */
+  moduloId?: string | null
   moduloNombre: string | null
+  /** Atiende ese dia en un consultorio temporal, no en el habitual (SPEC-14). */
+  consultorioTemporal?: boolean
   /**
    * Servicio del consultorio donde atiende ese dia (habitual o temporal), que
    * puede no ser el de su ficha: un medico de Consulta Externa prestado a un
@@ -715,6 +737,14 @@ export interface CasillaPantalla {
   moduloNombre: string
   servicioId: string
   servicioNombre: string
+  /**
+   * Lo que va en la columna "Servicio" tal como lo resolvio el Backend (ya
+   * abreviado o cambiado por programa/especialidad, SPEC-22). Si viene, la
+   * cartelera no lo recalcula.
+   */
+  servicioEnLaSala?: string
+  /** Lo que va en la columna "N.º" segun el Backend (numero, o nombre si no tiene). */
+  consultorioEnLaSala?: string
   profesionalNombre?: string | null
   // NO lleva `turnoId`: esta ruta no tiene sesion (la abre el televisor de la
   // sala de espera) y la pantalla identifica cada casilla por su `moduloId`.
@@ -770,6 +800,11 @@ export interface CasillaPantalla {
    * Es el codigo del turno, como `codigo`: ningun dato del paciente.
    */
   siguienteCodigo?: string | null
+  /**
+   * El `voice.id` del ultimo llamado de la casilla (SPEC-26, `voiceId` de la
+   * foto): para no volver a decirlo al recargar. Sin texto.
+   */
+  vozId?: string | null
 }
 
 /**

@@ -7,7 +7,8 @@ export const metadata = { title: 'Entrada de medicos' }
 export const dynamic = 'force-dynamic'
 
 /**
- * La entrada de los medicos con su PIN (ver `app/api/medico/pin`).
+ * La entrada de los medicos con el codigo del hospital y su PIN (SPEC-19).
+ * `TURNOS_CODIGO_DEL_NEGOCIO` llena el codigo por defecto.
  *
  * Publica, como la del consultorio: el medico no tiene usuario del sistema.
  * Se abre desde el boton "¿Eres medico?" del inicio de sesion. Si ningun
@@ -18,5 +19,11 @@ export const dynamic = 'force-dynamic'
  */
 export default async function PaginaMedico({ searchParams }: { searchParams: Promise<{ motivo?: string | string[] }> }) {
   const { motivo } = await searchParams
-  return <MedicoClient conPin={permitePin(MODO_ACCESO_PUBLICO)} cerradaPorInactividad={motivo === MOTIVO_INACTIVIDAD} />
+  return (
+    <MedicoClient
+      conPin={permitePin(MODO_ACCESO_PUBLICO)}
+      cerradaPorInactividad={motivo === MOTIVO_INACTIVIDAD}
+      codigoPorDefecto={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''}
+    />
+  )
 }

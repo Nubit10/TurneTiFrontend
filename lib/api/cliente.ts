@@ -149,6 +149,94 @@ function esEscritura(init: RequestInit): boolean {
   return (init.method ?? 'GET').toUpperCase() !== 'GET'
 }
 
+/**
+ * Como `pedir`, pero la respuesta buena son BYTES de audio (SPEC-28:
+ * "Escuchar" en Ajustes). Un error trae JSON con `message` y lanza `ErrorApi`.
+ */
+export async function pedirAudio(url: string, opciones?: OpcionesPedir): Promise<Blob> {
+  const { sinRedirigirAlLogin, msLimite = MS_LIMITE_PETICION, ...init } = opciones ?? {}
+  const limite = new AbortController()
+  const soltarExterna = reenviarCancelacion(init.signal, limite)
+  const temporizador = setTimeout(() => limite.abort(), msLimite)
+  const terminarPeticion = anotarInicioDePeticion()
+  try {
+    const res = await fetch(url, { ...init, cache: 'no-store', signal: limite.signal, headers: cabecerasDe(init) })
+    if (res.ok) return await res.blob()
+    const cuerpo: unknown = await res.json().catch(() => null)
+    irAlLoginSiCaducoLaSesion(res.status, sinRedirigirAlLogin)
+    throw new ErrorApi(mensajeDeLaApi(cuerpo) ?? mensajePorEstado(res.status), res.status, cuerpo)
+  } catch (error) {
+    if (error instanceof ErrorApi) throw error
+    const porQuienLlama = Boolean(init.signal?.aborted)
+    throw traducirFalloDeRed(error, { porQuienLlama, porTiempo: limite.signal.aborted && !porQuienLlama })
+  } finally {
+    clearTimeout(temporizador)
+    soltarExterna()
+    terminarPeticion()
+  }
+}
+
+/**
+ * Sube un archivo (`FormData`) y cuenta el avance (SPEC-30: un video de 50 MB
+ * tarda). `fetch` no da el avance de la subida; `XMLHttpRequest` si
+ * (`upload.onprogress`). `alAvanzar` recibe de 0 a 1. Sin limite de tiempo
+ * propio: lo pone quien llama con `signal`. Los errores, como en `pedir`.
+ */
+export function subirConProgreso<T>(
+  url: string,
+  formulario: FormData,
+  opciones: { metodo?: 'POST' | 'PUT'; alAvanzar?: (fraccion: number) => void; signal?: AbortSignal } = {},
+): Promise<T> {
+  return new Promise<T>((resolver, rechazar) => {
+    const xhr = new XMLHttpRequest()
+    const terminarPeticion = anotarInicioDePeticion()
+    const cancelar = () => xhr.abort()
+    const terminar = () => {
+      terminarPeticion()
+      opciones.signal?.removeEventListener('abort', cancelar)
+    }
+    if (opciones.signal?.aborted) {
+      terminar()
+      rechazar(new PeticionCancelada())
+      return
+    }
+    opciones.signal?.addEventListener('abort', cancelar)
+    xhr.open(opciones.metodo ?? 'POST', url)
+    xhr.upload.onprogress = (evento) => {
+      if (evento.lengthComputable && evento.total > 0) opciones.alAvanzar?.(evento.loaded / evento.total)
+    }
+    xhr.onload = () => {
+      terminar()
+      let cuerpo: unknown = null
+      try {
+        cuerpo = xhr.responseText ? JSON.parse(xhr.responseText) : null
+      } catch {
+        cuerpo = SIN_JSON
+      }
+      if (xhr.status < 200 || xhr.status >= 300) {
+        irAlLoginSiCaducoLaSesion(xhr.status)
+        rechazar(new ErrorApi(mensajeDeLaApi(cuerpo) ?? mensajePorEstado(xhr.status), xhr.status, cuerpo))
+        return
+      }
+      if (cuerpo === SIN_JSON) {
+        rechazar(new Error(MENSAJE_SIN_CONEXION))
+        return
+      }
+      avisarDatosGuardados()
+      resolver(cuerpo as T)
+    }
+    xhr.onerror = () => {
+      terminar()
+      rechazar(new Error(MENSAJE_SIN_CONEXION))
+    }
+    xhr.onabort = () => {
+      terminar()
+      rechazar(new PeticionCancelada())
+    }
+    xhr.send(formulario)
+  })
+}
+
 /** Marca de "la respuesta no traia JSON legible". */
 const SIN_JSON = Symbol('sin-json')
 
@@ -198,7 +286,13 @@ function cabecerasDe(init: RequestInit): HeadersInit | undefined {
  * actual porque Next avisa de los destinos relativos.
  */
 function irAlLoginSiCaducoLaSesion(status: number, sinRedirigirAlLogin?: boolean) {
-  if (status !== 401 || sinRedirigirAlLogin || typeof window === 'undefined') return
+  if (status !== 401 || sinRedirigirAlLogin) return
+  irAlLoginPorSesionVencida()
+}
+
+/** Al login con "la sesion expiro", volviendo despues a esta misma pantalla. */
+export function irAlLoginPorSesionVencida() {
+  if (typeof window === 'undefined') return
   const volverA = encodeURIComponent(window.location.pathname + window.location.search)
   window.location.href = new URL(`/auth/login?sesion=expirada&volverA=${volverA}`, window.location.origin).toString()
 }

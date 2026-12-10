@@ -3,12 +3,14 @@
 import { useState } from 'react'
 import { CalendarCheck, CheckCircle, Clock, MagnifyingGlass, Plus, Trash, UserCircle, Users } from '@phosphor-icons/react'
 import { Campo, Entrada, Interruptor, Seleccion, Tabla } from '@/components/admin/Campos'
+import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Casilla, Opcion } from '@/components/ui/casilla'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
+import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Slider } from '@/components/ui/slider'
 import { TarjetaIndicador, TONOS_INDICADOR } from '@/components/ui/TarjetaIndicador'
@@ -30,7 +32,10 @@ export default function MuestraCliente({ abrir }: { abrir: string }) {
   const [opcion, setOpcion] = useState('a')
   const [volumen, setVolumen] = useState(60)
   const [modal, setModal] = useState(abrir === 'modal')
+  const [paso, setPaso] = useState(1)
   const pagina = usePaginacion(FILAS)
+  const [busqueda, setBusqueda] = useState('german')
+  const [jornada, setJornada] = useState<'MANANA' | 'TARDE'>('MANANA')
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-6">
@@ -82,6 +87,53 @@ export default function MuestraCliente({ abrir }: { abrir: string }) {
             <Badge>Inactivo</Badge>
           </div>
         </div>
+      </Card>
+
+      <Card padded={false}>
+        <CardHeader>
+          <div>
+            <CardTitle>Fila de filtros</CardTitle>
+            <CardDescription>Buscar, jornada y servicio del mismo alto; la X del buscador es propia</CardDescription>
+          </div>
+        </CardHeader>
+        <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 bg-slate-50/70 px-5 py-3.5">
+          <label className="block min-w-[15rem] flex-1">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
+            <Entrada
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Paciente, cédula, médico o consultorio"
+              aria-label="Buscar paciente, cédula, médico o consultorio"
+            />
+          </label>
+          <div className="w-full sm:w-auto">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700" aria-hidden="true">
+              Jornada
+            </span>
+            <PestanasDeJornada
+              idBase="muestra-jornada"
+              compacta
+              pestanas={[
+                { jornada: 'MANANA', etiqueta: 'Jornada de la mañana', desde: '07:00', hasta: '12:00', contador: 99 },
+                { jornada: 'TARDE', etiqueta: 'Jornada de la tarde', desde: '13:00', hasta: '17:00', contador: 139 },
+              ]}
+              activa={jornada}
+              alCambiar={setJornada}
+              queSeCuenta={{ singular: 'cita', plural: 'citas' }}
+            />
+          </div>
+          <label className="block w-full sm:w-56">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Servicio</span>
+            <Seleccion value={servicio} onChange={(e) => setServicio(e.target.value)} aria-label="Servicio de la fila">
+              <option value="">Todos los servicios</option>
+              <option value="ce">Consulta Externa</option>
+            </Seleccion>
+          </label>
+        </div>
+        <PanelDeJornada idBase="muestra-jornada" activa={jornada} className="px-5 py-3 text-sm text-slate-500">
+          Jornada elegida: {jornada === 'MANANA' ? 'mañana' : 'tarde'} · Busqueda: “{busqueda}”
+        </PanelDeJornada>
       </Card>
 
       <Card padded={false}>
@@ -173,18 +225,19 @@ export default function MuestraCliente({ abrir }: { abrir: string }) {
       <Modal
         open={modal}
         onClose={() => setModal(false)}
-        title="Nuevo profesional"
+        title={`Nuevo profesional · Paso ${paso} de 4`}
         description="Los cambios se ven de inmediato en Citas."
         footer={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setModal(false)}>
-              Cancelar
+            <Button variant="secondary" onClick={() => (paso === 1 ? setModal(false) : setPaso(paso - 1))}>
+              {paso === 1 ? 'Cancelar' : 'Atrás'}
             </Button>
-            <Button onClick={() => setModal(false)}>Guardar</Button>
+            <Button onClick={() => (paso === 4 ? setModal(false) : setPaso(paso + 1))}>{paso === 4 ? 'Guardar' : 'Continuar'}</Button>
           </div>
         }
       >
         <div className="space-y-4">
+          <PasosDeVentana pasos={['Datos', 'Servicio', 'Consultorio', 'Horario']} actual={paso} />
           <Campo etiqueta="Nombre">
             <Entrada placeholder="Dra. María Gómez" />
           </Campo>

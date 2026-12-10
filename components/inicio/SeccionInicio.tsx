@@ -1,36 +1,61 @@
 /**
- * Seccion "Inicio" (SPEC-06): portada con la sala de espera, beneficios y
- * "Todo el flujo de atencion en un solo lugar" con el portatil.
+ * Seccion "Inicio" (SPEC-06, mejorada en SPEC-11): portada con la sala de
+ * espera, franja de aliados, "Asi funciona" en 3 pasos, la plataforma con el
+ * portatil y la banda de contacto. Pocos bloques: la portada no se recarga.
  */
 import Image from 'next/image'
+import Link from 'next/link'
 import {
-  CalendarBlank,
-  House,
-  Lightning,
+  ArrowRight,
+  ArrowsLeftRight,
+  Browsers,
+  CalendarCheck,
+  CheckCircle,
+  ClipboardText,
+  ListChecks,
   MagnifyingGlass,
   Monitor,
-  ShieldCheck,
-  UsersThree,
+  Play,
+  SpeakerHigh,
+  Stethoscope,
+  Television,
 } from '@phosphor-icons/react/dist/ssr'
-import { Etiqueta, EstadoChip, LogoMini, TURNOS_DE_EJEMPLO, Titulo } from './piezas'
+import { BandaDeContacto, Etiqueta, EstadoChip, LogoMini, TURNOS_DE_EJEMPLO, Titulo } from './piezas'
+import { CintaDeInstituciones } from './nosotros/CintaDeInstituciones'
 
-const BENEFICIOS = [
+/** Lo que nos diferencia, en una linea bajo los botones de la portada. */
+const DATOS_PORTADA = [
+  { icono: Browsers, texto: '100 % web, sin instalar' },
+  { icono: SpeakerHigh, texto: 'Llamado con voz en la sala' },
+  { icono: ArrowsLeftRight, texto: 'Integración con tu sistema de salud' },
+]
+
+/** El recorrido real del paciente, en 3 pasos (SPEC-11). */
+const PASOS = [
   {
-    icono: UsersThree,
-    titulo: 'Mejor experiencia del paciente',
-    texto: 'Procesos más ágiles, claros y con menos tiempos de espera.',
+    icono: ClipboardText,
+    titulo: 'Admisión registra la llegada',
+    texto: 'El paciente llega, admisiones lo registra y entra a la fila del servicio y del profesional que lo atiende.',
   },
   {
-    icono: Lightning,
-    titulo: 'Operación más eficiente',
-    texto: 'Organiza el flujo de atención y optimiza la gestión del equipo de salud.',
+    icono: Stethoscope,
+    titulo: 'El médico llama desde su consultorio',
+    texto: 'Con su PIN, el médico ve su fila y llama al siguiente paciente con un clic. También puede repetir el llamado.',
   },
   {
-    icono: ShieldCheck,
-    titulo: 'Mayor control y trazabilidad',
-    texto: 'Centraliza la información de turnos, consultorios y estado de atención.',
+    icono: Television,
+    titulo: 'La sala de espera lo ve y lo escucha',
+    texto: 'El televisor muestra el nombre y el consultorio, suena la campana y una voz lo anuncia.',
   },
 ]
+
+const FUNCIONES = [
+  'Turnos en curso y filas por servicio, en tiempo real',
+  'Citas por jornada, consultorios y profesionales',
+  'Pantallas de sala por grupos, con tu logo',
+]
+
+const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inicio-azul'
 
 export function SeccionInicio() {
   return (
@@ -64,19 +89,31 @@ export function SeccionInicio() {
               hospitales, clínicas, IPS y centros médicos.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <a
-                href="/contacto"
-                className="rounded-xl bg-inicio-azul px-6 py-3.5 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(5,89,244,0.8)] transition-colors hover:bg-inicio-azul-hover"
+              {/*
+                Sin "Solicitar demostración" (dueño, 7-dic-2026): es la frase de
+                todos los proveedores. La demo de Turnetix se prueba sola, aqui mismo.
+              */}
+              <Link
+                href="/demo"
+                className={`inline-flex items-center gap-2 rounded-xl bg-inicio-azul px-6 py-3.5 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(5,89,244,0.8)] transition-colors hover:bg-inicio-azul-hover ${FOCO}`}
               >
-                Solicitar demostración
-              </a>
-              <a
-                href="/servicios"
-                className="rounded-xl border border-inicio-borde bg-white px-6 py-3.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul hover:text-inicio-azul"
+                <Play size={18} weight="fill" /> Probar la demo
+              </Link>
+              <Link
+                href="/planes"
+                className={`inline-flex items-center gap-2 rounded-xl border border-inicio-borde bg-white px-6 py-3.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul hover:text-inicio-azul ${FOCO}`}
               >
-                Conocer servicios
-              </a>
+                Ver planes <ArrowRight size={18} weight="bold" />
+              </Link>
             </div>
+            <ul className="mt-7 flex flex-col gap-2.5 text-[15px] text-inicio-tinta sm:flex-row sm:flex-wrap sm:gap-x-5">
+              {DATOS_PORTADA.map(({ icono: Icono, texto }) => (
+                <li key={texto} className="flex items-center gap-2">
+                  <Icono size={20} className="shrink-0 text-inicio-azul" />
+                  {texto}
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="relative mt-10 aspect-[1448/841] overflow-hidden rounded-2xl xl:hidden">
@@ -91,24 +128,42 @@ export function SeccionInicio() {
         </div>
       </div>
 
-      {/* Beneficios */}
-      <div className="mx-auto max-w-[1200px] px-5 py-14 sm:px-8">
-        <p className="text-sm font-bold uppercase tracking-wide text-inicio-azul">Beneficios</p>
-        <Titulo texto="Una atención más ordenada y eficiente" className="mt-1 text-3xl sm:text-[2.4rem] leading-tight" />
-        <ul className="mt-8 grid gap-5 md:grid-cols-3">
-          {BENEFICIOS.map(({ icono: Icono, titulo, texto }) => (
+      {/* Aliados que usan Turnetix (SPEC-10), bajo la portada, estilo agentsapp.ar. */}
+      <CintaDeInstituciones />
+
+      {/* Asi funciona (reemplaza a Beneficios, SPEC-11) */}
+      <div className="mx-auto max-w-[1200px] px-5 py-14 sm:px-8 lg:py-16">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-wide text-inicio-azul">Así funciona</p>
+            <Titulo texto="Del registro al llamado," resaltado="en tres pasos" className="mt-1 text-3xl leading-tight sm:text-[2.4rem]" />
+          </div>
+          <Link
+            href="/demo"
+            className={`inline-flex items-center gap-1.5 rounded-lg font-semibold text-inicio-azul hover:underline ${FOCO}`}
+          >
+            Pruébalo en la demo <ArrowRight size={18} weight="bold" />
+          </Link>
+        </div>
+        <ol className="mt-8 grid gap-5 md:grid-cols-3">
+          {PASOS.map(({ icono: Icono, titulo, texto }, n) => (
             <li
               key={titulo}
-              className="rounded-2xl border border-inicio-borde bg-white p-6 shadow-[0_10px_30px_-22px_rgba(24,23,53,0.35)] transition-transform duration-200 hover:-translate-y-1"
+              className="relative rounded-2xl border border-inicio-borde bg-white p-6 shadow-[0_10px_30px_-22px_rgba(24,23,53,0.35)]"
             >
-              <span className="grid size-12 place-items-center rounded-xl bg-inicio-azul-suave text-inicio-azul">
-                <Icono size={28} weight="regular" />
-              </span>
+              <div className="flex items-center justify-between">
+                <span className="grid size-12 place-items-center rounded-xl bg-inicio-azul-suave text-inicio-azul">
+                  <Icono size={28} />
+                </span>
+                <span className="text-4xl font-extrabold tracking-tight text-inicio-azul/15">
+                  {String(n + 1).padStart(2, '0')}
+                </span>
+              </div>
               <h3 className="mt-4 text-xl font-bold tracking-tight text-inicio-tinta">{titulo}</h3>
               <p className="mt-2 leading-relaxed text-inicio-tinta-suave">{texto}</p>
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
 
       {/* La plataforma */}
@@ -119,12 +174,30 @@ export function SeccionInicio() {
             <Etiqueta mayusculas>La plataforma</Etiqueta>
             <Titulo texto="Todo el flujo de atención en un solo lugar" className="mt-4 text-3xl leading-tight sm:text-[2.4rem]" />
             <p className="mt-4 max-w-[460px] text-lg leading-relaxed text-inicio-tinta-suave">
-              Gestiona turnos, llama a tus pacientes, visualiza la atención en tiempo real y administra los
-              consultorios de forma simple y segura.
+              Admisiones, consultorios, administración y la pantalla de la sala trabajan sobre la misma información,
+              desde cualquier navegador.
             </p>
+            <ul className="mt-6 space-y-3">
+              {FUNCIONES.map((f) => (
+                <li key={f} className="flex gap-3 text-inicio-tinta">
+                  <CheckCircle size={22} weight="fill" className="mt-0.5 shrink-0 text-inicio-azul" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href="/servicios"
+              className={`mt-7 inline-flex items-center gap-1.5 rounded-lg font-semibold text-inicio-azul hover:underline ${FOCO}`}
+            >
+              Ver todos los servicios <ArrowRight size={18} weight="bold" />
+            </Link>
           </div>
           <Portatil />
         </div>
+      </div>
+
+      <div className="bg-inicio-fondo pt-2">
+        <BandaDeContacto texto="Te mostramos Turnetix funcionando en tu institución, con tus servicios y tus consultorios." />
       </div>
     </section>
   )
@@ -144,37 +217,38 @@ function Onda() {
   )
 }
 
+/** Nombres del menu real del sistema (SPEC-11). */
 const MENU_PORTATIL = [
-  { icono: House, texto: 'Inicio' },
-  { icono: CalendarBlank, texto: 'Turnos' },
-  { icono: UsersThree, texto: 'Pacientes' },
-  { icono: Monitor, texto: 'Consultorios' },
+  { icono: ListChecks, texto: 'Turnos en curso' },
+  { icono: CalendarCheck, texto: 'Citas' },
+  { icono: Stethoscope, texto: 'Consultorios' },
+  { icono: Monitor, texto: 'Pantallas' },
 ]
 
 /** Portatil dibujado con la pantalla de gestion de turnos. */
 function Portatil() {
   return (
     <div className="mx-auto w-full max-w-[560px]" aria-hidden="true">
-      <div className="rounded-t-[18px] border-[10px] border-b-[14px] border-[#15161d] bg-white shadow-[0_30px_60px_-30px_rgba(24,23,53,0.6)]">
+      <div className="overflow-hidden rounded-t-[18px] border-[10px] border-b-[14px] border-[#15161d] bg-white shadow-[0_30px_60px_-30px_rgba(24,23,53,0.6)]">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
           <LogoMini alto={18} />
           <span className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-[10px] text-slate-400">
             <MagnifyingGlass size={11} /> Buscar
           </span>
         </div>
-        <div className="grid grid-cols-[110px_1fr] sm:grid-cols-[130px_1fr]">
+        <div className="grid grid-cols-[136px_1fr] sm:grid-cols-[150px_1fr]">
           <ul className="space-y-1 border-r border-slate-100 p-2 text-[11px] text-slate-600">
             {MENU_PORTATIL.map(({ icono: Icono, texto }, i) => (
               <li
                 key={texto}
-                className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${i === 0 ? 'bg-[#f1f5fb] font-semibold text-inicio-tinta' : ''}`}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-md px-2 py-1.5 ${i === 0 ? 'bg-[#f1f5fb] font-semibold text-inicio-tinta' : ''}`}
               >
-                <Icono size={13} className="text-inicio-azul" /> {texto}
+                <Icono size={13} className="shrink-0 text-inicio-azul" /> {texto}
               </li>
             ))}
           </ul>
-          <div className="bg-[#f8fafd] p-3">
-            <p className="text-sm font-bold text-inicio-tinta">Gestión de turnos</p>
+          <div className="min-w-0 bg-[#f8fafd] p-3">
+            <p className="text-sm font-bold text-inicio-tinta">Turnos en curso</p>
             <div className="mt-2 rounded-lg border border-slate-100 bg-white">
               <p className="border-b border-slate-100 px-3 py-1.5 text-[10px] text-slate-500">En atención</p>
               <ul className="text-[11px]">

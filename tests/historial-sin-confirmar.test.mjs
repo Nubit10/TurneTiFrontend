@@ -19,11 +19,11 @@ test('atendido a mano: "Atendida"', () => {
 })
 
 test('cierre automatico de "Siguiente" sin corregir: "Sin confirmar"', () => {
-  assert.equal(texto({ cierreAutomatico: true, cerradoPor: null }), 'Sin confirmar')
+  assert.equal(texto({ cierreAutomatico: true, cerradoPor: null }), 'Atendida · sin confirmar')
 })
 
 test('cierre por fin de jornada sin corregir: "Sin confirmar · fin de jornada"', () => {
-  assert.equal(texto({ cierreAutomatico: true, cerradoPor: CERRADO_POR_FIN_DE_JORNADA }), 'Sin confirmar · fin de jornada')
+  assert.equal(texto({ cierreAutomatico: true, cerradoPor: CERRADO_POR_FIN_DE_JORNADA }), 'Atendida · sin confirmar (fin de jornada)')
 })
 
 test('el estado de la fila no cambia: sigue contando como atendida en el resumen', () => {
@@ -31,7 +31,7 @@ test('el estado de la fila no cambia: sigue contando como atendida en el resumen
 })
 
 test('los demas estados conservan su etiqueta', () => {
-  assert.equal(texto({ estado: 'AUSENTE', cierreAutomatico: false }), 'Llamado, no respondio')
+  assert.equal(texto({ estado: 'AUSENTE', cierreAutomatico: false }), 'No se presentó')
 })
 
 test('la agenda del consultorio trae el motivo: fin de jornada o "Siguiente"', async () => {

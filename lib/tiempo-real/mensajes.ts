@@ -1,0 +1,104 @@
+/**
+ * Que significa cada mensaje del canal del Backend (SPEC-21). TypeScript puro.
+ *
+ * Los eventos de datos se TRADUCEN al `EventoTurno` interno (el del monolito,
+ * en español): asi las pantallas y sus filtros (`afectaALaFila`,
+ * `cambiaLosCatalogos`) siguen igual al cambiar de transporte.
+ */
+import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
+import { casillaDesdeSlot } from '@/lib/cartelera/backend'
+import { vozDelServidorDesde } from '@/lib/voz/backend'
+import { logoDelAviso } from '@/lib/marca/backend'
+
+export type MensajeDelCanal =
+  | { tipo: 'listo'; alDia: boolean }
+  | { tipo: 'latido' }
+  | { tipo: 'sesion-cerrada' }
+  | { tipo: 'evento'; evento: EventoTurno }
+
+type Objeto = Record<string, unknown>
+
+const esObjeto = (valor: unknown): valor is Objeto => typeof valor === 'object' && valor !== null && !Array.isArray(valor)
+const esTexto = (valor: unknown): valor is string => typeof valor === 'string'
+const esTextoONulo = (valor: unknown): valor is string | null => valor === null || typeof valor === 'string'
+
+function eventoDesdeBackend(m: Objeto): EventoTurno | null {
+  switch (m.type) {
+    case 'ticket.called': {
+      const casilla = casillaDesdeSlot(m.slot, true)
+      if (!casilla) return null
+      const voz = vozDelServidorDesde(m.voice)
+      if (!voz) return { tipo: 'turno.llamado', casilla, repetido: m.repeated === true }
+      return { tipo: 'turno.llamado', casilla: { ...casilla, vozId: voz.id }, repetido: m.repeated === true, voz }
+    }
+    case 'voice.test': {
+      const voz = vozDelServidorDesde(m.voice)
+      return voz ? { tipo: 'voz.prueba', id: voz.id, volumen: voz.volumen, campanaAntes: voz.campana, genero: voz.genero, voz } : null
+    }
+    case 'office.freed':
+      return esTexto(m.officeId) ? { tipo: 'modulo.liberado', moduloId: m.officeId, puesto: esTexto(m.seat) ? m.seat : undefined } : null
+    case 'queue.changed':
+      return esTexto(m.serviceId) && (m.professionalId === undefined || esTextoONulo(m.professionalId))
+        ? { tipo: 'fila.cambiada', servicioId: m.serviceId, profesionalId: m.professionalId ?? null }
+        : null
+    case 'board.changed':
+      return { tipo: 'cartelera.cambiada' }
+    case 'settings.changed':
+      return { tipo: 'configuracion.cambiada' }
+    case 'day.changed':
+      return { tipo: 'dia.cambiado' }
+    case 'brand.changed':
+      return { tipo: 'marca.cambiada', logo: logoDelAviso(m.logo) }
+    default:
+      return null
+  }
+}
+
+/** Lee el `data:` de un mensaje. Lo desconocido o mal formado da `null` y se ignora. */
+export function interpretarMensajeDelCanal(datos: string): MensajeDelCanal | null {
+  let leido: unknown
+  try {
+    leido = JSON.parse(datos)
+  } catch {
+    return null
+  }
+  if (!esObjeto(leido)) return null
+  if (leido.type === 'channel.ready') return typeof leido.upToDate === 'boolean' ? { tipo: 'listo', alDia: leido.upToDate } : null
+  if (leido.type === 'heartbeat') return { tipo: 'latido' }
+  // `screen.unlinked` (canal del televisor, SPEC-23): lo desvincularon. Tampoco se reconecta.
+  if (leido.type === 'session.closed' || leido.type === 'screen.unlinked') return { tipo: 'sesion-cerrada' }
+  const evento = eventoDesdeBackend(leido)
+  return evento ? { tipo: 'evento', evento } : null
+}
+
+/**
+ * Si el consultorio del medico tiene que releer `GET /doctor/desk`: un
+ * llamado o un consultorio libre de SU consultorio, un cambio en SU fila, el
+ * catalogo o el dia. Lo demas (otros consultorios, la cartelera) no.
+ *
+ * Sin consultorio o sin medico conocidos aun (la pantalla no ha cargado) se
+ * relee: es mejor una lectura de mas que una fila vieja.
+ */
+export function interesaAlMedico(evento: EventoTurno, medico: { consultorioId: string | null; profesionalId: string | null }): boolean {
+  switch (evento.tipo) {
+    case 'turno.llamado':
+      return !medico.consultorioId || evento.casilla.moduloId === medico.consultorioId
+    case 'modulo.liberado':
+      return !medico.consultorioId || evento.moduloId === medico.consultorioId
+    case 'fila.cambiada':
+      return !medico.profesionalId || evento.profesionalId === medico.profesionalId
+    case 'configuracion.cambiada':
+    case 'dia.cambiado':
+      return true
+    default:
+      return false
+  }
+}
+
+/** Espera antes de reabrir tras un 503: la del `Retry-After`, o 15 s. */
+export const MS_ESPERA_CANAL_LLENO = 15_000
+
+export function esperaTrasCanalLleno(retryAfter: string | null): number {
+  if (retryAfter && /^\d+$/.test(retryAfter.trim())) return Number(retryAfter.trim()) * 1000
+  return MS_ESPERA_CANAL_LLENO
+}

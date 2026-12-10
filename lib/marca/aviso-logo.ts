@@ -1,21 +1,28 @@
 /**
- * El aviso, DENTRO DEL NAVEGADOR, de que el logo institucional cambio.
+ * El aviso, DENTRO DEL NAVEGADOR, de que el logo del negocio cambio (SPEC-29).
  *
  * Lo disparan Ajustes al subir o quitar el logo y el canal en vivo al recibir
- * `marca.cambiada` (ver `crearCanalEnVivo` en `lib/hooks.ts`); lo escucha cada
- * logo pintado (`LogoInstitucional`), que vuelve a pedir la imagen. Asi el
- * televisor, que no recarga nunca la pagina, cambia el logo sin reiniciarse.
+ * `brand.changed` (ver `lib/api/canal-en-vivo.ts`); lo escucha
+ * `useLogoDelNegocio`, que repinta cada logo. Asi el televisor, que no recarga
+ * nunca la pagina, cambia el logo sin reiniciarse.
+ *
+ * Con `logo` (o `null`, el de fabrica) se pinta ese; sin el (`undefined`) se
+ * vuelve a pedir al Backend.
  */
+import type { LogoDelNegocio } from './backend'
+
 const EVENTO = 'turnos:logo-cambiado'
 
+export type AvisoDeLogo = { logo: LogoDelNegocio | null | undefined }
+
 /**
- * Nunca lanza: lo llama el canal en vivo al conectar, y el logo es un adorno.
- * Que falle el repintado no puede tumbar el canal que trae los llamados.
+ * Nunca lanza: lo llama el canal en vivo, y el logo es un adorno. Que falle
+ * el repintado no puede tumbar el canal que trae los llamados.
  */
-export function avisarLogoCambiado(): void {
+export function avisarLogoCambiado(logo?: LogoDelNegocio | null): void {
   try {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      window.dispatchEvent(new Event(EVENTO))
+      window.dispatchEvent(new CustomEvent<AvisoDeLogo>(EVENTO, { detail: { logo } }))
     }
   } catch {
     // Sin logo nuevo hasta el proximo aviso; los turnos siguen llegando.
@@ -23,7 +30,8 @@ export function avisarLogoCambiado(): void {
 }
 
 /** Devuelve con que dejar de escuchar. */
-export function alCambiarElLogo(hacer: () => void): () => void {
-  window.addEventListener(EVENTO, hacer)
-  return () => window.removeEventListener(EVENTO, hacer)
+export function alCambiarElLogo(hacer: (aviso: AvisoDeLogo) => void): () => void {
+  const oyente = (evento: Event) => hacer((evento as CustomEvent<AvisoDeLogo>).detail ?? { logo: undefined })
+  window.addEventListener(EVENTO, oyente)
+  return () => window.removeEventListener(EVENTO, oyente)
 }

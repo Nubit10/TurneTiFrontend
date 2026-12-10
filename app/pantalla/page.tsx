@@ -6,7 +6,7 @@
  * YA NO ES PUBLICA. Los televisores de la sala usan la app, que abre `/tv` y
  * entra con su PIN; ya no hay PC por HDMI. Como la cartelera lleva el nombre
  * del paciente, sin sesion esta direccion manda a `/tv`, y sus datos salen de
- * rutas que exigen sesion (`/api/turnos/pantalla` y `/api/turnos/stream`).
+ * rutas que exigen sesion (`/api/tickets/board` y `/api/realtime/stream`, SPEC-22).
  */
 import { redirect } from 'next/navigation'
 import { auth } from '@/lib/auth'

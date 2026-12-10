@@ -37,16 +37,17 @@ import { SeleccionConBuscador } from '@/components/admin/SeleccionConBuscador'
 import { SelectorDePeriodo } from '@/components/admin/SelectorDePeriodo'
 import { ETIQUETA_ESTADO_TURNO } from '@/components/admin/TablaDeTurnos'
 import { opcionesDelSelector } from '@/lib/opciones-con-buscador'
-import { filaDeReporte, nombreEnCatalogo, type Catalogo } from '@/lib/reportes/filas'
-import { profesionalesDelFiltro, profesionalSigueEnLaLista, resumenPorProfesional } from '@/lib/reportes/por-profesional'
+import { nombreEnCatalogo, type Catalogo } from '@/lib/reportes/filas'
+import { profesionalesDelFiltro, profesionalSigueEnLaLista } from '@/lib/reportes/por-profesional'
 import { COLUMNAS_DEL_REPORTE, TablaDeReporte } from './TablaDeReporte'
 import { ResumenPorProfesional } from './ResumenPorProfesional'
 import { hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { useCatalogosDeTurnos, useUltimaPeticion, useValorConRetraso } from '@/lib/hooks'
 import { generarReportePdf, type FiltradoDelReporte } from '@/lib/reportes/pdf'
-import { periodoEnPalabras, rangoDePeriodo, resumirTurnos, type Periodo } from '@/lib/reportes/resumen'
+import { periodoEnPalabras, rangoDePeriodo, type Periodo, type ResumenDeTurnos } from '@/lib/reportes/resumen'
 import { esFechaValida } from '@/lib/turnos/tiempo'
-import type { EstadoTurno, Turno } from '@/lib/turnos/types'
+import type { EstadoTurno } from '@/lib/turnos/types'
+import { consultaDelReporte, reporteDesdeElBackend, type ReporteDeTurnos } from '@/lib/informes/backend'
 import { cn } from '@/lib/ui'
 import { useSinCodigoDeTurno } from '@/lib/api/diseno-sala'
 
@@ -54,8 +55,11 @@ type Filtros = {
   fechaDesde: string
   fechaHasta: string
   servicioId: string
+  moduloId: string
   profesionalId: string
   estado: string
+  /** El codigo exacto de un turno ("c-005" sirve). */
+  codigo: string
 }
 
 /** Color de cada estado en la barra de distribucion (los mismos tonos de sus etiquetas). */
@@ -68,15 +72,22 @@ const COLOR_DE_ESTADO: Record<EstadoTurno, string> = {
   CANCELADO: 'bg-rose-400',
 }
 
+const RESUMEN_VACIO: ResumenDeTurnos = {
+  total: 0,
+  atendidos: 0,
+  ausentes: 0,
+  esperaPromedioMin: null,
+  porEstado: { EN_ESPERA: 0, LLAMADO: 0, EN_ATENCION: 0, ATENDIDO: 0, AUSENTE: 0, CANCELADO: 0 },
+}
+
 export default function ReportesClient() {
   const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const [filtros, setFiltros] = useState<Filtros>(() => {
     const hoy = hoyEnColombia()
-    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', profesionalId: '', estado: '' }
+    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', moduloId: '', profesionalId: '', estado: '', codigo: '' }
   })
-  const [turnos, setTurnos] = useState<Turno[]>([])
-  // "Consultorio 4 · 10:30 (deshecho)" por id de turno: los rellamados guardados del periodo.
-  const [rellamados, setRellamados] = useState<Record<string, string>>({})
+  // El reporte del Backend (SPEC-31): filas, resumen y "Por profesional" ya hechos.
+  const [reporte, setReporte] = useState<ReporteDeTurnos | null>(null)
   // Con reintento, y con aviso si todavia no se pudieron cargar (ver el hook).
   const { servicios, profesionales, nombres, fallo: falloCatalogos } = useCatalogosDeTurnos()
   const [buscando, setBuscando] = useState(true)
@@ -86,21 +97,18 @@ export default function ReportesClient() {
   // El servidor devuelve como mucho un techo de filas. Si hay mas, el reporte
   // es PARCIAL: se dice en pantalla (fijo, no en un aviso que se va) y en el
   // PDF, que si no diria el rango completo con datos que faltan.
-  const [truncado, setTruncado] = useState(false)
   // Los filtros con los que se obtuvo lo que hay en la tabla. El PDF sale con
   // ESTOS, no con los del formulario: si la ultima busqueda fallo, el titulo
   // diria un rango y la tabla traeria otro.
   const [filtrosDeLaTabla, setFiltrosDeLaTabla] = useState<Filtros | null>(null)
 
   const rangoValido = filtros.fechaDesde <= filtros.fechaHasta
-  const resumen = useMemo(() => resumirTurnos(turnos), [turnos])
-  // Cada turno ya con paciente, documento, medico y consultorio: lo mismo en la
-  // tabla y en el PDF.
-  const filas = useMemo(
-    () => turnos.map((turno) => filaDeReporte(turno, nombres, rellamados[turno.id])),
-    [turnos, nombres, rellamados],
-  )
-  const porProfesional = useMemo(() => resumenPorProfesional(turnos, nombres), [turnos, nombres])
+  // El resumen y "Por profesional" cuentan TODO el periodo aunque las filas vengan recortadas: tal cual.
+  const resumen = reporte?.resumen ?? RESUMEN_VACIO
+  const filas = useMemo(() => reporte?.filas ?? [], [reporte])
+  const porProfesional = reporte?.porProfesional ?? []
+  const truncado = reporte?.truncado ?? false
+  const turnos = filas
   const opcionesDeProfesional = useMemo(
     () => opcionesDelSelector(profesionalesDelFiltro(profesionales, servicios, filtros.servicioId)),
     [profesionales, servicios, filtros.servicioId],
@@ -114,29 +122,19 @@ export default function ReportesClient() {
     async (activos: Filtros) => {
       const consulta = consultas.iniciar()
       setBuscando(true)
-      const params = new URLSearchParams()
-      for (const [clave, valor] of Object.entries(activos)) {
-        if (valor) params.set(clave, valor)
-      }
-      params.set('conRellamados', '1')
-
       try {
-        const respuesta = await pedir<{ turnos: Turno[]; truncado?: boolean; rellamados?: Record<string, string> }>(
-          `/api/turnos/historico?${params}`,
+        const respuesta = await pedir<unknown>(
+          consultaDelReporte({ ...activos, desde: activos.fechaDesde, hasta: activos.fechaHasta }),
           { signal: consulta.signal },
         )
         if (!consulta.esVigente()) return
-        setTurnos(respuesta.turnos)
-        setRellamados(respuesta.rellamados ?? {})
-        setTruncado(Boolean(respuesta.truncado))
+        setReporte(reporteDesdeElBackend(respuesta))
         setFiltrosDeLaTabla(activos)
       } catch (error) {
         if (!consulta.esVigente()) return
         // Se vacia: dejar los resultados anteriores bajo un filtro nuevo hacia
         // que se descargara un PDF con datos de una busqueda y titulo de otra.
-        setTurnos([])
-        setRellamados({})
-        setTruncado(false)
+        setReporte(null)
         setFiltrosDeLaTabla(null)
         toast.error('No se pudo consultar los turnos', mensajeDeError(error))
       } finally {
@@ -198,6 +196,7 @@ export default function ReportesClient() {
         conCodigo: !sinCodigo,
         filtrado: filtradoEnNombres(filtrosDeLaTabla, nombres),
         resumenPorProfesional: porProfesional,
+        resumen,
       })
     } catch (error) {
       toast.error('No se pudo generar el PDF', mensajeDeError(error))
@@ -245,7 +244,7 @@ export default function ReportesClient() {
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:w-[42rem]">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:w-[48rem]">
             <Campo etiqueta="Servicio">
               <Seleccion value={filtros.servicioId} onChange={(e) => elegirServicio(e.target.value)}>
                 <option value="">Todos los servicios</option>
@@ -264,6 +263,25 @@ export default function ReportesClient() {
               textoDeBusqueda="Escribe el nombre del médico…"
               alElegir={elegirProfesional}
             />
+            <Campo etiqueta="Consultorio">
+              <Seleccion value={filtros.moduloId} onChange={(e) => setFiltros((f) => ({ ...f, moduloId: e.target.value }))}>
+                <option value="">Todos los consultorios</option>
+                {nombres.modulos.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre}
+                  </option>
+                ))}
+              </Seleccion>
+            </Campo>
+            <Campo etiqueta="Código del turno">
+              <Entrada
+                type="search"
+                value={filtros.codigo}
+                maxLength={20}
+                placeholder="Ej. C-005"
+                onChange={(e) => setFiltros((f) => ({ ...f, codigo: e.target.value }))}
+              />
+            </Campo>
             <Campo etiqueta="Estado">
               <Seleccion value={filtros.estado} onChange={(e) => setFiltros((f) => ({ ...f, estado: e.target.value }))}>
                 <option value="">Todos los estados</option>
@@ -308,7 +326,7 @@ export default function ReportesClient() {
         <TarjetaIndicador
           icono={Clock}
           etiqueta="Espera promedio (min)"
-          valor={resumen.esperaPromedioMin ?? 0}
+          valor={resumen.esperaPromedioMin ?? '—'}
           detalle={resumen.esperaPromedioMin === null ? 'Aún no se ha llamado a nadie' : 'De la llegada al primer llamado'}
           tono={TONOS_INDICADOR.pizarra}
         />

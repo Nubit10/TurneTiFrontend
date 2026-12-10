@@ -24,6 +24,7 @@
  */
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
+import { direccionDeSeccion, type ParteDeLaSala } from '@/lib/ajustes/secciones'
 
 /** Grupos del menu y del selector de permisos, con el texto que se muestra. */
 export type GrupoDeSeccion =
@@ -78,9 +79,8 @@ export type SeccionSistema = {
   descripcion?: string
 }
 
-/** Que ventana de Ajustes abre una seccion movida alli, y en que pestana. */
-export type VentanaDeAjustes = { ventana: 'pantallas'; pestana: PestanaDePantallas }
-export type PestanaDePantallas = 'sala' | 'televisores'
+/** En que parte de "Sala de espera" de Ajustes vive una seccion movida alli (SPEC-27). */
+export type VentanaDeAjustes = { parte: ParteDeLaSala }
 
 /** Llave de accion: pasar una cita a otro profesional (ver `puedeHacerAccion`). */
 export const ACCION_CAMBIAR_PROFESIONAL = '/acciones/cambiar-profesional'
@@ -121,26 +121,26 @@ export const secciones: SeccionSistema[] = [
   // La configuracion general: logo, columnas, abreviaturas, sonido, horarios y
   // la ventana de pantallas. Solo del administrador.
   { href: '/admin/ajustes', label: 'Ajustes', grupo: 'Sistema', rol: 'ADMINISTRADOR', soloAdministrador: true },
-  // La pantalla de la sala y el volumen. Desde oct. 2026 se configura en la
-  // ventana "Pantallas y salas de espera" de Ajustes; se sigue repartiendo
+  // La pantalla de la sala y el volumen. Se configura en Ajustes > Sala de
+  // espera > Sonido y voz (SPEC-27); se sigue repartiendo
   // desde Usuarios porque un operador puede tener el volumen sin tener Ajustes.
   {
     href: '/admin/pantalla',
     label: 'Pantalla',
     grupo: 'Sistema',
     rol: 'ADMINISTRADOR',
-    enAjustes: { ventana: 'pantallas', pestana: 'sala' },
+    enAjustes: { parte: 'sonido' },
   },
   // Los televisores con la app de Android TV: crear el PIN para vincularlos y
   // desvincularlos. Solo el administrador: vincular un televisor es darle
-  // acceso permanente a la cartelera. Tambien vive en la ventana de pantallas.
+  // acceso permanente a la cartelera. Tambien vive en Ajustes > Sala de espera.
   {
     href: '/admin/pantallas',
     label: 'Televisores',
     grupo: 'Sistema',
     rol: 'ADMINISTRADOR',
     soloAdministrador: true,
-    enAjustes: { ventana: 'pantallas', pestana: 'televisores' },
+    enAjustes: { parte: 'televisores' },
   },
   // Solo en la cuenta de demostracion: con los datos reales rehacia la jornada.
   { href: '/admin/pruebas', label: 'Simulación de carga', grupo: 'Pruebas', rol: 'ADMINISTRADOR', soloDemostracion: true },
@@ -255,7 +255,23 @@ export function puedeHacerAccion(
   usuario: { rol: RolUsuario; secciones: string[] | null | undefined; demostracion?: boolean },
   accion: string,
 ): boolean {
-  return usuario.rol === 'ADMINISTRADOR' || puedeVerSeccion(usuario.rol, usuario.secciones, accion, usuario.demostracion)
+  if (usuario.rol === 'ADMINISTRADOR') return true
+  return puedeVerSeccion(usuario.rol, usuario.secciones, accion, usuario.demostracion) || tieneLlaveDelBackend(usuario.secciones, accion)
+}
+
+/**
+ * Las secciones del Backend llegan como llaves (`professionals`,
+ * `action:change-professional`), no como rutas del menu (T-03.1). Mientras se
+ * mapean todas, estas valen igual que su ruta (SPEC-14).
+ */
+const LLAVE_DEL_BACKEND: Readonly<Record<string, string>> = {
+  '/acciones/cambiar-profesional': 'action:change-professional',
+  '/admin/profesionales': 'professionals',
+}
+
+function tieneLlaveDelBackend(seccionesDelUsuario: string[] | null | undefined, href: string): boolean {
+  const llave = LLAVE_DEL_BACKEND[href]
+  return Boolean(llave && seccionesDelUsuario?.includes(llave))
 }
 
 /**
@@ -268,7 +284,9 @@ export function puedeCambiarConsultorioHabitual(usuario: {
   secciones: string[] | null | undefined
   demostracion?: boolean
 }): boolean {
-  const veProfesionales = puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion)
+  const veProfesionales =
+    puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion) ||
+    tieneLlaveDelBackend(usuario.secciones, '/admin/profesionales')
   return veProfesionales && puedeHacerAccion(usuario, ACCION_CAMBIAR_PROFESIONAL)
 }
 
@@ -295,7 +313,7 @@ type UsuarioConSecciones = Parameters<typeof puedeCambiarAjustes>[0]
 export function destinoEnAjustes(usuario: UsuarioConSecciones, href: string): string | null {
   const destino = secciones.find((seccion) => seccion.href === href)?.enAjustes
   if (!destino || !puedeCambiarAjustes(usuario)) return null
-  return `${SECCION_AJUSTES}?abrir=${destino.ventana}&pestana=${destino.pestana}`
+  return direccionDeSeccion('sala', destino.parte)
 }
 
 /**

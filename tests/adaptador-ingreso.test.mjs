@@ -45,7 +45,7 @@ test('respuesta con usuario anidado y vencimiento del JWT', () => {
       usuario: 'ana',
       rol: 'OPERADOR',
       area: 'Admisiones',
-      secciones: ['agenda'],
+      secciones: ['/operador/agenda'],
       esDemostracion: false,
     },
   })
@@ -116,4 +116,15 @@ test('codigo del negocio, plano o anidado', async () => {
   assert.equal(codigoDelNegocio({ token: 't', business: { code: 'hospital-chinu' } }), 'hospital-chinu')
   assert.equal(codigoDelNegocio({ token: 't', user: { business: { code: 'hospital-chinu' } } }), 'hospital-chinu')
   assert.equal(codigoDelNegocio({ token: 't' }), null)
+})
+
+test('las llaves de seccion del Backend se leen como rutas del menu', () => {
+  const ingreso = leerRespuestaDeIngreso(
+    {
+      token: jwt({ sub: 'u2', exp: 1_800_003_600 }),
+      user: { id: 'u2', username: 'op', role: 'OPERATOR', sections: ['appointments', 'agenda', 'action:change-professional', 'otra'] },
+    },
+    AHORA,
+  )
+  assert.deepEqual(ingreso.usuario.secciones, ['/admin/citas', '/operador/agenda', '/acciones/cambiar-profesional', 'otra'])
 })

@@ -20,16 +20,19 @@ import {
   idsAGuardar,
   type LecturaDeLaFicha,
 } from '@/lib/catalogo-del-medico/eleccion'
-import type { Especialidad } from '@/lib/especialidades/repository'
+import type { ElementoDelCatalogo as Especialidad } from '@/lib/catalogo-del-medico/elemento'
+import { elementosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
+import { RUTA_ESPECIALIDADES } from '@/lib/contratos/catalogo-de-servicios'
+import { RUTA_ESPECIALIDADES_POR_MEDICO, rutaEspecialidadesDelMedico } from '@/lib/contratos/agenda-y-consultorios'
+import { elementosPorMedicoDesdeBackend } from '@/lib/citas/backend'
 
 const NINGUNA: string[] = []
 
-const rutaDelMedico = (profesionalId: string) => `/api/turnos/profesionales/${profesionalId}/especialidades`
+const rutaDelMedico = rutaEspecialidadesDelMedico
 
 async function leerEspecialidadesDe(profesionalId: string): Promise<LecturaDeLaFicha> {
   try {
-    const { especialidades } = await pedir<{ especialidades: Especialidad[] }>(rutaDelMedico(profesionalId))
-    const ids = especialidades.map((e) => e.id)
+    const ids = elementosDesdeBackend(await pedir<unknown>(rutaDelMedico(profesionalId))).map((e) => e.id)
     return { profesionalId, estado: 'lista', antes: ids, elegidos: ids }
   } catch {
     return { profesionalId, estado: 'fallida', antes: NINGUNA, elegidos: NINGUNA }
@@ -42,12 +45,9 @@ function useCatalogoDeEspecialidades() {
 
   const recargar = useCallback(async () => {
     try {
-      const [todas, porMedico] = await Promise.all([
-        pedir<{ especialidades: Especialidad[] }>('/api/turnos/especialidades'),
-        pedir<{ especialidades: Record<string, Especialidad[]> }>('/api/turnos/especialidades/por-profesional'),
-      ])
-      setCatalogo(todas.especialidades)
-      setVigentes(porMedico.especialidades)
+      const [todas, porMedico] = await Promise.all([pedir<unknown>(RUTA_ESPECIALIDADES), pedir<unknown>(RUTA_ESPECIALIDADES_POR_MEDICO)])
+      setCatalogo(elementosDesdeBackend(todas))
+      setVigentes(elementosPorMedicoDesdeBackend(porMedico))
     } catch {
       setCatalogo([])
       setVigentes({})
@@ -93,7 +93,7 @@ export function useEspecialidadesDeLaFicha(profesionalId: string | null, servici
     const especialidadIds = idsAGuardar(ofrecidas, lectura, idDelMedico)
     if (especialidadIds === null) return
     try {
-      await pedir(rutaDelMedico(idDelMedico), { method: 'PUT', body: JSON.stringify({ especialidadIds }) })
+      await pedir(rutaDelMedico(idDelMedico), { method: 'PUT', body: JSON.stringify({ specialtyIds: especialidadIds }) })
       setLectura({ profesionalId: idDelMedico, estado: 'lista', antes: especialidadIds, elegidos: especialidadIds })
     } catch (error) {
       toast.error('La ficha se guardo, pero las especialidades no', mensajeDeError(error))

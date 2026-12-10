@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { CalendarBlank, CaretLeft, CaretRight, Clock, List, SignOut, UserCircle } from '@phosphor-icons/react'
 import { logoutAction } from '@/app/actions/auth'
-import { NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { Isotipo, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
@@ -363,9 +363,8 @@ export default function AppShell({
       className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')}
       title={NOMBRE_INSTITUCION}
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-slate-900 text-[11px] font-semibold text-white">
-        SR
-      </span>
+      {/* El logo del negocio (SPEC-29, `GET /api/brand`); sin logo subido, el de fabrica. */}
+      <Isotipo size={28} className="ring-1 ring-slate-200" />
       <span className="min-w-0 flex-1">
         <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Institución</span>
         <span className="block truncate text-sm font-medium text-slate-900">{NOMBRE_INSTITUCION}</span>
@@ -488,10 +487,14 @@ export default function AppShell({
             <FechaYHora />
           </div>
 
-          <div className="mx-auto w-full max-w-[1520px] px-4 pt-5 md:px-7 md:pt-7 xl:px-8">
-            <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] text-slate-900 md:text-2xl">{title}</h1>
-            <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
-          </div>
+          {/*
+            SIN TITULO EN EL LIENZO. El nombre de la pantalla ya esta en las
+            migas de arriba (y en la barra del movil): repetirlo con su
+            descripcion se comia unos 90 px antes del contenido. Queda solo
+            para el lector de pantalla.
+          */}
+          <h1 className="sr-only">{title}</h1>
+          <p className="sr-only">{description}</p>
         </header>
 
         <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">

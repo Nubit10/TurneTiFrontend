@@ -1,15 +1,13 @@
 'use client'
 
 /**
- * El logo del hospital, desde Ajustes (ver `app/api/marca/route.ts`).
+ * El logo del negocio, desde Ajustes (SPEC-29, contra el Backend).
  *
- * NO PASA POR "GUARDAR": subir el logo ya lo pone en todo el sistema (barra
- * lateral, ingreso, televisores y PDF de reportes), y "Volver al logo
- * original" lo quita. No hay nada que guardar en la configuracion: el logo
- * vive en Cloudinary (ver `lib/fondos/cloudinary.ts`).
- *
- * El archivo va directo del navegador a Cloudinary con un permiso firmado por
- * el servidor, igual que las fotos de fondo (ver `ElegirFondo`).
+ * NO PASA POR "GUARDAR": subir el logo (`PUT /api/brand/logo`, el archivo en
+ * `file`) ya lo pone en todo el sistema —barra lateral, cartelera,
+ * televisores—, y "Volver al logo original" (`DELETE /api/brand/logo`) lo
+ * quita. El Backend lo guarda en Cloudinary y avisa por el canal en vivo
+ * (`brand.changed`); aqui ademas se avisa a la propia pagina para no esperar.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowCounterClockwise, UploadSimple, Warning } from '@phosphor-icons/react/dist/ssr'
@@ -19,19 +17,21 @@ import { Skeleton } from '@/components/ui/Loader'
 import { toast } from '@/components/ui/toast'
 import { Isotipo } from '@/components/brand/Marca'
 import { avisarLogoCambiado } from '@/lib/marca/aviso-logo'
+import {
+  FORMATOS_DEL_LOGO,
+  LADO_MINIMO_DEL_LOGO,
+  MAXIMO_MB_DEL_LOGO,
+  estadoDeLaMarcaDesde,
+  problemaDelArchivoDelLogo,
+  type EstadoDeLaMarca,
+} from '@/lib/marca/backend'
+import { RUTA_LOGO_DE_LA_MARCA, RUTA_MARCA } from '@/lib/contratos/marca'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { anotarInicioDePeticion } from '@/lib/version/actividad'
 
-const MAXIMO_MB = 5
-const FORMATOS_ACEPTADOS = 'image/png,image/jpeg,image/webp'
-/** Por debajo de esto, el logo se ve borroso en el televisor. */
-const LADO_MINIMO = 300
-
-type LogoSubido = { id: string; url: string; ancho: number; alto: number; subidaEn: string }
-type Estado = { configurada: boolean; logo: LogoSubido | null }
+const SIN_SUBIDA = 'La subida de imágenes no está configurada en el servidor.'
 
 export default function EditorLogo() {
-  const [estado, setEstado] = useState<Estado | null>(null)
+  const [estado, setEstado] = useState<EstadoDeLaMarca | null>(null)
   const [falloCarga, setFalloCarga] = useState<string | null>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [confirmarQuitar, setConfirmarQuitar] = useState(false)
@@ -41,9 +41,9 @@ export default function EditorLogo() {
   const cargar = useCallback(async () => {
     setFalloCarga(null)
     try {
-      setEstado(await pedir<Estado>('/api/marca'))
+      setEstado(estadoDeLaMarcaDesde(await pedir<unknown>(RUTA_MARCA)))
     } catch (error) {
-      setFalloCarga(mensajeDeError(error) ?? 'No se pudo conectar con Cloudinary.')
+      setFalloCarga(mensajeDeError(error) ?? 'No se pudo leer el logo. Intenta de nuevo.')
     }
   }, [])
 
@@ -53,47 +53,30 @@ export default function EditorLogo() {
 
   async function subir(archivo: File | undefined) {
     if (!archivo || subiendo) return
-    if (!FORMATOS_ACEPTADOS.split(',').includes(archivo.type)) {
-      toast.error('Ese archivo no es una imagen', 'Sube el logo en PNG, JPG o WEBP.')
+    const problema = problemaDelArchivoDelLogo(archivo)
+    if (problema) {
+      toast.error('No se puede usar ese archivo', problema)
       return
     }
-    if (archivo.size > MAXIMO_MB * 1024 * 1024) {
-      toast.error('El logo es muy pesado', `El maximo es ${MAXIMO_MB} MB.`)
-      return
-    }
-    // Subir a Cloudinary no pasa por `pedir`: se anota a mano para que el aviso de version no recargue a mitad.
-    const terminarPeticion = anotarInicioDePeticion()
     setSubiendo(true)
     try {
-      const permiso = await pedir<{ url: string; campos: Record<string, string> }>('/api/marca', { method: 'POST' })
       const formulario = new FormData()
-      for (const [clave, valor] of Object.entries(permiso.campos)) formulario.append(clave, valor)
       formulario.append('file', archivo)
-      const respuesta = await fetch(permiso.url, { method: 'POST', body: formulario })
-      const cuerpo = (await respuesta.json().catch(() => null)) as {
-        secure_url?: string
-        width?: number
-        height?: number
-        error?: { message?: string }
-      } | null
-      if (!respuesta.ok || !cuerpo?.secure_url) throw new Error(cuerpo?.error?.message ?? 'Cloudinary no acepto el logo.')
-
-      // El servidor lo pone en todas las pantallas abiertas (televisores incluidos).
-      await pedir('/api/marca', { method: 'PUT' })
-      await cargar()
-      avisarLogoCambiado()
-      if (cuerpo.width && cuerpo.height && Math.min(cuerpo.width, cuerpo.height) < LADO_MINIMO) {
+      const nuevo = estadoDeLaMarcaDesde(await pedir<unknown>(RUTA_LOGO_DE_LA_MARCA, { method: 'PUT', body: formulario }))
+      setEstado(nuevo)
+      avisarLogoCambiado(nuevo.logo)
+      if (nuevo.logo?.bajaResolucion) {
         toast.info(
-          'Logo cambiado, pero de baja resolucion',
-          `Mide ${cuerpo.width}x${cuerpo.height} px: en el televisor se vera borroso. Sube uno de al menos ${LADO_MINIMO} px.`,
+          'Logo cambiado, pero de baja resolución',
+          `Se verá borroso en el televisor (mínimo recomendado ${LADO_MINIMO_DEL_LOGO} px).`,
         )
       } else {
         toast.success('Logo cambiado', 'Ya se ve en todas las pantallas abiertas, televisores incluidos.')
       }
     } catch (error) {
-      toast.error('No se pudo subir el logo', mensajeDeError(error) ?? (error instanceof Error ? error.message : undefined))
+      // El mensaje del servidor tal cual (400, 413, 503); el logo anterior sigue.
+      toast.error('No se pudo subir el logo', mensajeDeError(error))
     } finally {
-      terminarPeticion()
       setSubiendo(false)
       if (entrada.current) entrada.current.value = ''
     }
@@ -102,11 +85,11 @@ export default function EditorLogo() {
   async function quitar() {
     setQuitando(true)
     try {
-      await pedir('/api/marca', { method: 'DELETE' })
+      await pedir(RUTA_LOGO_DE_LA_MARCA, { method: 'DELETE' })
       setConfirmarQuitar(false)
-      await cargar()
-      avisarLogoCambiado()
-      toast.info('Volvio el logo original')
+      setEstado((actual) => (actual ? { ...actual, logo: null } : actual))
+      avisarLogoCambiado(null)
+      toast.info('Volvió el logo original')
     } catch (error) {
       toast.error('No se pudo quitar el logo', mensajeDeError(error))
     } finally {
@@ -133,12 +116,12 @@ export default function EditorLogo() {
       <input
         ref={entrada}
         type="file"
-        accept={FORMATOS_ACEPTADOS}
+        accept={FORMATOS_DEL_LOGO.join(',')}
         className="hidden"
         onChange={(e) => void subir(e.target.files?.[0])}
       />
 
-      {/* Arriba y centrado: al lado del texto no cabia entero en la ventana. */}
+      {/* Arriba y centrado: al lado del texto no cabia entero. */}
       <div className="flex flex-col items-center gap-4 rounded-2xl px-4 py-6 text-center">
         <Isotipo size={150} className="shadow-[0_10px_30px_rgba(11,59,122,.22)] ring-1 ring-slate-200" />
         <div className="max-w-md">
@@ -146,22 +129,23 @@ export default function EditorLogo() {
             {estado?.logo ? 'Logo subido por el hospital' : 'Logo original del sistema'}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            Sale en la barra lateral, en el ingreso, en los televisores de la sala y en los reportes en PDF.
+            Sale en la barra lateral, en la cartelera, en los televisores de la sala y en la entrada con PIN.
           </p>
         </div>
       </div>
 
-      {!estado?.configurada && !falloCarga ? (
+      {estado && !estado.configurada && !falloCarga ? <Aviso>{SIN_SUBIDA}</Aviso> : null}
+      {estado?.logo?.bajaResolucion ? (
         <Aviso>
-          Para subir un logo falta conectar Cloudinary en este servidor (la variable CLOUDINARY_URL del archivo
-          .env). Mientras tanto se usa el logo original.
+          Este logo es de baja resolución ({estado.logo.ancho}x{estado.logo.alto} px): se verá borroso en el
+          televisor. Mínimo recomendado {LADO_MINIMO_DEL_LOGO} px.
         </Aviso>
       ) : null}
       {falloCarga ? <Aviso>{falloCarga}</Aviso> : null}
 
       <div className="rounded-xl bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
         Recomendado: PNG con fondo transparente, cuadrado y de al menos 1000x1000 px, para que las letras del logo se
-        lean nitidas. Maximo {MAXIMO_MB} MB. Se muestra recortado en circulo.
+        lean nítidas. PNG, JPG o WEBP, máximo {MAXIMO_MB_DEL_LOGO} MB.
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
@@ -171,7 +155,12 @@ export default function EditorLogo() {
             Volver al logo original
           </Button>
         ) : null}
-        <Button onClick={() => entrada.current?.click()} loading={subiendo} disabled={!puedeSubir}>
+        <Button
+          onClick={() => entrada.current?.click()}
+          loading={subiendo}
+          disabled={!puedeSubir}
+          title={estado && !estado.configurada ? SIN_SUBIDA : undefined}
+        >
           {subiendo ? null : <UploadSimple size={16} weight="bold" />}
           {estado?.logo ? 'Subir otro logo' : 'Subir logo'}
         </Button>
@@ -184,7 +173,7 @@ export default function EditorLogo() {
         loading={quitando}
         danger
         title="¿Volver al logo original?"
-        description="Se borra el logo subido de Cloudinary y todo el sistema vuelve a mostrar el logo original."
+        description="Se quita el logo subido y todas las pantallas vuelven a mostrar el logo original."
         confirmLabel="Volver al original"
       />
     </div>

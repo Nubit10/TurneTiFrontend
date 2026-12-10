@@ -4,6 +4,8 @@
  * Servicios. Todo dibujado en HTML: no son capturas.
  */
 import Image from 'next/image'
+import Link from 'next/link'
+import { ArrowRight, WhatsappLogo } from '@phosphor-icons/react/dist/ssr'
 
 /**
  * Paginas publicas, en el orden del menu. Cada una es su propia ruta: el
@@ -113,6 +115,43 @@ export function TarjetaTurnosDelDia() {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/**
+ * Banda de cierre "Hablemos de tu institucion" (SPEC-11): WhatsApp y
+ * Contactanos. Va al final de las paginas publicas para que el visitante que
+ * llego al final tenga a donde ir.
+ */
+export function BandaDeContacto({ texto }: { texto: string }) {
+  return (
+    <div className="px-5 pb-16 sm:px-8">
+      <div className="relative mx-auto max-w-[1200px] overflow-hidden rounded-[28px] bg-gradient-to-r from-inicio-azul to-[#3b82f6] px-6 py-12 text-white sm:px-12">
+        <div aria-hidden="true" className="absolute -right-16 -top-24 size-72 rounded-full bg-white/10" />
+        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-[560px]">
+            <h2 className="text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">Hablemos de tu institución</h2>
+            <p className="mt-3 text-lg text-white/85">{texto}</p>
+          </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <a
+              href={CONTACTO.whatsappEnlace}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 font-semibold text-inicio-tinta transition-colors hover:bg-[#e7f0ff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <WhatsappLogo size={20} weight="fill" className="text-[#16a34a]" /> Escríbenos por WhatsApp
+            </a>
+            <Link
+              href="/contacto"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/50 px-5 py-3 font-semibold transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              Contáctanos <ArrowRight size={18} weight="bold" />
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

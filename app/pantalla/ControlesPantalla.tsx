@@ -10,14 +10,13 @@
  * la sala por la mañana. Un mando que existe en un diseño y no en el otro no es
  * una diferencia de aspecto, es una funcion que desaparece.
  *
- * `IndicadorConexion` entra en el grupo por el mismo motivo: es lo unico que
- * avisa de que la pantalla dejo de recibir llamados. Sin el, una sala con la
- * conexion caida se ve exactamente igual que una sala sin pacientes.
+ * El estado de la conexion ("Pantalla conectada") ya no va aqui: lo pinta la
+ * cabecera de la cartelera (SPEC-24), siempre a la vista. Es lo unico que
+ * avisa de que la pantalla dejo de recibir llamados.
  */
 
 import { useEffect, useState } from 'react'
 import { CornersIn, CornersOut, SpeakerHigh, SpeakerX, WifiSlash } from '@phosphor-icons/react/dist/ssr'
-import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
 import type { EstadoConexionEnVivo } from '@/lib/hooks'
 import type { AvisoDeSonido } from '@/lib/turnos/pantalla-tv'
 
@@ -118,12 +117,12 @@ export default function ControlesPantalla({
           className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-amber-100 px-4 text-sm font-bold text-amber-900 transition-colors duration-[var(--suave)] hover:bg-amber-200"
         >
           <SpeakerX size="1.25rem" weight="bold" />
-          {/* En pantallas angostas, corto: el texto largo empujaba los mandos fuera. */}
-          <span className="hidden 2xl:inline">Sonido desactivado: toca para activar</span>
-          <span className="2xl:hidden">Activar sonido</span>
+          {/* Corto siempre: en la cabecera de SPEC-24 el texto largo cortaba el nombre del hospital. */}
+          Activar sonido
         </button>
       ) : null}
-      <IndicadorConexion estado={conexion} />
+      {/* Discretos (SPEC-24): se ven al pasar el mouse o con el foco del control remoto. El estado de la conexion va en la cabecera. */}
+      <div className="flex items-center gap-3 opacity-0 transition-opacity duration-300 focus-within:opacity-100 hover:opacity-100">
       <button
         onClick={alternarSonido}
         className={`grid h-11 w-11 place-items-center rounded-xl transition-colors duration-[var(--suave)] ${boton}`}
@@ -140,6 +139,7 @@ export default function ControlesPantalla({
       >
         {pantallaCompleta ? <CornersIn size="1.4rem" weight="bold" /> : <CornersOut size="1.4rem" weight="bold" />}
       </button>
+      </div>
     </div>
   )
 }

@@ -11,10 +11,9 @@ import {
   Monitor,
   SpeakerHigh,
   Stethoscope,
-  WhatsappLogo,
 } from '@phosphor-icons/react/dist/ssr'
 import type { Icon } from '@phosphor-icons/react'
-import { CONTACTO, Etiqueta, Titulo } from './piezas'
+import { Etiqueta, Titulo } from './piezas'
 
 const PASOS: { icono: Icon; titulo: string; texto: string }[] = [
   {
@@ -43,7 +42,7 @@ const EQUIPOS: { icono: Icon; nombre: string; texto: string }[] = [
 export function PasoAPasoDelTurno() {
   return (
     <section className="bg-white">
-      <div className="mx-auto max-w-[1100px] px-5 py-16 sm:px-8 lg:py-20">
+      <div className="mx-auto max-w-[1100px] px-5 pb-12 pt-16 sm:px-8 lg:pt-20">
         <div className="text-center">
           <Etiqueta>Paso a paso</Etiqueta>
           <Titulo texto="Así funciona el" resaltado="digiturno" className="mt-4 text-[2rem] leading-tight sm:text-[2.6rem]" />
@@ -102,23 +101,6 @@ export function PasoAPasoDelTurno() {
           </div>
         </div>
 
-        <div className="mt-14 flex flex-col items-center text-center">
-          <p className="text-xl font-bold text-inicio-tinta">¿Lo quieres en tu institución?</p>
-          <a
-            href={CONTACTO.whatsappEnlace}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-3 rounded-xl bg-[#25d366] px-6 py-3.5 text-lg font-bold text-white shadow-[0_14px_30px_-14px_rgba(37,211,102,0.9)] transition-colors hover:bg-[#1ebe5a]"
-          >
-            <WhatsappLogo size={26} weight="fill" /> Escríbenos por WhatsApp
-          </a>
-          <p className="mt-3 text-sm text-inicio-tinta-suave">
-            {CONTACTO.whatsappVisible} ·{' '}
-            <a href={CONTACTO.correoEnlace} target="_blank" rel="noopener noreferrer" className="text-inicio-azul hover:underline">
-              {CONTACTO.correo}
-            </a>
-          </p>
-        </div>
       </div>
     </section>
   )

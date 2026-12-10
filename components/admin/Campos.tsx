@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { CampoFecha, CampoHora, CampoNumero } from '@/components/ui/campos-de-fecha'
+import { EntradaDeBusqueda } from '@/components/ui/campo-de-busqueda'
 import { CONTROL, ROTULO_DE_CAMPO } from '@/components/ui/estilos'
 import { SeleccionPropia, type SeleccionPropiaProps } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,8 @@ export function Entrada({ className, ...props }: React.ComponentProps<'input'>) 
   if (props.type === 'date') return <CampoFecha className={className} {...props} />
   if (props.type === 'time') return <CampoHora className={className} {...props} />
   if (props.type === 'number') return <CampoNumero className={className} {...props} />
+  // Buscador con la X de la casa (la del navegador se esconde en globals.css).
+  if (props.type === 'search') return <EntradaDeBusqueda className={className} {...props} />
   return <input className={cn(CONTROL, className)} {...props} />
 }
 

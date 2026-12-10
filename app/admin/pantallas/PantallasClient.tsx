@@ -1,69 +1,77 @@
 'use client'
 
 /**
- * El administrador vincula y desvincula los televisores de la sala de espera.
+ * El administrador vincula y desvincula los televisores de la sala de espera
+ * (SPEC-23, `/api/screens` del Backend).
  *
- * Hay UN PIN FIJO de 3 digitos para todo el hospital (decision del hospital):
- * se crea una vez, no vence y se ve siempre aqui para dictarlo. Cada televisor
- * nuevo lo escribe una sola vez y queda conectado para siempre. Cambiar el PIN
- * no desconecta a los ya vinculados; desvincular uno si lo corta en el acto.
+ * Hay UN PIN de 3 digitos para todo el negocio: lo sortea el sistema y se ve
+ * aqui en grande para dictarlo, junto con el codigo del negocio. Cada
+ * televisor nuevo lo escribe una sola vez y queda conectado. Cambiar el PIN no
+ * desconecta a los ya vinculados; desvincular uno lo corta en el acto.
  *
- * La lista NO se refresca sola: se pide al abrir, tras cada accion y con el
- * boton "Actualizar".
+ * Debajo, los grupos de televisores (SPEC-25): cada grupo tiene su PIN y
+ * muestra solo lo que cubre; el grupo de cada televisor se cambia en su fila.
+ *
+ * La lista NO se refresca sola (`connected` es una foto): se pide al abrir,
+ * tras cada accion y con el boton "Actualizar".
  */
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowsClockwise, Eye, EyeSlash, Key, PencilSimple, Television, Trash } from '@phosphor-icons/react'
+import { ArrowsClockwise, Key, PencilSimple, Television, Trash } from '@phosphor-icons/react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { Entrada, Tabla, TablaSkeleton } from '@/components/admin/Campos'
 import { toast } from '@/components/ui/toast'
-import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { hayGruposParaElegir, type PinGeneralDelPanel } from '@/lib/pantallas/grupos/panel'
+import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { RUTA_PIN_DE_TELEVISORES, RUTA_TELEVISORES } from '@/lib/contratos/televisores'
+import {
+  MAXIMO_NOMBRE_DEL_TELEVISOR,
+  errorDelNombre,
+  listaDesdeElBackend,
+  pinDesdeElBackend,
+  type PinDeTelevisores,
+  type Televisor,
+} from '@/lib/pantallas/televisores-del-backend'
+import { grupoDeCadaTelevisor } from '@/lib/pantallas/grupos-del-backend'
+import { hayGruposParaElegir } from '@/lib/pantallas/grupos/panel'
 import { fechaCorta as fecha, NumeroDePin } from './compartido'
 import AvisoDePinCedido from './AvisoDePinCedido'
 import GruposDeTelevisores from './GruposDeTelevisores'
 import SelectorDeGrupo from './SelectorDeGrupo'
 import { useGruposDeTelevisores } from './useGruposDeTelevisores'
 
-type Televisor = {
-  id: string
-  nombre: string
-  creadaEn: string
-  ultimaConexion: string | null
-  versionApp: string | null
-  conectada: boolean
-}
+const COLUMNAS = ['Televisor', 'Estado', 'Última conexión', 'App', '']
+const COLUMNAS_CON_GRUPO = ['Televisor', 'Grupo', 'Estado', 'Última conexión', 'App', '']
 
-type PinFijo = PinGeneralDelPanel & { creadoEn: string }
+/** 404: el televisor ya no esta; el mensaje del Backend lo dice y la lista se relee. */
+const yaNoEsta = (error: unknown) => error instanceof ErrorApi && error.status === 404
 
-const COLUMNAS = ['Televisor', 'Estado', 'Ultima conexion', 'App', '']
-/** Con grupos para elegir, cada televisor muestra su selector; sin grupos, la lista queda como siempre. */
-const COLUMNAS_CON_GRUPO = ['Televisor', 'Estado', 'Ultima conexion', 'App', 'Grupo', '']
-
-export default function PantallasClient() {
+export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio: string }) {
   const [televisores, setTelevisores] = useState<Televisor[] | null>(null)
-  const [pin, setPin] = useState<PinFijo | null>(null)
-  const [verPin, setVerPin] = useState(false)
+  const [pin, setPin] = useState<PinDeTelevisores | null>(null)
   const [creando, setCreando] = useState(false)
   const [confirmarCambio, setConfirmarCambio] = useState(false)
   const [editando, setEditando] = useState<{ id: string; nombre: string } | null>(null)
   const [desvincular, setDesvincular] = useState<Televisor | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const grupos = useGruposDeTelevisores()
-  const datosDeGrupos = grupos.estado.tipo === 'listo' ? grupos.estado.datos : null
-  const conGrupos = datosDeGrupos !== null && hayGruposParaElegir(datosDeGrupos.grupos, datosDeGrupos.grupoDeTelevisor)
-  const columnas = conGrupos ? COLUMNAS_CON_GRUPO : COLUMNAS
+  const { recargar: recargarGrupos } = grupos
+  const gruposListos = grupos.estado.tipo === 'listo' ? grupos.estado.datos.grupos : []
+  const grupoDeTelevisor = grupoDeCadaTelevisor(televisores ?? [])
+  const conGrupo = hayGruposParaElegir(gruposListos, grupoDeTelevisor)
+  const columnas = conGrupo ? COLUMNAS_CON_GRUPO : COLUMNAS
+  /** El PIN general paso a un grupo: no se dicta como si mostrara todo. */
+  const pinCedido = Boolean(pin?.cedidoAGrupo)
 
   const cargar = useCallback(async () => {
     try {
-      const datos = await pedir<{ pantallas: Televisor[]; pin: PinFijo | null }>('/api/pantallas')
-      setTelevisores(datos.pantallas)
+      const datos = listaDesdeElBackend(await pedir<unknown>(RUTA_TELEVISORES))
+      setTelevisores(datos.televisores)
       setPin(datos.pin)
     } catch (error) {
       toast.error('No se pudieron cargar los televisores', mensajeDeError(error))
-      setTelevisores([])
+      setTelevisores((actuales) => actuales ?? [])
     }
   }, [])
 
@@ -71,13 +79,16 @@ export default function PantallasClient() {
     void cargar()
   }, [cargar])
 
+  /** Tras mover un televisor o pasar el PIN general: la lista y los grupos cambian juntos. */
+  const recargarTodo = useCallback(() => Promise.all([cargar(), recargarGrupos()]).then(() => undefined), [cargar, recargarGrupos])
+
   async function crearPin() {
     setCreando(true)
     try {
-      const creado = await pedir<PinFijo>('/api/pantallas/pin', { method: 'POST' })
-      setPin(creado)
-      setVerPin(true)
-      toast.info('PIN listo', 'Escribelo en cada televisor nuevo. No vence.')
+      const creado = pinDesdeElBackend(await pedir<unknown>(RUTA_PIN_DE_TELEVISORES, { method: 'POST' }))
+      if (creado) setPin(creado)
+      else await cargar()
+      toast.info('PIN listo', 'Díctalo en cada televisor nuevo junto con el código del negocio.')
     } catch (error) {
       toast.error('No se pudo crear el PIN', mensajeDeError(error))
     } finally {
@@ -87,13 +98,25 @@ export default function PantallasClient() {
 
   async function guardarNombre() {
     if (!editando) return
+    const problema = errorDelNombre(editando.nombre)
+    if (problema) {
+      toast.error('No se pudo cambiar el nombre', problema)
+      return
+    }
     setOcupado(editando.id)
     try {
-      await pedir(`/api/pantallas/${editando.id}`, { method: 'PATCH', body: JSON.stringify({ nombre: editando.nombre }) })
+      await pedir(`${RUTA_TELEVISORES}/${encodeURIComponent(editando.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name: editando.nombre.trim() }),
+      })
       setEditando(null)
       await cargar()
     } catch (error) {
       toast.error('No se pudo cambiar el nombre', mensajeDeError(error))
+      if (yaNoEsta(error)) {
+        setEditando(null)
+        await cargar()
+      }
     } finally {
       setOcupado(null)
     }
@@ -102,11 +125,12 @@ export default function PantallasClient() {
   async function confirmarDesvincular(televisor: Televisor) {
     setOcupado(televisor.id)
     try {
-      await pedir(`/api/pantallas/${televisor.id}`, { method: 'DELETE' })
+      await pedir(`${RUTA_TELEVISORES}/${encodeURIComponent(televisor.id)}`, { method: 'DELETE' })
       toast.info('Televisor desvinculado', `${televisor.nombre} vuelve a pedir el PIN.`)
-      await Promise.all([cargar(), grupos.recargar()])
+      await cargar()
     } catch (error) {
       toast.error('No se pudo desvincular', mensajeDeError(error))
+      if (yaNoEsta(error)) await cargar()
     } finally {
       setOcupado(null)
     }
@@ -120,32 +144,42 @@ export default function PantallasClient() {
         </CardHeader>
         <CardContent>
           {pin ? <AvisoDePinCedido general={pin} /> : null}
-          {pin && !pin.cedidoAGrupo ? (
-            <div className="flex flex-wrap items-center gap-4">
-              <NumeroDePin texto={verPin ? (pin.pin ?? 'ilegible') : '•••'} />
-              <button
-                type="button"
-                onClick={() => setVerPin((actual) => !actual)}
-                className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-                aria-label={verPin ? 'Ocultar el PIN' : 'Ver el PIN'}
-              >
-                {verPin ? <EyeSlash size={20} /> : <Eye size={20} />}
-              </button>
-              <Button variant="secondary" loading={creando} onClick={() => setConfirmarCambio(true)}>
-                <ArrowsClockwise size={16} weight="bold" />
-                Cambiar PIN
-              </Button>
-              <span className="text-xs font-medium text-slate-500">Creado el {fecha(pin.creadoEn)}. No vence.</span>
+          {pin && pinCedido ? (
+            <Button loading={creando} onClick={() => void crearPin()}>
+              <Key size={16} weight="bold" />
+              Crear PIN general nuevo
+            </Button>
+          ) : pin ? (
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-tinta-suave">PIN</p>
+                <NumeroDePin texto={pin.pin} />
+              </div>
+              {codigoDelNegocio ? (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-tinta-suave">Código del negocio</p>
+                  <p className="font-mono text-3xl font-bold text-tinta">{codigoDelNegocio}</p>
+                </div>
+              ) : null}
+              <div className="flex flex-col gap-1">
+                <Button variant="secondary" loading={creando} onClick={() => setConfirmarCambio(true)}>
+                  <ArrowsClockwise size={16} weight="bold" />
+                  Cambiar PIN
+                </Button>
+                <span className="text-xs font-medium text-tinta-suave">Creado el {fecha(pin.creadoEn)}. No vence.</span>
+              </div>
             </div>
           ) : (
             <Button loading={creando} onClick={() => void crearPin()}>
               <Key size={16} weight="bold" />
-              {pin ? 'Crear un PIN general nuevo' : 'Generar PIN'}
+              Crear PIN
             </Button>
           )}
-          <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-            <li>Abre la app <strong className="font-semibold">Turnos TV</strong> en el televisor.</li>
-            <li>Escribe este PIN con el control remoto. Sirve para todos los televisores del hospital.</li>
+          <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-tinta-suave">
+            <li>
+              Abre la app <strong className="font-semibold">Turnos TV</strong> en el televisor.
+            </li>
+            <li>Escribe el código del negocio y este PIN con el control remoto. El PIN sirve para todos los televisores.</li>
             <li>Listo: el televisor queda conectado y no vuelve a pedirlo. Ponle nombre abajo.</li>
           </ol>
         </CardContent>
@@ -154,7 +188,7 @@ export default function PantallasClient() {
       <Card padded={false}>
         <CardHeader>
           <CardTitle>Televisores vinculados {televisores ? `(${televisores.length})` : ''}</CardTitle>
-          <Button size="sm" variant="secondary" onClick={() => void Promise.all([cargar(), grupos.recargar()])}>
+          <Button size="sm" variant="secondary" onClick={() => void recargarTodo()}>
             <ArrowsClockwise size={16} weight="bold" />
             Actualizar
           </Button>
@@ -163,8 +197,8 @@ export default function PantallasClient() {
           {televisores === null ? (
             <TablaSkeleton columnas={columnas} filas={3} />
           ) : televisores.length === 0 ? (
-            <p className="flex items-center gap-2 px-4 py-6 text-sm text-slate-500">
-              <Television size={18} /> Aun no hay televisores vinculados.
+            <p className="flex items-center gap-2 px-4 py-6 text-sm text-tinta-suave">
+              <Television size={18} /> Aún no hay televisores vinculados.
             </p>
           ) : (
             <Tabla columnas={columnas}>
@@ -182,9 +216,10 @@ export default function PantallasClient() {
                         <Entrada
                           autoFocus
                           value={editando.nombre}
-                          maxLength={60}
+                          maxLength={MAXIMO_NOMBRE_DEL_TELEVISOR}
                           onChange={(e) => setEditando({ id: televisor.id, nombre: e.target.value })}
                           className="h-9"
+                          aria-label="Nombre del televisor"
                         />
                         <Button size="sm" type="submit" loading={ocupado === televisor.id}>
                           Guardar
@@ -195,26 +230,26 @@ export default function PantallasClient() {
                       </form>
                     ) : (
                       <>
-                        <p className="font-semibold text-slate-900">{televisor.nombre}</p>
-                        <p className="text-xs font-medium text-slate-500">Vinculado el {fecha(televisor.creadaEn)}</p>
+                        <p className="font-semibold text-tinta">{televisor.nombre}</p>
+                        <p className="text-xs font-medium text-tinta-suave">Vinculado el {fecha(televisor.creadoEn)}</p>
                       </>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    {televisor.conectada ? <Badge tone="green">Conectado</Badge> : <Badge tone="slate">Desconectado</Badge>}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">{fecha(televisor.ultimaConexion)}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-slate-600">{televisor.versionApp ?? '—'}</td>
-                  {conGrupos && datosDeGrupos ? (
+                  {conGrupo ? (
                     <td className="px-4 py-3">
                       <SelectorDeGrupo
                         televisor={televisor}
-                        grupos={datosDeGrupos.grupos}
-                        grupoActualId={datosDeGrupos.grupoDeTelevisor[televisor.id] ?? null}
-                        alCambiar={grupos.recargar}
+                        grupos={gruposListos}
+                        grupoActualId={televisor.grupoId}
+                        alCambiar={recargarTodo}
                       />
                     </td>
                   ) : null}
+                  <td className="px-4 py-3">
+                    {televisor.conectado ? <Badge tone="green">Conectado</Badge> : <Badge tone="slate">Desconectado</Badge>}
+                  </td>
+                  <td className="px-4 py-3 text-tinta-suave">{fecha(televisor.ultimaConexion)}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-tinta-suave">{televisor.versionApp ?? '—'}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       <Button
@@ -244,12 +279,7 @@ export default function PantallasClient() {
         </CardContent>
       </Card>
 
-      <GruposDeTelevisores
-        estado={grupos.estado}
-        recargar={grupos.recargar}
-        pinGeneral={pin}
-        alCederPin={() => Promise.all([cargar(), grupos.recargar()]).then(() => undefined)}
-      />
+      <GruposDeTelevisores estado={grupos.estado} recargar={recargarTodo} pinGeneral={pin} alCederPin={recargarTodo} />
 
       <ConfirmModal
         open={confirmarCambio}
@@ -259,7 +289,7 @@ export default function PantallasClient() {
           void crearPin()
         }}
         title="Cambiar el PIN"
-        description="Se sortea un PIN nuevo y el actual deja de servir para vincular televisores. Los que ya estan vinculados siguen funcionando."
+        description="Se sortea un PIN nuevo y el actual deja de servir para vincular televisores nuevos. Los que ya están vinculados siguen funcionando."
         confirmLabel="Cambiar PIN"
       />
 
@@ -272,7 +302,7 @@ export default function PantallasClient() {
           if (elegido) void confirmarDesvincular(elegido)
         }}
         title="Desvincular televisor"
-        description={`${desvincular?.nombre ?? ''} se desconecta ahora mismo y vuelve a pedir el PIN. Para usarlo otra vez, escribe el PIN de nuevo en ese televisor.`}
+        description={`${desvincular?.nombre ?? ''} se apaga ahora mismo y vuelve a pedir el PIN. Para usarlo otra vez, escribe el código y el PIN de nuevo en ese televisor.`}
         confirmLabel="Desvincular"
         danger
       />

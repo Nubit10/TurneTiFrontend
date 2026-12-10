@@ -7,14 +7,12 @@ import { Casilla } from '@/components/ui/casilla'
  * (ver `lib/turnos/cambiar-consultorio-habitual.ts`).
  */
 import { useEffect, useState } from 'react'
-import { z } from 'zod'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { rutaHabitual } from '@/lib/contratos/agenda-y-consultorios'
+import { pendientesDesdeBackend, type TemporalPendiente } from '@/lib/citas/backend'
 import type { Modulo } from '@/lib/turnos/types'
 
-const temporalSchema = z.object({ id: z.string(), moduloId: z.string(), desde: z.string(), hasta: z.string() })
-const respuestaSchema = z.object({ temporales: z.array(temporalSchema) })
-
-export type TemporalPendiente = z.infer<typeof temporalSchema>
+export type { TemporalPendiente }
 
 const diaVisible = (fecha: string) => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`
 
@@ -28,12 +26,13 @@ export function useTemporalesPendientes(opciones: { profesionalId: string; hoy: 
   useEffect(() => {
     if (!activo) return
     let vigente = true
-    pedir<unknown>(`/api/turnos/profesionales/${profesionalId}/consultorio-habitual`)
+    pedir<unknown>(rutaHabitual(profesionalId))
       .then((respuesta) => {
         if (!vigente) return
-        const lista = respuestaSchema.parse(respuesta).temporales
+        const lista = pendientesDesdeBackend(respuesta)
         setTemporales(lista)
-        setElegidos(lista.filter((t) => t.desde <= hoy).map((t) => t.id))
+        // El vigente hoy (`current`) va marcado: es el que taparia el cambio.
+        setElegidos(lista.filter((t) => t.vigente || t.desde <= hoy).map((t) => t.id))
         setError(null)
       })
       .catch((falla) => vigente && setError(mensajeDeError(falla) ?? 'No se pudieron leer sus cambios temporales.'))
@@ -69,7 +68,7 @@ export default function TemporalesPendientes({
         <label key={t.id} className="flex items-start gap-2 text-sm text-slate-800">
           <Casilla className="mt-0.5" checked={elegidos.includes(t.id)} onChange={() => onAlternar(t.id)} />
           <span>
-            Tiene programado {modulos.find((m) => m.id === t.moduloId)?.nombre ?? 'otro consultorio'} del {diaVisible(t.desde)} al{' '}
+            Tiene programado {modulos.find((m) => m.id === t.moduloId)?.nombre ?? t.consultorio} del {diaVisible(t.desde)} al{' '}
             {diaVisible(t.hasta)}
           </span>
         </label>

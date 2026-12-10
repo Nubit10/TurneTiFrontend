@@ -36,6 +36,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { anotarAnuncio } from '@/lib/version/actividad'
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 import { crearCanalEnVivo, useReintento, type EstadoConexionEnVivo } from '@/lib/hooks'
+import { crearCanalDelBackend } from '@/lib/api/canal-en-vivo'
 import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
 import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
 import { CampanaDeLlamado, desbloquearAudio, sonarCampana } from '@/lib/turnos/anuncio'
@@ -55,11 +56,12 @@ import {
 import { decidirLlamadoEnVivo, llamadosRecientesSinAnunciar, mezclarFotoDePantalla, origenDelLlamadoDeLaFoto, type MotivoDeLaFoto } from '@/lib/turnos/mezcla-pantalla'
 import { casillaLibreDe, claveDeCasilla } from '@/lib/turnos/casillas'
 import Cartelera from './Cartelera'
-import { fechaColombiana, horaColombiana, useAhora } from './Reloj'
+import { horaColombiana, useAhora } from './Reloj'
 import ControlesPantalla from './ControlesPantalla'
 import { useResaltes } from './useResaltes'
 import { useAudioDelTelevisor } from './useAudioDelTelevisor'
 import { useVozDelTelevisor } from './useVozDelTelevisor'
+import { vocesDeLaFotoParaDarPorDichas } from '@/lib/voz/backend'
 import { esLaAppDelTelevisor } from './motores-de-voz'
 import type { OrigenDelLlamado } from '@/lib/turnos/llamados-anunciados'
 
@@ -73,6 +75,9 @@ import type { OrigenDelLlamado } from '@/lib/turnos/llamados-anunciados'
  * espera creciente.
  */
 const MS_LIMITE_ESTADO = 10000
+
+/** El cierre normal del canal del Backend reabre en 1 s: solo pasado esto se dice "sin conexion". */
+const MS_GRACIA_CANAL_DEL_BACKEND = 4000
 
 /**
  * Con que arranca la pantalla hasta que el servidor conteste.
@@ -129,11 +134,18 @@ function motivoDelFallo(error: unknown): MotivoDeFalloDeCarga {
   return error instanceof FotoNoRecibida ? error.motivo : 'sin_red'
 }
 
-async function pedirFotoDePantalla(ruta: string, opciones: { signal: AbortSignal; cabeceras: Record<string, string> }): Promise<FotoDePantalla> {
+/** Traduce la respuesta de `rutaEstado` a la foto que pinta la cartelera (la del Backend, SPEC-22). */
+export type LectorDeFoto = (respuesta: unknown) => FotoDePantalla | null
+
+async function pedirFotoDePantalla(
+  ruta: string,
+  opciones: { signal: AbortSignal; cabeceras: Record<string, string>; leerFoto?: LectorDeFoto },
+): Promise<FotoDePantalla> {
   const respuesta = await fetch(ruta, { cache: 'no-store', signal: opciones.signal, headers: opciones.cabeceras })
   if (respuesta.status === 401) throw new TelevisorSinSesion()
   if (!respuesta.ok) throw new FotoNoRecibida(motivoDeFalloPorEstado(respuesta.status))
-  const foto: FotoDePantalla | null = await respuesta.json().catch(() => null)
+  const leida: unknown = await respuesta.json().catch(() => null)
+  const foto = (opciones.leerFoto ? opciones.leerFoto(leida) : leida) as FotoDePantalla | null
   // Sin casillas no hay cartelera que pintar: antes se quedaba en "Conectando..." sin reintentar.
   if (!foto || !Array.isArray(foto.casillas)) throw new FotoNoRecibida('error_del_servidor')
   return foto
@@ -219,6 +231,14 @@ export interface PantallaEnVivoProps {
   cabecerasEstado?: Record<string, string>
   /** De donde cuelga el canal de eventos (SSE). */
   rutaCanal: string
+  /** Traduce la respuesta de `rutaEstado` (la foto del Backend, `/api/tickets/board`). */
+  leerFoto?: LectorDeFoto
+  /**
+   * El canal es el del Backend (`/api/realtime/stream`, SPEC-21) y no el
+   * propio del televisor. Con el, `office.freed` y `queue.changed` tambien
+   * piden la foto (SPEC-22).
+   */
+  canalDelBackend?: boolean
   /**
    * El servidor ya no reconoce a este televisor (lo desvincularon, o perdio su
    * sesion). Solo la usa `/tv`, que entonces vuelve a pedir el PIN.
@@ -232,15 +252,23 @@ export interface PantallaEnVivoProps {
    * `lib/turnos/pantalla-sin-red.ts`). La demostracion nunca la usa.
    */
   recordarSinRed?: boolean
+  /**
+   * De donde se baja el audio del llamado (SPEC-28): `/api/screens/voice/:id`
+   * en `/tv`, `/api/tickets/board/voice/:id` en `/pantalla`. Debe ser estable.
+   */
+  rutaDelAudio?: (vozId: string) => string
 }
 
 export default function PantallaEnVivo({
   rutaEstado,
   cabecerasEstado,
   rutaCanal,
+  leerFoto,
+  canalDelBackend = false,
   alQuedarSinSesion,
   alSalirDeDemostracion,
   recordarSinRed = false,
+  rutaDelAudio,
 }: PantallaEnVivoProps) {
   const [conexion, setConexion] = useState<EstadoConexionEnVivo>('reconectando')
   // Desde cuando se cayo el canal en vivo, para decirlo en pantalla.
@@ -392,6 +420,8 @@ export default function PantallaEnVivo({
     if (!debeSonarAviso(configuracionRef.current.vozLlamado)) return false
     return campana.anunciar(configuracionRef.current.volumen) !== 'descartado'
   }, [campana])
+  // La campana que pide la voz del servidor (`voice.bell`) y la del llamado sin voz (SPEC-26): solo mira el sonido.
+  const tocarCampanaDelServidor = useCallback(() => campana.anunciar(configuracionRef.current.volumen) !== 'descartado', [campana])
   const casillasActuales = useCallback(() => casillasRef.current, [])
   const configuracionActual = useCallback(() => configuracionRef.current, [])
   const cabecerasDeLaVoz = useCallback(() => cabecerasEstadoRef.current, [])
@@ -408,7 +438,16 @@ export default function PantallaEnVivo({
   // Solo pide la voz la pantalla que puede sonar: otra abierta sin gesto o en mudo no deja muda a la sala.
   // En la app del televisor el audio suena sin gesto: el AudioContext no la deja muda.
   const puedeHablar = (audio === 'permitido' || esLaAppDelTelevisor()) && sonidoActivo && configuracion.audioActivo
-  const voz = useVozDelTelevisor({ casillasActuales, configuracionActual, puedeSonar, puedeHablar, sonarCampana: tocarCampana, cabeceras: cabecerasDeLaVoz })
+  const voz = useVozDelTelevisor({
+    casillasActuales,
+    configuracionActual,
+    puedeSonar,
+    puedeHablar,
+    sonarCampana: tocarCampana,
+    sonarCampanaDelServidor: tocarCampanaDelServidor,
+    cabeceras: cabecerasDeLaVoz,
+    rutaDelAudio,
+  })
   // Al silenciar, la voz se calla en el acto, como la campana.
   useEffect(() => {
     if (!sonidoActivo) voz.callar()
@@ -468,6 +507,9 @@ export default function PantallaEnVivo({
       // hace segundos y nunca sono aqui (ver `origenDelLlamadoDeLaFoto` e
       // `identidadParaHablar`); lo viejo sigue callado.
       const contextoDeLaFoto = { ahoraMs, canalAlDia: canalAlDiaRef.current, motivo }
+      // SPEC-26: la foto no trae el texto de la voz. Sus llamados viejos se dan
+      // por dichos; los de hace segundos esperan su evento, que si lo trae.
+      if (canalDelBackend) voz.darPorDichas(vocesDeLaFotoParaDarPorDichas(fotoCasillas, ahoraMs))
       let llamados: string[] = []
       let mezcladas: CasillaPantalla[] = []
       aplicarCasillas((previas) => {
@@ -481,16 +523,19 @@ export default function PantallaEnVivo({
       // rotacion de paginas salta al suyo.
       for (const clave of llamados) {
         const casilla = mezcladas.find((c) => claveDeCasilla(c) === clave)
-        anunciar(casilla ? { casilla, origen: origenDelLlamadoDeLaFoto(casilla, contextoDeLaFoto) } : undefined)
+        // Con el Backend la foto no suena: el evento trae la voz, y sin voz su campana.
+        if (canalDelBackend) anotarAnuncio()
+        else anunciar(casilla ? { casilla, origen: origenDelLlamadoDeLaFoto(casilla, contextoDeLaFoto) } : undefined)
         resaltar(clave)
       }
+      if (canalDelBackend) return
       // Lo de hace segundos que la mezcla no anuncio (el arranque, o ya pintado
       // sin sonar) va SOLO a la voz: si nunca sono aqui, se dice; sin campana.
       for (const casilla of llamadosRecientesSinAnunciar(mezcladas, llamados, ahoraMs)) {
         voz.anunciarLlamado(casilla, origenDelLlamadoDeLaFoto(casilla, contextoDeLaFoto), ahoraMs)
       }
     },
-    [aplicarCasillas, anunciar, resaltar, modulosTocadosDesde, voz],
+    [aplicarCasillas, anunciar, resaltar, modulosTocadosDesde, voz, canalDelBackend],
   )
 
   /**
@@ -527,7 +572,7 @@ export default function PantallaEnVivo({
     const eventosAlPedir = new Map(eventosPorModuloRef.current)
     const esLaUltima = () => numero === ultimaConsultaRef.current && consulta.signal.reason !== CANCELADA_POR_LA_PANTALLA
 
-    pedirFotoDePantalla(rutaEstado, { signal: consulta.signal, cabeceras: cabecerasEstadoRef.current })
+    pedirFotoDePantalla(rutaEstado, { signal: consulta.signal, cabeceras: cabecerasEstadoRef.current, leerFoto })
       .then((estado) => {
         if (!esLaUltima()) return
         reintentoDeCarga.exito()
@@ -548,7 +593,7 @@ export default function PantallaEnVivo({
         clearTimeout(limite)
         if (consultaRef.current === consulta) consultaRef.current = null
       })
-  }, [rutaEstado, aplicarFoto, alFallarLaCarga, reintentoDeCarga, sinRed])
+  }, [rutaEstado, leerFoto, aplicarFoto, alFallarLaCarga, reintentoDeCarga, sinRed])
 
   useEffect(() => {
     cargarEstadoRef.current = cargarEstado
@@ -614,7 +659,20 @@ export default function PantallaEnVivo({
 
       // La resincronizacion pudo traer este mismo llamado un instante antes que
       // el evento (se publica despues de guardarse), y ya sono: no se repite.
-      if (decidirLlamadoEnVivo(pintada, casilla) === 'reemplazar_en_silencio') return
+      const yaPintado = decidirLlamadoEnVivo(pintada, casilla) === 'reemplazar_en_silencio'
+
+      // SPEC-26: el texto lo arma el servidor y se dice una vez por `voice.id`,
+      // aunque la foto lo haya pintado antes (la foto no trae el texto). Sin
+      // voz (apagada), solo la campana si el sonido esta encendido.
+      if (canalDelBackend) {
+        if (!yaPintado) resaltar(clave)
+        anotarAnuncio()
+        if (evento.voz) voz.decirDelServidor(evento.voz)
+        else if (!yaPintado && puedeSonar()) tocarCampanaDelServidor()
+        return
+      }
+
+      if (yaPintado) return
       resaltar(clave)
 
       // UNA campanita POR LLAMADO, no una por tanda.
@@ -630,7 +688,8 @@ export default function PantallaEnVivo({
     }
 
     if (evento.tipo === 'voz.prueba') {
-      voz.probar(evento)
+      if (evento.voz) voz.probarDelServidor(evento.voz)
+      else voz.probar(evento)
       return
     }
 
@@ -648,12 +707,17 @@ export default function PantallaEnVivo({
     // Un paciente que esperaba se paso a otro medico: el "Proximo" cambio. Se
     // pide la foto tras una espera dispersa y UNA sola vez aunque lleguen
     // varios avisos seguidos (ver `esperaParaResincronizarCartelera`).
-    if (evento.tipo === 'cartelera.cambiada') {
+    const resincronizarDisperso = () => {
       if (resincronizacionPendienteRef.current) return
       resincronizacionPendienteRef.current = setTimeout(() => {
         resincronizacionPendienteRef.current = null
         cargarEstado('resincronizacion')
       }, esperaParaResincronizarCartelera(Math.random()))
+    }
+
+    // Con el Backend, la fila que cambio mueve el "Sigue" de su casilla: se pide la foto.
+    if (evento.tipo === 'cartelera.cambiada' || (canalDelBackend && evento.tipo === 'fila.cambiada')) {
+      resincronizarDisperso()
       return
     }
 
@@ -661,8 +725,10 @@ export default function PantallaEnVivo({
       const clave = evento.puesto ?? evento.moduloId
       contar(clave)
       aplicarCasillas((previas) => liberarPuesto(previas, clave))
+      // El Backend pide releer: la casilla libre trae el medico de la jornada y su "Sigue".
+      if (canalDelBackend) resincronizarDisperso()
     }
-  }, [aplicarCasillas, anunciar, resaltar, cargarEstado, voz])
+  }, [aplicarCasillas, anunciar, resaltar, cargarEstado, voz, canalDelBackend, puedeSonar, tocarCampanaDelServidor])
 
   /**
    * El canal de eventos, el MISMO que vigila el resto del sistema.
@@ -691,6 +757,7 @@ export default function PantallaEnVivo({
    * `decidirLlamadoEnVivo`). El latido queda filtrado dentro del canal.
    */
   useEffect(() => {
+    if (canalDelBackend) return engancharCanalDelBackend()
     const canal = crearCanalEnVivo({
       ruta: rutaCanal,
       reanudable: true,
@@ -717,7 +784,58 @@ export default function PantallaEnVivo({
       canal.cerrar()
       setConexion('reconectando')
     }
-  }, [rutaCanal, manejarEvento, cargarEstado])
+
+    /**
+     * El canal del Backend (SPEC-21). Cierra cada 4-6 min a proposito y
+     * reabre en 1 s: la caida solo se dice tras `MS_GRACIA_CANAL_DEL_BACKEND`.
+     */
+    function engancharCanalDelBackend() {
+      let gracia: ReturnType<typeof setTimeout> | null = null
+      const cancelarGracia = () => {
+        if (gracia) clearTimeout(gracia)
+        gracia = null
+      }
+      const perderse = () => {
+        canalAlDiaRef.current = false
+        setConexion('reconectando')
+        setSinConexionDesde((desde) => desde ?? new Date())
+      }
+      const conexionDelBackend = crearCanalDelBackend({
+        ruta: rutaCanal,
+        alListo: (alDia) => {
+          cancelarGracia()
+          canalAlDiaRef.current = true
+          setConexion('en-vivo')
+          setSinConexionDesde(null)
+          setUltimaActualizacion(new Date())
+          if (!alDia) cargarEstado('reconexion')
+        },
+        alCaer: () => {
+          gracia ??= setTimeout(perderse, MS_GRACIA_CANAL_DEL_BACKEND)
+        },
+        alEvento: manejarEvento,
+        alNoAutorizado: () => {
+          cancelarGracia()
+          alQuedarSinSesionRef.current?.()
+        },
+        // `screen.unlinked`: desvincularon el televisor (SPEC-23). Lo guardado de la sala ya no le corresponde.
+        alSesionCerrada: () => {
+          cancelarGracia()
+          sinRed.olvidar()
+          alQuedarSinSesionRef.current?.()
+        },
+        alProhibido: () => {
+          cancelarGracia()
+          perderse()
+        },
+      })
+      return () => {
+        cancelarGracia()
+        conexionDelBackend.cerrar()
+        setConexion('reconectando')
+      }
+    }
+  }, [rutaCanal, canalDelBackend, manejarEvento, cargarEstado, sinRed])
 
   /**
    * Pantalla completa real (sin barra de direcciones ni pestañas), que es
@@ -775,7 +893,7 @@ export default function PantallaEnVivo({
       configuracion={configuracion}
       resaltes={resaltes}
       hora={ahora ? horaColombiana(ahora) : null}
-      fecha={ahora ? fechaColombiana(ahora) : null}
+      conexion={conexion}
       mensajeSinLlamados={estadoDeCarga === 'listo' ? 'Aun no se ha llamado ningun turno.' : mensajeSinCasillas(estadoDeCarga, motivoDeFallo)}
       controles={
         <ControlesPantalla

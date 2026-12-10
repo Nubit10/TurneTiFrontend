@@ -4,25 +4,35 @@
  * Una fila de la CARTELERA y el encabezado de su bloque, con las columnas que
  * eligio el administrador (ver `lib/turnos/columnas-cartelera.ts`).
  *
- * Cada fila es una tarjeta: el paciente con su avatar, la especialidad con el
- * icono y el color de su servicio (ver `components/ui/iconos-servicio.ts`) y el
- * NUMERO DEL CONSULTORIO grande, en su cajita azul, que es lo que el paciente
- * busca en la puerta.
+ * Diseño de SPEC-24: cada fila es una tarjeta blanca con sombra; el paciente
+ * con su icono de persona y el nombre en mayusculas, una linea entre columnas
+ * y la cajita (consultorio o turno) en azul vivo. La fila recien llamada va en
+ * azul claro con borde, su cajita en azul oscuro y, bajo el nombre, la
+ * pastilla verde "En atencion".
+ *
+ * SIN FILA DE TITULOS (pedido del dueño, 9-dic-2026): el titulo de cada
+ * columna que no es un nombre va DENTRO de la tarjeta, en letra chica sobre
+ * su dato ("Consultorio" sobre el 1). El plan ya le hizo sitio (`ETIQUETA_EM`).
+ *
+ * EN UNA SOLA COLUMNA (hasta 7 turnos, `ancha`), segunda imagen del dueño:
+ * el titulo va DENTRO de la cajita, en blanco sobre el numero, y la cajita
+ * toma el ancho de su columna (cabe "ECOGRAFIA"); la persona va en un
+ * cuadro azul claro (azul vivo con la persona blanca en la recien llamada).
  *
  * Las medidas salen del plan (`planDeCartelera`), en pixeles: aqui solo se
  * pinta. Lo que cada celda pinta ademas del texto (avatar, icono, pastilla) se
  * declara en `adornoDeColumna` para que el plan lo mida igual que se pinta.
  */
 import type { CSSProperties, ReactNode } from 'react'
-import { Clock, IdentificationCard, Stethoscope, Ticket, User } from '@phosphor-icons/react/dist/ssr'
+import { Stethoscope, User } from '@phosphor-icons/react/dist/ssr'
 import { iconoDeServicio, tonoDeServicio } from '@/components/ui/iconos-servicio'
 import { CAMPOS, iconoDelServicioEnConsultorio, textoDeCelda, type Abreviatura, type CampoCartelera, type ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
-import { ALTO_LINEA_EM, CAJITA_ALTO_EM, CAJITA_ESCALA, ICONO_TITULO_EM, tituloConIcono, type PlanDeCartelera } from '@/lib/turnos/distribucion-pantalla'
+import { ALTO_ETIQUETA_EM, ALTO_LINEA_EM, CAJITA_ALTO_EM, CAJITA_ESCALA, ETIQUETA_EM, type PlanDeCartelera } from '@/lib/turnos/distribucion-pantalla'
 import { leerLugarYNumero } from '@/lib/turnos/nombre-consultorio'
 import type { CasillaPantalla } from '@/lib/turnos/types'
 import { cn } from '@/lib/ui'
 import { EtiquetaNuevo } from './EtiquetaNuevo'
-import { AZUL_CLARO, AZUL_FILA_ACTUAL, AZUL_MEDIO, AZUL_PROFUNDO, FONDO_AZUL } from './colores-cartelera'
+import { AZUL_FILA_ACTUAL, AZUL_OSCURO_FONDO, AZUL_PROFUNDO, AZUL_VIVO_FONDO, BORDE_FILA_LLAMADA, FONDO_FILA_LLAMADA, GRIS_AZULADO } from './colores-cartelera'
 
 /** El circulo del avatar y del icono de especialidad, en em de la letra de la celda. */
 const CIRCULO_EM = 1.75
@@ -50,65 +60,29 @@ export function adornoDeColumna(campo: CampoCartelera, columnas: readonly Column
 type Reja = Pick<PlanDeCartelera, 'reja' | 'rellenoX' | 'separacionCeldas'>
 
 /** La reja de una fila. Una sola para el encabezado y las filas, o se desalinean. */
+/**
+ * En UNA columna, la cajita con su titulo dentro mide LO QUE LLEVA ADENTRO en
+ * esa fila (el numero, o "ECOGRAFIA"), no lo del consultorio mas largo del
+ * dia: su columna va en `auto` y el nombre toma el resto (`1fr`). Antes, un
+ * consultorio sin numero en el dia estiraba la cajita media fila y el nombre
+ * se partia en dos lineas. Las demas columnas, con el ancho del plan.
+ */
+export function plantillaDeUnaColumna(reja: readonly number[], formas: readonly string[]): string {
+  const nombre = formas.indexOf('nombre')
+  return formas
+    .map((forma, i) => (i === nombre ? 'minmax(0,1fr)' : forma === 'cajita' ? 'auto' : `${reja[i]}px`))
+    .join(' ')
+}
+
+/** El ancho minimo de esa cajita: "Consultorio" holgado. */
+const CAJITA_MINIMA_EM = 5
+
 function estiloDeReja({ reja, rellenoX, separacionCeldas }: Reja): CSSProperties {
   return {
     gridTemplateColumns: reja.map((ancho) => `${ancho}px`).join(' '),
     columnGap: separacionCeldas,
     paddingInline: rellenoX,
   }
-}
-
-/** Los iconos de los titulos del encabezado. */
-const ICONOS: Partial<Record<CampoCartelera, typeof User>> = {
-  paciente: User,
-  medico: Stethoscope,
-  especialidad: Stethoscope,
-  documento: IdentificationCard,
-  horaLlamado: Clock,
-  turno: Ticket,
-}
-
-/**
- * Los titulos de un bloque, en blanco sobre el degradado azul, TODOS con la
- * misma letra. Su letra, su alto y donde va cada uno los decide el plan (ver
- * `fuenteDeTitulo`, `altoDeEncabezado` y `titulos`), que ya los desconto del
- * espacio de las filas: aqui no se mide nada.
- */
-export function EncabezadoDeColumna({ columnas, plan }: { columnas: ColumnaCartelera[]; plan: PlanDeCartelera }) {
-  return (
-    <div className="grid items-center" style={{ ...estiloDeReja(plan), fontSize: plan.fuenteTitulo, height: plan.altoEncabezado }}>
-      {columnas.map((columna, i) => {
-        const forma = CAMPOS[columna.campo].forma
-        const Icono = ICONOS[columna.campo]
-        return tituloConIcono(forma) ? (
-          <div key={columna.campo} className="flex min-w-0 items-center text-white" style={{ gap: `${ICONO_TITULO_EM - 1.3}em` }}>
-            {Icono ? <Icono size="1.3em" weight={columna.campo === 'paciente' ? 'fill' : 'bold'} className="shrink-0" /> : null}
-            <span className="truncate font-semibold leading-tight tracking-[0.01em]">{columna.titulo}</span>
-          </div>
-        ) : (
-          <TituloCorrido key={columna.campo} titulo={columna.titulo} posicion={plan.titulos[i]} />
-        )
-      })}
-    </div>
-  )
-}
-
-/**
- * El titulo de una columna angosta (la cajita del consultorio, una cifra):
- * centrado sobre su dato o, si no cabe, corrido sobre el espacio libre de la
- * columna de la izquierda, donde diga el plan. No ensancha su celda.
- */
-function TituloCorrido({ titulo, posicion }: { titulo: string; posicion: PlanDeCartelera['titulos'][number] }) {
-  return (
-    <div className="relative h-full min-w-0">
-      <span
-        className="absolute top-1/2 -translate-y-1/2 truncate whitespace-nowrap text-center font-semibold leading-tight tracking-[0.01em] text-white"
-        style={{ left: posicion.desde, width: posicion.ancho }}
-      >
-        {titulo}
-      </span>
-    </div>
-  )
 }
 
 type FilaProps = {
@@ -122,6 +96,8 @@ type FilaProps = {
   resaltada: boolean
   /** Llamado en el ultimo minuto: lleva la etiqueta "NUEVO". */
   nueva: boolean
+  /** Una sola columna de turnos: titulo dentro de la cajita y persona en su cuadro. */
+  ancha?: boolean
 }
 
 /**
@@ -129,33 +105,64 @@ type FilaProps = {
  * bloques parecidos: si estuvieran escritas aparte, bastaria tocar una para
  * que la tabla se viera torcida desde la sala.
  */
-export function FilaCartelera({ casilla, columnas, abreviaturas, plan, destacada, resaltada, nueva }: FilaProps) {
+export function FilaCartelera({ casilla, columnas, abreviaturas, plan, destacada, resaltada, nueva, ancha = false }: FilaProps) {
   const conIcono = iconoDelServicioEnConsultorio(columnas)
+  const formas = columnas.map((c) => CAMPOS[c.campo].forma)
   return (
     <div
       className={cn(
-        'resalte-tv relative grid h-full min-h-0 items-center overflow-hidden rounded-[0.8rem] border transition-[background-color,box-shadow] duration-700 ease-[var(--curva)]',
-        // Filas planas con borde fino: la tabla es la unica superficie con sombra.
-        destacada ? 'border-transparent' : 'border-slate-200',
-        resaltada && 'llamado-tv ring-[0.3rem] ring-inset ring-amber-300',
+        'resalte-tv relative grid h-full min-h-0 items-center overflow-hidden rounded-[0.7rem] border-2 shadow-[0_2px_8px_rgba(11,59,122,.08)] transition-[background-color,border-color] duration-700 ease-[var(--curva)]',
+        resaltada && 'llamado-tv',
       )}
-      style={{ ...estiloDeReja(plan), backgroundColor: destacada ? AZUL_FILA_ACTUAL : '#FFFFFF' }}
+      style={{
+        ...estiloDeReja(plan),
+        ...(ancha ? { gridTemplateColumns: plantillaDeUnaColumna(plan.reja, formas) } : {}),
+        backgroundColor: destacada ? FONDO_FILA_LLAMADA : '#FFFFFF',
+        borderColor: destacada ? BORDE_FILA_LLAMADA : '#EEF2F8',
+      }}
     >
       {/* Arriba a la izquierda, sobre el borde del avatar: a la derecha tapaba el numero del consultorio. */}
       {nueva ? <EtiquetaNuevo tamano={plan.letra * 0.42} className="left-[0.4rem] top-[0.2rem]" /> : null}
-      {columnas.map((columna, i) => (
-        <Celda
-          key={columna.campo}
-          campo={columna.campo}
-          texto={textoDeCelda(columna.campo, casilla, abreviaturas, columna)}
-          // El icono y el color salen de la especialidad ENTERA, no de su abreviatura.
-          especialidad={`${casilla.servicioNombre} ${leerLugarYNumero(casilla.moduloNombre).lugar}`}
-          tamano={plan.fuentes[i]}
-          ancho={plan.anchosDeDato[i]}
-          destacada={destacada}
-          conIcono={conIcono}
-        />
-      ))}
+      {columnas.map((columna, i) => {
+        const forma = CAMPOS[columna.campo].forma
+        const tituloDentro = ancha && forma === 'cajita'
+        return (
+          <div
+            key={columna.campo}
+            className={cn(
+              'relative flex h-full min-w-0 flex-col justify-center',
+              forma === 'cajita' || forma === 'cifra' ? 'items-center' : 'items-stretch',
+            )}
+          >
+            {/* La linea fina entre columnas, a mitad del hueco que las separa. */}
+            {i > 0 ? (
+              <span aria-hidden className="absolute bottom-[22%] top-[22%] w-[2px] rounded-full bg-slate-200" style={{ left: -plan.separacionCeldas / 2 - 1 }} />
+            ) : null}
+            {forma !== 'nombre' && !tituloDentro ? (
+              <span
+                className="max-w-full truncate whitespace-nowrap font-bold leading-tight tracking-[-0.005em]"
+                style={{ fontSize: plan.letra * ETIQUETA_EM, color: AZUL_PROFUNDO, marginBottom: plan.letra * 0.12 }}
+              >
+                {columna.titulo}
+              </span>
+            ) : null}
+            <Celda
+              campo={columna.campo}
+              texto={textoDeCelda(columna.campo, casilla, abreviaturas, columna)}
+              // El icono y el color salen de la especialidad ENTERA, no de su abreviatura.
+              especialidad={`${casilla.servicioNombre} ${leerLugarYNumero(casilla.moduloNombre).lugar}`}
+              tamano={plan.fuentes[i]}
+              // Con el titulo dentro, la cajita mide lo suyo (`null`; ver `plantillaDeUnaColumna`).
+              ancho={tituloDentro && !(conIcono && columna.campo === 'consultorio') ? null : plan.anchosDeDato[i]}
+              destacada={destacada}
+              conIcono={conIcono}
+              titulo={tituloDentro ? columna.titulo : undefined}
+              letra={plan.letra}
+              ancha={ancha}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -165,19 +172,24 @@ type CeldaProps = {
   texto: string
   especialidad: string
   tamano: number
-  ancho: number
+  /** `null`: a la medida de lo que lleva (cajita con titulo en una columna). */
+  ancho: number | null
   destacada: boolean
   /** El icono del servicio va junto al N.º del consultorio (sin la columna del servicio). */
   conIcono: boolean
+  /** El titulo de la columna, dentro de la cajita (una sola columna de turnos). */
+  titulo?: string
+  /** La letra base de la fila, en pixeles. */
+  letra: number
+  ancha: boolean
 }
 
 /** El texto de una celda, pintado segun su campo. */
-function Celda({ campo, texto, especialidad, tamano, ancho, destacada, conIcono }: CeldaProps) {
+function Celda({ campo, texto, especialidad, tamano, ancho, destacada, conIcono, titulo, letra, ancha }: CeldaProps) {
   const enLineas = (clase: string, color: string, comoNombre = false): ReactNode => (
-    <p className={cn('line-clamp-2 min-w-0 break-words tracking-[-0.005em]', comoNombre && 'capitalize', clase)} style={{ lineHeight: ALTO_LINEA_EM, color }}>
-      {/* Los nombres en mayusculas y minusculas (spec del TV): de lejos se leen
-          mejor que todo en mayusculas. Solo se pinta asi; el dato no cambia. */}
-      {comoNombre ? texto.toLocaleLowerCase('es') : texto}
+    <p className={cn('line-clamp-2 min-w-0 break-words tracking-[-0.005em]', comoNombre && 'uppercase', clase)} style={{ lineHeight: ALTO_LINEA_EM, color }}>
+      {/* Los nombres EN MAYUSCULAS, como en la pieza de SPEC-24. Solo se pinta asi; el dato no cambia. */}
+      {texto}
     </p>
   )
   switch (CAMPOS[campo].forma) {
@@ -185,28 +197,45 @@ function Celda({ campo, texto, especialidad, tamano, ancho, destacada, conIcono 
       // El paciente, en negrita: es lo que se busca. El medico, un punto menos.
       return (
         <div className="flex min-w-0 items-center" style={{ fontSize: tamano, gap: `${HUECO_EM}em` }}>
-          <Circulo destacada={destacada} fondo="#E6EFFC" color={AZUL_MEDIO}>
-            {campo === 'paciente' ? <User size="1.05em" weight="fill" /> : <Stethoscope size="1.05em" weight="bold" />}
-          </Circulo>
-          {enLineas(campo === 'paciente' ? 'font-bold' : 'font-semibold', destacada ? '#FFFFFF' : campo === 'paciente' ? AZUL_PROFUNDO : '#334155', true)}
+          {/* La persona sola, sin circulo; en la fila recien llamada, en azul. En una columna, en su cuadro. */}
+          <span
+            aria-hidden
+            className={cn('grid shrink-0 place-items-center', ancha && 'rounded-[0.3em]')}
+            style={{
+              width: `${CIRCULO_EM}em`,
+              height: `${CIRCULO_EM}em`,
+              color: ancha ? (destacada ? '#FFFFFF' : AZUL_FILA_ACTUAL) : destacada ? AZUL_FILA_ACTUAL : GRIS_AZULADO,
+              backgroundColor: ancha ? (destacada ? AZUL_FILA_ACTUAL : '#E3EDFB') : undefined,
+            }}
+          >
+            {campo === 'paciente' ? <User size="1.5em" weight="fill" /> : <Stethoscope size="1.35em" weight="bold" />}
+          </span>
+          <div className="flex min-w-0 flex-col items-start">
+            {enLineas(campo === 'paciente' ? 'font-extrabold' : 'font-bold', campo === 'paciente' ? AZUL_PROFUNDO : '#1E3A5F', true)}
+            {campo === 'paciente' && destacada ? <EnAtencion /> : null}
+          </div>
         </div>
       )
     case 'texto':
       return (
         <div
           className="flex min-w-0 items-center rounded-full"
-          style={{ fontSize: tamano, gap: `${HUECO_EM}em`, paddingRight: `${PASTILLA_EM}em`, backgroundColor: destacada ? 'rgba(255,255,255,.14)' : '#F3F6FB' }}
+          style={{ fontSize: tamano, gap: `${HUECO_EM}em`, paddingRight: `${PASTILLA_EM}em`, backgroundColor: destacada ? 'rgba(255,255,255,.75)' : '#F3F6FB' }}
         >
           <CirculoDeServicio especialidad={especialidad} destacada={destacada} />
-          {enLineas('font-semibold', destacada ? '#FFFFFF' : '#1E3A5F')}
+          {enLineas('font-bold', '#1E3A5F')}
         </div>
       )
     case 'cajita': {
-      const cajita = <Cajita texto={texto} tamano={tamano} ancho={ancho} destacada={destacada} oscura={campo === 'consultorio'} />
+      const cajita = titulo !== undefined ? (
+        <CajitaConTitulo titulo={titulo} texto={texto} tamano={tamano} ancho={ancho} letra={letra} destacada={destacada} />
+      ) : (
+        <Cajita texto={texto} tamano={tamano} ancho={ancho ?? undefined} destacada={destacada} />
+      )
       if (campo !== 'consultorio' || !conIcono) return cajita
       // El circulo a la izquierda y la cajita con su ancho de siempre: el plan ya le hizo sitio a los dos.
       return (
-        <div className="flex min-w-0 items-center justify-self-center" style={{ fontSize: tamano, gap: `${HUECO_EM}em` }}>
+        <div className="flex min-w-0 items-center" style={{ fontSize: tamano, gap: `${HUECO_EM}em` }}>
           <CirculoDeServicio especialidad={especialidad} destacada={destacada} />
           {cajita}
         </div>
@@ -216,13 +245,26 @@ function Celda({ campo, texto, especialidad, tamano, ancho, destacada, conIcono 
       return (
         <span
           data-cifras
-          className="min-w-0 justify-self-center whitespace-nowrap font-semibold tabular-nums tracking-[-0.01em]"
-          style={{ fontSize: tamano, lineHeight: ALTO_LINEA_EM, color: destacada ? '#FFFFFF' : '#334155' }}
+          className="min-w-0 whitespace-nowrap font-bold tabular-nums tracking-[-0.01em]"
+          style={{ fontSize: tamano, lineHeight: ALTO_LINEA_EM, color: AZUL_PROFUNDO }}
         >
           {texto}
         </span>
       )
   }
+}
+
+/** La pastilla verde bajo el nombre de la fila recien llamada. Cabe en el alto de la fila (ver `ALTO_ETIQUETA_EM`). */
+function EnAtencion() {
+  return (
+    <span
+      className="mt-[0.12em] inline-flex items-center gap-[0.35em] whitespace-nowrap rounded-full font-bold leading-none"
+      style={{ fontSize: '0.45em', padding: '0.3em 0.75em', backgroundColor: '#DDF5E6', color: '#14783C' }}
+    >
+      <span aria-hidden className="inline-block h-[0.65em] w-[0.65em] rounded-full bg-[#22B35A]" />
+      En atención
+    </span>
+  )
 }
 
 /** El icono del servicio (estetoscopio, diente...) en su circulo, con el tono del servicio. */
@@ -266,24 +308,16 @@ function Circulo({ fondo, color, destacada, children }: { fondo: string; color: 
  * centrada en su columna: un titulo largo se corre (ver `TituloCorrido`) y,
  * si alguna vez ensancha la columna, ensancha la columna, no la cajita.
  */
-function Cajita({ texto, tamano, ancho, destacada, oscura }: { texto: string; tamano: number; ancho: number; destacada: boolean; oscura: boolean }) {
-  // La del consultorio, SIEMPRE azul con el numero en blanco: en la fila recien
-  // llamada se le suma un borde blanco para que se despegue del fondo azul,
-  // en vez de volverse blanca (que se leia como un hueco vacio).
-  const estilo: CSSProperties = oscura
-    ? {
-        backgroundColor: FONDO_AZUL,
-        color: '#FFFFFF',
-        // Plana; en la fila en curso, su borde blanco para despegarse del azul.
-        boxShadow: destacada ? '0 0 0 0.09em #FFFFFF' : undefined,
-      }
-    : destacada
-      ? { backgroundColor: AZUL_PROFUNDO, color: '#FFFFFF' }
-      : { backgroundColor: AZUL_CLARO, color: AZUL_PROFUNDO }
+function Cajita({ texto, tamano, ancho, destacada }: { texto: string; tamano: number; ancho?: number; destacada: boolean }) {
+  // Azul vivo con el texto en blanco; en la fila recien llamada, azul oscuro
+  // con su borde blanco, como en la pieza de SPEC-24.
+  const estilo: CSSProperties = destacada
+    ? { background: AZUL_OSCURO_FONDO, color: '#FFFFFF', boxShadow: '0 0 0 0.08em #FFFFFF, 0 0.08em 0.25em rgba(11,59,122,.35)' }
+    : { background: AZUL_VIVO_FONDO, color: '#FFFFFF', boxShadow: '0 0.06em 0.2em rgba(20,120,214,.25)' }
   return (
     <span
       data-cifras
-      className="grid justify-self-center place-items-center whitespace-nowrap rounded-[0.28em] font-bold tabular-nums tracking-[-0.02em]"
+      className="grid place-items-center whitespace-nowrap rounded-[0.3em] font-extrabold tabular-nums tracking-[-0.02em]"
       style={{
         ...estilo,
         width: ancho,
@@ -296,6 +330,56 @@ function Cajita({ texto, tamano, ancho, destacada, oscura }: { texto: string; ta
       }}
     >
       {texto || '0'}
+    </span>
+  )
+}
+
+/**
+ * La cajita de una sola columna (segunda imagen del dueño): el titulo en
+ * blanco ARRIBA y el numero (o "ECOGRAFIA") debajo, dentro del mismo azul.
+ * Mide lo que el plan dio a la fila: su alto ya cuenta el titulo (`ALTO_ETIQUETA_EM`).
+ */
+function CajitaConTitulo({
+  titulo,
+  texto,
+  tamano,
+  ancho,
+  letra,
+  destacada,
+}: {
+  titulo: string
+  texto: string
+  tamano: number
+  ancho: number | null
+  letra: number
+  destacada: boolean
+}) {
+  const estilo: CSSProperties = destacada
+    ? { background: AZUL_OSCURO_FONDO, boxShadow: '0 0 0 0.08em #FFFFFF, 0 0.08em 0.25em rgba(11,59,122,.35)' }
+    : { background: AZUL_VIVO_FONDO, boxShadow: '0 0.06em 0.2em rgba(20,120,214,.25)' }
+  return (
+    <span
+      className="flex flex-col items-center justify-center overflow-hidden rounded-[0.35em] text-white"
+      style={{
+        ...estilo,
+        width: ancho ?? undefined,
+        minWidth: Math.round(CAJITA_MINIMA_EM * letra),
+        // Un nombre de consultorio muy largo se corta con puntos antes que comerse la fila.
+        maxWidth: Math.round(16 * letra),
+        paddingInline: Math.round(0.45 * letra),
+        height: Math.round((CAJITA_ALTO_EM * CAJITA_ESCALA + ALTO_ETIQUETA_EM * 0.6) * letra),
+      }}
+    >
+      <span className="max-w-full truncate whitespace-nowrap font-bold leading-none" style={{ fontSize: letra * ETIQUETA_EM * 1.1 }}>
+        {titulo}
+      </span>
+      <span
+        data-cifras
+        className="max-w-full truncate whitespace-nowrap font-extrabold tabular-nums tracking-[-0.02em]"
+        style={{ fontSize: tamano * CAJITA_ESCALA, lineHeight: 1.05, visibility: texto ? undefined : 'hidden' }}
+      >
+        {texto || '0'}
+      </span>
     </span>
   )
 }

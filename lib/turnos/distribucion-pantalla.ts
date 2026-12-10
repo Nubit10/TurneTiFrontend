@@ -19,8 +19,10 @@
 
 export { MAXIMO_EN_UNA_PANTALLA, MINIMO_TEXTO, ladoCorto, type Espacio } from './legibilidad-pantalla'
 export {
+  ALTO_ETIQUETA_EM,
   ALTO_LINEA_EM,
   CAJITA_ALTO_EM,
+  ETIQUETA_EM,
   CAJITA_ESCALA,
   ICONO_TITULO_EM,
   RANGO_DE_LETRA,

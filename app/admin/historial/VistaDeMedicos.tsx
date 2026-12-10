@@ -88,7 +88,7 @@ function TotalesDelPeriodo({ medicos }: { medicos: MedicoEnElDia[] }) {
       <TarjetaIndicador icono={UserMinus} etiqueta="No respondieron" valor={total.ausentes} detalle="Llamados, no se presentaron" tono={TONOS_INDICADOR.ambar} />
       <TarjetaIndicador icono={CalendarX} etiqueta="No llegaron" valor={total.noLlegaron} detalle="Con cita, sin llegada" tono={TONOS_INDICADOR.pizarra} />
       <TarjetaIndicador icono={Hourglass} etiqueta="Sin cerrar" valor={total.sinCerrar} detalle="Llegaron, aun sin cierre" tono={TONOS_INDICADOR.rojo} />
-      <TarjetaIndicador icono={CalendarCheck} etiqueta="% atendidos" valor={total.porcentajeAtendidos ?? 0} detalle="Atendidos de los citados" tono={TONOS_INDICADOR.verde} />
+      <TarjetaIndicador icono={CalendarCheck} etiqueta="% atendidos" valor={total.porcentajeAtendidos === null ? '—' : `${total.porcentajeAtendidos} %`} detalle="Atendidos de los citados" tono={TONOS_INDICADOR.verde} />
     </div>
   )
 }

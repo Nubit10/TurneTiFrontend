@@ -31,7 +31,7 @@ import type { AjustesDelNegocio } from '@/lib/ajustes-del-negocio/backend'
 import { useAjustesDelNegocio } from '@/app/admin/ajustes/useAjustesDelNegocio'
 
 type Props = {
-  /** Solo quien entra a Ajustes. El fondo aun no lo guarda el Backend: se avisa. */
+  /** Solo quien entra a Ajustes: se le dice donde se elige el fondo (SPEC-22). */
   puedeCambiarFondo: boolean
   /** Para que Ajustes adopte la version nueva y su siguiente guardado no choque con esta. */
   alGuardar?: (configuracion: AjustesDelNegocio) => void
@@ -163,7 +163,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
 
         {puedeCambiarFondo ? (
           <p className="mt-6 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">
-            El fondo de la pantalla aún no se guarda en el servidor. Se podrá elegir aquí cuando el Backend lo tenga.
+            El fondo de la pantalla se elige en Ajustes, en «Fondo de la cartelera».
           </p>
         ) : null}
 

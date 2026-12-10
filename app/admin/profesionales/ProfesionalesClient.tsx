@@ -95,9 +95,29 @@ import {
   programasElegibles,
   type LecturaDeLaFicha,
 } from '@/lib/programas/eleccion'
-import type { Programa } from '@/lib/programas/repository'
+import type { ElementoDelCatalogo as Programa } from '@/lib/catalogo-del-medico/elemento'
+import { elementosDesdeBackend, serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
+import { RUTA_PROGRAMAS, RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
+import {
+  RUTA_CONSULTORIOS,
+  RUTA_JORNADAS_DE_HOY,
+  RUTA_PROFESIONALES,
+  RUTA_PROGRAMAS_POR_MEDICO,
+  rutaProgramasDelMedico,
+} from '@/lib/contratos/agenda-y-consultorios'
+import {
+  cuerpoDeLaFicha,
+  cuerpoNuevoProfesional,
+  elementosPorMedicoDesdeBackend,
+  jornadasDeHoyDesdeBackend,
+  mensajeDelBackend,
+  modulosDesdeBackend,
+  profesionalDesdeBackend,
+  profesionalesDesdeBackend,
+} from '@/lib/citas/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import ProgramasDelMedico from './ProgramasDelMedico'
+import { RecalcularJornadas } from './RecalcularJornadas'
 import EspecialidadesDelMedico from './EspecialidadesDelMedico'
 import { useEspecialidadesDeLaFicha } from './useEspecialidadesDeLaFicha'
 import GrupoDeLaFicha, { ProgramasYEspecialidadesDeLaFicha } from './GrupoDeLaFicha'
@@ -126,8 +146,7 @@ const SIN_PROGRAMAS: string[] = []
 /** Lee los programas guardados de un medico; un fallo se devuelve como lectura fallida, no se lanza. */
 async function leerProgramasDe(profesionalId: string): Promise<LecturaDeLaFicha> {
   try {
-    const { programas } = await pedir<{ programas: Programa[] }>(`/api/turnos/profesionales/${profesionalId}/programas`)
-    const ids = programas.map((p) => p.id)
+    const ids = elementosDesdeBackend(await pedir<unknown>(rutaProgramasDelMedico(profesionalId))).map((p) => p.id)
     return { profesionalId, estado: 'lista', antes: ids, elegidos: ids }
   } catch {
     return { profesionalId, estado: 'fallida', antes: SIN_PROGRAMAS, elegidos: SIN_PROGRAMAS }
@@ -235,7 +254,7 @@ const COLORES_SERVICIO = [
 /** El aviso al guardar: si se movio de consultorio, el mismo mensaje que en Citas. */
 function avisarEdicionHecha(respuesta: unknown, nombre: string) {
   const leida = edicionSchema.safeParse(respuesta)
-  const mensaje = leida.success ? leida.data.mensaje : null
+  const mensaje = leida.success ? leida.data.mensaje : mensajeDelBackend(respuesta)
   toast.success(mensaje ? 'Consultorio cambiado' : 'Profesional actualizado', mensaje ?? nombre)
   if (leida.success && leida.data.conPacienteEnAtencion) {
     toast.info('Tiene un paciente adentro', 'Termina con el; los proximos llamados salen con el consultorio nuevo.')
@@ -308,14 +327,16 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     try {
       // `todos=1`: la administracion tambien ve a los inactivos, que es la
       // unica forma de volver a activarlos.
+      // `date`: cada uno trae `dayOffice`, donde atiende hoy (temporal o habitual).
       const [p, s, m] = await Promise.all([
-        pedir<{ profesionales: Profesional[] }>('/api/turnos/profesionales?todos=1'),
-        pedir<{ servicios: Servicio[] }>('/api/turnos/servicios?todos=1'),
-        pedir<{ modulos: Modulo[] }>('/api/turnos/modulos?todos=1'),
+        pedir<unknown>(`${RUTA_PROFESIONALES}?all=true&date=${hoyEnColombia()}`),
+        pedir<unknown>(`${RUTA_SERVICIOS}?all=true`),
+        pedir<unknown>(`${RUTA_CONSULTORIOS}?all=true`),
       ])
-      setProfesionales(p.profesionales)
-      setServicios(s.servicios)
-      setModulos(ordenarModulos(m.modulos, s.servicios))
+      const lista = serviciosDesdeBackend(s)
+      setProfesionales(profesionalesDesdeBackend(p))
+      setServicios(lista)
+      setModulos(ordenarModulos(modulosDesdeBackend(m), lista))
     } catch (error) {
       toast.error('No se pudieron cargar los profesionales', mensajeDeError(error))
     } finally {
@@ -332,10 +353,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     const consulta = consultasDeJornadas.iniciar()
     setCargandoJornadas(true)
     try {
-      const { jornadas } = await pedir<{ jornadas: JornadaDelDia[] }>(
-        '/api/turnos/profesionales/jornadas',
-        { signal: consulta.signal },
-      )
+      const jornadas = jornadasDeHoyDesdeBackend(await pedir<unknown>(RUTA_JORNADAS_DE_HOY, { signal: consulta.signal }))
       if (!consulta.esVigente()) return
       setJornadasDelDia(new Map(jornadas.map((j) => [j.profesionalId, j])))
       setErrorJornadas(false)
@@ -355,12 +373,9 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
   // pantalla queda igual que antes; por eso un fallo aqui no avisa.
   const cargarProgramas = useCallback(async () => {
     try {
-      const [catalogo, vigentes] = await Promise.all([
-        pedir<{ programas: Programa[] }>('/api/turnos/programas'),
-        pedir<{ programas: Record<string, Programa[]> }>('/api/turnos/programas/por-profesional'),
-      ])
-      setCatalogoProgramas(catalogo.programas)
-      setProgramasVigentes(vigentes.programas)
+      const [catalogo, vigentes] = await Promise.all([pedir<unknown>(RUTA_PROGRAMAS), pedir<unknown>(RUTA_PROGRAMAS_POR_MEDICO)])
+      setCatalogoProgramas(elementosDesdeBackend(catalogo))
+      setProgramasVigentes(elementosPorMedicoDesdeBackend(vigentes))
     } catch {
       setCatalogoProgramas([])
       setProgramasVigentes({})
@@ -559,7 +574,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     const programaIds = programasAGuardar(programasOfrecidos, lecturaDeProgramas, profesionalId)
     if (programaIds === null) return
     try {
-      await pedir(`/api/turnos/profesionales/${profesionalId}/programas`, { method: 'PUT', body: JSON.stringify({ programaIds }) })
+      await pedir(rutaProgramasDelMedico(profesionalId), { method: 'PUT', body: JSON.stringify({ programIds: programaIds }) })
       setLecturaDeProgramas({ profesionalId, estado: 'lista', antes: programaIds, elegidos: programaIds })
     } catch (error) {
       toast.error('La ficha se guardo, pero los programas no', mensajeDeError(error))
@@ -636,16 +651,12 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     setGuardando(true)
     let creado: Profesional | null = null
     try {
-      const respuesta = await pedir<{ profesional: Profesional }>('/api/turnos/profesionales', {
+      const respuesta = await pedir<unknown>(RUTA_PROFESIONALES, {
         method: 'POST',
-        body: JSON.stringify({
-          nombre: formulario.nombre,
-          servicioId: formulario.servicioId,
-          jornada: formulario.jornada,
-          jornadaFija: formulario.jornadaFija,
-        }),
+        body: JSON.stringify(cuerpoNuevoProfesional(formulario)),
       })
-      creado = respuesta.profesional
+      creado = profesionalDesdeBackend(respuesta)
+      if (!creado) throw new Error('El servidor creo el profesional, pero no lo devolvio completo. Recarga la pagina.')
       setEditando(creado)
       toast.success('Profesional creado', `${creado.nombre} ya aparece en PIN, sin PIN asignado.`)
       mostrarAlCreado(creado)
@@ -669,18 +680,11 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
 
     setGuardando(true)
     try {
-      const respuesta = await pedir<unknown>(`/api/turnos/profesionales/${objetivo.id}`, {
+      // Tras el 409 se reenvia la MISMA ficha con `onConflict`; un 400 (cambiar
+      // de servicio con citas desde hoy) se muestra con el mensaje del Backend.
+      const respuesta = await pedir<unknown>(`${RUTA_PROFESIONALES}/${objetivo.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          nombre: formulario.nombre,
-          servicioId: formulario.servicioId,
-          jornada: formulario.jornada,
-          jornadaFija: formulario.jornadaFija,
-          moduloId: formulario.moduloId || null,
-          consultorioFijo: formulario.consultorioFijo,
-          activo: formulario.activo,
-          alChocar,
-        }),
+        body: JSON.stringify(cuerpoDeLaFicha({ ...formulario, moduloId: formulario.moduloId || null }, alChocar)),
       })
       avisarEdicionHecha(respuesta, formulario.nombre)
       await guardarProgramas(objetivo.id)
@@ -745,12 +749,8 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
               Profesional
             </span>
             <span className="relative block">
-              <MagnifyingGlass
-                size={17}
-                weight="bold"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
               <Entrada
+                type="search"
                 value={busqueda}
                 onChange={(e) => {
                   setBusqueda(e.target.value)
@@ -859,6 +859,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 {verSinAgenda ? 'Ocultar' : 'Mostrar'} {ocultosSinAgenda} sin agenda
               </Button>
             ) : null}
+            <RecalcularJornadas alTerminar={() => void cargar()} />
             <Button size="sm" onClick={abrirNuevo}>
               <Plus size={16} weight="bold" aria-hidden="true" />
               Nuevo profesional
@@ -1028,6 +1029,14 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                           ) : (
                             <span className="text-sm text-slate-300">Sin asignar</span>
                           )}
+                          {profesional.consultorioDelDia?.temporal ? (
+                            <span className="mt-1 block text-xs font-medium text-amber-700">
+                              Hoy en {profesional.consultorioDelDia.nombre}
+                              {profesional.consultorioDelDia.hasta
+                                ? ` hasta el ${profesional.consultorioDelDia.hasta.slice(8, 10)}/${profesional.consultorioDelDia.hasta.slice(5, 7)}`
+                                : ''}
+                            </span>
+                          ) : null}
                           <EtiquetasDelCatalogo elementos={programasVigentes[profesional.id]} />
                           <EtiquetasDelCatalogo elementos={especialidades.vigentes[profesional.id]} />
                         </td>

@@ -11,10 +11,11 @@
  * ultimo GET/PUT: si otro administrador guardo entretanto, el Backend responde
  * 409 y la pantalla recarga.
  *
- * Lo que el Backend AUN NO guarda (voz, columnas y abreviaturas de la
- * cartelera, fondo, diseño, acceso de los medicos) se llena con los valores de
- * fabrica (`CONFIGURACION_INICIAL`) y se marca en `CAMPOS_SIN_BACKEND`, para
- * que la pantalla no ofrezca guardarlo como si se guardara.
+ * Lo que `/settings` NO guarda se llena con los valores de fabrica
+ * (`CONFIGURACION_INICIAL`) y se marca en `CAMPOS_SIN_BACKEND`. Columnas,
+ * abreviaturas y fondo de la cartelera van por `/settings/board`
+ * (`lib/cartelera/backend.ts`, SPEC-22); voz, diseño y acceso de los medicos
+ * el Backend aun no los guarda.
  *
  * TypeScript puro: sin red ni React. Pruebas en `tests/ajustes-del-negocio.test.mjs`.
  */
@@ -67,6 +68,9 @@ export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   agenda: '/operador/agenda',
   settings: '/admin/ajustes',
   display: '/admin/pantalla',
+  // SPEC-31: "Informes y registros".
+  history: '/admin/historial',
+  reports: '/admin/reportes',
 }
 
 const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(
@@ -76,7 +80,7 @@ const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(
 /** Las rutas del menu que se pueden renombrar hoy (las que tienen llave en el Backend). */
 export const RUTAS_RENOMBRABLES: readonly string[] = Object.values(RUTA_DE_LA_LLAVE)
 
-/** Campos de la configuracion que el Backend todavia no guarda. */
+/** Campos que `PUT /api/settings` no guarda (los de la cartelera van por `/settings/board`). */
 export const CAMPOS_SIN_BACKEND = [
   'vozLlamado',
   'columnasCartelera',

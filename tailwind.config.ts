@@ -27,6 +27,8 @@ const config: Config = {
         'pop-in': { from: { opacity: '0', transform: 'scale(0.96)' } },
         'drawer-left': { from: { transform: 'translate3d(-100%, 0, 0)' } },
         'drawer-up': { from: { transform: 'translate3d(0, 100%, 0)' } },
+        // Franja de aliados (SPEC-10): la lista va dos veces; correr la mitad empalma la vuelta.
+        'logos-desliza': { from: { transform: 'translate3d(0, 0, 0)' }, to: { transform: 'translate3d(-50%, 0, 0)' } },
       },
       animation: {
         'flotante-entra': 'flotante-entra 140ms cubic-bezier(0.32, 0.72, 0, 1)',
@@ -39,6 +41,7 @@ const config: Config = {
         'pop-in': 'pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both',
         'drawer-left': 'drawer-left 0.24s cubic-bezier(0.22, 1, 0.36, 1) both',
         'drawer-up': 'drawer-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both',
+        'logos-desliza': 'logos-desliza 40s linear infinite',
       },
       colors: {
         // Pagina de inicio publica (SPEC-06): colores de los bosquejos de Turnetix.

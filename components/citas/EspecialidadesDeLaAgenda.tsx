@@ -8,7 +8,8 @@
  */
 import { createContext, useContext, useEffect, useState } from 'react'
 import { pedir } from '@/lib/api/cliente'
-import type { Especialidad } from '@/lib/especialidades/repository'
+import { RUTA_ESPECIALIDADES_POR_MEDICO } from '@/lib/contratos/agenda-y-consultorios'
+import { nombresPorMedicoDesdeBackend } from '@/lib/citas/backend'
 
 type NombresPorMedico = Record<string, string[]>
 
@@ -26,8 +27,8 @@ export function ProveedorDeEspecialidades({ children }: { children: React.ReactN
   // Si falla (o aun no hay especialidades) las tarjetas quedan como siempre.
   useEffect(() => {
     let vigente = true
-    pedir<{ especialidades: Record<string, Especialidad[]> }>('/api/turnos/especialidades/por-profesional')
-      .then((respuesta) => vigente && setNombres(soloNombres(respuesta.especialidades)))
+    pedir<unknown>(RUTA_ESPECIALIDADES_POR_MEDICO)
+      .then((respuesta) => vigente && setNombres(nombresPorMedicoDesdeBackend(respuesta)))
       .catch(() => vigente && setNombres({}))
     return () => {
       vigente = false
@@ -35,8 +36,4 @@ export function ProveedorDeEspecialidades({ children }: { children: React.ReactN
   }, [])
 
   return <Contexto.Provider value={nombres}>{children}</Contexto.Provider>
-}
-
-function soloNombres(especialidades: Record<string, Especialidad[]>): NombresPorMedico {
-  return Object.fromEntries(Object.entries(especialidades).map(([id, lista]) => [id, lista.map((e) => e.nombre)]))
 }

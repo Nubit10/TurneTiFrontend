@@ -21,11 +21,14 @@ import {
   type ResultadoDeCarga,
 } from '@/lib/api/reintento'
 import { fechaTrasCambioDeDia } from '@/lib/api/cambio-de-dia'
-import { hoyEnColombia, pedir } from '@/lib/api/cliente'
+import { hoyEnColombia, irAlLoginPorSesionVencida, pedir } from '@/lib/api/cliente'
+import { crearCanalDelBackend } from '@/lib/api/canal-en-vivo'
+import { RUTA_CANAL_DEL_PERSONAL } from '@/lib/contratos/canal-en-vivo'
 import type { Modulo, Profesional, Servicio } from '@/lib/turnos/types'
 import { ordenarModulos } from '@/lib/turnos/orden-consultorios'
 import { horaColombia } from '@/lib/turnos/tiempo'
-import { conRespaldo, type NombreDeCatalogo } from '@/lib/turnos/nombres-de-respaldo'
+import { soloNombres, type NombreDeCatalogo } from '@/lib/turnos/nombres-de-respaldo'
+import { pedirConsultorios, pedirProfesionales, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import { avisarLogoCambiado } from '@/lib/marca/aviso-logo'
 import { avisarCanalAbierto } from '@/lib/version/actividad'
 
@@ -52,7 +55,7 @@ export function useValorConRetraso<T>(valor: T, ms = 350): T {
  * consultorios pasando paciente producian diez recargas seguidas para pintar
  * exactamente el mismo estado final).
  */
-const MS_AGRUPAR_EVENTOS = 500
+const MS_AGRUPAR_EVENTOS = 300
 
 /** Como esta la conexion de eventos, para poder decirselo a quien mira. */
 export type EstadoConexionEnVivo = 'en-vivo' | 'reconectando'
@@ -63,7 +66,7 @@ type CallbacksEnVivo = {
   alEvento?: (evento: EventoTurno) => void
   alConectar?: () => void
   alSesionCerrada?: () => void
-  alRechazarse?: () => void
+  alNoAutorizado?: () => void
 }
 
 type OpcionesRecargaEnVivo = {
@@ -81,15 +84,15 @@ type OpcionesRecargaEnVivo = {
    * llego durante el corte.
    */
   alConectar?: () => void
-  /** El servidor cerro la sesion de este equipo por el canal (`sesion.cerrada`). */
+  /** El servidor cerro la sesion de este equipo por el canal (`session.closed`). */
   alSesionCerrada?: () => void
-  /** El servidor rechazo abrir el canal: comprobar si la sesion sigue valida. */
-  alRechazarse?: () => void
+  /** 401 al abrir el canal. Por defecto, al login (la sesion del personal vencio). */
+  alNoAutorizado?: () => void
   /** Se apaga mientras la pantalla no tenga sentido (sin servicio elegido, enlace vencido). */
   activo?: boolean
   /**
-   * De donde cuelga el canal. Por defecto, el de los funcionarios con sesion
-   * (`RUTA_EVENTOS_EN_VIVO`); el medico, que no tiene esa sesion, usa el suyo.
+   * De donde cuelga el canal. Por defecto, el del personal
+   * (`RUTA_CANAL_DEL_PERSONAL`); el medico usa el suyo (`RUTA_CANAL_DEL_MEDICO`).
    */
   ruta?: string
 }
@@ -343,68 +346,98 @@ export function crearCanalEnVivo(manejo: ManejoDeCanal) {
   return { cerrar }
 }
 
-/** Engancha el canal a la pantalla. Devuelve como soltarlo todo. */
+/** Sin canal (503, caido, 403), la pantalla relee por reloj cada tanto. */
+export const MS_RELECTURA_SIN_CANAL = 15_000
+
+/**
+ * Engancha el canal del Backend (SPEC-21) a la pantalla. Devuelve como
+ * soltarlo todo.
+ *
+ * - Cualquier evento de datos que le interese → una relectura, agrupando la
+ *   rafaga en `MS_AGRUPAR_EVENTOS`.
+ * - `channel.ready { upToDate: false }` → una relectura completa; con `true`
+ *   el servidor ya reenvio lo perdido y no se relee nada.
+ * - Canal caido mas de `MS_GRACIA_RECONEXION` (el cierre normal reabre en 1 s
+ *   y no cuenta): "reconectando" y relectura cada `MS_RELECTURA_SIN_CANAL`
+ *   hasta que vuelva.
+ */
 function engancharRecargaEnVivo(
   ultimo: RefObject<CallbacksEnVivo>,
   avisarConexion: (estado: EstadoConexionEnVivo) => void,
-  ruta?: string,
+  ruta: string,
 ): () => void {
   const resincronizar = () => ultimo.current.recargar()
   const agrupador = crearEsperaRearmable(MS_AGRUPAR_EVENTOS, resincronizar)
+  let relectura: ReturnType<typeof setInterval> | null = null
+  const empezarRelectura = () => {
+    avisarConexion('reconectando')
+    relectura ??= setInterval(resincronizar, MS_RELECTURA_SIN_CANAL)
+  }
+  const pararRelectura = () => {
+    if (relectura) clearInterval(relectura)
+    relectura = null
+  }
+  const caida = crearEsperaRearmable(MS_GRACIA_RECONEXION, empezarRelectura)
   const leInteresa = (evento: EventoTurno) => {
     const { interesa } = ultimo.current
     return !interesa || interesa(evento)
   }
 
-  const canal = crearCanalEnVivo({
+  const canal = crearCanalDelBackend({
     ruta,
-    // Al (re)conectar puede haberse perdido lo ocurrido durante el corte.
-    alConectar: () => {
+    alListo: (alDia) => {
+      caida.cancelar()
+      pararRelectura()
       avisarConexion('en-vivo')
+      if (alDia) return
       resincronizar()
       ultimo.current.alConectar?.()
     },
-    alPerderse: () => avisarConexion('reconectando'),
-    alVolver: resincronizar,
-    alDesvincular: () => ultimo.current.alSesionCerrada?.(),
-    alRechazarse: () => ultimo.current.alRechazarse?.(),
-    alCambiarLosDatos: (evento) => {
+    alCaer: () => caida.armarSiNoEsta(),
+    alEvento: (evento) => {
       ultimo.current.alEvento?.(evento)
       if (leInteresa(evento)) agrupador.rearmar()
     },
+    alNoAutorizado: () => {
+      caida.cancelar()
+      const { alNoAutorizado } = ultimo.current
+      if (alNoAutorizado) alNoAutorizado()
+      else irAlLoginPorSesionVencida()
+    },
+    // El super admin no tiene negocio: sin canal, la pantalla se queda con el reloj.
+    alProhibido: () => {
+      caida.cancelar()
+      empezarRelectura()
+    },
+    alSesionCerrada: () => {
+      caida.cancelar()
+      ultimo.current.alSesionCerrada?.()
+    },
   })
 
-  // Volver de un hueco (red, pestaña dormida) ya lo cubre el propio canal: se
-  // rehace o se da por conectado, y `alConectar` resincroniza.
   return () => {
     agrupador.cancelar()
+    caida.cancelar()
+    pararRelectura()
     canal.cerrar()
   }
 }
 
 /**
- * Mantiene una pantalla al dia recargando cuando el servidor avisa por SSE.
+ * Mantiene una pantalla al dia releyendo cuando el Backend avisa por el canal
+ * en vivo (SPEC-21). Sin canal, relee cada `MS_RELECTURA_SIN_CANAL`.
  *
- * EL RESPALDO ES POR EVENTO, NO POR RELOJ. Antes habia ademas un intervalo
- * fijo, y eso significa que cada consultorio y cada ventanilla abiertos golpean
- * al servidor cada pocos segundos aunque no pase absolutamente nada; con la
- * jornada entera abierta son miles de peticiones para no traer ninguna novedad.
- * El SSE ya es una conexion persistente que solo transmite cuando hay algo. Asi
- * que el hueco se cierra resincronizando en los momentos en que de verdad se
- * pudo perder algo: al (re)conectar, al volver la pestaña a primer plano, al
- * volver la red, y cuando el canal se queda mudo (ver `crearCanalEnVivo`).
- *
- * Devuelve el estado de la conexion para que la pantalla pueda mostrarlo: si el
- * doctor esta viendo datos viejos, tiene que saberlo.
+ * Devuelve el estado de la conexion para que la pantalla pueda mostrarlo: si
+ * el funcionario esta viendo datos viejos, tiene que saberlo.
  */
 export function useRecargaEnVivo(
   recargar: () => void,
   opciones: OpcionesRecargaEnVivo = {},
 ): EstadoConexionEnVivo {
-  const { activo = true, ruta, ...callbacks } = opciones
+  const { activo = true, ruta = RUTA_CANAL_DEL_PERSONAL, ...callbacks } = opciones
   const [conexion, setConexion] = useState<EstadoConexionEnVivo>('reconectando')
   // Los callbacks se leen desde una ref para que un `interesa` escrito en linea
-  // no vuelva a abrir la conexion SSE en cada render.
+  // no vuelva a abrir la conexion en cada render.
   const ultimo = useRef<CallbacksEnVivo>({ recargar, ...callbacks })
 
   useEffect(() => {
@@ -622,15 +655,16 @@ export function useCatalogosDeTurnos() {
 
   const cargar = useCallback(async () => {
     try {
+      // Con los inactivos (`all=true`): un turno viejo puede ser de algo ya dado de baja.
+      // Los filtros usan solo los activos; los inactivos ponen nombre (ver `nombres`).
       const [s, m, p] = await Promise.all([
-        pedir<{ servicios: Servicio[] }>('/api/turnos/servicios'),
-        pedir<{ modulos: Modulo[] }>('/api/turnos/modulos'),
-        // Con los inactivos: un turno viejo puede ser de un medico ya dado de baja.
-        pedir<{ profesionales: Profesional[] }>('/api/turnos/profesionales?todos=1'),
+        pedirServicios({ todos: true }),
+        pedirConsultorios({ todos: true }),
+        pedirProfesionales({ todos: true }),
       ])
-      setServicios(s.servicios)
-      setModulos(ordenarModulos(m.modulos, s.servicios))
-      setProfesionales(p.profesionales)
+      setServicios(s)
+      setModulos(ordenarModulos(m, s))
+      setProfesionales(p)
       setFallo(false)
     } catch (error) {
       setFallo(true)
@@ -643,17 +677,24 @@ export function useCatalogosDeTurnos() {
     void recargar()
   }, [recargar])
 
-  const respaldo = useNombresDeRespaldo()
   const nombres = useMemo(
     () => ({
-      servicios: conRespaldo(servicios, respaldo.servicios),
-      modulos: conRespaldo(modulos, respaldo.modulos),
-      profesionales: conRespaldo(profesionales, respaldo.profesionales),
+      servicios: soloNombres(servicios),
+      modulos: soloNombres(modulos),
+      profesionales: soloNombres(profesionales),
     }),
-    [servicios, modulos, profesionales, respaldo],
+    [servicios, modulos, profesionales],
+  )
+  const activos = useMemo(
+    () => ({
+      servicios: servicios.filter((x) => x.activo),
+      modulos: modulos.filter((x) => x.activo),
+      profesionales: profesionales.filter((x) => x.activo),
+    }),
+    [servicios, modulos, profesionales],
   )
 
-  return { servicios, modulos, profesionales, nombres, fallo }
+  return { ...activos, nombres, fallo }
 }
 
 type NombresDeRespaldo = Record<'servicios' | 'modulos' | 'profesionales', NombreDeCatalogo[]>
@@ -666,7 +707,13 @@ const SIN_RESPALDO: NombresDeRespaldo = { servicios: [], modulos: [], profesiona
 export function useNombresDeRespaldo(): NombresDeRespaldo {
   const [respaldo, setRespaldo] = useState<NombresDeRespaldo>(SIN_RESPALDO)
   useEffect(() => {
-    pedir<NombresDeRespaldo>('/api/turnos/catalogo/nombres').then(setRespaldo, () => undefined)
+    // Los inactivos de cada catalogo (`all=true`); antes, `/api/turnos/catalogo/nombres` del monolito.
+    const inactivos = <T extends NombreDeCatalogo & { activo: boolean }>(lista: T[]) => soloNombres(lista.filter((x) => !x.activo))
+    Promise.all([pedirServicios({ todos: true }), pedirConsultorios({ todos: true }), pedirProfesionales({ todos: true })]).then(
+      ([servicios, modulos, profesionales]) =>
+        setRespaldo({ servicios: inactivos(servicios), modulos: inactivos(modulos), profesionales: inactivos(profesionales) }),
+      () => undefined,
+    )
   }, [])
   return respaldo
 }

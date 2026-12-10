@@ -20,6 +20,7 @@
  */
 import type { RespuestaDeIngreso, UsuarioDeLaSesion } from '@/lib/contratos/autenticacion'
 import type { RolUsuario } from '@/lib/usuarios/types'
+import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
 
 export interface CuerpoDeIngresoDelBackend {
   username: string
@@ -78,8 +79,23 @@ function vencimiento(cuerpo: Objeto, token: string, ahora: number): number | nul
   return vencimientoDelJwt(token)
 }
 
+/**
+ * El Backend manda LLAVES (`appointments`, `action:change-professional`) y el
+ * menu del Frontend decide con RUTAS (`/admin/citas`). Sin traducirlas, un
+ * operador con permisos no tenia ninguna pantalla permitida y el login lo
+ * devolvia a la misma pagina. Las llaves que aun no se conocen pasan tal cual.
+ */
+const RUTA_DE_LA_ACCION: Readonly<Record<string, string>> = {
+  'action:change-professional': '/acciones/cambiar-profesional',
+}
+
+function rutaDeLaLlave(llave: string): string {
+  return RUTA_DE_LA_LLAVE[llave] ?? RUTA_DE_LA_ACCION[llave] ?? llave
+}
+
 function secciones(valor: unknown): string[] | null {
-  return Array.isArray(valor) && valor.every((s) => typeof s === 'string') ? valor : null
+  if (!Array.isArray(valor) || !valor.every((s) => typeof s === 'string')) return null
+  return [...new Set(valor.map(rutaDeLaLlave))]
 }
 
 /**

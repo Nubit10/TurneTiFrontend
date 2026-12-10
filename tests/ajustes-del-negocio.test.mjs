@@ -52,7 +52,7 @@ test('los campos que el Backend no guarda no viajan', () => {
 test('sectionNames va entero; vacio restaura los de fabrica', () => {
   assert.deepEqual(a.cuerpoDeAjustes({ nombresSecciones: { '/admin/modulos': 'Salas', '/admin/reportes': 'Informes' } }, 4), {
     version: 4,
-    sectionNames: { offices: 'Salas' },
+    sectionNames: { offices: 'Salas', reports: 'Informes' },
   })
   assert.deepEqual(a.cuerpoDeAjustes({ nombresSecciones: {} }, 5), { version: 5, sectionNames: {} })
 })

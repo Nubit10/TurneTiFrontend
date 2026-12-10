@@ -50,7 +50,8 @@ export function TarjetaIndicador({
 }: {
   icono: Icon
   etiqueta: string
-  valor: number
+  /** Una cifra, o "—" cuando no hay dato (no es 0). */
+  valor: number | string
   detalle: string
   tono: TonoIndicador
 }) {

@@ -30,6 +30,10 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { resumirCatalogo } from '@/lib/turnos/resumen-catalogo'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
 import { ordenarModulos } from '@/lib/turnos/orden-consultorios'
+import { RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
+import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
+import { cuerpoDeConsultorio, idDelConsultorioCreado, modulosDesdeBackend } from '@/lib/citas/backend'
+import { serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import { consultoriosSinNumero, numeroDelFormulario, numeroDelNombre, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
 import { UnificarConsultorios } from '@/components/admin/UnificarConsultorios'
@@ -130,12 +134,14 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
 
   const cargar = useCallback(async () => {
     try {
+      // `all=true`: tambien los inactivos, que es la unica forma de volver a activarlos.
       const [m, s] = await Promise.all([
-        pedir<{ modulos: Modulo[] }>('/api/turnos/modulos?todos=1'),
-        pedir<{ servicios: Servicio[] }>('/api/turnos/servicios?todos=1'),
+        pedir<unknown>(`${RUTA_CONSULTORIOS}?all=true`),
+        pedir<unknown>(`${RUTA_SERVICIOS}?all=true`),
       ])
-      setModulos(ordenarModulos(m.modulos, s.servicios))
-      setServicios(s.servicios)
+      const lista = serviciosDesdeBackend(s)
+      setModulos(ordenarModulos(modulosDesdeBackend(m), lista))
+      setServicios(lista)
     } catch (error) {
       toast.error('No se pudieron cargar los consultorios', mensajeDeError(error))
     } finally {
@@ -171,14 +177,22 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
       setGuardando(false)
       return
     }
-    const cuerpo = { nombre: formulario.nombre, servicioId: formulario.servicioId || null, numero: leido.numero }
+    const datos = { nombre: formulario.nombre, servicioId: formulario.servicioId || null, numero: leido.numero }
 
     try {
       if (editando) {
-        await pedir(`/api/turnos/modulos/${editando.id}`, { method: 'PATCH', body: JSON.stringify(cuerpo) })
+        await pedir(`${RUTA_CONSULTORIOS}/${editando.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio(datos, false)) })
         toast.success('Consultorio actualizado', formulario.nombre)
       } else {
-        await pedir('/api/turnos/modulos', { method: 'POST', body: JSON.stringify({ ...cuerpo, activo: true }) })
+        const creado = await pedir<unknown>(RUTA_CONSULTORIOS, {
+          method: 'POST',
+          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, activo: true }, true)),
+        })
+        // El alta no recibe el numero: va aparte, con el id que devolvio.
+        const id = idDelConsultorioCreado(creado)
+        if (datos.numero !== null && id) {
+          await pedir(`${RUTA_CONSULTORIOS}/${id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio({ numero: datos.numero }, false)) })
+        }
         toast.success('Consultorio creado', formulario.nombre)
       }
       setAbierto(false)
@@ -212,7 +226,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
 
   async function aplicarEstado(modulo: Modulo, activo: boolean) {
     try {
-      await pedir(`/api/turnos/modulos/${modulo.id}`, { method: 'PATCH', body: JSON.stringify({ activo }) })
+      await pedir(`${RUTA_CONSULTORIOS}/${modulo.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio({ activo }, false)) })
       setModulos((previos) => previos.map((m) => (m.id === modulo.id ? { ...m, activo } : m)))
       toast.info(activo ? 'Consultorio activado' : 'Consultorio desactivado', modulo.nombre)
     } catch (error) {

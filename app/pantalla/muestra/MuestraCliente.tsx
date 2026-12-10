@@ -61,7 +61,7 @@ export default function MuestraCliente({ cantidad, nombresLargos, resaltar, colu
         configuracion={configuracion}
         resaltes={resaltes}
         hora="08:30 a. m."
-        fecha="Mié, 14 de mayo de 2025"
+        conexion="en-vivo"
         mensajeSinLlamados="Aun no se ha llamado ningun turno."
         controles={
           <ControlesPantalla

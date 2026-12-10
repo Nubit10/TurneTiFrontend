@@ -8,26 +8,15 @@
  *
  * TypeScript puro: sin red ni Next, para probarlo con `node --test`.
  */
-import { logoDeSiempre } from '@/lib/marca/tamanos-logo'
-
 export type Respaldo =
   | { tipo: 'redirigir'; destino: string }
   | { tipo: 'json'; cuerpo: unknown }
 
-const TAMANO_POR_DEFECTO = 512
-
-function tamanoPedido(busqueda: URLSearchParams): number {
-  const tam = Number(busqueda.get('tam'))
-  return Number.isFinite(tam) && tam > 0 ? tam : TAMANO_POR_DEFECTO
-}
-
 /**
- * - `/api/marca/logo`: el logo de siempre de `public/img/logo/`.
  * - `/api/version`: la version de ESTE build del Frontend, que es la que
  *   sirve las pantallas; asi nunca se avisa de una actualizacion falsa.
  */
-export function respaldoDeRutaPendiente(ruta: string, busqueda: URLSearchParams, versionDelFrontend: string): Respaldo | null {
-  if (ruta === '/api/marca/logo') return { tipo: 'redirigir', destino: logoDeSiempre(tamanoPedido(busqueda)) }
+export function respaldoDeRutaPendiente(ruta: string, _busqueda: URLSearchParams, versionDelFrontend: string): Respaldo | null {
   if (ruta === '/api/version') return { tipo: 'json', cuerpo: { version: versionDelFrontend } }
   return null
 }

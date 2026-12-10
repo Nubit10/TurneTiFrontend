@@ -11,6 +11,8 @@ import { Plus, Trash } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { Seleccion } from '@/components/admin/Campos'
 import { pedir } from '@/lib/api/cliente'
+import { modulosDesdeBackend } from '@/lib/citas/backend'
+import { RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
 import { rotuloDeConsultorio } from '@/lib/turnos/nombre-consultorio'
 import { ordenarModulos } from '@/lib/turnos/orden-consultorios'
 import type { LoQueMuestraElServicio, LoQueMuestraEnConsultorio } from '@/lib/turnos/columnas-cartelera'
@@ -46,9 +48,10 @@ function useConsultorios(servicios: Servicio[]) {
   const [error, setError] = useState(false)
   useEffect(() => {
     let vigente = true
-    pedir<{ modulos: Modulo[] }>('/api/turnos/modulos')
-      .then(({ modulos }) => {
+    pedir<unknown>(`${RUTA_CONSULTORIOS}?all=true`)
+      .then((respuesta) => {
         if (!vigente) return
+        const modulos: Modulo[] = modulosDesdeBackend(respuesta)
         const nombreDe = new Map(servicios.map((s) => [s.id, s.nombre]))
         const activos = ordenarModulos(modulos.filter((m) => m.activo), servicios)
         setConsultorios(activos.map((m) => ({ id: m.id, rotulo: `${rotuloDeConsultorio(m)}${m.servicioId && nombreDe.get(m.servicioId) ? ` · ${nombreDe.get(m.servicioId)}` : ''}` })))

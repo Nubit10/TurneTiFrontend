@@ -1,7 +1,10 @@
 'use client'
 
 /**
- * Entrada de los medicos: el PIN de 6 digitos, y nada mas.
+ * Entrada de los medicos: el codigo del hospital y el PIN de 6 digitos
+ * (SPEC-19, `POST /api/doctor/session { businessCode, pin }`). El codigo se
+ * recuerda en el equipo; el token lo guarda `proxy.ts` en una cookie
+ * `HttpOnly` y esta pantalla no lo ve.
  *
  * El PIN ya dice quien es: no se elige el nombre ni se autoriza el equipo. Al
  * acertar, la pantalla saluda al medico por su nombre y lo lleva a su
@@ -19,22 +22,35 @@ import { Isotipo, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { useEsperaDePin, type EstadoDeEspera } from '@/components/pin/useEsperaDePin'
 import { useTecladoFisico } from '@/components/pin/useTecladoFisico'
+import { recordarCodigo, useCodigoDelNegocio } from '@/components/pin/useCodigoDelNegocio'
 import { DIGITOS_PIN } from '@/lib/turnos/forma-pin'
 import { cn } from '@/lib/ui'
 import { MENSAJE_SESION_INACTIVA } from '@/lib/consultorio/inactividad-reglas'
+import { RUTA_SESION_DEL_MEDICO, rutaDelBloqueoDelPin } from '@/lib/contratos/consultorio-del-medico'
+import { nombreDelMedico } from '@/lib/consultorio/sesion-del-medico'
 
-export default function MedicoClient({ conPin, cerradaPorInactividad }: { conPin: boolean; cerradaPorInactividad: boolean }) {
+export default function MedicoClient({
+  conPin,
+  cerradaPorInactividad,
+  codigoPorDefecto,
+}: {
+  conPin: boolean
+  cerradaPorInactividad: boolean
+  codigoPorDefecto: string
+}) {
+  // Aqui arriba: el logo de la cabecera es el del negocio de ese codigo (SPEC-29).
+  const { codigo, setCodigo } = useCodigoDelNegocio(codigoPorDefecto)
   return (
     <main className="grid min-h-screen place-items-center bg-[var(--turnos-bg)] px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center">
-          <Isotipo size={88} className="mx-auto" />
+          <Isotipo size={88} className="mx-auto" fuente={{ tipo: 'codigo', codigo }} />
           <h1 className="mt-4 text-2xl font-semibold tracking-[-0.03em] text-slate-900">Entrada de medicos</h1>
           <p className="mt-1 text-sm font-medium text-slate-500">{NOMBRE_INSTITUCION}</p>
         </div>
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-[var(--sombra-sm)] sm:p-8">
-          {conPin ? <EntradaConPin cerradaPorInactividad={cerradaPorInactividad} /> : <SoloEnlaces />}
+          {conPin ? <EntradaConPin cerradaPorInactividad={cerradaPorInactividad} codigo={codigo} setCodigo={setCodigo} /> : <SoloEnlaces />}
         </div>
 
         <div className="mt-5 flex justify-center">
@@ -68,8 +84,8 @@ function useSesionAbierta() {
   const [sesion, setSesion] = useState<{ nombre: string } | null | undefined>(undefined)
   useEffect(() => {
     let vigente = true
-    pedir<{ profesional: { nombre: string } }>('/api/consultorio', { sinRedirigirAlLogin: true })
-      .then((datos) => vigente && setSesion({ nombre: datos.profesional.nombre }))
+    pedir<unknown>(RUTA_SESION_DEL_MEDICO, { sinRedirigirAlLogin: true })
+      .then((datos) => vigente && setSesion({ nombre: nombreDelMedico(datos) ?? 'Médico' }))
       .catch(() => vigente && setSesion(null))
     return () => {
       vigente = false
@@ -77,8 +93,6 @@ function useSesionAbierta() {
   }, [])
   return [sesion, setSesion] as const
 }
-
-const RUTA_PIN = '/api/medico/pin'
 
 /**
  * El PIN escrito y su envio. Lo escrito vive tambien en una ref: dos teclas
@@ -103,15 +117,29 @@ function useEscrituraDelPin({ alCompletar, bloqueado }: { alCompletar: (pin: str
   return { pin, pinRef, escribir, vaciar: () => cambiar('') }
 }
 
-function EntradaConPin({ cerradaPorInactividad }: { cerradaPorInactividad: boolean }) {
+function EntradaConPin({
+  cerradaPorInactividad,
+  codigo,
+  setCodigo,
+}: {
+  cerradaPorInactividad: boolean
+  codigo: string
+  setCodigo: (valor: string) => void
+}) {
   const router = useRouter()
+  const codigoLimpio = codigo.trim()
+  // En una ref: el envio sale del teclado y siempre usa el codigo escrito al final.
+  const codigoRef = useRef(codigoLimpio)
+  useEffect(() => {
+    codigoRef.current = codigoLimpio
+  })
   const [sesion, setSesion] = useSesionAbierta()
   const [enviando, setEnviando] = useState(false)
   const enviandoRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [bienvenido, setBienvenido] = useState<string | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
-  const espera = useEsperaDePin(RUTA_PIN)
+  const espera = useEsperaDePin(rutaDelBloqueoDelPin(codigoLimpio))
   const { bloquearSegun } = espera
   const vaciarRef = useRef<() => void>(() => {})
 
@@ -122,12 +150,15 @@ function EntradaConPin({ cerradaPorInactividad }: { cerradaPorInactividad: boole
       setEnviando(true)
       setError(null)
       try {
-        const { nombre } = await pedir<{ nombre: string }>(RUTA_PIN, {
+        const businessCode = codigoRef.current
+        if (!businessCode) throw new Error('Escribe el código del hospital antes del PIN.')
+        const sesion = await pedir<unknown>(RUTA_SESION_DEL_MEDICO, {
           method: 'POST',
-          body: JSON.stringify({ pin: completo }),
+          body: JSON.stringify({ businessCode, pin: completo }),
           sinRedirigirAlLogin: true,
         })
-        setBienvenido(nombre)
+        recordarCodigo(businessCode)
+        setBienvenido(nombreDelMedico(sesion) ?? 'Médico')
         // Un instante para que lea su nombre: asi sabe que entro como el.
         setTimeout(() => router.replace('/consultorio'), 1200)
       } catch (falla) {
@@ -157,7 +188,8 @@ function EntradaConPin({ cerradaPorInactividad }: { cerradaPorInactividad: boole
 
   useTecladoFisico({
     activo: puedeEscribir,
-    esPropia: (evento) => evento.target === entrada.current,
+    // El campo del PIN y el del codigo del hospital reciben sus propias teclas.
+    esPropia: (evento) => evento.target === entrada.current || (evento.target as HTMLElement | null)?.id === 'codigo-del-hospital',
     alEscribir: (digito) => {
       setError(null)
       escribir(pinRef.current + digito)
@@ -167,7 +199,7 @@ function EntradaConPin({ cerradaPorInactividad }: { cerradaPorInactividad: boole
   })
 
   async function soyOtro() {
-    await pedir('/api/consultorio/sesion', { method: 'DELETE', sinRedirigirAlLogin: true }).catch(() => {})
+    await pedir(RUTA_SESION_DEL_MEDICO, { method: 'DELETE', sinRedirigirAlLogin: true }).catch(() => {})
     setSesion(null)
   }
 
@@ -186,7 +218,24 @@ function EntradaConPin({ cerradaPorInactividad }: { cerradaPorInactividad: boole
           {MENSAJE_SESION_INACTIVA}
         </p>
       )}
-      <label htmlFor="pin" className="block text-center text-sm font-semibold text-slate-900">
+      <label htmlFor="codigo-del-hospital" className="block text-sm font-semibold text-slate-900">
+        Código del hospital
+      </label>
+      <input
+        id="codigo-del-hospital"
+        value={codigo}
+        onChange={(e) => {
+          setError(null)
+          setCodigo(e.target.value)
+        }}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        disabled={deshabilitado}
+        placeholder="hospital-chinu"
+        className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+      />
+      <label htmlFor="pin" className="mt-5 block text-center text-sm font-semibold text-slate-900">
         Escribe tu PIN de {DIGITOS_PIN} digitos
       </label>
       {/* Un solo campo real (teclado numerico, pegar, autocompletar) y los puntos como dibujo. */}

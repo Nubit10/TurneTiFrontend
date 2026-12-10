@@ -36,10 +36,10 @@ test('un operador con Pantalla y sin Ajustes la sigue viendo en su menu y entra 
   assert.equal(primeraRutaPermitida('OPERADOR', ['/admin/pantalla']), '/admin/pantalla', 'sin bucle de redirecciones')
 })
 
-test('las direcciones viejas llevan al administrador a Ajustes con la ventana abierta', () => {
+test('las direcciones viejas llevan al administrador a su parte de Ajustes > Sala de espera', () => {
   const admin = { rol: 'ADMINISTRADOR', secciones: null }
-  assert.equal(destinoEnAjustes(admin, '/admin/pantalla'), '/admin/ajustes?abrir=pantallas&pestana=sala')
-  assert.equal(destinoEnAjustes(admin, '/admin/pantallas'), '/admin/ajustes?abrir=pantallas&pestana=televisores')
+  assert.equal(destinoEnAjustes(admin, '/admin/pantalla'), '/admin/ajustes?seccion=sala&parte=sonido')
+  assert.equal(destinoEnAjustes(admin, '/admin/pantallas'), '/admin/ajustes?seccion=sala&parte=televisores')
   assert.equal(destinoEnAjustes(admin, '/admin/servicios'), null, 'lo que tiene menu propio no se mueve')
 })
 

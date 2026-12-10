@@ -1,6 +1,7 @@
 # SPEC-05 — Tiempo real: SSE o WebSockets
 
-Estado: propuesta (5-dic-2026). Alcance: `lib/hooks.ts`,
+Estado: reemplazada por SPEC-21 (8-dic-2026): D-1 resuelta, el Backend usa
+SSE (`/api/realtime/stream`, `/api/doctor/stream`). Estado anterior: propuesta (5-dic-2026). Alcance: `lib/hooks.ts`,
 `lib/api/llamado-cliente.ts`, `app/pantalla/*`, `app/consultorio/*`,
 `components/ui/IndicadorConexion.tsx`. Contrato: canales en vivo de SPEC-03.
 

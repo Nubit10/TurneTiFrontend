@@ -1,8 +1,8 @@
 /**
  * Marca del sistema.
  *
- * El logo institucional lo puede cambiar el administrador en Ajustes (se guarda
- * en Cloudinary, ver `LogoInstitucional`). El de `public/img/` sigue siendo el
+ * El logo institucional lo puede cambiar el administrador en Ajustes (lo
+ * guarda el Backend en Cloudinary, SPEC-29; ver `LogoInstitucional`). El de `public/img/` sigue siendo el
  * de partida y el respaldo: el sistema debe seguir viendose bien aunque la
  * sede se quede sin internet.
  *
@@ -13,6 +13,7 @@
  * escrito en el aro ya no se lee.
  */
 import LogoInstitucional from './LogoInstitucional'
+import type { FuenteDelLogo } from './useLogoDelNegocio'
 
 /**
  * El nombre institucional, partido en sus dos lineas naturales.
@@ -33,9 +34,11 @@ type IsotipoProps = {
   /** En pixeles, o una medida CSS ("4rem") para que escale con la pantalla del televisor. */
   size?: number | string
   className?: string
+  /** De donde sale el logo (SPEC-29); sin ella, la del contexto (el personal). */
+  fuente?: FuenteDelLogo
 }
 
-export function Isotipo({ size = 40, className }: IsotipoProps) {
+export function Isotipo({ size = 40, className, fuente }: IsotipoProps) {
   return (
     <span
       className={`inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-white ${className ?? ''}`}
@@ -43,8 +46,8 @@ export function Isotipo({ size = 40, className }: IsotipoProps) {
     >
       <LogoInstitucional
         alt={NOMBRE_INSTITUCION}
-        medida={typeof size === 'number' ? `${size}px` : size}
         className="h-full w-full object-contain"
+        fuente={fuente}
       />
     </span>
   )

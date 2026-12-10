@@ -22,6 +22,12 @@ import { MS_TOPE_ARRANQUE_AUDIO } from '@/lib/turnos/reintento-de-voz'
 /** Lo que se dice: el servidor lo busca por identidad; los motores locales leen el texto. */
 export interface PedidoDeVoz {
   identidad: string
+  /**
+   * De donde se baja el audio del servidor (SPEC-28): `/api/screens/voice/:id`
+   * en `/tv`, `/api/tickets/board/voice/:id` en `/pantalla`. `null`: el
+   * llamado no trae `voice.id` del servidor y solo hablan los motores locales.
+   */
+  rutaAudio: string | null
   texto: string
   velocidad: number
   volumen: number
@@ -113,13 +119,33 @@ async function sonarAudio(url: string, pedido: PedidoDeVoz, avisarQueSono: () =>
   }
 }
 
+/**
+ * Los llamados cuyo audio el servidor ya nego (503, 404, 4xx): el reintento
+ * de la cola no lo vuelve a pedir, va directo a la voz del equipo. Con tope.
+ */
+const MAX_SIN_AUDIO = 50
+const sinAudioDelServidor = new Set<string>()
+
+function anotarSinAudio(identidad: string) {
+  if (sinAudioDelServidor.size >= MAX_SIN_AUDIO) {
+    const masVieja = sinAudioDelServidor.values().next()
+    if (!masVieja.done) sinAudioDelServidor.delete(masVieja.value)
+  }
+  sinAudioDelServidor.add(identidad)
+}
+
+/** 400/401/403 son de programacion o de sesion: se registran (sin el texto, que trae el nombre). */
+function registrarFallaDelAudio(estado: number) {
+  if (estado === 400 || estado === 401 || estado === 403) console.warn(`[voz] El audio del servidor respondio ${estado}: se dice con la voz del equipo.`)
+}
+
 async function bajarAudio(pedido: PedidoDeVoz, senal: AbortSignal): Promise<Blob | null> {
-  const respuesta = await fetch(`/api/pantallas/voz/${encodeURIComponent(pedido.identidad)}`, {
-    cache: 'no-store',
-    headers: pedido.cabeceras,
-    signal: senal,
-  })
-  return respuesta.ok ? respuesta.blob() : null
+  if (!pedido.rutaAudio || sinAudioDelServidor.has(pedido.identidad)) return null
+  const respuesta = await fetch(pedido.rutaAudio, { cache: 'no-store', headers: pedido.cabeceras, signal: senal })
+  if (respuesta.ok) return respuesta.blob()
+  anotarSinAudio(pedido.identidad)
+  registrarFallaDelAudio(respuesta.status)
+  return null
 }
 
 /**
@@ -130,7 +156,7 @@ const MAX_PRECARGAS = 4
 const precargas = new Map<string, { audio: Promise<Blob | null>; control: AbortController }>()
 
 export function precargarDelServidor(pedido: PedidoDeVoz) {
-  if (precargas.has(pedido.identidad)) return
+  if (!pedido.rutaAudio || precargas.has(pedido.identidad)) return
   const masVieja = precargas.keys().next()
   if (precargas.size >= MAX_PRECARGAS && !masVieja.done) olvidarPrecarga(masVieja.value)?.control.abort()
   const control = new AbortController()
@@ -151,6 +177,7 @@ function audioDelServidor(pedido: PedidoDeVoz, control: AbortController): Promis
 }
 
 async function descargarDelServidor(pedido: PedidoDeVoz, senal: AbortSignal): Promise<Reproduccion | null> {
+  if (!pedido.rutaAudio || sinAudioDelServidor.has(pedido.identidad)) return null
   const control = new AbortController()
   descargaEnCurso = control
   senal.addEventListener('abort', () => control.abort())

@@ -435,6 +435,9 @@ export interface CasillaDeCartelera {
   horaLlamado?: string | null
   programa?: string | null
   especialidad?: string | null
+  /** Ya resuelto por el Backend (SPEC-22): manda sobre el calculo de aqui. */
+  servicioEnLaSala?: string
+  consultorioEnLaSala?: string
 }
 
 /** El programa o la especialidad del medico que pide la columna "Servicio"; vacio si no tiene uno solo. */
@@ -478,11 +481,13 @@ export function textoDeCelda(
     case 'documento':
       return documentoVisible(casilla.documentoParcial)
     case 'especialidad': {
+      if (casilla.servicioEnLaSala !== undefined) return casilla.servicioEnLaSala
       // El programa o la especialidad del medico si se eligio y tiene uno solo; si no, el servicio.
       const texto = delMedicoEnLaColumna(casilla, muestraEnConsultorio(como, casilla.moduloId)) || leerLugarYNumero(casilla.moduloNombre).lugar
       return abreviarEspecialidad(texto, abreviaturas)
     }
     case 'consultorio':
+      if (casilla.consultorioEnLaSala !== undefined) return casilla.consultorioEnLaSala
       return leerLugarYNumero(casilla.moduloNombre).numero ?? ''
     case 'medico':
       return casilla.profesionalNombre?.trim() ?? ''

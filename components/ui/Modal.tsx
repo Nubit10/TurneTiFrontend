@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { X } from '@phosphor-icons/react'
 import { cn } from '@/lib/ui'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
+import { BOTONES_DEL_PIE } from './PasosDeVentana'
 
 type ModalProps = {
   open: boolean
@@ -125,7 +126,7 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
         // viendo DONDE estabas —no es una pantalla nueva, es una capa
         // encima— pero ya no se puede leer, asi que la atencion cae sola en
         // la ventana. Es la diferencia entre tapar y enfocar.
-        className="absolute inset-0 cursor-default bg-slate-950/40 backdrop-blur-[2px] animate-funde"
+        className="absolute inset-0 cursor-default bg-slate-950/50 backdrop-blur-sm animate-funde"
         onClick={onClose}
       />
       <section
@@ -137,28 +138,30 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
         aria-label={title ? undefined : 'Ventana de dialogo'}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-[var(--sombra-modal)] outline-none animate-ventana-entra md:rounded-2xl',
+          // Estilo de las ventanas de CliqCut (pedido del dueño, 8-dic-2026):
+          // esquinas amplias, sin borde y sombra profunda.
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl outline-none animate-ventana-entra md:max-h-[90vh] md:rounded-2xl',
           sizes[size],
         )}
       >
         {/* En el celular el dialogo sale de abajo como una hoja: el tirador lo
             dice sin palabras. Es solo visual; se cierra con la X o el fondo. */}
         <div className="flex shrink-0 justify-center pt-2.5 md:hidden" aria-hidden="true">
-          <span className="h-1.5 w-12 rounded-full bg-slate-200" />
+          <span className="h-1 w-10 rounded-full bg-slate-300" />
         </div>
         {title ? (
-          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
+          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
             <div className="flex min-w-0 items-start gap-3">
               {headerIcon}
               <div className="min-w-0">
-                <h2 id={titleId} className="text-base font-semibold leading-6 tracking-[-0.01em] text-slate-900">{title}</h2>
+                <h2 id={titleId} className="text-lg font-bold leading-7 tracking-[-0.01em] text-slate-900">{title}</h2>
                 {description ? <p id={descriptionId} className="mt-1 text-[13px] leading-5 text-slate-500">{description}</p> : null}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {headerAction}
-              <button onClick={onClose} className="-mr-1.5 -mt-0.5 grid h-8 w-8 place-items-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 active:scale-[.96]" aria-label="Cerrar">
-                <X size={16} weight="bold" />
+              <button onClick={onClose} className="-mr-2 -mt-2 grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 active:scale-[.96]" aria-label="Cerrar">
+                <X size={20} />
               </button>
             </div>
           </header>
@@ -170,7 +173,7 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
           <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">{children}</div>
         ) : null}
         {footer ? (
-          <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-6 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 md:pb-3.5">
+          <footer className={cn('flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 bg-white px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 md:pb-4', BOTONES_DEL_PIE)}>
             {footer}
           </footer>
         ) : null}

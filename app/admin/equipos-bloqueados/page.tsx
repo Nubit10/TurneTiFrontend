@@ -13,7 +13,7 @@ export default async function EquiposBloqueadosPage({ searchParams }: PaginaProp
       rol="ADMINISTRADOR"
       seccion="/admin/equipos-bloqueados"
       title="Equipos bloqueados"
-      description="Los navegadores de medico y los televisores que se bloquearon por escribir mal el PIN 4 veces seguidas, y los que se equivocaron sin llegar a bloquearse. Se desbloquean solos a los 5 minutos; aqui puedes desbloquearlos antes y ver de que equipo vinieron."
+      description="Los equipos que se bloquearon por escribir mal el PIN de médico 4 veces seguidas, y su historial."
     >
       <EquiposBloqueadosClient pestanaInicial={pestanaInicial} />
     </RoleShell>

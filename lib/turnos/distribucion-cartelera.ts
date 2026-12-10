@@ -2,8 +2,9 @@
  * Como se reparte la tabla de la CARTELERA en cualquier televisor, con las
  * columnas que el administrador haya elegido.
  *
- * LA TABLA CRECE CON LOS PACIENTES LLAMADOS (decision del hospital): hasta 5,
- * una sola columna centrada; desde 6, se parte en DOS columnas equilibradas,
+ * LA TABLA CRECE CON LOS PACIENTES LLAMADOS (decision del hospital): hasta 7,
+ * una sola columna centrada; desde 8, se parte en DOS columnas equilibradas
+ * (8 = 4 + 4, 12 = 6 + 6),
  * con las MISMAS columnas de datos, y la letra se calibra para que se vea lo
  * mas grande posible con las filas que haya (ver `planDeCartelera`). Solo como
  * ultimo recurso, paginas que rotan.
@@ -56,6 +57,14 @@ export const ALTO_LINEA_EM = 1.1
 export const CAJITA_ESCALA = 1.35
 /** Alto de la cajita, en em de SU letra: la linea y su relleno arriba y abajo. */
 export const CAJITA_ALTO_EM = 1.6
+/**
+ * EL TITULO VA DENTRO DE LA TARJETA (pedido del dueño, 9-dic-2026): sobre la
+ * cajita, la cifra o el texto, en letra chica ("Consultorio" sobre el 1). Ya no
+ * hay fila de titulos arriba de la tabla. Su letra, en em de la letra base, y
+ * lo que suma al alto de la fila.
+ */
+export const ETIQUETA_EM = 0.58
+export const ALTO_ETIQUETA_EM = 0.82
 /** Ancho minimo de la cajita, en em de la letra base: dos cifras holgadas. */
 const MINIMO_CAJITA_EM = 2.9
 /** Relleno a lo ancho de la cajita, en em de su letra. */
@@ -117,7 +126,7 @@ const AIRE_TITULO_EM = 1
  * Cuanto puede crecer la fila por encima de lo que pide su letra: nada de
  * filas delgadas en una tabla vacia, sin estirarlas tanto que el texto flote.
  */
-const HOLGURA_DE_FILA = 1.25
+const HOLGURA_DE_FILA = 1.7
 
 export interface PlanDeCartelera {
   /** Columnas de tabla A LA VISTA con estos pacientes: 1 hasta 5, 2 desde 6. */
@@ -283,10 +292,11 @@ function filaCon(medidas: Medida[], letra: number, ancho: number, lado: number):
   const reja = celdas.map(Math.floor)
   const alto = Math.max(
     ...medidas.map((m, i) => {
-      if (m.forma === 'cajita') return CAJITA_ALTO_EM * CAJITA_ESCALA * letra
-      if (m.forma === 'cifra') return ALTO_LINEA_EM * letra
+      // Lo que no es un nombre lleva su titulo encima (`ALTO_ETIQUETA_EM`).
+      if (m.forma === 'cajita') return (CAJITA_ALTO_EM * CAJITA_ESCALA + ALTO_ETIQUETA_EM) * letra
+      if (m.forma === 'cifra') return (ALTO_LINEA_EM + ALTO_ETIQUETA_EM) * letra
       const lineas = (m.unaLinea + m.adornoEm) * letra <= reja[i] + 0.5 ? 1 : 2
-      return lineas * ALTO_LINEA_EM * letra
+      return (lineas * ALTO_LINEA_EM + (m.forma === 'texto' ? ALTO_ETIQUETA_EM : 0)) * letra
     }),
   )
   return { cabeAncho: true, reja, alto: alto + RELLENO_VERTICAL_EM * letra }
@@ -345,7 +355,9 @@ function minimosDeFila(medidas: Medida[], letra: number, lado: number): number[]
   return medidas.map((m, i) => {
     if (tituloALaIzquierda(m)) return Math.ceil(celdas[i])
     const { izquierda, derecha } = holgurasDeTitulo(vecindad, i)
-    return Math.ceil(Math.max(datos[i], m.tituloEm * fuenteTitulo - izquierda - derecha))
+    // El titulo dentro de la tarjeta, sobre la cajita, va entero: la columna mide al menos lo que el.
+    const etiqueta = (m.tituloEm + 0.4) * ETIQUETA_EM * letra
+    return Math.ceil(Math.max(datos[i], etiqueta, m.tituloEm * fuenteTitulo - izquierda - derecha))
   })
 }
 
@@ -380,7 +392,7 @@ function mayorLetra(desde: number, hasta: number, cabe: (letra: number) => boole
 // --- Reparto en columnas y paginas ------------------------------------------------
 
 /** Hasta cuantos pacientes van en UNA columna; con uno mas, la tabla se parte en dos. */
-export const MAXIMO_POR_COLUMNA = 5
+export const MAXIMO_POR_COLUMNA = 7
 /**
  * La columna unica no va de borde a borde: centrada, en este tanto del ancho.
  * Era 0,78, pero desde que 16:9 admite dos columnas eso le quitaba a la tabla
@@ -434,15 +446,15 @@ interface Contexto {
   separacionFilas: number
 }
 
-/** El alto de cada fila con `filasPorBloque` filas, descontado el encabezado de esa letra. */
-function altoDeFilaDisponible(ctx: Contexto, filasPorBloque: number, letra: number): number {
-  return Math.floor((ctx.util.alto - altoDeEncabezado(letra, ctx.lado) - (filasPorBloque - 1) * ctx.separacionFilas) / filasPorBloque)
+/** El alto de cada fila con `filasPorBloque` filas. Sin fila de titulos: van dentro de cada tarjeta. */
+function altoDeFilaDisponible(ctx: Contexto, filasPorBloque: number): number {
+  return Math.floor((ctx.util.alto - (filasPorBloque - 1) * ctx.separacionFilas) / filasPorBloque)
 }
 
 /** Si con esta letra caben `filasPorBloque` filas en un bloque. */
 const cabeEn = (ctx: Contexto, filasPorBloque: number) => (letra: number) => {
   const medida = filaCon(ctx.medidas, letra, ctx.anchoBloque, ctx.lado)
-  return medida.cabeAncho && medida.alto <= altoDeFilaDisponible(ctx, filasPorBloque, letra)
+  return medida.cabeAncho && medida.alto <= altoDeFilaDisponible(ctx, filasPorBloque)
 }
 
 /**
@@ -455,7 +467,7 @@ function paginado(ctx: Contexto, apretar: number): { filasPorBloque: number; let
   const cabeAncho = (letra: number) => filaCon(ctx.medidas, letra, ctx.anchoBloque, ctx.lado).cabeAncho
   const letra = cabeAncho(minima) ? minima : (mayorLetra(minima * 0.3, minima, cabeAncho) ?? minima * 0.3)
   const fila = filaCon(ctx.medidas, letra, ctx.anchoBloque, ctx.lado)
-  const util = ctx.util.alto - altoDeEncabezado(letra, ctx.lado)
+  const util = ctx.util.alto
   return { filasPorBloque: Math.max(1, Math.floor((util + ctx.separacionFilas) / (fila.alto + ctx.separacionFilas))), letra }
 }
 
@@ -466,9 +478,9 @@ function paginado(ctx: Contexto, apretar: number): { filasPorBloque: number; let
  * medido de la tabla, ENCABEZADO INCLUIDO (el plan reparte entre el encabezado
  * y las filas) y sin el relleno de las tarjetas.
  *
- *   - Hasta `MAXIMO_POR_COLUMNA` pacientes: UNA columna, centrada.
+ *   - Hasta `MAXIMO_POR_COLUMNA` (7) pacientes: UNA columna, centrada.
  *   - Con mas: DOS columnas, equilibradas: la izquierda lleva la mitad (o uno
- *     mas) y la derecha el resto. 6 = 3 + 3, 7 = 4 + 3, 10 = 5 + 5, 14 = 7 + 7.
+ *     mas) y la derecha el resto. 8 = 4 + 4, 9 = 5 + 4, 10 = 5 + 5, 12 = 6 + 6, 14 = 7 + 7.
  *   - Con mas de 14, 8 + 7, 8 + 8... apretando la letra; y si ya no caben con
  *     letra legible, paginas que rotan.
  *   - La letra se calibra SIEMPRE con las filas de la columna mas larga: con 10
@@ -532,13 +544,14 @@ export function planDeCartelera(
     reja: fila.reja,
     anchosDeDato: medidas.map((medida, i) => anchoDeDato(medida, letra, fila.reja[i])),
     anchoBloque: ctx.anchoBloque,
-    altoFila: Math.max(1, Math.min(altoDeFilaDisponible(ctx, Math.max(filasPorBloque, 1), letra), Math.round(fila.alto * HOLGURA_DE_FILA))),
+    altoFila: Math.max(1, Math.min(altoDeFilaDisponible(ctx, Math.max(filasPorBloque, 1)), Math.round(fila.alto * HOLGURA_DE_FILA))),
     rellenoX: rellenoX(letra),
     separacionCeldas: separacionCeldas(letra),
     separacionFilas,
     separacionBloques,
     fuenteTitulo: fuenteDeTitulo(letra, lado),
-    altoEncabezado: altoDeEncabezado(letra, lado),
+    // Los titulos van dentro de cada tarjeta (ver `ETIQUETA_EM`): sin fila de titulos.
+    altoEncabezado: 0,
     titulos: titulosDeLaFila(medidas, fila.reja, letra, lado),
   }
 }

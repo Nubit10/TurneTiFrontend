@@ -11,15 +11,15 @@ type EtiquetaDeEstado = { texto: string; tono: 'green' | 'amber' | 'slate' | 'ac
 /** Como se dice y de que color va cada estado en las tablas del Historial. */
 export const ETIQUETA_ESTADO_HISTORIAL: Record<EstadoEnHistorial, EtiquetaDeEstado> = {
   ATENDIDA: { texto: 'Atendida', tono: 'green' },
-  AUSENTE: { texto: 'Llamado, no respondio', tono: 'amber' },
-  SIN_CERRAR: { texto: 'Llego, sin cerrar', tono: 'acento' },
-  NO_LLEGO: { texto: 'No llego', tono: 'slate' },
+  AUSENTE: { texto: 'No se presentó', tono: 'amber' },
+  SIN_CERRAR: { texto: 'Sin cerrar', tono: 'acento' },
+  NO_LLEGO: { texto: 'No llegó', tono: 'slate' },
 }
 
 /** El mismo rotulo y tono que la agenda del consultorio usa para "Sin confirmar". */
 const ETIQUETA_SIN_CONFIRMAR: Record<CierreSinConfirmar, EtiquetaDeEstado> = {
-  SIGUIENTE: { texto: 'Sin confirmar', tono: 'slate' },
-  FIN_DE_JORNADA: { texto: 'Sin confirmar · fin de jornada', tono: 'slate' },
+  SIGUIENTE: { texto: 'Atendida · sin confirmar', tono: 'slate' },
+  FIN_DE_JORNADA: { texto: 'Atendida · sin confirmar (fin de jornada)', tono: 'slate' },
 }
 
 /** Un atendido que cerro el sistema y nadie confirmo no se rotula "Atendida". */
@@ -34,8 +34,8 @@ export function etiquetaDeEstadoEnHistorial(fila: Pick<FilaHistorialCita, 'estad
  */
 const EN_EL_FILTRO: Record<EstadoEnHistorial, { texto: string; orden: number }> = {
   ATENDIDA: { texto: 'Atendida', orden: 1 },
-  AUSENTE: { texto: 'No respondio', orden: 2 },
-  NO_LLEGO: { texto: 'No llego', orden: 3 },
+  AUSENTE: { texto: 'No se presentó', orden: 2 },
+  NO_LLEGO: { texto: 'No llegó', orden: 3 },
   SIN_CERRAR: { texto: 'Sin cerrar', orden: 4 },
 }
 

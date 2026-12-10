@@ -21,7 +21,7 @@ export function NumeroDePin({ texto }: { texto: string }) {
 
 /** Que es la pestana de televisores, segun sea la cuenta real o la de demostracion. */
 export const DESCRIPCION_TELEVISORES = {
-  real: 'Los televisores con la app de la sala de espera. Para vincular uno, crea un PIN y escribelo en el televisor con el control remoto: queda conectado para siempre, hasta que lo desvincules.',
+  real: 'Los televisores con la app de la sala de espera. Para vincular uno, crea un PIN y escribelo en el televisor con el control remoto, junto con el codigo del negocio: queda conectado para siempre, hasta que lo desvincules.',
   demostracion:
     'Genera un PIN de demostracion y escribelo en un televisor con la app: mostrara el hospital de demostracion, sin quedar vinculado.',
 } as const

@@ -1,33 +1,29 @@
 'use client'
 
 /**
- * La pagina "Equipos bloqueados", en dos pestanas: los que estan bloqueados
- * ahora (con su boton de desbloquear) y el historial de intentos por equipo,
- * con lo necesario para saber QUE EQUIPO fue y QUIEN era. Todo el hospital
- * sale por una sola IP: la red dice si vino de adentro; el equipo legible y el
- * codigo del navegador dicen que computador.
+ * La pagina "Equipos bloqueados" (SPEC-20), solo del administrador: los que
+ * estan bloqueados ahora (tarjetas con cuenta regresiva y Desbloquear) y el
+ * historial (bloqueos e intentos por equipo). Cuando un medico escribe mal su
+ * PIN 4 veces seguidas, su equipo queda bloqueado 5 minutos.
  *
  * La pestana va en la URL (`?pestana=historial`) para que recargar o compartir
- * el enlace abra la misma; sin parametro abre "Bloqueados ahora", que es lo que
- * busca quien llega desde el aviso del panel.
+ * el enlace abra la misma.
  */
 import { useState } from 'react'
-import { ClockCounterClockwise, Info, LockKey, LockKeyOpen } from '@phosphor-icons/react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import { Button } from '@/components/ui/Button'
+import { ClockCounterClockwise, LockKey, LockKeyOpen, Warning } from '@phosphor-icons/react'
+import ConfirmModal from '@/components/ui/ConfirmModal'
 import EmptyState from '@/components/ui/EmptyState'
 import { PanelDePestana, Pestanas, type Pestana } from '@/components/ui/Pestanas'
-import { Tabla, TablaSkeleton } from '@/components/admin/Campos'
-import { useEquiposBloqueados, type BloqueoVisto } from './useEquiposBloqueados'
-import { CeldaEquipo, CeldaOrigen, CeldaQuienEra, momento } from './CeldasDeBloqueo'
-import { HistorialDeIntentos } from './HistorialDeIntentos'
-import { PUERTA } from './puertas'
+import { useBloqueosActivos } from '@/components/seguridad/useBloqueosActivos'
+import { HORAS_POR_DEFECTO } from '@/lib/seguridad/equipos-bloqueados'
+import { HistorialDeBloqueos } from './HistorialDeBloqueos'
+import { TarjetaDeBloqueo } from './TarjetaDeBloqueo'
+import { useHistorialDeBloqueos } from './useHistorialDeBloqueos'
 import type { PestanaDeBloqueos } from './pestanas'
 
 const ID_BASE = 'equipos-bloqueados'
-const COLUMNAS_ACTIVOS = ['Puerta', 'Equipo', 'Quién era', 'Red e IP', 'Bloqueado', '']
 
-/** Cambia el parametro sin pedir la pagina otra vez al servidor: solo cambia lo que se ve. */
+/** Cambia el parametro sin pedir la pagina otra vez al servidor. */
 function recordarPestanaEnLaUrl(pestana: PestanaDeBloqueos) {
   const url = new URL(window.location.href)
   if (pestana === 'ahora') url.searchParams.delete('pestana')
@@ -36,76 +32,71 @@ function recordarPestanaEnLaUrl(pestana: PestanaDeBloqueos) {
 }
 
 export default function EquiposBloqueadosClient({ pestanaInicial }: { pestanaInicial: PestanaDeBloqueos }) {
-  const { activos, intentos, desbloquear } = useEquiposBloqueados()
+  const { bloqueos, ahora, error, desbloquear } = useBloqueosActivos()
+  const [horas, setHoras] = useState(HORAS_POR_DEFECTO)
+  const historial = useHistorialDeBloqueos(horas)
   const [pestana, setPestana] = useState<PestanaDeBloqueos>(pestanaInicial)
+  const [porDesbloquear, setPorDesbloquear] = useState<string | null>(null)
+  const [desbloqueando, setDesbloqueando] = useState(false)
+
   const cambiarPestana = (nueva: PestanaDeBloqueos) => {
     setPestana(nueva)
     recordarPestanaEnLaUrl(nueva)
   }
+  const confirmarDesbloqueo = async () => {
+    if (!porDesbloquear) return
+    setDesbloqueando(true)
+    await desbloquear(porDesbloquear)
+    setDesbloqueando(false)
+    setPorDesbloquear(null)
+    void historial.recargar()
+  }
+
   const pestanas: Pestana<PestanaDeBloqueos>[] = [
-    { id: 'ahora', etiqueta: 'Bloqueados ahora', icono: LockKey, contador: activos?.length ?? null },
-    { id: 'historial', etiqueta: 'Historial', icono: ClockCounterClockwise, contador: intentos?.length ?? null },
+    { id: 'ahora', etiqueta: 'Bloqueados ahora', icono: LockKey, contador: bloqueos?.length ?? null },
+    { id: 'historial', etiqueta: 'Historial', icono: ClockCounterClockwise },
   ]
+
   return (
     <div className="space-y-5">
-      <p className="flex gap-2.5 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-600">
-        <Info size={18} className="mt-0.5 shrink-0 text-slate-400" />
-        Todo el hospital sale a internet por una sola IP. Si dice Red del hospital, el intento vino de adentro (de una red
-        registrada en Ajustes); si dice Probablemente del hospital, desde esa IP entra el personal pero nadie la
-        registró aún. Para saber qué computador fue, mira el Equipo y el Código del navegador. Las IP internas (10.x) no
-        llegan al servidor.
+      <p className="text-sm leading-6 text-tinta-suave">
+        Cuando un médico escribe mal su PIN 4 veces seguidas, su equipo queda bloqueado 5 minutos. Aquí ves qué equipo es, a
+        quién se parecían los PIN y lo puedes desbloquear antes. Nunca se muestra el PIN.
       </p>
 
       <Pestanas idBase={ID_BASE} etiqueta="Vistas de equipos bloqueados" pestanas={pestanas} activa={pestana} alCambiar={cambiarPestana} />
 
       <PanelDePestana idBase={ID_BASE} id="ahora" activa={pestana}>
-        <BloqueadosAhora activos={activos} alDesbloquear={(id) => void desbloquear(id)} />
+        {error ? (
+          <p role="alert" className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <Warning size={16} weight="fill" /> {error}
+          </p>
+        ) : null}
+        {bloqueos === null ? (
+          <p className="text-sm text-tinta-suave">Cargando equipos bloqueados...</p>
+        ) : bloqueos.length === 0 ? (
+          error ? null : <EmptyState icon={LockKeyOpen} title="No hay equipos bloqueados." description="Todos pueden escribir el PIN." />
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {bloqueos.map((bloqueo) => (
+              <TarjetaDeBloqueo key={bloqueo.id} bloqueo={bloqueo} ahora={ahora} alDesbloquear={() => setPorDesbloquear(bloqueo.id)} />
+            ))}
+          </ul>
+        )}
       </PanelDePestana>
       <PanelDePestana idBase={ID_BASE} id="historial" activa={pestana}>
-        <HistorialDeIntentos intentos={intentos} />
+        <HistorialDeBloqueos horas={horas} alCambiarHoras={setHoras} historial={historial.historial} error={historial.error} />
       </PanelDePestana>
+
+      <ConfirmModal
+        open={porDesbloquear !== null}
+        onClose={() => setPorDesbloquear(null)}
+        onConfirm={() => void confirmarDesbloqueo()}
+        loading={desbloqueando}
+        title="¿Desbloquear este equipo?"
+        description="Podrá volver a intentar el PIN de inmediato."
+        confirmLabel="Desbloquear"
+      />
     </div>
-  )
-}
-
-function BloqueadosAhora({ activos, alDesbloquear }: { activos: BloqueoVisto[] | null; alDesbloquear: (id: string) => void }) {
-  return (
-    <Card padded={false}>
-      <CardHeader className="px-5 pt-5">
-        <CardTitle>Bloqueados ahora</CardTitle>
-      </CardHeader>
-      <CardContent padded={false}>
-        {activos === null ? (
-          <TablaSkeleton columnas={COLUMNAS_ACTIVOS} />
-        ) : activos.length === 0 ? (
-          <EmptyState icon={LockKeyOpen} title="Ningún equipo bloqueado" description="Todos pueden escribir el PIN." />
-        ) : (
-          <Tabla columnas={COLUMNAS_ACTIVOS}>
-            {activos.map((bloqueo) => (
-              <FilaActiva key={bloqueo.id} bloqueo={bloqueo} alDesbloquear={() => alDesbloquear(bloqueo.id)} />
-            ))}
-          </Tabla>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function FilaActiva({ bloqueo, alDesbloquear }: { bloqueo: BloqueoVisto; alDesbloquear: () => void }) {
-  return (
-    <tr className="hover:bg-slate-50">
-      <td className="px-4 py-3 font-medium">{PUERTA[bloqueo.puerta]}</td>
-      <CeldaEquipo bloqueo={bloqueo} />
-      <CeldaQuienEra bloqueo={bloqueo} />
-      <CeldaOrigen bloqueo={bloqueo} />
-      <td className="px-4 py-3 text-slate-600">
-        {momento(bloqueo.desde)} a {momento(bloqueo.hasta)}
-      </td>
-      <td className="px-4 py-3 text-right">
-        <Button variant="secondary" size="sm" onClick={alDesbloquear}>
-          Desbloquear
-        </Button>
-      </td>
-    </tr>
   )
 }

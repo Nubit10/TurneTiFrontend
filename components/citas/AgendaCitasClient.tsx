@@ -39,7 +39,6 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarPlus,
   Faders,
-  MagnifyingGlass,
   MapPin,
   Plus,
   User,
@@ -49,13 +48,13 @@ import {
   CaretRight,
   CheckCircle,
   Clock,
-  IdentificationCard,
   Stethoscope,
-  SunHorizon,
   Trash,
   ArrowsLeftRight,
+  CircleNotch,
+  Eraser,
 } from '@phosphor-icons/react/dist/ssr'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Card, CardContent, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import Modal from '@/components/ui/Modal'
@@ -69,21 +68,38 @@ import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { CampoFecha } from '@/components/ui/campos-de-fecha'
 import { PasosDeVentana, PieDeVentana } from '@/components/ui/PasosDeVentana'
 import CargarReporteCitas from './CargarReporteCitas'
+import PurgaDatosModal from '@/components/seguridad/PurgaDatosModal'
 import { SelectorDeHora } from './SelectorDeHora'
 import CambiarProfesional from './CambiarProfesional'
 import ConsultorioDeLaTarjeta from './ConsultorioDeLaTarjeta'
 import { ProveedorDeConsultoriosTemporales } from './ConsultoriosTemporales'
 import { estilosEstado } from './estilos-de-cita'
 import NuevaCitaDeHoy from './NuevaCitaDeHoy'
-import { hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { useRegistroDeLlegada } from './ComprobanteDeLlegada'
+import { ETIQUETA_DEL_TURNO } from '@/lib/citas/llegada'
+import { ErrorApi, hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
+import {
+  MAXIMO_BUSQUEDA,
+  agendaDesdeBackend,
+  cercaDelFinal,
+  conPagina,
+  horarioDeLaAgenda,
+  otraJornadaConResultados,
+  paginaDesdeBackend,
+  rutaDeLaAgenda,
+  rutaDeLaPagina,
+  separarPorCoincidencia,
+  serviciosDeLaAgenda,
+  type AgendaDelDia,
+  type FiltrosDeLaAgenda,
+  type TarjetaDeLaAgenda,
+} from '@/lib/citas/agenda-por-tarjetas'
 import { rotuloDeConsultorio } from '@/lib/turnos/nombre-consultorio'
 import { rotuloDeLoQueAtiende } from '@/lib/catalogo-del-medico/lo-que-atiende'
-import { compararServicios } from '@/lib/turnos/orden-consultorios'
 import {
   celdaDeAgenda,
   franjasLibresDeLaTarjeta,
   horasOcupadasDelDoctor,
-  instanteDeFranja,
   opcionesDelSelectorDeHora,
   problemaConLaHora,
   solicitudDeCita,
@@ -91,21 +107,14 @@ import {
 } from '@/lib/citas/cita-a-mano'
 import {
   avanceDeColumna,
-  citasDeLaColumna,
   datosDelAvance,
   jornadaTerminada,
-  jornadasDondeCoincide,
-  jornadasSoloConCitas,
-  jornadasVisibles,
   medicoDelHorario,
-  resumenDeCitas,
-  serviciosDelFiltro,
   type AvanceDeAtencion,
   type DatoDelAvance,
   type MomentoDelAvance,
   type TonoDelAvance,
 } from '@/lib/citas/agenda-del-dia'
-import { citasDelHorario, conSuMedico, type CitaConMedico } from '@/lib/citas/nueva-cita-de-hoy'
 import {
   useCargaConReintento,
   useFechaQueSigueAHoy,
@@ -120,31 +129,16 @@ import { esFechaValida, horaColombia, horaEn12 } from '@/lib/turnos/tiempo'
 import type {
   BloqueHorario,
   CitaEnHorario,
-  ColumnaHorario,
-  ComprobanteLlegada,
   FilaHorario,
   HorarioDia,
 } from '@/lib/turnos/types'
 
-/** Texto comparable: sin tildes ni mayusculas ("Pérez" encuentra "perez"). */
-function normalizar(texto: string) {
-  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
-}
-
-/**
- * La confirmacion de llegada, en dos pasos.
- *
- * `origen` dice de donde viene: de una cita recien agendada a mano (paso 1 ya
- * hecho: "Cita agendada") o de una que ya existia (paso 1: "Cita encontrada").
- * `comprobante` llega al confirmar: es el turno que se le dicta al paciente.
- */
 interface Confirmacion {
   citaId: string
   nombrePaciente: string
   hora: string
   profesionalNombre: string
-  origen: 'nueva' | 'existente'
-  comprobante: ComprobanteLlegada | null
+  origen: 'nueva'
 }
 
 type PacienteDeLaCita = Parameters<typeof solicitudDeCita>[1]
@@ -195,45 +189,64 @@ function nombreDeJornada(jornada: Jornada): string {
 
 const CITAS_CONTADAS = { singular: 'cita', plural: 'citas' }
 
-/** Las citas que quedan a la vista en una jornada, con el filtro puesto: el contador de su pestaña. */
-function citasDeLaJornada(bloques: readonly BloqueHorario[], jornada: Jornada): number {
-  const bloque = bloques.find((visible) => visible.jornada === jornada)
-  return bloque?.columnas.reduce((suma, columna) => suma + columna.citas, 0) ?? 0
+/** Las pestañas antes de la primera respuesta: sin numero, para no mostrar un 0 falso. */
+const PESTANAS_SIN_CARGAR = [
+  { jornada: 'MANANA' as const, etiqueta: 'Jornada de la mañana', desde: '', hasta: '', contador: null },
+  { jornada: 'TARDE' as const, etiqueta: 'Jornada de la tarde', desde: '', hasta: '', contador: null },
+]
+
+/** Los servicios conocidos del dia mas los de la ultima respuesta, sin repetir y por nombre. */
+function unirServicios(
+  antes: readonly { id: string; nombre: string }[],
+  nuevos: readonly { id: string; nombre: string }[],
+): { id: string; nombre: string }[] {
+  const porId = new Map(antes.map((s) => [s.id, s.nombre]))
+  for (const s of nuevos) porId.set(s.id, s.nombre)
+  return [...porId].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 export default function AgendaCitasClient({
   puedeCambiarProfesional = false,
   puedeCambiarConsultorioHabitual = false,
+  puedePurgar = false,
 }: {
   /** Tiene la llave `ACCION_CAMBIAR_PROFESIONAL` (el servidor la vuelve a exigir). */
   puedeCambiarProfesional?: boolean
   /** Ademas ve Profesionales: puede el cambio "Definitivo" de consultorio. */
   puedeCambiarConsultorioHabitual?: boolean
+  /** Rol ADMIN: ve "Anonimizar datos" (SPEC-15). Al resto no se le muestra. */
+  puedePurgar?: boolean
 }) {
   const [fecha, setFecha] = useState(hoyEnColombia)
+  const [purgaAbierta, setPurgaAbierta] = useState(false)
   // La cita que se esta pasando a otro profesional (segunda ventana).
   const [aMover, setAMover] = useState<CitaEnHorario | null>(null)
   // Si se estaba mirando hoy, pasa solo al dia siguiente a medianoche.
   useFechaQueSigueAHoy(setFecha)
-  const [horario, setHorario] = useState<HorarioDia | null>(null)
+  // La agenda tal como llega del Backend: la jornada elegida, con sus tarjetas
+  // y las paginas que se van cargando en cada una (SPEC-16).
+  const [agenda, setAgenda] = useState<AgendaDelDia | null>(null)
   const [cargando, setCargando] = useState(true)
+  /** Lo que dijo el Backend al rechazar la agenda (400, 403 o 404). */
+  const [errorDeCarga, setErrorDeCarga] = useState<string | null>(null)
 
-  // Filtros de la parrilla. Con pocos doctores sobran, pero el hospital puede
-  // llegar a tener veinte o treinta en una jornada, y entonces buscar una
-  // columna a punta de desplazamiento lateral es inviable.
+  /*
+   * UN SOLO BUSCADOR (SPEC-16): paciente, cedula, medico o consultorio. Lo
+   * filtra el Backend, asi que se pide 300 ms despues de dejar de escribir y
+   * no en cada tecla. El servicio va aparte, por su id.
+   */
   const [busqueda, setBusqueda] = useState('')
   const [servicioFiltro, setServicioFiltro] = useState('')
-  const busquedaDiferida = useValorConRetraso(busqueda, 250)
+  const busquedaDiferida = useValorConRetraso(busqueda, 300)
 
   /**
    * La jornada que se esta mirando. Arranca con la que corresponde a la hora.
    *
    * ES UNA SOLA, Y ESO ES EL CAMBIO. Antes las dos jornadas se apilaban una
-   * debajo de la otra y se plegaban a mano: la de la tarde empezaba fuera del
-   * borde de la pantalla y habia que desplazarse dos veces para mirar una
-   * agenda. En el mostrador se trabaja sobre UNA jornada durante horas —la de
-   * la mañana hasta el almuerzo, la de la tarde despues—, asi que la pantalla
-   * muestra esa entera y la otra queda a un clic en la pestaña de al lado.
+   * debajo de la otra y se plegaban a mano. En el mostrador se trabaja sobre
+   * UNA jornada durante horas, asi que la pantalla muestra esa entera y la
+   * otra queda a un clic en la pestaña de al lado. Desde SPEC-16 cada pestaña
+   * se pide al Backend por separado.
    */
   const [jornadaActiva, setJornadaActiva] = useState<Jornada>(jornadaDeAhora)
 
@@ -258,125 +271,187 @@ export default function AgendaCitasClient({
   const [cancelando, setCancelando] = useState(false)
   const [motivoCancelar, setMotivoCancelar] = useState('')
 
-  /*
-   * EL PACIENTE QUE ESTA EN EL MOSTRADOR.
-   *
-   * Cuando llega, el operador sabe su cedula o su nombre, no su doctor ni su
-   * hora: buscarlo columna por columna es lo que hace lenta la fila. Con esto
-   * escribe la cedula y ve SOLO sus citas del dia, con el boton para confirmar
-   * la llegada ahi mismo.
-   */
-  const [buscarPaciente, setBuscarPaciente] = useState('')
-  const pacienteDiferido = useValorConRetraso(buscarPaciente, 200)
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null)
-  const [registrandoLlegada, setRegistrandoLlegada] = useState(false)
+
+  /** Lo que se le pide al Backend: cambia con la fecha, la pestaña, el texto o el servicio. */
+  const filtros = useMemo<FiltrosDeLaAgenda>(
+    () => ({ fecha, jornada: jornadaActiva, q: busquedaDiferida, servicioId: servicioFiltro }),
+    [fecha, jornadaActiva, busquedaDiferida, servicioFiltro],
+  )
 
   /**
-   * Ultimo dia que se pidio. Sirve para descartar la respuesta de una consulta
-   * que el operador ya reemplazo al cambiar de fecha.
-   *
-   * Sin esto, pasar dias rapido dejaba la parrilla de un dia pintada mientras
-   * el selector marcaba otro: la respuesta mas lenta llegaba la ultima y
-   * ganaba. El operador veia entonces los cupos libres de un dia y agendaba en
-   * OTRO, porque la cita se crea con la fecha del selector. El servidor no deja
-   * pisar un cupo ocupado, asi que no se llegaba a duplicar un paciente, pero
-   * si a citar a alguien un dia que nadie miro.
+   * Cada carga de la agenda lleva su numero. Una respuesta (o una pagina de
+   * una tarjeta) que llega cuando ya se pidio otra cosa se descarta: si no, la
+   * respuesta mas lenta ganaba y la pantalla mostraba un dia o un filtro que
+   * nadie estaba mirando, y se agendaba sobre lo que no era.
    */
-  const diaPedidoRef = useRef('')
+  const generacionRef = useRef(0)
+  /** Los filtros de la agenda que esta en pantalla: las paginas se piden con ellos. */
+  const filtrosMostradosRef = useRef<FiltrosDeLaAgenda | null>(null)
+  const agendaRef = useRef<AgendaDelDia | null>(null)
+  useEffect(() => {
+    agendaRef.current = agenda
+  }, [agenda])
 
   const [falloLaCarga, setFalloLaCarga] = useState(false)
 
   // Hasta que hora ya paso el dia cuando se cargo (solo HOY; otro dia, null):
-  // las franjas anteriores no se ofrecen como atajo. Se toma al cargar, y no
-  // al pintar, para que la pantalla no dependa del reloj en cada render; la
-  // recarga en vivo la mantiene al dia.
+  // las franjas anteriores no se ofrecen como atajo.
   const [horaDeCorte, setHoraDeCorte] = useState<string | null>(null)
 
-  const cargar = useCallback(async (dia: string): Promise<ResultadoDeCarga> => {
-    // Las recargas en vivo del mismo dia no tapan la parrilla con el esqueleto.
-    if (diaPedidoRef.current !== dia) setCargando(true)
-    diaPedidoRef.current = dia
+  /** Servicios vistos en el dia, para el selector: no se pierden al filtrar por uno. */
+  const [serviciosDelDia, setServiciosDelDia] = useState<{ id: string; nombre: string }[]>([])
+
+  /** Paginas en curso por tarjeta: nunca dos a la vez de la misma. */
+  const paginasEnCursoRef = useRef(new Set<string>())
+  const [cargandoMas, setCargandoMas] = useState<ReadonlySet<string>>(() => new Set())
+
+  const cargar = useCallback(async (pedido: FiltrosDeLaAgenda): Promise<ResultadoDeCarga> => {
+    const generacion = ++generacionRef.current
+    const mostrada = filtrosMostradosRef.current
+    // Buscar o recargar no tapa las tarjetas con el esqueleto; otro dia u otra
+    // pestaña si, porque lo de antes ya no es lo que se pidio.
+    if (!mostrada || mostrada.fecha !== pedido.fecha || mostrada.jornada !== pedido.jornada) setCargando(true)
     try {
-      const { horario: datos } = await pedir<{ horario: HorarioDia }>(
-        `/api/turnos/agenda/horario?fecha=${dia}`,
-      )
-      if (diaPedidoRef.current !== dia) return 'reemplazada'
-      setHorario(datos)
-      setHoraDeCorte(dia === hoyEnColombia() ? horaColombia(new Date()) : null)
+      const datos = agendaDesdeBackend(await pedir<unknown>(rutaDeLaAgenda(pedido)), pedido)
+      if (generacion !== generacionRef.current) return 'reemplazada'
+      // Las paginas de todas las tarjetas vuelven a empezar.
+      paginasEnCursoRef.current = new Set()
+      setCargandoMas(new Set())
+      setServiciosDelDia((antes) => unirServicios(mostrada?.fecha === pedido.fecha ? antes : [], serviciosDeLaAgenda(datos)))
+      filtrosMostradosRef.current = pedido
+      setAgenda(datos)
+      setHoraDeCorte(pedido.fecha === hoyEnColombia() ? horaColombia(new Date()) : null)
       setFalloLaCarga(false)
+      setErrorDeCarga(null)
     } catch (error) {
-      if (diaPedidoRef.current !== dia) return 'reemplazada'
-      // Un fallo en una recarga en vivo no borra lo que ya se veia de ESE dia.
-      setHorario((previo) => (previo?.fecha === dia ? previo : null))
+      if (generacion !== generacionRef.current) return 'reemplazada'
+      // Un fallo en una recarga no borra lo que ya se veia de ESE dia y pestaña.
+      setAgenda((previa) => (previa?.fecha === pedido.fecha && previa.jornada === pedido.jornada ? previa : null))
       setFalloLaCarga(true)
+      // 400, 403 y 404 no se arreglan solos: se dice el mensaje y no se reintenta.
+      if (error instanceof ErrorApi && [400, 403, 404].includes(error.status)) {
+        setErrorDeCarga(error.message)
+        return
+      }
+      setErrorDeCarga(null)
       throw error
     } finally {
-      // Solo la consulta vigente apaga el indicador: si lo apagara una que
-      // llego tarde, la pantalla diria "listo" con la siguiente aun en camino.
-      if (diaPedidoRef.current === dia) setCargando(false)
+      if (generacion === generacionRef.current) setCargando(false)
     }
   }, [])
 
-  const cargarDiaElegido = useCallback(() => cargar(fecha), [cargar, fecha])
-  const recargarAgenda = useCargaConReintento(cargarDiaElegido)
+  const cargarLaElegida = useCallback(() => cargar(filtros), [cargar, filtros])
+  const recargarAgenda = useCargaConReintento(cargarLaElegida)
   useRecargaEnVivo(() => void recargarAgenda())
+
+  /** Registrar la llegada y dictar el comprobante (SPEC-18); despues, la agenda se recarga. */
+  const recargarDespuesDeLaLlegada = useCallback(() => void recargarAgenda(), [recargarAgenda])
+  const llegada = useRegistroDeLlegada({ alTerminar: recargarDespuesDeLaLlegada })
 
   useEffect(() => {
     void recargarAgenda()
-  }, [recargarAgenda, fecha])
+  }, [recargarAgenda, filtros])
+
+  /**
+   * La siguiente pagina de una tarjeta (scroll infinito, SPEC-16). Con los
+   * mismos filtros de la agenda en pantalla y desde las citas ya cargadas.
+   */
+  const cargarMas = useCallback(async (profesionalId: string) => {
+    const actual = agendaRef.current
+    const pedido = filtrosMostradosRef.current
+    const tarjeta = actual?.tarjetas.find((t) => t.columna.profesionalId === profesionalId)
+    if (!actual || !pedido || !tarjeta?.hayMas || paginasEnCursoRef.current.has(profesionalId)) return
+    const generacion = generacionRef.current
+    paginasEnCursoRef.current.add(profesionalId)
+    setCargandoMas(new Set(paginasEnCursoRef.current))
+    try {
+      const cuerpo = await pedir<unknown>(rutaDeLaPagina(pedido, profesionalId, tarjeta.citas.length))
+      const pagina = paginaDesdeBackend(cuerpo, profesionalId, actual.fecha)
+      if (generacion !== generacionRef.current || !pagina) return
+      setAgenda((previa) => (previa ? conPagina(previa, pagina) : previa))
+    } catch (error) {
+      if (generacion === generacionRef.current) toast.error('No se pudieron cargar mas citas', mensajeDeError(error))
+    } finally {
+      if (generacion === generacionRef.current) {
+        paginasEnCursoRef.current.delete(profesionalId)
+        setCargandoMas(new Set(paginasEnCursoRef.current))
+      }
+    }
+  }, [])
 
   /**
    * Al cambiar de dia se vuelve a la jornada que toca por la hora.
    *
-   * Cambiar de fecha es empezar a mirar otra cosa, y arrastrar ahi la pestaña
-   * que se hubiera elegido para el dia anterior deja la pantalla en un estado
-   * que nadie pidio. En un dia que no es hoy la hora no dice nada, asi que se
-   * abre la mañana, que es por donde se empieza a leer una agenda.
+   * En un dia que no es hoy la hora no dice nada, asi que se abre la mañana,
+   * que es por donde se empieza a leer una agenda.
    */
   useEffect(() => {
     setJornadaActiva(fecha === hoyEnColombia() ? jornadaDeAhora() : 'MANANA')
   }, [fecha])
 
-  /**
-   * Las jornadas con SOLO los medicos que tienen citas ese dia.
-   *
-   * Decision del hospital: sin buscar, el medico que no trae citas en el
-   * reporte no aparece. Antes habia un interruptor para traerlos, y con el
-   * catalogo creciendo cada dia llenaba la pantalla de tarjetas vacias que se
-   * veian igual que la del medico que si atiende. Buscandolo por nombre o
-   * consultorio si aparece, para agendarle a mano (ver `agenda-del-dia.ts`).
-   */
-  const bloquesConCitas = useMemo(() => (horario ? jornadasSoloConCitas(horario.bloques) : []), [horario])
-
-  /**
-   * Servicios presentes hoy, para el selector.
-   *
-   * Salen de las columnas que la parrilla muestra, no del catalogo: un
-   * servicio cuyos doctores hoy no atienden dejaria la parrilla en blanco al
-   * elegirlo, y el operador pensaria que se rompio algo.
-   */
-  const servicios = useMemo(() => serviciosDelFiltro(bloquesConCitas).sort(compararServicios), [bloquesConCitas])
+  /** La agenda como `HorarioDia`, para el alta, el selector de hora y "Nueva cita". */
+  const horario = useMemo(() => (agenda ? horarioDeLaAgenda(agenda) : null), [agenda])
 
   const filtrando = busquedaDiferida.trim() !== '' || servicioFiltro !== ''
   // Un dia que ya paso se consulta, pero no se agenda: el servidor tambien lo
   // rechaza, y ofrecer el boton solo lleva al operador a un error evitable.
   const esPasado = fecha < hoyEnColombia()
 
-  /** La parrilla con solo las columnas que pasan el filtro (ver `jornadasVisibles`). */
-  const filtro = useMemo(() => ({ texto: busquedaDiferida, servicio: servicioFiltro }), [busquedaDiferida, servicioFiltro])
-  const bloquesVisibles = useMemo(() => jornadasVisibles(horario?.bloques ?? [], filtro), [horario, filtro])
+  /** La agenda en pantalla es la de la pestaña elegida (y no la de la que se acaba de dejar). */
+  const agendaDeLaPestana = agenda && agenda.jornada === jornadaActiva ? agenda : null
 
-  /** La otra jornada donde SI esta lo buscado, para no dejar "Ningun doctor coincide" sin pista. */
-  const otraJornadaConCoincidencia = useMemo(
-    () => (filtrando ? (jornadasDondeCoincide(horario?.bloques ?? [], filtro).find((j) => j !== jornadaActiva) ?? null) : null),
-    [filtrando, horario, filtro, jornadaActiva],
+  /** Con la pestaña en 0 y la otra no, la otra jornada (ver `otraJornadaConResultados`). */
+  const otraJornada = useMemo(() => (agendaDeLaPestana ? otraJornadaConResultados(agendaDeLaPestana) : null), [agendaDeLaPestana])
+
+  /**
+   * Las pestañas de la fila de filtros. Se ven siempre, tambien mientras
+   * carga: con la ultima cuenta conocida (las dos jornadas llegan en cada
+   * respuesta) o sin numero antes de la primera.
+   */
+  const pestanasDeJornada = useMemo(
+    () =>
+      agenda
+        ? agenda.jornadas.map((j) => ({ jornada: j.jornada, etiqueta: j.etiqueta, desde: j.desde, hasta: j.hasta, contador: j.citas }))
+        : PESTANAS_SIN_CARGAR,
+    [agenda],
   )
 
-  /** Medicos con al menos una cita en el dia: el resto, si se le busca, dice "Sin citas hoy". */
-  const conCitasHoy = useMemo(
-    () => new Set(bloquesConCitas.flatMap((b) => b.columnas.map((c) => c.profesionalId))),
-    [bloquesConCitas],
-  )
+  /**
+   * SI LO BUSCADO ESTA EN LA OTRA JORNADA, SE VA ALLA SOLA. Buscar a un
+   * paciente de la tarde con la mañana abierta daba "Hay resultados en la
+   * otra jornada" y un boton: un clic que no decidia nada. Solo salta tras
+   * escribir o cambiar el servicio, nunca al elegir la pestaña a mano.
+   */
+  const saltoPendienteRef = useRef(false)
+  useEffect(() => {
+    saltoPendienteRef.current = true
+  }, [busquedaDiferida, servicioFiltro])
+  useEffect(() => {
+    const mostrada = filtrosMostradosRef.current
+    if (!saltoPendienteRef.current || !agendaDeLaPestana || !mostrada) return
+    if (mostrada.q !== busquedaDiferida || mostrada.servicioId !== servicioFiltro) return
+    saltoPendienteRef.current = false
+    if (filtrando && otraJornada) {
+      setJornadaActiva(otraJornada)
+      toast.info(`Resultados en la jornada de ${nombreDeJornada(otraJornada)}`, `En la de ${nombreDeJornada(agendaDeLaPestana.jornada)} no hay nada que coincida.`)
+    }
+  }, [agendaDeLaPestana, otraJornada, filtrando, busquedaDiferida, servicioFiltro])
+
+  /** "/" pone el cursor en el buscador, como en la mayoria de sistemas. */
+  const buscadorRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    function alTeclear(evento: KeyboardEvent) {
+      if (evento.key !== '/' || evento.ctrlKey || evento.metaKey || evento.altKey) return
+      const destino = evento.target as HTMLElement | null
+      if (destino?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      evento.preventDefault()
+      buscadorRef.current?.focus()
+      buscadorRef.current?.select()
+    }
+    document.addEventListener('keydown', alTeclear)
+    return () => document.removeEventListener('keydown', alTeclear)
+  }, [])
 
   /** Lo que el formulario de alta avisa de la hora escrita, antes de enviarla. */
   const problemaDeLaHora = useMemo(() => {
@@ -403,63 +478,6 @@ export default function AgendaCitasClient({
     })
   }, [celda, horario, jornadaDeLaCelda, horaDeCorte])
 
-  /**
-   * Cuantas citas hay y cuantos medicos las atienden: el dia entero y lo que
-   * deja ver el filtro.
-   *
-   * Ya no se dice "64 de 546 cupos ocupados". Ese 546 salia de partir la
-   * jornada entre la duracion de la consulta, y era un numero inventado: cada
-   * doctor lleva su propio ritmo y su propia cantidad de pacientes, eso lo
-   * decide la agenda del hospital. Lo que se puede afirmar es cuantas citas
-   * hay y quien las atiende, y es lo que se muestra.
-   */
-  const resumenDelDia = useMemo(() => resumenDeCitas(bloquesConCitas), [bloquesConCitas])
-  const resumenVisible = useMemo(() => resumenDeCitas(bloquesVisibles), [bloquesVisibles])
-
-  /**
-   * Doctores de DIA COMPLETO: los que tienen pacientes en la mañana Y en la
-   * tarde. Se marcan en su tarjeta de las dos jornadas para reconocerlos de un
-   * vistazo al cargar la agenda.
-   *
-   * Sale del horario entero, no de lo filtrado: buscar a un doctor no le quita
-   * la otra jornada. Cuenta citas y no la jornada configurada del doctor,
-   * porque lo que importa en el mostrador es si HOY atiende las dos.
-   */
-  const diaCompleto = useMemo(() => {
-    const porDoctor = new Map<string, { manana: number; tarde: number }>()
-    for (const bloque of horario?.bloques ?? []) {
-      for (const columna of bloque.columnas) {
-        if (columna.citas === 0) continue
-        const cuenta = porDoctor.get(columna.profesionalId) ?? { manana: 0, tarde: 0 }
-        if (bloque.jornada === 'MANANA') cuenta.manana += columna.citas
-        else cuenta.tarde += columna.citas
-        porDoctor.set(columna.profesionalId, cuenta)
-      }
-    }
-    for (const [id, cuenta] of porDoctor) {
-      if (cuenta.manana === 0 || cuenta.tarde === 0) porDoctor.delete(id)
-    }
-    return porDoctor
-  }, [horario])
-
-  /**
-   * Las citas del dia de ese paciente, por cedula o por nombre.
-   *
-   * Recorre el horario ya cargado (las dos jornadas y las citas sin columna):
-   * no pide nada al servidor, asi que filtra mientras se escribe.
-   */
-  const buscandoPaciente = pacienteDiferido.trim().length >= 2
-  const citasDelPaciente = useMemo<CitaConMedico[]>(() => {
-    if (!horario || !buscandoPaciente) return []
-    const texto = normalizar(pacienteDiferido)
-    const soloDigitos = texto.replace(/\D/g, '')
-    const coinciden = citasDelHorario(horario).filter((cita) => {
-      const porDocumento = soloDigitos.length >= 3 && cita.documentoPaciente.replace(/\D/g, '').includes(soloDigitos)
-      return porDocumento || normalizar(cita.nombrePaciente).includes(texto)
-    })
-    return conSuMedico(horario, coinciden).sort((a, b) => a.horaCita.localeCompare(b.horaCita))
-  }, [horario, buscandoPaciente, pacienteDiferido])
-
   /** Nombre del doctor de una cita, para el paso a paso de la llegada. */
   const nombreDelDoctor = useCallback(
     (profesionalId: string) =>
@@ -472,42 +490,24 @@ export default function AgendaCitasClient({
   const esHoy = fecha === hoyEnColombia()
   const sePuedeConfirmar = (cita: CitaEnHorario) => esHoy && cita.estado === 'PROGRAMADA'
 
-  /** Abre el paso a paso para una cita que ya estaba en la agenda. */
+  /**
+   * "Registrar llegada" (SPEC-18): un clic, sin pregunta previa. La cita pasa
+   * a "Ya llego", el paciente entra a la fila y sale el comprobante para
+   * dictarselo. El Backend es idempotente: repetirlo da el mismo turno.
+   */
   const pedirConfirmacion = useCallback(
     (cita: CitaEnHorario) => {
       setDetalle(null)
-      setConfirmacion({
-        citaId: cita.id,
-        nombrePaciente: cita.nombrePaciente,
-        hora: cita.hora,
-        profesionalNombre: nombreDelDoctor(cita.profesionalId),
-        origen: 'existente',
-        comprobante: null,
-      })
+      void llegada.registrar(cita.id)
     },
-    [nombreDelDoctor],
+    [llegada],
   )
 
-  /**
-   * Registra la llegada: la cita pasa a "Ya llego" y el paciente entra a la
-   * fila de su doctor. Es la misma operacion de Registro de llegada (idempotente:
-   * si se repite, devuelve el mismo turno).
-   */
-  async function confirmarLlegada() {
+  /** "Si, ya llego" tras agendar una cita de hoy. */
+  function confirmarLlegada() {
     if (!confirmacion) return
-    setRegistrandoLlegada(true)
-    try {
-      const { comprobante } = await pedir<{ comprobante: ComprobanteLlegada }>('/api/turnos/citas/llegada', {
-        method: 'POST',
-        body: JSON.stringify({ citaId: confirmacion.citaId }),
-      })
-      setConfirmacion((actual) => (actual ? { ...actual, comprobante } : actual))
-      await recargarAgenda()
-    } catch (error) {
-      toast.error('No se pudo confirmar la llegada', mensajeDeError(error))
-    } finally {
-      setRegistrandoLlegada(false)
-    }
+    setConfirmacion(null)
+    void llegada.registrar(confirmacion.citaId)
   }
 
   const abrirNueva = useCallback((profesionalId: string, profesionalNombre: string, hora: string) => {
@@ -559,7 +559,6 @@ export default function AgendaCitasClient({
       hora: elegida.hora,
       profesionalNombre: elegida.profesionalNombre,
       origen: 'nueva',
-      comprobante: null,
     })
   }
 
@@ -729,6 +728,26 @@ export default function AgendaCitasClient({
               alTerminar={() => recargarAgenda()}
               boton={{ variant: 'secondary', className: 'w-full sm:w-auto' }}
             />
+            {puedePurgar ? (
+              <Button
+                variant="secondary"
+                onClick={() => setPurgaAbierta(true)}
+                title="Quitar nombre y documento de los pacientes de dias viejos"
+                className="w-full sm:w-auto"
+              >
+                <Eraser size={18} weight="bold" aria-hidden="true" />
+                Anonimizar datos
+              </Button>
+            ) : null}
+            {puedePurgar ? (
+              <PurgaDatosModal
+                abierto={purgaAbierta}
+                onCerrar={() => {
+                  setPurgaAbierta(false)
+                  recargarAgenda()
+                }}
+              />
+            ) : null}
             <Button
               onClick={abrirNuevaDeHoy}
               title="Nueva cita para hoy"
@@ -741,133 +760,113 @@ export default function AgendaCitasClient({
           </div>
         </div>
 
+        {/*
+          TODOS LOS FILTROS EN UNA FILA (SPEC-17): buscar, jornada y servicio,
+          los tres del mismo alto. Antes la jornada iba sola debajo de la
+          tarjeta, como un bloque de 60 px, y para cambiarla habia que bajar la
+          vista despues de escribir. En pantallas angostas bajan de renglon.
+        */}
         <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 md:px-5">
-          {/* El paciente que llega: por cedula o nombre, sin buscar su columna. */}
-          <label className="block min-w-[15rem] flex-[1.4]">
-            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-              Paciente
-            </span>
-            <span className="relative block">
-              <User
-                size={17}
-                weight="bold"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <Entrada
-                value={buscarPaciente}
-                onChange={(e) => setBuscarPaciente(e.target.value)}
-                placeholder="Cedula o nombre del paciente"
-                aria-label="Buscar paciente por cedula o nombre"
-                className="pl-9"
-                maxLength={60}
-              />
-            </span>
+          {/*
+            UN SOLO BUSCADOR (SPEC-16). El paciente que llega, su cedula, el
+            medico o el consultorio: todo en la misma caja, y lo filtra el
+            Backend. Antes eran dos cajas y habia que adivinar en cual escribir.
+            "/" lleva el cursor aqui desde cualquier parte de la pantalla.
+          */}
+          <label className="block min-w-[15rem] flex-1">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
+            <Entrada
+              ref={buscadorRef}
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Paciente, cédula, médico o consultorio"
+              aria-label="Buscar paciente, cédula, médico o consultorio"
+              aria-keyshortcuts="/"
+              maxLength={MAXIMO_BUSQUEDA}
+            />
           </label>
 
-          {/*
-            Los filtros de doctores solo aparecen cuando de verdad hacen falta.
-            Con cuatro doctores estorban; con veinte son la unica forma practica
-            de llegar a la tarjeta que se busca sin recorrer la pantalla entera.
-          */}
-          {horario && resumenDelDia.medicos > 6 ? (
-            <>
-              <label className="block min-w-[13rem] flex-1">
-                <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-                  Medico o consultorio
-                </span>
-                <span className="relative block">
-                  <MagnifyingGlass
-                    size={17}
-                    weight="bold"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <Entrada
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                    placeholder="Dr. Arango, Consultorio 3..."
-                    aria-label="Buscar doctor o consultorio"
-                    className="pl-9"
-                  />
-                </span>
-              </label>
+          <div className="w-full sm:w-auto">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700" aria-hidden="true">
+              Jornada
+            </span>
+            <PestanasDeJornada
+              idBase="jornada"
+              compacta
+              pestanas={pestanasDeJornada}
+              activa={jornadaActiva}
+              alCambiar={setJornadaActiva}
+              queSeCuenta={CITAS_CONTADAS}
+            />
+          </div>
 
-              {servicios.length > 1 ? (
-                <label className="block w-full sm:w-60">
-                  <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-                    Servicio
-                  </span>
-                  <span className="relative block">
-                    <Faders
-                      size={17}
-                      weight="bold"
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <Seleccion
-                      value={servicioFiltro}
-                      onChange={(e) => setServicioFiltro(e.target.value)}
-                      aria-label="Servicio"
-                      className="pl-9"
-                    >
-                      <option value="">Todos los servicios</option>
-                      {servicios.map((servicio) => (
-                        <option key={servicio} value={servicio}>
-                          {servicio}
-                        </option>
-                      ))}
-                    </Seleccion>
-                  </span>
-                </label>
-              ) : null}
-
-              {filtrando ? (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setBusqueda('')
-                    setServicioFiltro('')
-                  }}
+          {serviciosDelDia.length > 1 || servicioFiltro ? (
+            <label className="block w-full sm:w-56">
+              <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Servicio</span>
+              <span className="relative block">
+                <Faders
+                  size={17}
+                  weight="bold"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <Seleccion
+                  value={servicioFiltro}
+                  onChange={(e) => setServicioFiltro(e.target.value)}
+                  aria-label="Servicio"
+                  className="pl-9"
                 >
-                  Limpiar filtros
-                </Button>
-              ) : null}
-            </>
+                  <option value="">Todos los servicios</option>
+                  {serviciosDelDia.map((servicio) => (
+                    <option key={servicio.id} value={servicio.id}>
+                      {servicio.nombre}
+                    </option>
+                  ))}
+                </Seleccion>
+              </span>
+            </label>
+          ) : null}
+
+          {busqueda || servicioFiltro ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setBusqueda('')
+                setServicioFiltro('')
+              }}
+            >
+              Limpiar filtros
+            </Button>
           ) : null}
         </div>
 
-        {horario ? (
+        {agendaDeLaPestana ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 px-4 py-3 md:px-5">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
               <Stethoscope size={16} className="text-slate-400" />
-              {resumenVisible.citas} {resumenVisible.citas === 1 ? 'cita agendada' : 'citas agendadas'}
+              {agendaDeLaPestana.resumen.citas} {agendaDeLaPestana.resumen.citas === 1 ? 'cita agendada' : 'citas agendadas'}
             </span>
-            {resumenVisible.citas > 0 ? (
-              <span className="inline-flex items-center gap-2 text-sm font-medium tabular-nums text-slate-500">
-                · {resumenVisible.atendidas} {resumenVisible.atendidas === 1 ? 'atendida' : 'atendidas'}
-                <BarraDeAvance atendidas={resumenVisible.atendidas} total={resumenVisible.citas} className="w-16" />
-              </span>
-            ) : null}
+            <span className="inline-flex items-center gap-2 text-sm font-medium tabular-nums text-slate-500">
+              · {agendaDeLaPestana.resumen.atendidas} {agendaDeLaPestana.resumen.atendidas === 1 ? 'atendida' : 'atendidas'}
+              {agendaDeLaPestana.resumen.citas > 0 ? (
+                <BarraDeAvance
+                  atendidas={agendaDeLaPestana.resumen.atendidas}
+                  total={agendaDeLaPestana.resumen.citas}
+                  className="w-16"
+                />
+              ) : null}
+            </span>
             <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
             <span className="text-sm font-medium text-slate-500">
-              {filtrando
-                ? `${resumenVisible.medicos} de ${resumenDelDia.medicos} medicos con citas`
-                : `${resumenDelDia.medicos} ${resumenDelDia.medicos === 1 ? 'medico atiende' : 'medicos atienden'}`}
+              {agendaDeLaPestana.resumen.medicos}{' '}
+              {agendaDeLaPestana.resumen.medicos === 1 ? 'médico atiende' : 'médicos atienden'}
             </span>
-            {diaCompleto.size > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700">
-                <SunHorizon size={13} weight="fill" className="text-violet-500" />
-                {diaCompleto.size} con dia completo
-              </span>
-            ) : null}
           </div>
         ) : null}
       </Card>
 
-      {cargando ? (
+      {cargando || (!agendaDeLaPestana && agenda && !falloLaCarga) ? (
         <div className="space-y-5" aria-busy="true" aria-label="Cargando el horario">
-          <div className="flex gap-4 border-b border-slate-200 pb-3">
-            <Skeleton className="h-10 w-56" />
-            <Skeleton className="h-10 w-56" />
-          </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {[0, 1, 2, 3].map((tarjeta) => (
               <Card key={tarjeta} padded={false} className="rounded-xl">
@@ -883,13 +882,13 @@ export default function AgendaCitasClient({
             ))}
           </div>
         </div>
-      ) : !horario ? (
+      ) : !agendaDeLaPestana || !horario ? (
         falloLaCarga ? (
           <Card>
             <EmptyState
               icon={Warning}
               title="No se pudo cargar el horario"
-              description="Revisa la conexion. Se sigue intentando solo; tambien puedes reintentar ahora."
+              description={errorDeCarga ?? 'Revisa la conexion. Se sigue intentando solo; tambien puedes reintentar ahora.'}
               action={
                 <Button variant="secondary" onClick={() => void recargarAgenda()}>
                   Reintentar
@@ -911,46 +910,10 @@ export default function AgendaCitasClient({
             </div>
           ) : null}
 
-          {buscandoPaciente ? (
-            <ResultadosDePaciente
-              citas={citasDelPaciente}
-              busqueda={pacienteDiferido.trim()}
-              fecha={fecha}
-              onElegir={setDetalle}
-              onLimpiar={() => setBuscarPaciente('')}
-            />
-          ) : (
-          <>
           {/*
-            LAS DOS JORNADAS SON DOS PESTAÑAS, NO DOS LISTAS APILADAS.
-
-            Se mira una jornada a la vez y durante horas, asi que la que toca
-            se lleva la pantalla entera y la otra espera aqui arriba con su
-            horario y su cuenta de citas escritos: se ve lo que hay al otro
-            lado sin tener que cambiar para averiguarlo.
-
-            Son pestañas subrayadas con su contador, no dos tarjetas grandes:
-            dicen lo mismo en la mitad de alto y le dejan esa altura a la agenda.
-
-            Sin `overflow-x-auto`: el subrayado de cada pestaña baja 1 px
-            (`-mb-px`) para tapar la linea gris, y con el scroll ese pixel
-            sacaba una barra vertical en Windows. Son dos pestañas: si no caben,
-            se parten en dos renglones.
+            LA JORNADA SE ELIGE ARRIBA, junto al buscador. Se mira una a la vez
+            y durante horas: la que toca se lleva la pantalla entera.
           */}
-          <PestanasDeJornada
-            idBase="jornada"
-            pestanas={horario.bloques.map((bloque) => ({
-              jornada: bloque.jornada,
-              etiqueta: bloque.etiqueta,
-              desde: bloque.desde,
-              hasta: bloque.hasta,
-              contador: citasDeLaJornada(bloquesVisibles, bloque.jornada),
-            }))}
-            activa={jornadaActiva}
-            alCambiar={setJornadaActiva}
-            queSeCuenta={CITAS_CONTADAS}
-          />
-
           <PanelDeJornada idBase="jornada" activa={jornadaActiva}>
             <ProveedorDeConsultoriosTemporales
               activo={puedeCambiarProfesional}
@@ -962,25 +925,25 @@ export default function AgendaCitasClient({
               recargarAgenda={recargarAgenda}
             >
               <JornadaEnColumnas
-                bloque={bloquesVisibles.find((bloque) => bloque.jornada === jornadaActiva) ?? null}
+                bloque={horario.bloques.find((bloque) => bloque.jornada === jornadaActiva) ?? null}
+                tarjetas={agendaDeLaPestana.tarjetas}
+                cargandoMas={cargandoMas}
+                onCargarMas={cargarMas}
                 filtrando={filtrando}
-                diaCompleto={diaCompleto}
-                conCitasHoy={conCitasHoy}
                 horaDeCorte={horaDeCorte}
-                otraJornada={otraJornadaConCoincidencia}
+                otraJornada={otraJornada}
                 onIrAJornada={setJornadaActiva}
                 soloLectura={esPasado}
                 onLibre={abrirNueva}
                 onOcupada={setDetalle}
+                puedeConfirmar={sePuedeConfirmar}
+                onConfirmarLlegada={pedirConfirmacion}
+                registrando={llegada.ocupado}
               />
             </ProveedorDeConsultoriosTemporales>
           </PanelDeJornada>
 
-          <FueraDeHorario citas={horario.fueraDeHorario} onCita={setDetalle} />
-
           <Leyenda />
-          </>
-          )}
         </div>
       )}
 
@@ -1025,7 +988,7 @@ export default function AgendaCitasClient({
                 ocupadas={opcionesDeHora?.ocupadas ?? SIN_HORAS_OCUPADAS}
                 sugeridas={opcionesDeHora?.sugeridas}
                 minimo={horaDeCorte ?? undefined}
-                pasoDeMinutos={horario?.duracionCitaMinutos}
+                pasoDeMinutos={horario?.duracionCitaMinutos || undefined}
                 id="hora-cita"
                 invalido={!!problemaDeLaHora}
                 descritoPor={problemaDeLaHora ? 'problema-hora-cita' : undefined}
@@ -1115,18 +1078,34 @@ export default function AgendaCitasClient({
         title={detalle?.nombrePaciente ?? ''}
         description={detalle ? `Cita de las ${detalle.hora}` : undefined}
         footer={
-          detalle && (detalle.estado === 'PROGRAMADA' || (puedeCambiarProfesional && !detalle.noSeMuevePorque)) ? (
+          detalle && (detalle.estado === 'PROGRAMADA' || puedeCambiarProfesional || detalle.turno?.id) ? (
             // Spec §6: "Cambiar profesional" (secundaria) a la izquierda; cancelar
             // y confirmar llegada, las dos del mostrador, a la derecha.
             <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              {puedeCambiarProfesional && !detalle.noSeMuevePorque ? (
-                <Button variant="ghost" onClick={() => setAMover(detalle)}>
+              {puedeCambiarProfesional ? (
+                // Con `cannotMoveReason` (p. ej. ya lo llamaron) el boton se ve
+                // pero no se usa, y el motivo va en el `title` y en la ventana.
+                <Button
+                  variant="ghost"
+                  onClick={() => setAMover(detalle)}
+                  disabled={!!detalle.noSeMuevePorque}
+                  title={detalle.noSeMuevePorque ?? undefined}
+                >
                   <ArrowsLeftRight size={16} weight="bold" />
                   Cambiar profesional
                 </Button>
               ) : (
                 <span />
               )}
+              {detalle.turno?.id ? (
+                <Button
+                  variant="secondary"
+                  loading={llegada.ocupado === detalle.turno.id}
+                  onClick={() => detalle.turno?.id && void llegada.verComprobante(detalle.turno.id)}
+                >
+                  Ver comprobante
+                </Button>
+              ) : null}
               {detalle.estado === 'PROGRAMADA' ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant="secondary" className="text-red-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700" onClick={() => setACancelar(detalle)}>
@@ -1134,9 +1113,14 @@ export default function AgendaCitasClient({
                     Cancelar cita
                   </Button>
                   {sePuedeConfirmar(detalle) ? (
-                    <Button onClick={() => pedirConfirmacion(detalle)}>
+                    <Button
+                      onClick={() => pedirConfirmacion(detalle)}
+                      disabled={!!detalle.noSeAdmisionaPorque}
+                      title={detalle.noSeAdmisionaPorque ?? undefined}
+                      loading={llegada.ocupado === detalle.id}
+                    >
                       <CheckCircle size={16} weight="bold" />
-                      Confirmar llegada
+                      Registrar llegada
                     </Button>
                   ) : null}
                 </div>
@@ -1164,6 +1148,14 @@ export default function AgendaCitasClient({
                   </Badge>
                 </dd>
               </div>
+              {detalle.turno ? (
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="text-sm font-medium text-slate-500">Turno</dt>
+                  <dd>
+                    <TurnoDeLaCita turno={detalle.turno} />
+                  </dd>
+                </div>
+              ) : null}
               {/* Solo aparece si la cita se ha movido: para una cita normal
                   seria ruido, y para una que ya lleva tres cambios es el dato
                   que quien la vuelve a mover tiene que ver antes. */}
@@ -1221,6 +1213,9 @@ export default function AgendaCitasClient({
             {puedeCambiarProfesional && detalle.noSeMuevePorque ? (
               <p className="text-sm text-slate-500">{detalle.noSeMuevePorque}</p>
             ) : null}
+            {sePuedeConfirmar(detalle) && detalle.noSeAdmisionaPorque ? (
+              <p className="text-sm font-medium text-amber-800">{detalle.noSeAdmisionaPorque}</p>
+            ) : null}
           </div>
         ) : null}
       </Modal>
@@ -1234,7 +1229,7 @@ export default function AgendaCitasClient({
           toast.success('Paciente movido', `Movido a ${destino.nombre}${destino.consultorio ? ` · ${destino.consultorio}` : ''}`)
           setAMover(null)
           setDetalle(null)
-          void cargar(fecha)
+          void recargarAgenda()
         }}
       />
 
@@ -1271,16 +1266,14 @@ export default function AgendaCitasClient({
         </div>
       </ConfirmModal>
 
-      {/* --- Confirmar la llegada, paso a paso --- */}
+      {/* --- Recien agendada para hoy: "¿ya llego?" --- */}
       <Modal
         open={!!confirmacion}
         onClose={() => {
-          if (confirmacion && !confirmacion.comprobante) {
-            toast.info('Cita programada', `Confirma la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
-          }
+          if (confirmacion) toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
           setConfirmacion(null)
         }}
-        title={confirmacion?.comprobante ? 'Llegada confirmada' : 'Confirmar la llegada'}
+        title="Registrar la llegada"
         description={
           confirmacion
             ? `${confirmacion.nombrePaciente} · ${horaEn12(confirmacion.hora)}${confirmacion.profesionalNombre ? ` · ${confirmacion.profesionalNombre}` : ''}`
@@ -1288,75 +1281,33 @@ export default function AgendaCitasClient({
         }
         footer={
           confirmacion ? (
-            confirmacion.comprobante ? (
-              <Button onClick={() => setConfirmacion(null)}>Listo</Button>
-            ) : (
-              <div className="flex w-full flex-wrap items-center justify-between gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    toast.info('Cita programada', `Confirma la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
-                    setConfirmacion(null)
-                  }}
-                >
-                  Todavia no ha llegado
-                </Button>
-                <Button loading={registrandoLlegada} onClick={() => void confirmarLlegada()}>
-                  Si, confirmar llegada
-                </Button>
-              </div>
-            )
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
+                  setConfirmacion(null)
+                }}
+              >
+                Todavia no ha llegado
+              </Button>
+              <Button onClick={confirmarLlegada}>Si, registrar llegada</Button>
+            </div>
           ) : undefined
         }
       >
         {confirmacion ? (
           <div className="space-y-5">
-            <PasosDeVentana
-              pasos={[confirmacion.origen === 'nueva' ? 'Cita agendada' : 'Cita encontrada', 'Llegada confirmada']}
-              actual={confirmacion.comprobante ? 3 : 2}
-            />
-
-            {confirmacion.comprobante ? (
-              <>
-                {/*
-                  SIN NUMERO DE TURNO. La cartelera del televisor ya no muestra
-                  turnos: muestra el NOMBRE del paciente con su consultorio. Lo
-                  que el paciente necesita saber es a que puerta va y con quien.
-                */}
-                <div className="rounded-lg border border-slate-200 px-5 py-5 text-center">
-                  <p className="text-[13px] font-medium text-emerald-700">Debe dirigirse a</p>
-                  <p className="mt-1 text-3xl font-semibold tracking-[-0.02em] text-slate-900">
-                    {confirmacion.comprobante.moduloNombre
-                      ? rotuloDeConsultorio({ nombre: confirmacion.comprobante.moduloNombre, numero: confirmacion.comprobante.moduloNumero })
-                      : 'Consultorio por asignar'}
-                  </p>
-                  {confirmacion.comprobante.profesionalNombre ? (
-                    <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-semibold capitalize text-slate-700">
-                      <Stethoscope size={15} weight="bold" className="text-emerald-600" />
-                      {confirmacion.comprobante.profesionalNombre.toLowerCase()}
-                    </p>
-                  ) : null}
-                  <p className="mt-1 text-xs font-medium text-slate-500">{confirmacion.comprobante.servicioNombre}</p>
-                </div>
-                <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-                  Indicale al paciente:{' '}
-                  <strong className="font-semibold text-slate-900">
-                    &ldquo;Este atento al televisor: cuando lo llamen, aparecera su nombre con el consultorio al que
-                    debe pasar.&rdquo;
-                  </strong>
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm leading-6 text-slate-600">
-                  <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya esta en el hospital?</strong>{' '}
-                  Al confirmar, la cita pasa a &quot;Ya llego&quot; y el paciente entra a la fila de su doctor.
-                </p>
-              </>
-            )}
+            <PasosDeVentana pasos={['Cita agendada', 'Llegada registrada']} actual={2} />
+            <p className="text-sm leading-6 text-slate-600">
+              <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya esta en el hospital?</strong>{' '}
+              Al registrar la llegada entra a la fila de su medico y sale el comprobante para dictarselo.
+            </p>
           </div>
         ) : null}
       </Modal>
+
+      {llegada.ventana}
     </>
   )
 }
@@ -1383,45 +1334,56 @@ export default function AgendaCitasClient({
  */
 function JornadaEnColumnas({
   bloque,
+  tarjetas,
+  cargandoMas,
+  onCargarMas,
   filtrando,
-  diaCompleto,
-  conCitasHoy,
   horaDeCorte,
   otraJornada,
   onIrAJornada,
   soloLectura,
   onLibre,
   onOcupada,
+  puedeConfirmar,
+  onConfirmarLlegada,
+  registrando,
 }: {
-  /** Doctores con pacientes en las dos jornadas, con sus citas de cada una. */
-  diaCompleto: Map<string, { manana: number; tarde: number }>
-  /** Medicos con alguna cita en el dia; los demas solo salen si se les busca. */
-  conCitasHoy: Set<string>
+  /** Las tarjetas de la jornada, con las citas cargadas hasta ahora (SPEC-16). */
+  tarjetas: readonly TarjetaDeLaAgenda[]
+  /** Tarjetas con una pagina en camino. */
+  cargandoMas: ReadonlySet<string>
+  onCargarMas: (profesionalId: string) => void
   /** Hoy, la hora actual: las franjas anteriores no se ofrecen. `null` otro dia. */
   horaDeCorte: string | null
-  /** Con la busqueda sin resultados aqui, la otra jornada donde si coincide (o `null`). */
+  /** Con esta jornada en 0 y la otra no, la otra (o `null`). */
   otraJornada: Jornada | null
   onIrAJornada: (jornada: Jornada) => void
-  /** La jornada elegida, ya filtrada (ver `jornadasVisibles`). `null` si el dia no la trae. */
+  /** La jornada elegida como bloque del horario: sus franjas y citas, para las horas libres. */
   bloque: BloqueHorario | null
   filtrando: boolean
   /** Dia ya pasado: se consulta, no se agenda. */
   soloLectura: boolean
   onLibre: (profesionalId: string, profesionalNombre: string, hora: string) => void
   onOcupada: (cita: CitaEnHorario) => void
+  /** Cita de hoy que todavia no llego: se le confirma la llegada desde su tarjeta. */
+  puedeConfirmar: (cita: CitaEnHorario) => boolean
+  onConfirmarLlegada: (cita: CitaEnHorario) => void
+  /** La cita con la llegada en curso. */
+  registrando: string | null
 }) {
+  /** Al buscar un paciente, sus citas van en tarjetas propias (SPEC-17). */
+  const { pacientes, medicos } = useMemo(() => separarPorCoincidencia(tarjetas), [tarjetas])
+
   // Un color por servicio, estable dentro de la jornada: sirve para leer la
   // pantalla por bloques ("estas son las de odontologia") cuando hay muchas
   // tarjetas. Se asigna por posicion del servicio, no al azar, para que no
   // cambie entre recargas.
   const colorDeServicio = useMemo(() => {
-    const servicios = [...new Set(bloque?.columnas.map((columna) => columna.servicioNombre) ?? [])]
+    const servicios = [...new Set(tarjetas.map((tarjeta) => tarjeta.columna.servicioNombre))]
     return (nombre: string) => COLORES_SERVICIO[servicios.indexOf(nombre) % COLORES_SERVICIO.length]
-  }, [bloque])
+  }, [tarjetas])
 
-  if (!bloque || bloque.columnas.length === 0 || bloque.filas.length === 0) {
-    const sinFranjas = !bloque || bloque.filas.length === 0
-
+  if (!bloque || tarjetas.length === 0) {
     return (
       <Card className="rounded-xl">
         <div className="flex flex-col items-center gap-3 px-1 py-6 text-center sm:flex-row sm:gap-4 sm:text-left">
@@ -1430,11 +1392,7 @@ function JornadaEnColumnas({
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-slate-900">
-              {sinFranjas
-                ? 'Jornada sin franjas'
-                : filtrando
-                  ? 'Ningun doctor coincide'
-                  : 'Sin citas en esta jornada'}
+              {filtrando ? (otraJornada ? 'Hay resultados en la otra jornada' : 'Nada coincide') : 'Sin citas en esta jornada'}
             </p>
             {/*
               Sin citas no hay a quien mostrar: el medico que no trae citas en
@@ -1442,18 +1400,16 @@ function JornadaEnColumnas({
               entonces se le puede agendar a mano.
             */}
             <p className="mt-0.5 text-sm leading-6 text-slate-500">
-              {sinFranjas
-                ? 'Las horas configuradas para esta jornada no dejan espacio para ninguna consulta. Revisalas en Ajustes.'
-                : filtrando
+              {filtrando
                   ? otraJornada
-                    ? `En esta jornada no hay doctores que coincidan, pero si en la jornada de ${nombreDeJornada(otraJornada)}.`
-                    : 'En esta jornada no hay doctores que coincidan con lo que buscas. Prueba con otro nombre o quita el filtro.'
+                    ? `En esta jornada no hay nada que coincida, pero si en la jornada de ${nombreDeJornada(otraJornada)}.`
+                    : 'En esta jornada no hay pacientes, medicos ni consultorios que coincidan con lo que buscas. Prueba con otro texto o quita el filtro.'
                   : soloLectura
                     ? 'Ese dia ningun medico tuvo pacientes agendados en esta jornada.'
                     : 'Ningun medico tiene pacientes agendados aqui. Las citas llegan con el reporte del hospital: usa "Cargar agenda del hospital", arriba.'}
             </p>
           </div>
-          {filtrando && otraJornada && !sinFranjas ? (
+          {filtrando && otraJornada ? (
             <Button type="button" variant="secondary" size="sm" onClick={() => onIrAJornada(otraJornada)}>
               Ver la jornada de {nombreDeJornada(otraJornada)}
             </Button>
@@ -1466,16 +1422,46 @@ function JornadaEnColumnas({
   const terminada = jornadaTerminada({ esPasado: soloLectura, horaDeCorte, hasta: bloque.hasta })
 
   return (
+    <>
+    {filtrando && otraJornada ? (
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-medium text-brand-900">
+        Hay resultados en la otra jornada.
+        <Button type="button" variant="secondary" size="sm" onClick={() => onIrAJornada(otraJornada)}>
+          Ver la jornada de {nombreDeJornada(otraJornada)}
+        </Button>
+      </div>
+    ) : null}
+    {pacientes.length > 0 ? (
+      <section aria-label="Pacientes encontrados" className={cn(medicos.length > 0 && 'mb-6')}>
+        {medicos.length > 0 ? <TituloDeGrupo>Pacientes</TituloDeGrupo> : null}
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {pacientes.map(({ cita, tarjeta }) => (
+            <TarjetaDePaciente
+              key={cita.id}
+              cita={cita}
+              tarjeta={tarjeta}
+              onAbrir={onOcupada}
+              puedeConfirmar={puedeConfirmar(cita)}
+              onConfirmarLlegada={onConfirmarLlegada}
+              registrando={registrando === cita.id}
+            />
+          ))}
+        </div>
+      </section>
+    ) : null}
+    {medicos.length > 0 ? (
+    <section aria-label="Médicos">
+    {pacientes.length > 0 ? <TituloDeGrupo>Médicos</TituloDeGrupo> : null}
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {bloque.columnas.map((columna) => (
+      {medicos.map((tarjeta) => (
         <ColumnaDoctor
-          key={columna.profesionalId}
-          columna={columna}
+          key={tarjeta.columna.profesionalId}
+          tarjeta={tarjeta}
+          cargandoMas={cargandoMas.has(tarjeta.columna.profesionalId)}
+          onCargarMas={onCargarMas}
           filas={bloque.filas}
           citas={bloque.citas}
-          color={colorDeServicio(columna.servicioNombre)}
-          jornadas={diaCompleto.get(columna.profesionalId) ?? null}
-          sinCitasHoy={!conCitasHoy.has(columna.profesionalId)}
+          color={colorDeServicio(tarjeta.columna.servicioNombre)}
           jornadaTerminada={terminada}
           horaDeCorte={horaDeCorte}
           soloLectura={soloLectura}
@@ -1484,6 +1470,117 @@ function JornadaEnColumnas({
         />
       ))}
     </div>
+    </section>
+    ) : null}
+    </>
+  )
+}
+
+function TituloDeGrupo({ children }: { children: React.ReactNode }) {
+  return <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-slate-500">{children}</h2>
+}
+
+/**
+ * La cita del paciente buscado, en su propia tarjeta (SPEC-17).
+ *
+ * Antes el paciente salia como una fila dentro de la tarjeta de su medico:
+ * lo primero que se leia era el medico, y el paciente buscado quedaba en
+ * letra pequeña abajo. Aqui el paciente es el titulo, con su documento, la
+ * hora y a donde va. "Registrar llegada" esta en la tarjeta: el paciente que
+ * se busca en el mostrador casi siempre es el que acaba de llegar, y asi es
+ * un clic en lugar de abrir la cita y buscar el boton.
+ */
+function TarjetaDePaciente({
+  cita,
+  tarjeta,
+  onAbrir,
+  puedeConfirmar,
+  onConfirmarLlegada,
+  registrando,
+}: {
+  cita: CitaEnHorario
+  tarjeta: TarjetaDeLaAgenda
+  onAbrir: (cita: CitaEnHorario) => void
+  puedeConfirmar: boolean
+  onConfirmarLlegada: (cita: CitaEnHorario) => void
+  registrando: boolean
+}) {
+  const columna = tarjeta.columna
+  const estilo = estilosEstado[cita.estado]
+  return (
+    <Card padded={false} className="flex flex-col overflow-hidden rounded-xl">
+      <button
+        type="button"
+        onClick={() => onAbrir(cita)}
+        className="group flex flex-1 flex-col gap-3 px-4 pb-3.5 pt-4 text-left transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-50/70"
+        title="Ver la cita"
+      >
+        <span className="flex w-full items-start gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-brand-100 bg-brand-50 text-brand-600">
+            <User size={18} weight="bold" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold leading-tight tracking-[-0.01em] text-slate-900">
+              {cita.nombrePaciente}
+            </span>
+            <span className="mt-0.5 block text-xs font-medium tabular-nums text-slate-500">
+              Doc. {cita.documentoPaciente}
+            </span>
+          </span>
+          <Badge tone={estilo.tono} className="shrink-0">
+            {estilo.etiqueta}
+          </Badge>
+        </span>
+
+        {cita.turno ? <TurnoDeLaCita turno={cita.turno} /> : null}
+
+        <span className="grid w-full gap-1.5 rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2.5 text-xs font-medium text-slate-600">
+          <span className="flex items-center gap-2">
+            <Clock size={14} weight="bold" className="shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="text-sm font-semibold tabular-nums text-slate-900">{horaEn12(cita.hora)}</span>
+          </span>
+          <span className="flex min-w-0 items-center gap-2">
+            <Stethoscope size={14} weight="bold" className="shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="truncate">
+              {columna.profesionalNombre}
+              {columna.servicioNombre ? <span className="text-slate-400"> · {columna.servicioNombre}</span> : null}
+            </span>
+          </span>
+          {columna.moduloNombre ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <MapPin size={14} weight="fill" className="shrink-0 text-slate-400" aria-hidden="true" />
+              <span className="truncate">{columna.moduloNombre}</span>
+              {columna.consultorioTemporal ? (
+                <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-semibold text-amber-800">
+                  Temporal
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </span>
+      </button>
+
+      {puedeConfirmar && cita.noSeAdmisionaPorque ? (
+        <p className="border-t border-slate-100 px-4 py-2 text-xs font-medium leading-5 text-amber-800">{cita.noSeAdmisionaPorque}</p>
+      ) : null}
+      <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-3 py-2.5">
+        <Button variant="ghost" size="sm" onClick={() => onAbrir(cita)}>
+          Ver cita
+        </Button>
+        {puedeConfirmar ? (
+          <Button
+            size="sm"
+            onClick={() => onConfirmarLlegada(cita)}
+            disabled={!!cita.noSeAdmisionaPorque}
+            title={cita.noSeAdmisionaPorque ?? undefined}
+            loading={registrando}
+          >
+            <CheckCircle size={15} weight="bold" aria-hidden="true" />
+            Registrar llegada
+          </Button>
+        ) : null}
+      </div>
+    </Card>
   )
 }
 
@@ -1581,33 +1678,40 @@ function AvanceDelDoctor({ avance, momento }: { avance: AvanceDeAtencion; moment
  * Donde atiende el doctor: solo el consultorio. Lo que atiende (programas y
  * especialidades) ya va bajo su nombre, para no repetirlo.
  */
-function LugarDelDoctor({ consultorio }: { consultorio: string | null }) {
+function LugarDelDoctor({ consultorio, temporal }: { consultorio: string | null; temporal: boolean }) {
   if (!consultorio) return null
   return (
     <p className="mt-1.5 flex items-center gap-1 truncate text-[11px] font-medium leading-tight text-slate-400">
       <MapPin size={12} weight="fill" className="shrink-0" />
       {consultorio}
+      {temporal ? (
+        <span className="ml-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-semibold text-amber-800">
+          Consultorio temporal
+        </span>
+      ) : null}
     </p>
   )
 }
 
 /** La agenda de un doctor en una jornada: sus pacientes, en orden de hora. */
 const ColumnaDoctor = memo(function ColumnaDoctor({
-  columna,
+  tarjeta,
+  cargandoMas,
+  onCargarMas,
   filas,
   citas,
   color,
-  jornadas,
-  sinCitasHoy,
   jornadaTerminada,
   horaDeCorte,
   soloLectura,
   onLibre,
   onOcupada,
 }: {
-  columna: ColumnaHorario
-  /** No tiene ninguna cita en el dia: esta en pantalla porque se le busco. */
-  sinCitasHoy: boolean
+  /** El medico, sus cuentas y las citas cargadas hasta ahora (SPEC-16). */
+  tarjeta: TarjetaDeLaAgenda
+  /** Hay una pagina de esta tarjeta en camino. */
+  cargandoMas: boolean
+  onCargarMas: (profesionalId: string) => void
   /** Dia pasado o jornada ya cerrada: "no llegaron" ya es un hecho. */
   jornadaTerminada: boolean
   /** Hoy, la hora actual: las franjas que ya pasaron no se ofrecen. */
@@ -1617,28 +1721,25 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
   citas: Record<string, CitaEnHorario[]>
   /** Color del servicio, para el distintivo de la tarjeta. */
   color: string
-  /** Si el doctor tiene dia completo: sus citas de cada jornada. `null` si no. */
-  jornadas: { manana: number; tarde: number } | null
   soloLectura: boolean
   onLibre: (profesionalId: string, profesionalNombre: string, hora: string) => void
   onOcupada: (cita: CitaEnHorario) => void
 }) {
   const [verLibres, setVerLibres] = useState(false)
+  const columna = tarjeta.columna
+  /** Las citas cargadas, en el orden del Backend. Llegan de a 10 al bajar. */
+  const agenda = tarjeta.citas
 
-  /**
-   * Los pacientes del doctor y sus huecos, en el orden del dia.
-   *
-   * Se recorren las FILAS y no las citas porque las filas ya vienen ordenadas
-   * por hora desde el servidor; ordenar aqui por el texto "HH:MM" volveria a
-   * plantear el mismo problema que alli y por nada.
+  /*
+   * SCROLL INFINITO DENTRO DE LA TARJETA (SPEC-16). El cuerpo tiene alto fijo
+   * y su propio scroll; cerca del final se pide la siguiente pagina. Si las
+   * citas cargadas no llenan el alto (no hay scroll que mover), se pide sola.
    */
-  const agenda = useMemo(
-    // Pueden ser dos en la misma hora: el hospital a veces cita a dos
-    // pacientes con el mismo doctor a la misma hora. Se ven los dos; esconder
-    // uno seria perder a alguien que igual se presenta.
-    () => filas.flatMap((fila) => citas[`${columna.profesionalId}|${fila.hora}`] ?? []),
-    [filas, citas, columna.profesionalId],
-  )
+  const cuerpoRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const cuerpo = cuerpoRef.current
+    if (cuerpo && tarjeta.hayMas && !cargandoMas && cercaDelFinal(cuerpo)) onCargarMas(columna.profesionalId)
+  }, [agenda.length, tarjeta.hayMas, cargandoMas, onCargarMas, columna.profesionalId])
 
   // Como atajo, solo las franjas de la configuracion (las 7:09 de otro doctor
   // no se sugieren) y con la misma regla del alta: una cancelada deja libre.
@@ -1648,7 +1749,16 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
     [filas, citas, columna.profesionalId, horaDeCorte],
   )
 
-  const avance = useMemo(() => avanceDeColumna(citasDeLaColumna({ citas }, columna.profesionalId)), [citas, columna.profesionalId])
+  /*
+   * Las cuentas de la cabecera son las del Backend ("3 de 30 atendidas"):
+   * con las citas a medio cargar, contarlas aqui daria numeros falsos. Lo de
+   * "en sala / no respondio" solo se calcula con la tarjeta completa.
+   */
+  const avance = useMemo<AvanceDeAtencion>(() => {
+    const cargado = avanceDeColumna(agenda)
+    const sinDetalle = { enSala: 0, sinLlegar: 0, noSeAtendieron: 0 }
+    return { ...(tarjeta.hayMas ? sinDetalle : cargado), total: tarjeta.total, atendidas: tarjeta.atendidas }
+  }, [agenda, tarjeta.hayMas, tarjeta.total, tarjeta.atendidas])
 
   // Abre el alta con la primera franja libre ya puesta (o vacia si no queda
   // ninguna), para escribir encima cualquier minuto de la jornada.
@@ -1659,9 +1769,6 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
       padded={false}
       className={cn(
         'flex flex-col overflow-hidden rounded-xl',
-        // Dia completo: un violeta que no usa ningun estado de cita, para que
-        // no se confunda con "programada", "ya llego" ni "atendida".
-        jornadas && 'border-violet-200',
       )}
     >
       {/*
@@ -1674,7 +1781,7 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
         completo si tiñe la cabecera, suave: es lo que se busca de reojo al
         cargar la agenda.
       */}
-      <div className={cn('px-4 pb-3.5 pt-4', jornadas && '')}>
+      <div className="px-4 pb-3.5 pt-4">
         <div className="flex items-start gap-3">
           {/* Spec §3.5: icono neutro; el color del servicio queda solo en el glifo. */}
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-slate-50 ${color.split(' ').find((clase) => clase.startsWith('text-')) ?? ''}`}>
@@ -1689,24 +1796,12 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
             <p className="mt-0.5 truncate text-xs font-medium leading-tight text-slate-500" title={rotuloDeLoQueAtiende(columna.atiende)}>
               {rotuloDeLoQueAtiende(columna.atiende)}
             </p>
-            <LugarDelDoctor consultorio={columna.moduloNombre} />
+            <LugarDelDoctor consultorio={columna.moduloNombre} temporal={columna.consultorioTemporal === true} />
             <ConsultorioDeLaTarjeta columna={columna} />
-            {jornadas ? (
-              <span
-                className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700"
-                title={`Atiende las dos jornadas: ${jornadas.manana} por la mañana y ${jornadas.tarde} por la tarde`}
-              >
-                <SunHorizon size={13} weight="fill" aria-hidden="true" />
-                Día completo
-                <span className="font-medium tabular-nums text-violet-500">
-                  · {jornadas.manana} + {jornadas.tarde}
-                </span>
-              </span>
-            ) : null}
           </div>
           {avance.total === 0 ? (
             <Badge tone="slate" className="shrink-0">
-              {sinCitasHoy ? 'Sin citas hoy' : '0 citas'}
+              Sin citas
             </Badge>
           ) : null}
         </div>
@@ -1715,10 +1810,19 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
         ) : null}
       </div>
 
-      <div className="flex-1 border-t border-slate-100 px-2.5 py-2.5">
+      <div
+        ref={cuerpoRef}
+        onScroll={(evento) => {
+          if (tarjeta.hayMas && !cargandoMas && cercaDelFinal(evento.currentTarget)) onCargarMas(columna.profesionalId)
+        }}
+        className={cn(
+          'custom-scrollbar flex-1 overflow-y-auto overscroll-contain border-t border-slate-100 px-2.5 py-2.5',
+          agenda.length > 0 && 'h-[22rem] flex-none',
+        )}
+      >
         {agenda.length === 0 ? (
           <p className="px-1 py-5 text-center text-xs font-medium leading-5 text-slate-400">
-            Sin pacientes agendados en esta jornada.
+            Sin citas.
           </p>
         ) : (
           <ul className="space-y-1.5">
@@ -1727,9 +1831,10 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
                 <button
                   type="button"
                   onClick={() => onOcupada(cita)}
-                  className={`group flex w-full items-center gap-2.5 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors duration-[var(--suave)] ease-[var(--curva)] active:scale-[.99] active:transition-transform active:duration-[var(--toque)] ${
-                    estilosEstado[cita.estado].fila
-                  }`}
+                  className={cn(
+                    'group flex w-full items-center gap-2.5 overflow-hidden rounded-lg border px-3 py-2 text-left transition-colors duration-[var(--suave)] ease-[var(--curva)] active:scale-[.99] active:transition-transform active:duration-[var(--toque)]',
+                    estilosEstado[cita.estado].fila,
+                  )}
                   title={`${cita.nombrePaciente} · ${estilosEstado[cita.estado].etiqueta}`}
                 >
                   <span className="min-w-0 flex-1">
@@ -1745,6 +1850,11 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
                       <User size={12} weight="fill" className="shrink-0 text-slate-300" />
                       <span className="truncate">{cita.nombrePaciente}</span>
                     </span>
+                    {cita.turno ? (
+                      <span className="mt-1.5 block">
+                        <TurnoDeLaCita turno={cita.turno} />
+                      </span>
+                    ) : null}
                   </span>
                   {/*
                     La flecha aparece entera al pasar por encima. Presente
@@ -1762,6 +1872,12 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
             ))}
           </ul>
         )}
+        {cargandoMas ? (
+          <p className="flex items-center justify-center gap-2 py-2 text-xs font-medium text-slate-400" role="status">
+            <CircleNotch size={14} className="animate-spin" aria-hidden="true" />
+            Cargando mas citas…
+          </p>
+        ) : null}
       </div>
 
       {/*
@@ -1824,58 +1940,17 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
   )
 })
 
-/**
- * Citas del dia que no tienen columna donde caer.
- *
- * Ya no son las que "no encajan en la rejilla" —eso lo arreglo que las filas
- * salgan de las propias citas—, sino las del doctor que no esta en la parrilla:
- * se le dio de baja, o se le paso a un servicio de ventanilla, despues de
- * haberle agendado. No se esconden: un paciente que desaparece de la agenda
- * igual se presenta en el hospital.
- */
-function FueraDeHorario({
-  citas,
-  onCita,
-}: {
-  citas: CitaEnHorario[]
-  onCita: (cita: CitaEnHorario) => void
-}) {
-  if (citas.length === 0) return null
-
+/** "C-007 · En espera": el codigo del turno y como va (SPEC-18). */
+function TurnoDeLaCita({ turno }: { turno: NonNullable<CitaEnHorario['turno']> }) {
+  const estado = turno.estado ? ETIQUETA_DEL_TURNO[turno.estado] : null
   return (
-    <Card padded={false} className="rounded-xl">
-      <CardHeader>
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-200 bg-amber-50 text-amber-600">
-            <Warning size={18} weight="fill" />
-          </span>
-          <div className="min-w-0">
-            <CardTitle>Citas sin doctor en la agenda ({citas.length})</CardTitle>
-            <p className="mt-0.5 text-[13px] text-slate-500">
-              Su doctor ya no aparece en la agenda del dia: esta inactivo o cambio a un servicio que
-              atiende por orden de llegada. Reasignalas a otro doctor.
-            </p>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
-        {citas.map((cita) => (
-          <button
-            key={cita.id}
-            type="button"
-            onClick={() => onCita(cita)}
-            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-left transition-colors hover:bg-amber-100"
-          >
-            <span className="block text-xs font-medium text-amber-900">
-              {cita.hora} · {cita.nombrePaciente}
-            </span>
-            <span className="block text-[11px] font-semibold text-amber-700">
-              {estilosEstado[cita.estado].etiqueta}
-            </span>
-          </button>
-        ))}
-      </CardContent>
-    </Card>
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold tabular-nums">
+      <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-slate-900">{turno.codigo}</span>
+      {estado ? (
+        <span className={cn('font-medium', turno.estado === 'LLAMADO' ? 'text-brand-700' : 'text-slate-500')}>{estado}</span>
+      ) : null}
+      {turno.tarde ? <span className="font-medium text-amber-700">· Llegó tarde</span> : null}
+    </span>
   )
 }
 
@@ -1886,10 +1961,6 @@ function Leyenda() {
         <span className="h-3 w-3 rounded border border-dashed border-slate-300" />
         Hora libre para agendar
       </span>
-      <span className="flex items-center gap-2">
-        <SunHorizon size={13} weight="fill" className="text-violet-500" />
-        Doctor con dia completo (mañana y tarde)
-      </span>
       {/* La misma franja de color que lleva cada cita en su tarjeta, para que
           la leyenda se lea contra lo que hay en pantalla y no contra otra cosa. */}
       {(['PROGRAMADA', 'PRESENTADO', 'ATENDIDA'] as const).map((estado) => (
@@ -1899,117 +1970,5 @@ function Leyenda() {
         </span>
       ))}
     </div>
-  )
-}
-
-/**
- * Las citas del dia del paciente que se busco por cedula o nombre. Reemplaza
- * a la agenda mientras se busca: el operador ve solo lo que necesita para
- * atender al que tiene delante.
- */
-function ResultadosDePaciente({
-  citas,
-  busqueda,
-  fecha,
-  onElegir,
-  onLimpiar,
-}: {
-  citas: CitaConMedico[]
-  busqueda: string
-  fecha: string
-  /** Abre el detalle de la cita: ahi estan Cancelar cita y Confirmar llegada. */
-  onElegir: (cita: CitaEnHorario) => void
-  onLimpiar: () => void
-}) {
-  return (
-    <section className="space-y-3" aria-label="Citas del paciente">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-2xl bg-brand-50 text-brand-600">
-          <MagnifyingGlass size={19} weight="bold" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold tracking-[-0.02em] text-slate-900">
-            Resultados para &ldquo;{busqueda}&rdquo;
-          </p>
-          <p className="text-xs font-medium capitalize text-slate-500">
-            {citas.length} {citas.length === 1 ? 'cita' : 'citas'} · {fechaLarga(fecha)}
-          </p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={onLimpiar}>
-          <CaretLeft size={15} weight="bold" />
-          Volver a la agenda
-        </Button>
-      </div>
-
-      {citas.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={User}
-            title="No hay citas para ese paciente"
-            description="Revisa la cedula o el nombre. Si la cita es de otro dia, cambia la fecha arriba."
-          />
-        </Card>
-      ) : (
-        <ul className="space-y-3">
-          {citas.map((cita) => {
-            const estilo = estilosEstado[cita.estado]
-            return (
-              <li key={cita.id}>
-                {/*
-                  TODA LA FILA ES EL BOTON. Se resalta al pasar el mouse y al
-                  pulsarla abre el detalle, con Cancelar cita y Confirmar llegada:
-                  las mismas acciones, en el mismo sitio, que desde la agenda.
-                */}
-                <button
-                  type="button"
-                  onClick={() => onElegir(cita)}
-                  aria-label={`${cita.nombrePaciente}, ${cita.hora}: abrir la cita`}
-                  className="group relative flex w-full items-center gap-4 overflow-hidden rounded-xl border border-slate-200/70 bg-white p-4 pl-5 text-left shadow-[0_1px_2px_rgba(10,38,52,.04)] outline-none transition-[border-color,background-color,box-shadow] duration-[var(--suave)] ease-[var(--curva)] hover:border-brand-300 hover:bg-brand-50/40 hover:shadow-[0_6px_20px_rgba(11,59,122,.10)] focus-visible:ring-4 focus-visible:ring-brand-100 active:scale-[.995]"
-                >
-                  {/* La franja del estado, como en la agenda. */}
-                  <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${estilo.barra}`} />
-
-                  <span className="flex w-20 shrink-0 flex-col items-center justify-center rounded-2xl bg-slate-50 py-2.5 ring-1 ring-slate-100 transition-colors group-hover:bg-white">
-                    <Clock size={15} weight="bold" className="text-brand-500" />
-                    <span className="mt-1 text-xl font-bold tabular-nums tracking-[-0.03em] text-slate-900">{cita.hora}</span>
-                  </span>
-
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-base font-semibold capitalize tracking-[-0.02em] text-slate-900">
-                        {cita.nombrePaciente.toLowerCase()}
-                      </span>
-                      <Badge tone={estilo.tono}>{estilo.etiqueta}</Badge>
-                    </span>
-                    <span className="mt-2 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1 tabular-nums">
-                        <IdentificationCard size={14} weight="bold" className="text-slate-400" />
-                        {cita.documentoPaciente}
-                      </span>
-                      <span className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1">
-                        <Stethoscope size={14} weight="bold" className="shrink-0 text-slate-400" />
-                        <span className="truncate capitalize">{cita.profesionalNombre.toLowerCase()}</span>
-                      </span>
-                      {cita.moduloNombre ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1">
-                          <MapPin size={14} weight="bold" className="text-slate-400" />
-                          {cita.moduloNombre}
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-
-                  <CaretRight
-                    size={20}
-                    weight="bold"
-                    className="shrink-0 text-slate-300 transition-[color,transform] duration-[var(--suave)] group-hover:translate-x-0.5 group-hover:text-brand-500"
-                  />
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
   )
 }

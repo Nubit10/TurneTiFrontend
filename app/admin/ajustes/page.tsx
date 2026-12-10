@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { Suspense } from 'react'
 import RoleShell from '@/components/layout/RoleShell'
 import { auth } from '@/lib/auth'
 import AjustesClient from './AjustesClient'
@@ -6,32 +6,22 @@ import AjustesClient from './AjustesClient'
 export const metadata = { title: 'Ajustes' }
 
 /**
- * `?abrir=pantallas&pestana=...` abre la ventana de pantallas al entrar: es a
- * donde llevan las direcciones viejas `/admin/pantalla` y `/admin/pantallas`
- * (ver `destinoEnAjustes`). Un valor que no se reconoce no abre nada.
+ * La seccion abierta va en la direccion (`?seccion=…&parte=…`) y la lee
+ * `AjustesClient` (SPEC-27). Las direcciones viejas `?abrir=pantallas&pestana=…`
+ * (de `/admin/pantalla` y `/admin/pantallas`) siguen abriendo la sala.
  */
-const consultaSchema = z.object({
-  abrir: z.literal('pantallas').optional().catch(undefined),
-  pestana: z.enum(['sala', 'televisores']).optional().catch(undefined),
-})
-
-type PaginaProps = { searchParams: Promise<Record<string, string | string[] | undefined>> }
-
-export default async function Pagina({ searchParams }: PaginaProps) {
-  const consulta = consultaSchema.parse(await searchParams)
+export default async function Pagina() {
   const esDemostracion = (await auth())?.user?.demostracion === true
   return (
     <RoleShell
       rol="ADMINISTRADOR"
       seccion="/admin/ajustes"
       title="Ajustes"
-      description="La configuracion general: cartelera, sonido, horarios de atencion y las pantallas de la sala de espera."
+      description="La configuracion general: sala de espera, sonido, televisores, horarios de atencion y el sistema."
     >
-      <AjustesClient
-        pantallasAbiertas={consulta.abrir === 'pantallas'}
-        pestanaDePantallas={consulta.pestana ?? 'sala'}
-        esDemostracion={esDemostracion}
-      />
+      <Suspense>
+        <AjustesClient esDemostracion={esDemostracion} codigoDelNegocio={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />
+      </Suspense>
     </RoleShell>
   )
 }

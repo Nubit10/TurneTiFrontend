@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { rutaDelPinGeneralAlGrupo } from '@/lib/contratos/grupos-de-televisores'
 import { confirmacionDeCederPin } from '@/lib/pantallas/grupos/panel'
 
 interface Props {
@@ -29,7 +30,7 @@ export default function BotonPinGeneral({ grupo, pin, deshabilitado, alCeder }: 
   async function ceder() {
     setEnviando(true)
     try {
-      await pedir(`/api/pantallas/grupos/${grupo.id}/pin-general`, { method: 'POST' })
+      await pedir(rutaDelPinGeneralAlGrupo(grupo.id), { method: 'POST' })
       toast.info(`El PIN ${pin} ahora es de ${grupo.nombre}`, 'Los televisores ya vinculados no cambiaron.')
       setConfirmando(false)
       await alCeder()

@@ -13,24 +13,23 @@ import { Badge } from '@/components/ui/Badge'
 import EmptyState from '@/components/ui/EmptyState'
 import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
 import ConfirmModal from '@/components/ui/ConfirmModal'
-import { Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
+import { Entrada, Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import type { Jornada, ModoAccesoProfesional } from '@/lib/turnos/types'
-import type { PinDelPanel } from '@/lib/consultorio/pin-del-panel'
+import {
+  pinesDesdeBackend,
+  pinSorteadoDesdeBackend,
+  rutaPinDelMedico,
+  RUTA_PINES_DE_MEDICOS,
+  type MedicoConPin,
+} from '@/lib/consultorio/pines-del-backend'
 import { jornadaDeAhora, repartirPorJornada, type JornadaDePestana, type RangoDePestana } from '@/lib/turnos/pestanas-de-jornada'
 import AvisoFrenoGlobal, { type FrenoGlobal } from './AvisoFrenoGlobal'
 import CeldaDelPin from './CeldaDelPin'
 import EscribirPin from './EscribirPin'
 
-type Medico = {
-  profesionalId: string
-  nombre: string
-  activo: boolean
-  jornada: Jornada
-  consultorio: string | null
-  pin: PinDelPanel | null
-}
+type Medico = MedicoConPin
 
 const COLUMNAS = ['Medico', 'Consultorio', 'PIN', 'Activo', '']
 
@@ -63,12 +62,10 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
 
   const cargar = useCallback(async () => {
     try {
-      const datos = await pedir<{ medicos: Medico[]; modo: ModoAccesoProfesional; frenoGlobal?: FrenoGlobal | null }>(
-        '/api/profesionales/pines',
-      )
+      const datos = pinesDesdeBackend(await pedir<unknown>(RUTA_PINES_DE_MEDICOS))
       setMedicos(datos.medicos)
       setModo(datos.modo)
-      setFreno(datos.frenoGlobal ?? null)
+      setFreno(datos.frenoGlobal)
     } catch (error) {
       toast.error('No se pudieron cargar los PIN', mensajeDeError(error))
       setMedicos([])
@@ -93,8 +90,9 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
   async function generar(medico: Medico) {
     setOcupado(medico.profesionalId)
     try {
-      const { pin } = await pedir<{ pin: string }>(`/api/profesionales/${medico.profesionalId}/pin`, { method: 'POST' })
-      setNuevo({ nombre: medico.nombre, pin })
+      const pin = pinSorteadoDesdeBackend(await pedir<unknown>(rutaPinDelMedico(medico.profesionalId), { method: 'POST' }))
+      if (pin) setNuevo({ nombre: medico.nombre, pin })
+      else toast.success('PIN generado', `${medico.nombre}: míralo en la tabla con el ojo.`)
       await cargar()
     } catch (error) {
       toast.error('No se pudo generar el PIN', mensajeDeError(error))
@@ -105,7 +103,7 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
 
   async function cambiarEstado(medico: Medico, activo: boolean) {
     try {
-      await pedir(`/api/profesionales/${medico.profesionalId}/pin`, { method: 'PATCH', body: JSON.stringify({ activo }) })
+      await pedir(rutaPinDelMedico(medico.profesionalId), { method: 'PATCH', body: JSON.stringify({ isActive: activo }) })
       toast.info(activo ? 'PIN activado' : 'PIN desactivado', medico.nombre)
       await cargar()
     } catch (error) {
@@ -116,7 +114,7 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
   async function eliminar(medico: Medico) {
     setOcupado(medico.profesionalId)
     try {
-      await pedir(`/api/profesionales/${medico.profesionalId}/pin`, { method: 'DELETE' })
+      await pedir(rutaPinDelMedico(medico.profesionalId), { method: 'DELETE' })
       toast.info('PIN eliminado', `${medico.nombre} ya no puede entrar con PIN hasta que le generes uno.`)
       await cargar()
     } catch (error) {
@@ -154,12 +152,13 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
             {sinPin > 0 ? <span className="ml-2 text-xs font-semibold normal-case tracking-normal text-amber-700">{sinPin} sin PIN</span> : null}
           </CardTitle>
           <label className="relative block w-full max-w-xs">
-            <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
+            <Entrada
+              type="search"
               value={buscar}
               onChange={(e) => setBuscar(e.target.value)}
               placeholder="Buscar medico"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/15"
+              aria-label="Buscar medico"
+              className="pl-9"
             />
           </label>
         </CardHeader>

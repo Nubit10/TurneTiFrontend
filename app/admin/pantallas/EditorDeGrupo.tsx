@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/toast'
 import { Campo, Entrada } from '@/components/admin/Campos'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { RUTA_GRUPOS_DE_TELEVISORES, rutaDeLaPresentacionDelGrupo, rutaDelGrupo } from '@/lib/contratos/grupos-de-televisores'
+import { coberturaHaciaElBackend, idDelGrupoRespondido, presentacionDesdeElBackend, presentacionHaciaElBackend } from '@/lib/pantallas/grupos-del-backend'
 import { avisoDeGrupoConTelevisores, coberturaParaEnviar, type CatalogoDelPanel } from '@/lib/pantallas/grupos/panel'
 import type { CoberturaDeServicio } from '@/lib/pantallas/grupos/repository'
 import CasillasDeCobertura from './CasillasDeCobertura'
@@ -29,22 +31,27 @@ interface Props {
 }
 
 async function crear(nombre: string, cobertura: CoberturaDeServicio[]): Promise<string> {
-  const { grupo } = await pedir<{ grupo: { id: string } }>('/api/pantallas/grupos', { method: 'POST', body: JSON.stringify({ nombre, cobertura }) })
-  return grupo.id
+  const respuesta = await pedir<unknown>(RUTA_GRUPOS_DE_TELEVISORES, {
+    method: 'POST',
+    body: JSON.stringify({ name: nombre.trim(), coverage: coberturaHaciaElBackend(cobertura) }),
+  })
+  const id = idDelGrupoRespondido(respuesta)
+  if (!id) throw new Error('El servidor creo el grupo pero no devolvio su id. Recarga la pagina.')
+  return id
 }
 
 /** Solo si cambio: guardar lo mismo avisaria a todos los televisores sin motivo. */
 async function guardarColumna(grupoId: string, antes: BorradorDeColumna, ahora: BorradorDeColumna) {
   const nueva = presentacionDe(ahora)
   if (JSON.stringify(nueva) === JSON.stringify(presentacionDe(antes))) return
-  await pedir(`/api/pantallas/grupos/${grupoId}/presentacion`, { method: 'PUT', body: JSON.stringify({ presentacion: nueva }) })
+  await pedir(rutaDeLaPresentacionDelGrupo(grupoId), { method: 'PUT', body: JSON.stringify({ presentation: presentacionHaciaElBackend(nueva) }) })
 }
 
 async function actualizar(grupo: GrupoDelPanel, cambios: { nombre: string; cobertura: CoberturaDeServicio[] }) {
-  const url = `/api/pantallas/grupos/${grupo.id}`
-  if (cambios.nombre.trim() !== grupo.nombre) await pedir(url, { method: 'PATCH', body: JSON.stringify({ nombre: cambios.nombre }) })
+  const url = rutaDelGrupo(grupo.id)
+  if (cambios.nombre.trim() !== grupo.nombre) await pedir(url, { method: 'PATCH', body: JSON.stringify({ name: cambios.nombre.trim() }) })
   if (JSON.stringify(cambios.cobertura) !== JSON.stringify(coberturaParaEnviar(grupo.cobertura))) {
-    await pedir(url, { method: 'PATCH', body: JSON.stringify({ cobertura: cambios.cobertura }) })
+    await pedir(url, { method: 'PATCH', body: JSON.stringify({ coverage: coberturaHaciaElBackend(cambios.cobertura) }) })
   }
 }
 
@@ -61,9 +68,10 @@ export default function EditorDeGrupo({ grupo, catalogo, onClose, alGuardar }: P
   useEffect(() => {
     if (!grupoId) return
     let vigente = true
-    pedir<{ presentacion: Parameters<typeof borradorDe>[0] }>(`/api/pantallas/grupos/${grupoId}/presentacion`)
-      .then(({ presentacion }) => {
+    pedir<unknown>(rutaDeLaPresentacionDelGrupo(grupoId))
+      .then((respuesta) => {
         if (!vigente) return
+        const presentacion = presentacionDesdeElBackend((respuesta as { presentation?: unknown } | null)?.presentation)
         setColumnaGuardada(borradorDe(presentacion))
         setColumna(borradorDe(presentacion))
       })

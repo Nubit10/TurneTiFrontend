@@ -1,5 +1,5 @@
 /**
- * Demo interactiva del digiturno en la pagina de inicio (SPEC-08).
+ * Demo interactiva del digiturno, pagina `/demo` (SPEC-08, SPEC-12).
  *
  * Todo vive en el navegador del visitante: una cola de pacientes ficticios,
  * el llamado que muestra el televisor y los llamados recientes. No hay red ni
@@ -23,7 +23,21 @@ export interface LlamadoDeLaDemo {
   hora: string
 }
 
+/**
+ * Areas de la demo (SPEC-12): cada una con su fila, su lugar y su televisor.
+ * Muestra que Turnetix no es solo consulta externa.
+ */
+export type AreaDeLaDemo = 'consulta' | 'examenes' | 'resultados'
+
+export interface DatosDelArea {
+  nombre: string
+  /** Lo que se dice y se ve: "consultorio número 2", "Ventanilla 1". */
+  lugar: string
+  pacientes: readonly Omit<PacienteDeLaDemo, 'estado'>[]
+}
+
 export interface EstadoDeLaDemo {
+  area: AreaDeLaDemo
   pacientes: PacienteDeLaDemo[]
   seleccionado: number | null
   /** Lo que muestra el televisor en grande. */
@@ -36,27 +50,65 @@ export interface EstadoDeLaDemo {
 
 export const MAX_RECIENTES = 3
 
-const PACIENTES_DE_EJEMPLO: readonly Omit<PacienteDeLaDemo, 'estado'>[] = [
-  { id: 1, nombre: 'María José Pérez', consultorio: 2 },
-  { id: 2, nombre: 'Carlos Ramírez', consultorio: 1 },
-  { id: 3, nombre: 'Ana Torres', consultorio: 3 },
-  { id: 4, nombre: 'Luis Miranda', consultorio: 4 },
-  { id: 5, nombre: 'Sofía Herrera', consultorio: 1 },
-]
+/** `consultorio` guarda el numero del lugar del area (consultorio, sala o ventanilla). */
+export const AREAS: Record<AreaDeLaDemo, DatosDelArea> = {
+  consulta: {
+    nombre: 'Consulta externa',
+    lugar: 'consultorio',
+    pacientes: [
+      { id: 1, nombre: 'María José Pérez', consultorio: 2 },
+      { id: 2, nombre: 'Carlos Ramírez', consultorio: 1 },
+      { id: 3, nombre: 'Ana Torres', consultorio: 3 },
+      { id: 4, nombre: 'Luis Miranda', consultorio: 4 },
+      { id: 5, nombre: 'Sofía Herrera', consultorio: 1 },
+    ],
+  },
+  examenes: {
+    nombre: 'Toma de exámenes',
+    lugar: 'sala',
+    pacientes: [
+      { id: 1, nombre: 'Jorge Martínez', consultorio: 1 },
+      { id: 2, nombre: 'Valentina Ríos', consultorio: 2 },
+      { id: 3, nombre: 'Pedro Castillo', consultorio: 1 },
+      { id: 4, nombre: 'Daniela Gómez', consultorio: 2 },
+    ],
+  },
+  resultados: {
+    nombre: 'Entrega de resultados',
+    lugar: 'ventanilla',
+    pacientes: [
+      { id: 1, nombre: 'Rosa Elena Díaz', consultorio: 1 },
+      { id: 2, nombre: 'Andrés Suárez', consultorio: 2 },
+      { id: 3, nombre: 'Camila Ortiz', consultorio: 1 },
+      { id: 4, nombre: 'Miguel Ángel Ruiz', consultorio: 2 },
+    ],
+  },
+}
 
-export function estadoInicial(): EstadoDeLaDemo {
+export function estadoInicial(area: AreaDeLaDemo = 'consulta'): EstadoDeLaDemo {
+  const { pacientes } = AREAS[area]
   return {
-    pacientes: PACIENTES_DE_EJEMPLO.map((p) => ({ ...p, estado: 'espera' })),
-    seleccionado: PACIENTES_DE_EJEMPLO[0]?.id ?? null,
+    area,
+    pacientes: pacientes.map((p) => ({ ...p, estado: 'espera' })),
+    seleccionado: pacientes[0]?.id ?? null,
     actual: null,
     recientes: [],
     llamados: 0,
   }
 }
 
-/** La misma frase que dice el hospital: "<nombre>, consultorio número <n>". */
-export function fraseDelLlamado(llamado: Pick<LlamadoDeLaDemo, 'nombre' | 'consultorio'>): string {
-  return `${llamado.nombre}, consultorio número ${llamado.consultorio}`
+/** "Consultorio 2", "Ventanilla 1": como se ve en el televisor. */
+export function lugarVisible(area: AreaDeLaDemo, numero: number): string {
+  const { lugar } = AREAS[area]
+  return `${lugar.charAt(0).toUpperCase()}${lugar.slice(1)} ${numero}`
+}
+
+/** La misma frase que dice el hospital: "<nombre>, consultorio número <n>" (o sala, ventanilla). */
+export function fraseDelLlamado(
+  llamado: Pick<LlamadoDeLaDemo, 'nombre' | 'consultorio'>,
+  area: AreaDeLaDemo = 'consulta',
+): string {
+  return `${llamado.nombre}, ${AREAS[area].lugar} número ${llamado.consultorio}`
 }
 
 export function pacienteSeleccionado(estado: EstadoDeLaDemo): PacienteDeLaDemo | null {
@@ -123,4 +175,19 @@ export function pasoDelRecorrido(estado: EstadoDeLaDemo, hora: string): EstadoDe
   if (!siguiente) return estado
   const terminado = pacienteSeleccionado(estado)?.estado === 'llamado' ? completar(estado) : estado
   return llamar(seleccionar(terminado, siguiente.id), hora)
+}
+
+/**
+ * "Llamar siguiente" (SPEC-12), como el boton del medico: termina al que esta
+ * en pantalla y llama al seleccionado si esta en espera; si no, al siguiente
+ * en espera. Sin nadie en espera devuelve el mismo estado.
+ */
+export function llamarSiguiente(estado: EstadoDeLaDemo, hora: string): EstadoDeLaDemo {
+  const elegido = pacienteSeleccionado(estado)
+  const destino = elegido?.estado === 'espera' ? elegido : siguienteEnEspera(estado)
+  if (!destino) return estado
+  const enPantalla = estado.actual ? estado.pacientes.find((p) => p.id === estado.actual?.pacienteId) : undefined
+  const terminado =
+    enPantalla?.estado === 'llamado' ? { ...estado, pacientes: conEstado(estado, enPantalla.id, 'atendido') } : estado
+  return llamar(seleccionar(terminado, destino.id), hora)
 }

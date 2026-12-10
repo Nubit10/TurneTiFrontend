@@ -154,7 +154,9 @@ for (const [nombre, tv] of Object.entries(PANTALLAS)) {
 
 for (const nombre of Object.keys(PANTALLAS)) {
   test(`${nombre}: de 1 a 15 pacientes con las columnas de partida, todos en una sola pantalla`, () => {
-    for (let n = 1; n <= MAXIMO_EN_UNA_PANTALLA; n += 1) {
+    // En 4:3 va una sola columna y, desde que el titulo va dentro de cada tarjeta (filas mas altas), caben 12.
+    const tope = nombre.includes('4:3') ? 12 : MAXIMO_EN_UNA_PANTALLA
+    for (let n = 1; n <= tope; n += 1) {
       assert.equal(plan(nombre, n, 'iniciales', { paciente: PACIENTE_LARGO }).paginas, 1, `con ${n}`)
     }
   })
@@ -185,16 +187,16 @@ test('con pocos pacientes la letra nunca es menor que con muchos', () => {
   for (const nombre of Object.keys(PANTALLAS)) assert.ok(plan(nombre, 1).letra >= plan(nombre, 12).letra, nombre)
 })
 
-// --- Hasta 5, una columna; con 6 o mas, dos equilibradas -------------------------------
+// --- Hasta 7, una columna; con 8 o mas, dos equilibradas -------------------------------
 //
-// Lo que pidio el hospital: 6 = 3 + 3, 7 = 4 + 3, 8 = 4 + 4, 10 = 5 + 5; la
-// izquierda lleva la mitad o una mas. Y la letra, calibrada: con menos filas
+// Lo que pidio el dueño (9-dic-2026): hasta 7 en una columna; 8 = 4 + 4,
+// 10 = 5 + 5, 12 = 6 + 6; la izquierda lleva la mitad o una mas. Y la letra, calibrada: con menos filas
 // por columna, mas grande.
 
-const REPARTO = { 1: [1], 5: [5], 6: [3, 3], 7: [4, 3], 8: [4, 4], 9: [5, 4], 10: [5, 5], 11: [6, 5], 12: [6, 6], 13: [7, 6], 14: [7, 7], 15: [8, 7], 16: [8, 8] }
+const REPARTO = { 1: [1], 5: [5], 6: [6], 7: [7], 8: [4, 4], 9: [5, 4], 10: [5, 5], 11: [6, 5], 12: [6, 6], 13: [7, 6], 14: [7, 7], 15: [8, 7], 16: [8, 8] }
 
 for (const nombre of ['1920x1080', '1366x768', '1280x720', '3840x2160', '2560x1080 (21:9)', '1680x1050 (16:10)']) {
-  test(`${nombre}: hasta 5 una columna; con 6 o mas, dos equilibradas (6 = 3 + 3 ... 14 = 7 + 7)`, () => {
+  test(`${nombre}: hasta 7 una columna; con 8 o mas, dos equilibradas (8 = 4 + 4 ... 14 = 7 + 7)`, () => {
     for (const [n, esperado] of Object.entries(REPARTO)) {
       const p = plan(nombre, Number(n))
       assert.equal(p.paginas, 1, `con ${n} todos a la vista`)
@@ -277,9 +279,9 @@ const COMPLETAS = {
 // en UNA columna; en una ventana mas baja, si se partia.
 for (const [nombre, { pantalla, espacio }] of Object.entries(COMPLETAS)) {
   for (const [juego, campos] of Object.entries(DEL_HOSPITAL)) {
-    test(`${nombre} en pantalla completa, columnas ${juego} del hospital: 5 en una columna; 6, 7 y 10 en dos`, () => {
-      assert.equal(planDelHospital(campos, 5, pantalla, espacio).bloques, 1, 'con 5')
-      for (const n of [6, 7, 10]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 2, `con ${n}`)
+    test(`${nombre} en pantalla completa, columnas ${juego} del hospital: 7 en una columna; 8, 10 y 12 en dos`, () => {
+      for (const n of [5, 7]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 1, `con ${n}`)
+      for (const n of [8, 10, 12]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 2, `con ${n}`)
     })
 
     // Pedido del hospital ("muy importante"): Paciente, Consultorio y Medico del
@@ -596,4 +598,20 @@ test('dos llamados seguidos desde paginas distintas: se ve el ultimo y se retien
 
 test('con una sola pagina no hay nada que rotar', () => {
   assert.equal(decidirPagina({ pagina: 3, cambioEn: 0 }, { paginas: 1, ahora: 50_000, msPorPagina: MS_PAGINA }).pagina, 0)
+})
+
+// --- SPEC-24: la tarjeta "Turnos en atencion" junto al panel institucional --------
+
+test('SPEC-24: en 1080p caben 12 y 14 turnos a la vista, en dos columnas y sin paginas', () => {
+  // El hueco de la tabla medido en /pantalla/muestra con la cabecera delgada y
+  // la tarjeta a 2,3 partes contra 1 del panel (sin el relleno de las tarjetas).
+  const hueco = { ancho: 1252, alto: 813 }
+  const pantalla = { ancho: 1920, alto: 1080 }
+  for (const n of [12, 14]) {
+    const filas = casillas(n, { paciente: PACIENTE_LARGO })
+    const p = planDeCartelera(hueco, aMedir(['paciente', 'especialidad', 'consultorio'], filas), n, pantalla)
+    assert.equal(p.paginas, 1, `${n} turnos: ${p.paginas} paginas`)
+    assert.equal(p.bloques, 2, `${n} turnos: ${p.bloques} columnas`)
+    alMenos(p.letra, 18, `${n} turnos`)
+  }
 })

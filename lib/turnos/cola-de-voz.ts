@@ -31,6 +31,12 @@ export interface Locucion {
   llegoEn: number
   /** Si sono la campana al llegar: la voz no puede pisarla. */
   campanaAntes: boolean
+  /**
+   * Hasta cuando vale, en ms del reloj inyectado (la voz del servidor,
+   * SPEC-26: 20 s). Con ella manda solo la hora: ni la espera maxima ni la
+   * casilla en pantalla la estiran.
+   */
+  caducaEn?: number
 }
 
 export interface DependenciasDeLaCola<L extends Locucion> {
@@ -92,6 +98,7 @@ export class ColaDeVoz<L extends Locucion> {
   }
 
   private esVigente(locucion: L): boolean {
+    if (locucion.caducaEn !== undefined) return this.dependencias.ahora() <= locucion.caducaEn
     const espero = this.dependencias.ahora() - locucion.llegoEn
     return espero <= MS_ESPERA_MAXIMA_VOZ || this.dependencias.sigueEnPantalla(locucion)
   }

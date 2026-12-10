@@ -33,7 +33,15 @@ interface PestanasDeJornadaProps {
   activa: JornadaDePestana
   alCambiar: (jornada: JornadaDePestana) => void
   queSeCuenta: QueSeCuenta
+  /**
+   * Del alto de un campo (40 px) y en un renglon: "Mañana 99". Para ir en la
+   * misma fila que los buscadores; el horario queda en el `title`.
+   */
+  compacta?: boolean
 }
+
+/** "Mañana" / "Tarde": el nombre corto de la pestaña compacta. */
+const NOMBRE_CORTO = { MANANA: 'Mañana', TARDE: 'Tarde' } as const
 
 export const idDelPanelDeJornada = (idBase: string) => `${idBase}-panel`
 
@@ -42,7 +50,7 @@ export const ICONO_DE_JORNADA = {
   TARDE: { Icono: MoonStars, color: 'text-brand-500' },
 } as const
 
-export function PestanasDeJornada({ idBase, pestanas, activa, alCambiar, queSeCuenta }: PestanasDeJornadaProps) {
+export function PestanasDeJornada({ idBase, pestanas, activa, alCambiar, queSeCuenta, compacta = false }: PestanasDeJornadaProps) {
   const { alTeclear, registrar } = useTecladoDePestanas(
     pestanas.map((pestana) => pestana.jornada),
     alCambiar,
@@ -52,7 +60,14 @@ export function PestanasDeJornada({ idBase, pestanas, activa, alCambiar, queSeCu
     // Sin `overflow-x-auto`: el -mb-px del subrayado desbordaba un pixel y
     // Windows pintaba una barra vertical. Si no caben, bajan de renglon.
     // Spec §3 (Terram): control segmentado gris; la activa es una pieza blanca.
-    <div role="tablist" aria-label="Jornada" className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-200/60 p-1 sm:inline-flex sm:w-auto">
+    <div
+      role="tablist"
+      aria-label="Jornada"
+      className={cn(
+        'grid w-full grid-cols-2 gap-1 bg-slate-200/60 p-1 sm:inline-flex sm:w-auto',
+        compacta ? 'h-10 rounded-lg' : 'rounded-xl',
+      )}
+    >
       {pestanas.map((pestana, indice) => (
         <BotonDeJornada
           key={pestana.jornada}
@@ -60,6 +75,7 @@ export function PestanasDeJornada({ idBase, pestanas, activa, alCambiar, queSeCu
           pestana={pestana}
           estaActiva={pestana.jornada === activa}
           queSeCuenta={queSeCuenta}
+          compacta={compacta}
           ref={registrar(indice)}
           alElegir={() => alCambiar(pestana.jornada)}
           alTeclear={(evento) => alTeclear(evento, indice)}
@@ -74,13 +90,42 @@ interface BotonDeJornadaProps {
   pestana: PestanaDeJornada
   estaActiva: boolean
   queSeCuenta: QueSeCuenta
+  compacta: boolean
   ref: React.Ref<HTMLButtonElement>
   alElegir: () => void
   alTeclear: (evento: React.KeyboardEvent) => void
 }
 
-function BotonDeJornada({ idBase, pestana, estaActiva, queSeCuenta, ref, alElegir, alTeclear }: BotonDeJornadaProps) {
+function BotonDeJornada({ idBase, pestana, estaActiva, queSeCuenta, compacta, ref, alElegir, alTeclear }: BotonDeJornadaProps) {
   const { Icono, color } = ICONO_DE_JORNADA[pestana.jornada]
+  const horario = pestana.desde && pestana.hasta ? `${pestana.desde} a ${pestana.hasta}` : ''
+  if (compacta) {
+    return (
+      <button
+        ref={ref}
+        id={idDePestana(idBase, pestana.jornada)}
+        type="button"
+        role="tab"
+        aria-selected={estaActiva}
+        aria-controls={idDelPanelDeJornada(idBase)}
+        tabIndex={estaActiva ? 0 : -1}
+        onClick={alElegir}
+        onKeyDown={alTeclear}
+        title={horario ? `${pestana.etiqueta} · ${horario}` : pestana.etiqueta}
+        className={cn(
+          'flex h-full shrink-0 items-center justify-center gap-1.5 rounded-md border px-2.5 text-[13px] font-semibold transition-colors duration-[var(--suave)] ease-[var(--curva)]',
+          estaActiva
+            ? 'border-slate-200 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+            : 'border-transparent text-slate-600 hover:bg-white/60 hover:text-slate-900',
+        )}
+      >
+        <Icono size={15} weight="fill" aria-hidden="true" className={color} />
+        {NOMBRE_CORTO[pestana.jornada]}
+        {horario ? <span className="sr-only">, {horario}</span> : null}
+        <Contador cuenta={pestana.contador} estaActiva={estaActiva} queSeCuenta={queSeCuenta} compacta />
+      </button>
+    )
+  }
   return (
     <button
       ref={ref}
@@ -113,13 +158,24 @@ function BotonDeJornada({ idBase, pestana, estaActiva, queSeCuenta, ref, alElegi
   )
 }
 
-function Contador({ cuenta, estaActiva, queSeCuenta }: { cuenta: number | null; estaActiva: boolean; queSeCuenta: QueSeCuenta }) {
+function Contador({
+  cuenta,
+  estaActiva,
+  queSeCuenta,
+  compacta = false,
+}: {
+  cuenta: number | null
+  estaActiva: boolean
+  queSeCuenta: QueSeCuenta
+  compacta?: boolean
+}) {
   if (cuenta === null) return null
   const descripcion = `${cuenta} ${cuenta === 1 ? queSeCuenta.singular : queSeCuenta.plural}`
   return (
     <span
       className={cn(
-        'ml-1 rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        'rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        compacta ? 'ml-0.5' : 'ml-1',
         estaActiva ? 'bg-slate-100 text-slate-900' : 'bg-white/70 text-slate-500',
       )}
       title={descripcion}

@@ -11,10 +11,12 @@
  */
 import type { CasillaPantalla } from '@/lib/turnos/types'
 import type { GeneroVoz } from '@/lib/turnos/voz-del-llamado'
+import type { VozDelServidor } from '@/lib/voz/backend'
+import type { LogoDelNegocio } from '@/lib/marca/backend'
 
 export type EventoTurno =
   /** Se llamo (o se repitio) un turno: la pantalla lo destaca y lo anuncia. */
-  | { tipo: 'turno.llamado'; casilla: CasillaPantalla; repetido: boolean }
+  | { tipo: 'turno.llamado'; casilla: CasillaPantalla; repetido: boolean; /** Lo que se dice (SPEC-26); sin ella, la voz esta apagada. */ voz?: VozDelServidor }
   /** El consultorio quedo libre: la pantalla apaga esa casilla. */
   | { tipo: 'modulo.liberado'; moduloId: string; puesto?: string }
   /** Cambio una fila de espera: quien atiende esa fila recarga sus pendientes. */
@@ -23,11 +25,14 @@ export type EventoTurno =
   | { tipo: 'cartelera.cambiada' }
   /** El administrador guardo la configuracion: la pantalla vuelve a pedir su estado. */
   | { tipo: 'configuracion.cambiada' }
-  /** Cambio el logo institucional: cada pantalla vuelve a pedir solo el logo. */
-  | { tipo: 'marca.cambiada' }
+  /**
+   * Cambio el logo del negocio (`brand.changed`, SPEC-29): se repinta con
+   * `logo` (`null` = el de fabrica); sin el, se vuelve a pedir.
+   */
+  | { tipo: 'marca.cambiada'; logo?: LogoDelNegocio | null }
   /** Se borraron los turnos de hoy (solo pruebas): todas las pantallas recargan. */
   | { tipo: 'datos.reiniciados' }
   /** Cambio el dia en Colombia (medianoche): los llamados de ayer salen de la cartelera. */
   | { tipo: 'dia.cambiado' }
   /** "Probar en los TV": cada televisor pide el audio de prueba y lo reproduce una vez. */
-  | { tipo: 'voz.prueba'; id: string; volumen: number; campanaAntes: boolean; genero?: GeneroVoz }
+  | { tipo: 'voz.prueba'; id: string; volumen: number; campanaAntes: boolean; genero?: GeneroVoz; /** El texto del servidor (SPEC-26). */ voz?: VozDelServidor }

@@ -79,7 +79,7 @@ async function ingresarEnElBackend(usuario: string, password: string): Promise<R
     }
     if (process.env.NODE_ENV !== 'production') {
       // Solo en desarrollo, y nunca el token ni la contrasena: confirma que el login vino completo.
-      console.info(`[auth] login 200 de ${ingreso.usuario.usuario} (${ingreso.usuario.rol}), token recibido, negocio: ${codigoDelNegocio(respuesta) ?? 'sin negocio'}`)
+      console.info(`[auth] login 200 de ${ingreso.usuario.usuario} (${ingreso.usuario.rol}), token recibido, negocio: ${codigoDelNegocio(respuesta) ?? 'sin negocio'}, secciones: ${ingreso.usuario.secciones?.join(' ') ?? 'las de su rol'}`)
     }
     return ingreso
   } catch (error) {

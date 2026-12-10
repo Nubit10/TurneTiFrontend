@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { rutaDelGrupo, rutaDelPinDelGrupo } from '@/lib/contratos/grupos-de-televisores'
 import type { GrupoDelPanel } from './useGruposDeTelevisores'
 
 export type ConfirmacionDelGrupo = 'pin' | 'desactivar' | null
@@ -45,7 +46,7 @@ export function useAccionesDelGrupo(grupo: GrupoDelPanel, { alCambiar, alCambiar
   const cambiarPin = () =>
     enviar(
       async () => {
-        await pedir(`/api/pantallas/grupos/${grupo.id}/pin`, { method: 'POST' })
+        await pedir(rutaDelPinDelGrupo(grupo.id), { method: 'POST' })
         setVerPin(true)
       },
       { exito: 'PIN del grupo cambiado', fallo: 'No se pudo cambiar el PIN del grupo' },
@@ -53,7 +54,7 @@ export function useAccionesDelGrupo(grupo: GrupoDelPanel, { alCambiar, alCambiar
     )
 
   const cambiarActivo = (activo: boolean) =>
-    enviar(() => pedir(`/api/pantallas/grupos/${grupo.id}`, { method: 'PATCH', body: JSON.stringify({ activo }) }), {
+    enviar(() => pedir(rutaDelGrupo(grupo.id), { method: 'PATCH', body: JSON.stringify({ isActive: activo }) }), {
       exito: activo ? 'Grupo activado' : 'Grupo desactivado',
       fallo: activo ? 'No se pudo activar el grupo' : 'No se pudo desactivar el grupo',
     })

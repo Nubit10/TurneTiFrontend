@@ -338,7 +338,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(253, 224, 71, 0.38);
+  background: rgba(59, 139, 235, 0.22);
   pointer-events: none;
   opacity: 0;
   will-change: opacity;
@@ -618,5 +618,31 @@
 @media (prefers-reduced-motion: no-preference) {
   html:has(#inicio) {
     scroll-behavior: smooth;
+  }
+}
+
+/*
+ * SIN LA X DEL NAVEGADOR EN LOS BUSCADORES. Chrome y Edge pintan su propia X
+ * (azul, pequeña, distinta en cada navegador) en los `type="search"`. La casa
+ * pone la suya en `components/ui/campo-de-busqueda.tsx`, con el tamaño y el
+ * color del resto de controles.
+ */
+@layer base {
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration,
+  input[type='search']::-webkit-search-results-button,
+  input[type='search']::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+  input[type='search']::-ms-clear {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  input[type='search'] {
+    -webkit-appearance: none;
+    appearance: none;
   }
 }

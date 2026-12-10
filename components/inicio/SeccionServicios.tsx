@@ -2,7 +2,8 @@
 
 /**
  * Seccion "Servicios" (SPEC-06): la lista de modulos cambia el detalle de la
- * derecha, y debajo "Todos los modulos de Turnetix".
+ * derecha. Debajo, lo que pase la pagina (SPEC-13: areas a la medida; antes
+ * "Todos los modulos", que repetia la misma lista).
  */
 import { useState } from 'react'
 import {
@@ -86,13 +87,14 @@ const MODULOS: Modulo[] = [
   },
 ]
 
-export function SeccionServicios() {
+/** `children` va debajo del detalle de modulos (en /servicios: areas a la medida, SPEC-13). */
+export function SeccionServicios({ children }: { children?: React.ReactNode }) {
   const [elegido, setElegido] = useState(MODULOS[0].id)
   const modulo = MODULOS.find((m) => m.id === elegido) ?? MODULOS[0]
 
   return (
     <section id="servicios" className="scroll-mt-[72px] bg-gradient-to-b from-[#f4f8ff] to-white">
-      <div className="mx-auto max-w-[1200px] px-5 py-16 sm:px-8">
+      <div className="mx-auto max-w-[1200px] px-5 pb-14 pt-16 sm:px-8">
         <Titulo
           texto="Soluciones para una atención"
           resaltado="más organizada"
@@ -152,25 +154,7 @@ export function SeccionServicios() {
           </div>
         </div>
 
-        <Titulo texto="Todos los módulos de Turnetix" className="mt-16 text-3xl sm:text-[2.4rem]" />
-        <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
-          {MODULOS.map(({ id, icono: Icono, nombre, resumen }, i) => (
-            <li key={id} className={i < 4 ? 'lg:col-span-3' : i === MODULOS.length - 1 ? 'col-span-2 lg:col-span-4' : 'lg:col-span-4'}>
-              <button
-                type="button"
-                onClick={() => {
-                  setElegido(id)
-                  document.getElementById('detalle-modulo')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                }}
-                className="flex h-full w-full flex-col items-center rounded-2xl border border-inicio-borde bg-white px-3 py-5 text-center sm:px-5 sm:py-6 shadow-[0_10px_30px_-22px_rgba(24,23,53,0.35)] transition-transform duration-200 hover:-translate-y-1 hover:border-inicio-azul/50"
-              >
-                <Icono size={40} className="size-8 text-inicio-azul sm:size-10" />
-                <span className="mt-3 text-base font-bold leading-tight sm:text-xl tracking-tight text-inicio-tinta">{nombre}</span>
-                <span className="mt-1 text-sm text-inicio-tinta-suave sm:text-base">{resumen}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {children}
       </div>
     </section>
   )

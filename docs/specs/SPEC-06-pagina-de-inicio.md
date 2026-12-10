@@ -41,6 +41,12 @@ Cada sección es ahora su propia página (pedido del dueño): `/` (portada),
 `/contacto`. La cabecera marca la página abierta (`usePathname`). Todas usan
 `components/inicio/MarcoPublico.tsx`.
 
+Cabecera al estilo de agentsapp.ar (pedido del dueño, 8-dic-2026): arriba de
+todo es transparente y a todo lo ancho; al bajar más de 40 px se vuelve una
+píldora blanca flotante, más angosta, con desenfoque y sombra (transición
+suave, apagada con "reducir movimiento"). Enlaces en píldora; la página
+abierta en azul claro. En celular el menú se abre dentro de la píldora.
+
 ## Decisiones pendientes
 
 - D-1 (resuelta 6-dic-2026): sin formulario. Contáctanos muestra el botón

@@ -46,3 +46,10 @@ Copiar `SPEC-00-plantilla.md`.
 | [SPEC-03](SPEC-03-contrato-backend.md) | Contrato con el Backend externo | bloqueada (falta URL del Backend) |
 | [SPEC-04](SPEC-04-sistema-de-diseno.md) | Migración al sistema de diseño (Terram) | propuesta |
 | [SPEC-05](SPEC-05-tiempo-real.md) | Tiempo real: SSE o WebSockets | propuesta |
+| [SPEC-10](SPEC-10-sobre-nosotros.md) | Página "Sobre nosotros" profesional | en progreso (7-dic-2026) |
+| [SPEC-11](SPEC-11-mejora-de-la-portada.md) | Mejora de la portada | en progreso (7-dic-2026) |
+| [SPEC-12](SPEC-12-mejora-de-la-demo.md) | Mejora de la demo | en progreso (7-dic-2026) |
+| [SPEC-13](SPEC-13-modulos-a-la-medida.md) | Módulos a la medida en Servicios y Planes | en progreso (7-dic-2026) |
+| [SPEC-14](SPEC-14-parrilla-y-consultorios.md) | Parrilla de citas y cambio de consultorio contra el Backend | en progreso (7-dic-2026) |
+| [SPEC-15](SPEC-15-carga-de-agenda-y-purga.md) | Carga de la agenda, recalcular jornadas y purga contra el Backend | en progreso (8-dic-2026) |
+| [SPEC-16](SPEC-16-citas-por-tarjetas.md) | Citas: un buscador, carga por jornada y tarjetas con scroll infinito | en progreso (8-dic-2026) |

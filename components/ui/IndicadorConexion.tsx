@@ -17,14 +17,38 @@ const APARIENCIA: Record<EstadoConexionEnVivo, { texto: string; caja: string; pu
   reconectando: { texto: 'RECONECTANDO', caja: 'bg-red-100 text-red-700', punto: 'bg-red-500' },
 }
 
+/** En la cartelera de la sala (SPEC-24): grande y en palabras del paciente. */
+const TEXTO_EN_LA_SALA: Record<EstadoConexionEnVivo, string> = {
+  'en-vivo': 'Pantalla conectada',
+  reconectando: 'Reconectando',
+}
+
 export function IndicadorConexion({
   estado,
   className,
+  enLaSala = false,
 }: {
   estado: EstadoConexionEnVivo
   className?: string
+  enLaSala?: boolean
 }) {
   const { texto, caja, punto } = APARIENCIA[estado]
+
+  if (enLaSala) {
+    return (
+      <span
+        role="status"
+        className={cn(
+          'inline-flex items-center gap-[1.2vmin] whitespace-nowrap rounded-full px-[2.2vmin] py-[1.1vmin] text-[clamp(0.9rem,2.3vmin,1.7rem)] font-semibold',
+          estado === 'en-vivo' ? 'bg-emerald-100 text-slate-900' : 'bg-red-100 text-red-800',
+          className,
+        )}
+      >
+        <span aria-hidden="true" className={cn('h-[1.8vmin] w-[1.8vmin] rounded-full', punto)} />
+        {TEXTO_EN_LA_SALA[estado]}
+      </span>
+    )
+  }
 
   return (
     <span

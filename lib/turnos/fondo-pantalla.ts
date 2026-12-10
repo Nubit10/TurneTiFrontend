@@ -100,6 +100,8 @@ export function rutaDelFondo(valor: string): string | null {
   if (base === SIN_FONDO) return null
   // Un valor guardado antes de endurecer `esFondoValido` no llega al televisor.
   if (base === '' || !esFondoValido(valor.trim())) return FONDO_POR_DEFECTO
+  // Un video de fondo (SPEC-30): donde solo cabe una imagen, su primer cuadro.
+  if (esVideoDeGaleria(base)) return posterDelVideo(base)
   return esFotoDeGaleria(base) ? fotoTransformada(base, tamanoTelevisor(encuadre.zoom)) : base
 }
 
@@ -113,7 +115,11 @@ export function rutaDelFondo(valor: string): string | null {
  * sea la del hospital lo comprueba ademas el servidor al guardar (ver
  * `esFotoDeEstaCuenta` en `lib/fondos/cloudinary.ts`).
  */
-const URL_DE_GALERIA = /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/(v\d+\/)?[A-Za-z0-9_\-/]+\.(jpg|jpeg|png|webp)$/
+// "," y ":" por las transformaciones que pueda traer la direccion de la galeria (`q_auto:best,w_1920`).
+const URL_DE_GALERIA = /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/image\/upload\/(v\d+\/)?[A-Za-z0-9_\-/,:]+\.(jpg|jpeg|png|webp)$/
+
+/** Un video de la galeria (SPEC-30): Cloudinary lo entrega ya en MP4. */
+const URL_DE_VIDEO = /^https:\/\/res\.cloudinary\.com\/[a-z0-9_-]+\/video\/upload\/[A-Za-z0-9_\-/,:]+\.(mp4|webm|mov)$/
 
 /**
  * Como la pide el televisor: a la medida de una pantalla Full HD (1920x1080)
@@ -135,6 +141,30 @@ export const ANCHO_MINIMO_HD = 1280
 
 export function esFotoDeGaleria(valor: string): boolean {
   return URL_DE_GALERIA.test(valor) && !valor.includes('..')
+}
+
+export function esVideoDeGaleria(valor: string): boolean {
+  return URL_DE_VIDEO.test(valor) && !valor.includes('..')
+}
+
+/** El video del fondo guardado, o `null` si el fondo no es un video de la galeria. */
+export function videoDelFondo(valor: string): string | null {
+  const limpio = valor.trim()
+  return esVideoDeGaleria(limpio) ? limpio : null
+}
+
+/** La transformacion con la que el Backend entrega el video (guia de SPEC-26 del Backend). */
+const TRANSFORMACION_DEL_VIDEO = '/q_auto,w_1920,c_limit/'
+
+/**
+ * El primer cuadro del video, en JPG: la misma direccion con `so_0` (segundo
+ * 0) y `.jpg`. Si la direccion no trae la transformacion de siempre, se pone.
+ */
+export function posterDelVideo(url: string): string {
+  const conCuadro = url.includes(TRANSFORMACION_DEL_VIDEO)
+    ? url.replace(TRANSFORMACION_DEL_VIDEO, '/so_0,q_auto,w_1920,c_limit/')
+    : url.replace('/video/upload/', '/video/upload/so_0,q_auto,w_1920,c_limit/')
+  return conCuadro.replace(/\.(mp4|webm|mov)$/, '.jpg')
 }
 
 /** La misma foto con una transformacion de Cloudinary (tamaño, formato). */
@@ -165,6 +195,8 @@ export function esFondoValido(valor: string): boolean {
   }
   if (base === '' || base === SIN_FONDO) return true
   if (esFotoDeGaleria(base)) return true
+  // Un video no se encuadra.
+  if (esVideoDeGaleria(base)) return corte < 0
   return RUTA_DEL_SITIO.test(base) && !base.includes('//') && !base.includes('..')
 }
 

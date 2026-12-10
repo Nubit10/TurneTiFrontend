@@ -71,7 +71,7 @@ Geist Sans (ya instalada, `geist/font/sans`), igual que Terram. Títulos con
 | Botón primario | `rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60` | `components/ui/Button.tsx` | Usar `bg-primario hover:bg-primario-hover` |
 | Modal | `components/ui/modal.tsx` | `components/ui/Modal.tsx`, `BottomSheet.tsx` | Hoja desde abajo en móvil, centrado en escritorio. Portal a `body`. Cierra con atrás, Escape, X o tocando afuera. Bloquea scroll. Devuelve el foco |
 | Confirmación | `ConfirmAction` | `components/ui/ConfirmModal.tsx` | Toda acción destructiva pide confirmación |
-| Formularios | `FormModal` | `Modal` + `PasosDeVentana` | "Crear" abre en modal, no queda abierto en la página. Flujos largos en pasos |
+| Formularios | `FormModal` | `Modal` + `PasosDeVentana` | "Crear" abre en modal, no queda abierto en la página. Flujos largos en pasos. Estilo CliqCut (8-dic-2026): título "Nombre · Paso N de M", pasos en píldoras (en curso con borde azul, hechos en azul lleno con palomita, tres visibles a la vez) y pie blanco con botones parejos de 48 px (`BOTONES_DEL_PIE`) |
 | Pestañas | `tabs.tsx` | `Pestanas.tsx` | Las listas de una página se dividen en pestañas |
 | Fila de chips | `chip-scroller.tsx` | — (pendiente) | Sin barra visible, flechas y arrastre |
 | Esqueleto | `skeletons.tsx` + `loading.tsx` | `Loader.tsx` | Cada segmento que carga datos tiene `loading.tsx` |

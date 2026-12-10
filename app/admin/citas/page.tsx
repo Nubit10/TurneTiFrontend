@@ -10,6 +10,8 @@ export default async function CitasPage() {
   const session = await auth()
   const puedeCambiarProfesional = session?.user ? puedeHacerAccion(session.user, ACCION_CAMBIAR_PROFESIONAL) : false
   const puedeCambiarHabitual = session?.user ? puedeCambiarConsultorioHabitual(session.user) : false
+  // La purga es solo del rol ADMIN (SPEC-15); el Backend vuelve a exigirlo.
+  const puedePurgar = session?.user?.rol === 'ADMINISTRADOR'
   return (
     <RoleShell
       rol="ADMINISTRADOR"
@@ -20,6 +22,7 @@ export default async function CitasPage() {
       <AgendaCitasClient
         puedeCambiarProfesional={puedeCambiarProfesional}
         puedeCambiarConsultorioHabitual={puedeCambiarHabitual}
+        puedePurgar={puedePurgar}
       />
     </RoleShell>
   )

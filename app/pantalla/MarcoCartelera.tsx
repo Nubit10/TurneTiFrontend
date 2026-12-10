@@ -1,61 +1,29 @@
 'use client'
 
 /**
- * Lo que rodea a la tabla de la CARTELERA: la fotografia de fondo, la cabecera
- * con la marca, la hora y los mandos, y la banda azul del pie con el mensaje
- * institucional y los avisos. Aqui no se decide nada de turnos.
+ * Lo que rodea a la tabla de la CARTELERA (SPEC-24): el fondo claro con su
+ * onda, la cabecera con la marca, la hora y el estado de la conexion, la
+ * tarjeta "Turnos en atencion" y el panel de contenido institucional. Aqui no
+ * se decide nada de turnos.
  *
  * Todo se mide en `rem`/`vmin`, que en el televisor escalan con la pantalla
- * (ver `html:has([data-pantalla-tv])` en globals.css): en un 4K la cabecera y
- * el pie crecen igual que los turnos, en vez de quedarse como sellos.
+ * (ver `html:has([data-pantalla-tv])` en globals.css): en un 4K la cabecera
+ * crece igual que los turnos.
  */
-import type { CSSProperties, ReactNode } from 'react'
-import { Clock, HandHeart, UsersThree } from '@phosphor-icons/react/dist/ssr'
-import { Isotipo, LEMA_INSTITUCION, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
-import { encuadreDelFondo, rutaDelFondo, type Encuadre } from '@/lib/turnos/fondo-pantalla'
-import { AZUL_MEDIO, AZUL_PROFUNDO, FONDO_AZUL } from './colores-cartelera'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Clock, GearSix, UsersThree, Video } from '@phosphor-icons/react/dist/ssr'
+import { useLogoDelNegocio } from '@/components/brand/useLogoDelNegocio'
+import { LEMA_INSTITUCION, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { encuadreDelFondo, rutaDelFondo, SIN_FONDO, videoDelFondo, type Encuadre } from '@/lib/turnos/fondo-pantalla'
+import { AZUL_PROFUNDO, FONDO_DE_LA_SALA } from './colores-cartelera'
 
-/**
- * La fotografia de fondo, a toda la pantalla y NITIDA. La imagen es la que
- * guarda la configuracion (`fondoPantalla`); sin ella, fondo liso.
- *
- * SE VE DE VERDAD. El hospital sube fotos para sus eventos y para cada dia, y
- * antes iban detras de un velo blanco del 70-80 % y desenfocadas: casi no se
- * distinguian. Ahora la foto va limpia, y el velo solo esta donde hay texto
- * suelto encima de ella: una franja clara arriba (el nombre del hospital y la
- * hora) y otra abajo (el pie). La tabla de turnos no depende de la foto: va en
- * su propio panel blanco casi opaco, asi que se lee igual con cualquier imagen.
- *
- * El valor guardado NO es la ruta de la imagen: "" es la foto del hospital,
- * "ninguno" es fondo liso y una foto de la galeria se pide ajustada al
- * televisor. Lo traduce `rutaDelFondo`, siempre. Antes se pintaba tal cual:
- * al volver a la foto del hospital la sala se quedaba sin imagen, y "sin
- * fondo" pedia una imagen llamada "ninguno".
- */
-export function FotoCartelera({ ruta }: { ruta: string }) {
-  const imagen = rutaDelFondo(ruta)
-  if (!imagen) return null
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {/* La llave es la imagen: al cambiarla, el elemento se rehace y no se
-          queda un instante pintando la anterior. */}
-      {/* eslint-disable-next-line @next/next/no-img-element -- ruta configurable por el administrador */}
-      <img key={imagen} src={imagen} alt="" className="h-full w-full object-cover" style={estiloDeEncuadre(encuadreDelFondo(ruta))} />
-      {/* Un tinte muy suave para que la foto acompañe y no grite. */}
-      <div className="absolute inset-0 bg-white/15" />
-      {/* Franja clara arriba: el nombre del hospital va directo sobre la foto. */}
-      <div className="absolute inset-x-0 top-0 h-[22%] bg-gradient-to-b from-white/85 via-white/45 to-transparent" />
-      {/* Y abajo, bajo el pie. */}
-      <div className="absolute inset-x-0 bottom-0 h-[14%] bg-gradient-to-t from-[#EEF4FB]/80 to-transparent" />
-    </div>
-  )
-}
+/** La foto de fabrica del panel: ya trae su boton y su rotulo. */
+const CONTENIDO_DE_FABRICA = '/img/pantalla/contenido-institucional.webp'
 
 /**
  * El encuadre elegido en Pantalla (ver `Encuadre`): que punto de la foto queda
- * al centro y cuanto se acerca. El acercamiento crece desde ese mismo punto,
- * asi que lo que se eligio sigue al centro. Lo usan el televisor y la vista
- * previa del panel, para que se vea exactamente igual.
+ * al centro y cuanto se acerca. Lo usan el panel del televisor y la vista
+ * previa de Ajustes.
  */
 export function estiloDeEncuadre(encuadre: Encuadre): CSSProperties {
   const origen = `${encuadre.x}% ${encuadre.y}%`
@@ -66,123 +34,245 @@ export function estiloDeEncuadre(encuadre: Encuadre): CSSProperties {
   }
 }
 
-/**
- * La cabecera: la marca del hospital a la izquierda y, a la derecha, en una
- * tarjeta clara, el lema, la hora con la fecha y los mandos del televisor. Lo
- * decorativo se esconde en pantallas angostas; la hora y los mandos NUNCA: son
- * lo que se toca, y el aviso de sonido no puede quedar fuera de la pantalla.
- */
-export function CabeceraCartelera({ hora, fecha, controles }: { hora: string | null; fecha: string | null; controles: ReactNode }) {
+/** El fondo de toda la pantalla: azul muy claro y una onda blanca detras de la cabecera. */
+export function FondoDeLaSala() {
   return (
-    <header className="relative z-10 flex shrink-0 items-center justify-between gap-6 px-[2.5vmin] py-[1.1vmin]">
-      <div className="flex min-w-0 items-center gap-[1.6vmin]">
-        {/*
-          Grande y SIN MARCO: el logo ya trae su aro con el nombre del hospital,
-          y se tiene que leer desde el fondo de la sala. El aro azul que lo
-          rodeaba se veia como un segundo aro y le robaba tamaño.
-        */}
-        <Isotipo size="clamp(7rem, 16vmin, 12rem)" />
-        <div className="min-w-0">
-          {/* El nombre de corrido y en un solo color, como lo trae el aro del logo. */}
-          <p className="truncate text-[clamp(1.5rem,3.6vmin,2.7rem)] font-bold leading-[1.05] tracking-[-0.015em]" style={{ color: AZUL_PROFUNDO }}>
-            {NOMBRE_INSTITUCION}
-          </p>
-          <p className="mt-[0.4vmin] truncate text-[clamp(0.8rem,1.7vmin,1.25rem)] font-normal leading-tight text-slate-600">
-            {LEMA_INSTITUCION}
-          </p>
-        </div>
-      </div>
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" style={{ backgroundColor: FONDO_DE_LA_SALA }}>
+      <svg className="absolute left-0 top-0 h-[24%] w-[68%]" viewBox="0 0 1000 220" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="onda-sala" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="#FFFFFF" stopOpacity="0.95" />
+            <stop offset="0.75" stopColor="#FFFFFF" stopOpacity="0.7" />
+            <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 0 H1000 C 900 10, 860 150, 700 170 C 520 195, 260 190, 0 215 Z" fill="url(#onda-sala)" />
+      </svg>
+      <div className="absolute -right-[10%] -top-[30%] h-[60%] w-[45%] rounded-full bg-white/40 blur-3xl" />
+    </div>
+  )
+}
 
-      {/*
-        La tarjeta solo lleva lo util: la hora y los mandos. El "Cuidamos tu
-        bienestar" decorativo se fue (el lema ya va bajo el nombre) y con el el
-        nombre del hospital deja de cortarse en un televisor de 1920 px.
-      */}
-      <div className="flex min-w-0 shrink-0 items-center gap-5 rounded-[1.1rem] border border-white/80 bg-white/90 px-5 py-2 shadow-[0_1px_3px_rgba(11,59,122,.08)] backdrop-blur-sm xl:gap-6">
-        {hora ? (
-          <div className="flex items-center gap-3">
-            <Clock size="2rem" weight="regular" className="hidden lg:block" style={{ color: AZUL_MEDIO }} />
-            <div>
-              <p data-cifras className="text-[clamp(1.1rem,2.6vmin,1.9rem)] font-semibold leading-tight tabular-nums tracking-[-0.01em]" style={{ color: AZUL_PROFUNDO }}>
-                {hora}
-              </p>
-              {fecha ? <p className="text-[clamp(0.7rem,1.3vmin,0.95rem)] font-medium leading-tight text-slate-600">{fecha}</p> : null}
-            </div>
+/**
+ * La cruz de dos azules, cuando el hospital aun no subio su logo (o no carga).
+ */
+function CruzDeLaSala() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden>
+      <defs>
+        <linearGradient id="cruz-sala-a" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#2F7BEA" />
+          <stop offset="1" stopColor="#1557C0" />
+        </linearGradient>
+      </defs>
+      <path d="M8.6 1.5h6.8a1.6 1.6 0 0 1 1.6 1.6V7h3.9a1.6 1.6 0 0 1 1.6 1.6v6.8a1.6 1.6 0 0 1-1.6 1.6H17v3.9a1.6 1.6 0 0 1-1.6 1.6H8.6A1.6 1.6 0 0 1 7 20.9V17H3.1a1.6 1.6 0 0 1-1.6-1.6V8.6A1.6 1.6 0 0 1 3.1 7H7V3.1a1.6 1.6 0 0 1 1.6-1.6Z" fill="url(#cruz-sala-a)" />
+      <rect x="7" y="7" width="10" height="10" rx="1.2" fill="#5FB4FF" opacity="0.55" />
+    </svg>
+  )
+}
+
+/**
+ * EL LOGO DEL NEGOCIO (SPEC-29): el que se suba en Ajustes, por el Backend
+ * (`useLogoDelNegocio`: el personal en `/pantalla`, el televisor en `/tv`).
+ * Sin logo subido o si no carga, la cruz: la cabecera nunca queda con un hueco.
+ */
+function LogoDelHospital() {
+  const delNegocio = useLogoDelNegocio()
+  const [fallida, setFallida] = useState<string | null>(null)
+  const imagen = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    // Si fallo antes de que React se enganchara, `onError` no se entero.
+    const actual = imagen.current
+    if (delNegocio && actual?.complete && actual.naturalWidth === 0) setFallida(delNegocio)
+  }, [delNegocio])
+  const sinLogo = !delNegocio || delNegocio === fallida
+  return (
+    <span aria-hidden className="grid shrink-0 place-items-center" style={{ width: '8.4vmin', height: '8.4vmin' }}>
+      {delNegocio === undefined ? null : sinLogo ? (
+        <CruzDeLaSala />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- logo subido por el administrador (Cloudinary)
+        <img ref={imagen} src={delNegocio} alt="" className="h-full w-full object-contain" onError={() => setFallida(delNegocio)} />
+      )}
+    </span>
+  )
+}
+
+/** Una linea vertical fina entre las piezas de la cabecera. */
+function Separador({ alto }: { alto: string }) {
+  return <span aria-hidden className="w-[0.22vmin] min-w-px shrink-0 rounded-full bg-slate-300" style={{ height: alto }} />
+}
+
+/**
+ * La cabecera (imagen del dueño, dic. 2026): una barra blanca redondeada con
+ * el logo y el nombre del hospital a la izquierda; a la derecha la marca
+ * Turnetix y la hora en su pastilla. La conexion solo se nota cuando se cae
+ * (`conexion`, el aviso rojo): conectada, un punto verde junto a la hora. Los
+ * mandos (sonido, pantalla completa) van en `controles`: discretos, ver
+ * `ControlesPantalla`.
+ */
+export function CabeceraCartelera({
+  hora,
+  conectada,
+  conexion,
+  controles,
+}: {
+  hora: string | null
+  conectada: boolean
+  conexion: ReactNode
+  controles: ReactNode
+}) {
+  return (
+    <header className="relative z-10 shrink-0 px-[1.8vmin] pt-[1.6vmin]">
+      <div
+        className="relative flex items-center justify-between gap-[2.4vmin] overflow-hidden rounded-[2.2vmin] px-[2.6vmin] py-[1.3vmin] shadow-[0_2px_6px_rgba(11,59,122,.05),0_10px_28px_rgba(11,59,122,.10)]"
+        style={{ background: 'linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 45%, #F2F7FE 62%, #E6F0FC 100%)' }}
+      >
+        {/* El brillo en diagonal de la pieza. */}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-[46%] w-[22%] -skew-x-[24deg] bg-gradient-to-r from-transparent via-[#DCEAFB]/70 to-transparent" />
+        <div className="relative flex min-w-0 items-center gap-[2vmin]">
+          <LogoDelHospital />
+          <Separador alto="7vmin" />
+          <div className="min-w-0">
+            <p className="truncate text-[clamp(1.3rem,3.9vmin,3rem)] font-extrabold leading-[1.1] tracking-[-0.02em]" style={{ color: AZUL_PROFUNDO }}>
+              {NOMBRE_INSTITUCION}
+            </p>
+            <p className="mt-[0.3vmin] truncate text-[clamp(0.85rem,2.2vmin,1.7rem)] font-medium leading-tight text-slate-500">{LEMA_INSTITUCION}</p>
           </div>
-        ) : null}
-        <span aria-hidden className="h-12 w-px bg-slate-900/10" />
-        {controles}
+        </div>
+
+        <div className="relative flex shrink-0 items-center gap-[2.4vmin]">
+          {controles}
+          {conexion}
+          <span className="flex items-start">
+            {/* eslint-disable-next-line @next/next/no-img-element -- marca fija, sin optimizar */}
+            <img src="/img/turnetix-logo.png" alt="Turnetix" className="w-auto" style={{ height: '4.4vmin' }} />
+            <span aria-hidden className="ml-[0.3vmin] text-[1.5vmin] font-bold leading-none" style={{ color: AZUL_PROFUNDO }}>
+              ®
+            </span>
+          </span>
+          <Separador alto="5.6vmin" />
+          {hora ? (
+            <span className="flex items-center gap-[1.2vmin] rounded-full bg-[#DCEAFB] px-[2.2vmin] py-[1vmin]" style={{ color: AZUL_PROFUNDO }}>
+              <Clock weight="bold" style={{ width: '3.6vmin', height: '3.6vmin' }} aria-hidden />
+              <span data-cifras className="whitespace-nowrap text-[clamp(1.2rem,3.4vmin,2.6rem)] font-bold leading-none tabular-nums tracking-[-0.01em]">
+                {hora}
+              </span>
+              {conectada ? (
+                <span role="status" className="ml-[0.4vmin] h-[1.3vmin] w-[1.3vmin] rounded-full bg-emerald-500">
+                  <span className="sr-only">Pantalla conectada</span>
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </div>
       </div>
     </header>
   )
 }
 
-/**
- * Los avisos del pie, tal como los aprobo el hospital. Texto fijo a proposito:
- * es la letra pequeña que ordena la sala, no el mensaje del dia.
- */
-const AVISOS = [
-  { Icono: UsersThree, lineas: ['Por favor, mantenga', 'el orden y espere su turno.'] },
-  { Icono: Clock, lineas: ['Si su turno no aparece,', 'consulte en recepcion.'] },
-  { Icono: HandHeart, lineas: ['Gracias por su paciencia', 'y comprension.'] },
-]
-
-/**
- * La banda azul del pie: el MENSAJE INSTITUCIONAL guardado en la configuracion
- * (`mensajePie`; sin el, el lema del hospital), los avisos y el remate. El
- * mensaje no se inventa ni se escribe aqui: ya no se edita desde Ajustes, pero
- * el valor guardado sigue mandando.
- *
- * Mide SIEMPRE lo mismo, haya los pacientes que haya: si cambiara de alto, el
- * espacio de la tabla cambiaria con cada llamado. Solo en pantallas con alto
- * de sobra; en las bajas ese alto es el que deja caber a los pacientes.
- */
-export function PieCartelera({ mensaje }: { mensaje: string }) {
-  const institucional = mensaje.trim() || LEMA_INSTITUCION
+/** La tarjeta blanca de los turnos: barra azul con el titulo y, debajo, la tabla. */
+export function TarjetaDeTurnos({ children }: { children: ReactNode }) {
   return (
-    <footer
-      className="relative z-10 mx-[2.5vmin] mb-[1.4vmin] hidden shrink-0 items-center gap-x-[2.2vmin] overflow-hidden rounded-[1.25rem] px-[2.4vmin] py-[1.05vmin] text-white [@media(min-height:900px)]:flex"
-      style={{ backgroundColor: FONDO_AZUL }}
-    >
-
-      <div className="relative flex min-w-0 flex-[1.4] items-center gap-[1.4vmin]">
-        <Circulo>
-          <HandHeart size="1.6em" weight="fill" style={{ color: AZUL_MEDIO }} />
-        </Circulo>
-        <p className="line-clamp-2 text-[clamp(0.85rem,1.9vmin,1.4rem)] font-semibold leading-snug tracking-[-0.005em]">{institucional}</p>
+    <section className="flex min-h-0 min-w-0 flex-[2.3] flex-col overflow-hidden rounded-[1.6vmin] bg-white shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]">
+      <div
+        className="flex shrink-0 items-center gap-[2vmin] px-[2.6vmin] py-[1.1vmin] text-white"
+        style={{ background: `linear-gradient(90deg, ${AZUL_PROFUNDO} 0%, #12509F 100%)` }}
+      >
+        <UsersThree weight="fill" className="shrink-0" style={{ width: '4.8vmin', height: '4.8vmin' }} aria-hidden />
+        <h2 className="min-w-0 flex-1 truncate text-[clamp(1.2rem,3.6vmin,2.7rem)] font-extrabold leading-none tracking-[-0.02em]">Turnos en atención</h2>
+        <span className="flex shrink-0 items-center gap-[0.8vmin] rounded-full bg-white px-[1.8vmin] py-[0.9vmin] text-[clamp(0.75rem,1.9vmin,1.35rem)] font-bold" style={{ color: AZUL_PROFUNDO }}>
+          <GearSix weight="bold" style={{ width: '2.4vmin', height: '2.4vmin' }} aria-hidden />
+          Módulos personalizables
+        </span>
       </div>
-
-      {AVISOS.map(({ Icono, lineas }) => (
-        <div key={lineas[0]} className="relative hidden min-w-0 flex-1 items-center gap-[1vmin] border-l border-white/25 pl-[2vmin] xl:flex">
-          <Circulo pequeno>
-            <Icono size="1.35em" weight="fill" style={{ color: AZUL_MEDIO }} />
-          </Circulo>
-          <p className="text-[clamp(0.7rem,1.35vmin,1rem)] font-normal leading-snug text-white/90">
-            {lineas[0]}
-            <br />
-            {lineas[1]}
-          </p>
-        </div>
-      ))}
-
-      {/* El lema, remate de la pieza aprobada: no dice nada operativo y por eso va al final. */}
-      <p className="relative shrink-0 border-l border-white/25 pl-[2vmin] text-right text-[clamp(1rem,2.3vmin,1.7rem)] font-semibold leading-tight tracking-[-0.01em]">
-        Juntos por
-        <br />
-        su salud
-      </p>
-    </footer>
+      <div className="relative min-h-0 flex-1">{children}</div>
+    </section>
   )
 }
 
-function Circulo({ pequeno, children }: { pequeno?: boolean; children: ReactNode }) {
+/**
+ * El panel de CONTENIDO INSTITUCIONAL, a la derecha. La foto es la que eligio
+ * el administrador como fondo (`fondoPantalla`); de fabrica, la de la pieza
+ * aprobada, que ya trae su boton y su rotulo. Con "sin fondo" no hay panel.
+ * Un VIDEO de la galeria (SPEC-30) se reproduce sin sonido y en bucle.
+ */
+export function PanelInstitucional({ ruta }: { ruta: string }) {
+  if (ruta.trim() === SIN_FONDO) return null
+  const propia = rutaDelFondo(ruta)
+  const video = videoDelFondo(ruta)
+  const deFabrica = !ruta.trim() || !propia || propia === rutaDelFondo('')
+  const imagen = deFabrica ? CONTENIDO_DE_FABRICA : propia
   return (
-    <span
+    <aside aria-label="Contenido institucional" className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[1.6vmin] bg-[#DCE9F8] shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]">
+      {video && propia ? (
+        <VideoDelPanel key={video} url={video} poster={propia} />
+      ) : (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- ruta configurable por el administrador */}
+          <img
+            key={imagen}
+            src={imagen}
+            alt=""
+            className={deFabrica ? 'h-[120%] w-full object-cover' : 'h-full w-full object-cover'}
+            // De fabrica, 20 % mas alta y pegada arriba: su propio rotulo (el 15 % de abajo) queda fuera del panel;
+            // y la doctora y la paciente al centro, porque el panel suele ser mas angosto que la foto.
+            style={deFabrica ? { objectPosition: '38% top' } : estiloDeEncuadre(encuadreDelFondo(ruta))}
+          />
+        </>
+      )}
+      {/*
+        El rotulo lo pinta la pantalla, sobre una franja azul que tapa el que trae
+        la foto de fabrica: con la tabla mas ancha (14 turnos a la vista) el panel
+        se angosta y el rotulo de la foto se cortaba.
+      */}
+      <div
+        aria-hidden
+        className="absolute inset-x-0 bottom-0 h-[42%]"
+        style={{ background: 'linear-gradient(to top, #1A63CC 0%, #1A63CC 20%, rgba(31,111,214,.55) 30%, rgba(31,111,214,0) 100%)' }}
+      />
+      <div className="absolute bottom-[5%] left-[6%] right-[4%] flex items-center gap-[1.8vmin] text-white">
+        <Video weight="regular" className="shrink-0" style={{ width: '4.6vmin', height: '4.6vmin' }} aria-hidden />
+        <span aria-hidden className="h-[4.2vmin] w-[0.25vmin] min-w-px shrink-0 bg-white/70" />
+        <span className="truncate text-[clamp(1rem,3vmin,2.2rem)] font-semibold tracking-[-0.01em]">Contenido institucional</span>
+      </div>
+    </aside>
+  )
+}
+
+/**
+ * El video de fondo (SPEC-30): sin sonido, en bucle, cubriendo el panel. Si no
+ * carga o se corta por un error, queda su primer cuadro; si tampoco, el panel
+ * liso. Nunca un recuadro negro ni un icono roto. `key` = la URL: un video
+ * nuevo empieza de cero.
+ */
+function VideoDelPanel({ url, poster }: { url: string; poster: string }) {
+  const [estado, setEstado] = useState<'video' | 'cuadro' | 'liso'>('video')
+  const elemento = useRef<HTMLVideoElement>(null)
+
+  useEffect(() => {
+    // Algunos navegadores de televisor no arrancan solos aunque vaya sin sonido.
+    elemento.current?.play().catch(() => {})
+  }, [])
+
+  if (estado === 'liso') return null
+  if (estado === 'cuadro') {
+    // eslint-disable-next-line @next/next/no-img-element -- primer cuadro del video, de Cloudinary
+    return <img src={poster} alt="" className="h-full w-full object-cover" onError={() => setEstado('liso')} />
+  }
+  return (
+    <video
+      ref={elemento}
+      src={url}
+      poster={poster}
+      autoPlay
+      muted
+      loop
+      playsInline
+      preload="auto"
       aria-hidden
-      className="grid shrink-0 place-items-center rounded-full bg-white"
-      style={{ width: pequeno ? '2.6rem' : '3.4rem', height: pequeno ? '2.6rem' : '3.4rem', fontSize: pequeno ? '1.1rem' : '1.35rem' }}
-    >
-      {children}
-    </span>
+      className="h-full w-full object-cover"
+      onError={() => setEstado('cuadro')}
+    />
   )
 }

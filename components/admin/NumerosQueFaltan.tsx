@@ -16,6 +16,8 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { numeroDelFormulario, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import type { Modulo } from '@/lib/turnos/types'
+import { RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
+import { cuerpoDeConsultorio } from '@/lib/citas/backend'
 
 export function NumerosQueFaltan({
   modulos,
@@ -61,7 +63,7 @@ export function NumerosQueFaltan({
     setGuardando(true)
     try {
       for (const { modulo, numero } of cambios) {
-        await pedir(`/api/turnos/modulos/${modulo.id}`, { method: 'PATCH', body: JSON.stringify({ numero }) })
+        await pedir(`${RUTA_CONSULTORIOS}/${modulo.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio({ numero }, false)) })
       }
       if (cambios.length > 0) toast.success('Numeros guardados', `${cambios.length} consultorio(s)`)
       onGuardado()

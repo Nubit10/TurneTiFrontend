@@ -10,7 +10,8 @@
  */
 import { createContext, useContext, useEffect, useState } from 'react'
 import { pedir } from '@/lib/api/cliente'
-import type { Programa } from '@/lib/programas/repository'
+import { RUTA_PROGRAMAS_POR_MEDICO } from '@/lib/contratos/agenda-y-consultorios'
+import { nombresPorMedicoDesdeBackend } from '@/lib/citas/backend'
 
 type NombresPorMedico = Record<string, string[]>
 
@@ -28,8 +29,8 @@ export function ProveedorDeProgramas({ children }: { children: React.ReactNode }
   // Si falla (o aun no hay programas) las tarjetas quedan como siempre.
   useEffect(() => {
     let vigente = true
-    pedir<{ programas: Record<string, Programa[]> }>('/api/turnos/programas/por-profesional')
-      .then((respuesta) => vigente && setNombres(soloNombres(respuesta.programas)))
+    pedir<unknown>(RUTA_PROGRAMAS_POR_MEDICO)
+      .then((respuesta) => vigente && setNombres(nombresPorMedicoDesdeBackend(respuesta)))
       .catch(() => vigente && setNombres({}))
     return () => {
       vigente = false
@@ -37,8 +38,4 @@ export function ProveedorDeProgramas({ children }: { children: React.ReactNode }
   }, [])
 
   return <Contexto.Provider value={nombres}>{children}</Contexto.Provider>
-}
-
-function soloNombres(programas: Record<string, Programa[]>): NombresPorMedico {
-  return Object.fromEntries(Object.entries(programas).map(([id, lista]) => [id, lista.map((p) => p.nombre)]))
 }

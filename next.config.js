@@ -86,7 +86,8 @@ const csp = [
   // El aviso de la sala de espera es una campanita que se sintetiza en el
   // propio navegador (ver lib/turnos/anuncio.ts): no carga ningun archivo de
   // audio, pero `blob:` cubre el PDF que se abre para imprimir.
-  "media-src 'self' blob:",
+  // Cloudinary: el VIDEO de fondo de la galeria (SPEC-30).
+  "media-src 'self' blob: https://res.cloudinary.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -118,6 +119,24 @@ const nextConfig = {
   env: { TURNOS_VERSION: versionDelBuild() },
   turbopack: {
     root: path.join(__dirname),
+  },
+  /*
+   * `proxy.ts` reenvia el cuerpo al Backend y Next guarda en memoria solo los
+   * primeros 10 MB: un reporte de citas de casi 10 MB (el tope del Backend)
+   * llegaba cortado. 11 MB deja pasar el archivo entero con su envoltura
+   * multipart (SPEC-15). Un video de la galeria llega a 50 MB (SPEC-30): 52 MB
+   * deja pasar el archivo entero con su envoltura.
+   */
+  experimental: {
+    proxyClientMaxBodySize: '52mb',
+    /*
+     * Next corta un reenvio de `proxy.ts` tras 30 s SIN DATOS. El canal en vivo
+     * (SSE, SPEC-21) solo late cada 20 s: con la demora del tunel quedaba al
+     * borde. El vigia del cliente (65 s) reabre el canal antes. SPEC-30: tras
+     * recibir un video de 50 MB el Backend lo sube a Cloudinary y tarda en
+     * responder sin mandar nada: 3 minutos para no cortar esa respuesta.
+     */
+    proxyTimeout: 180_000,
   },
   async headers() {
     return [

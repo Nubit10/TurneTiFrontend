@@ -27,6 +27,9 @@ export const esperaDePinSchema = z.object({
   error: z.string().optional(),
   reintentarEn: z.string().datetime().optional(),
   segundos: z.number().int().positive().max(24 * 60 * 60).optional(),
+  // Backend DigiTurno (SPEC-19): `{ blockedUntil }` en `/doctor/session/lock` y `{ message }` en los errores.
+  blockedUntil: z.string().datetime().nullable().optional(),
+  message: z.string().optional(),
 })
 
 export interface EsperaDePin {
@@ -43,7 +46,9 @@ export interface EsperaDePin {
 export function esperaDeLaRespuesta(cuerpo: unknown, ahora = Date.now()): EsperaDePin | null {
   const leido = esperaDePinSchema.safeParse(cuerpo)
   if (!leido.success) return null
-  const { error, reintentarEn, segundos } = leido.data
-  const hasta = segundos !== undefined ? ahora + segundos * 1000 : reintentarEn ? Date.parse(reintentarEn) : null
-  return hasta === null ? null : { mensaje: error ?? 'Espera un momento y vuelve a intentarlo.', hasta }
+  const { error, message, reintentarEn, segundos, blockedUntil } = leido.data
+  const fecha = reintentarEn ?? blockedUntil
+  const hasta = segundos !== undefined ? ahora + segundos * 1000 : fecha ? Date.parse(fecha) : null
+  if (hasta === null || hasta <= ahora) return null
+  return { mensaje: message ?? error ?? 'Espera un momento y vuelve a intentarlo.', hasta }
 }

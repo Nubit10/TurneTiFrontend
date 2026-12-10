@@ -14,7 +14,8 @@
  * que hacer con nada de eso y se quedaba dudando de si la carga salio bien. El
  * hospital pidio solo dos cosas: un mensaje claro cuando todo entro, y los
  * errores reales cuando no. El servidor sigue haciendo y registrando lo demas;
- * aqui ya no se muestra (la frase se arma en `lib/citas/resultado-de-carga`).
+ * aqui ya no se muestra. Las frases (titulo, mensaje, avisos) las arma el
+ * Backend y `lib/citas/carga-del-backend` solo las lee (SPEC-15).
  *
  * Lo que no se negocia es que los rechazos se vean: una carga que "sale bien"
  * pero deja 40 pacientes fuera es peor que una que falla. Cada fila rechazada
@@ -51,33 +52,29 @@ import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { ErrorApi, hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { toast } from '@/components/ui/toast'
-import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
-import { consultoriosSinNumero } from '@/lib/turnos/nombre-consultorio'
-import type { Modulo, Servicio } from '@/lib/turnos/types'
-import { peticionDeConfirmacion } from '@/lib/citas/dia-pasado'
+import { diasEscritos } from '@/lib/citas/resultado-de-carga'
 import {
-  diasEscritos,
+  MAXIMO_BYTES_REPORTE,
+  MENSAJE_ARCHIVO_GRANDE,
+  cuerpoDeCarga,
+  desenlaceDeCarga,
   lineaDeRechazo,
-  resultadoDeCarga,
-  type ResultadoDeCarga,
-  type ResumenParaElOperador,
+  preguntaDeDiaPasado,
+  type DesenlaceDeCarga,
+  type RechazoDeFila,
   type TonoDeCarga,
-} from '@/lib/citas/resultado-de-carga'
+} from '@/lib/citas/carga-del-backend'
 
-interface ResumenCarga extends ResumenParaElOperador {
-  archivo: string
-}
-
-/** Lo que muestra la ventana final: la frase ya armada y los rechazos. */
+/** Lo que muestra la ventana final: lo que dijo el Backend y el archivo. */
 interface Desenlace {
   archivo: string
-  resultado: ResultadoDeCarga
-  rechazos: ResumenParaElOperador['errores']
+  resultado: DesenlaceDeCarga
 }
 
 /** Archivo detenido por ser de un dia que ya paso, esperando el "si". */
 interface DiaPasadoPendiente {
   archivo: File
+  mensaje: string
   fechas: string[]
 }
 
@@ -142,14 +139,7 @@ export default function CargarReporteCitas({
   const entrada = useRef<HTMLInputElement>(null)
   const [subiendo, setSubiendo] = useState(false)
   const [desenlace, setDesenlace] = useState<Desenlace | null>(null)
-  // Consultorios en uso sin numero para el televisor: se preguntan al cerrar
-  // el resumen (si se cierra tambien, el aviso sigue en Modulos).
-  const [sinNumero, setSinNumero] = useState<Modulo[]>([])
-  const [preguntandoNumeros, setPreguntandoNumeros] = useState(false)
-  const cerrarDesenlace = () => {
-    setDesenlace(null)
-    if (sinNumero.length > 0) setPreguntandoNumeros(true)
-  }
+  const cerrarDesenlace = () => setDesenlace(null)
   const [diaPasado, setDiaPasado] = useState<DiaPasadoPendiente | null>(null)
 
   /** La ventana de instrucciones, que es por donde se entra a la carga. */
@@ -167,32 +157,38 @@ export default function CargarReporteCitas({
       )
       return
     }
+    // El Backend no acepta mas de 10 MB, y el proxy corta lo que pase de ahi:
+    // se avisa antes de gastarle la subida.
+    if (archivo.size > MAXIMO_BYTES_REPORTE) {
+      toast.error('No se pudo cargar la agenda', MENSAJE_ARCHIVO_GRANDE)
+      return
+    }
     subir(archivo)
   }
 
   async function subir(archivo: File, confirmarDiaPasado = false) {
     setSubiendo(true)
     try {
-      const cuerpo = new FormData()
-      cuerpo.append('archivo', archivo)
-      if (confirmarDiaPasado) cuerpo.append('confirmarDiaPasado', '1')
+      const cuerpo = cuerpoDeCarga(archivo, archivo.name, confirmarDiaPasado)
 
       // El cliente comun, no `fetch` directo: asi un corte de red dice "sin
       // conexion" y no "Failed to fetch", un 413 de nginx explica que el
       // archivo es grande, y una sesion caida lleva al login. Con limite largo:
       // leer y cargar el reporte tarda (nginx le da hasta 180 s).
-      const datos = await pedir<ResumenCarga>('/api/turnos/citas/importar', {
+      const datos = await pedir<unknown>('/api/appointments/import', {
         method: 'POST',
         body: cuerpo,
         msLimite: MS_LIMITE_IMPORTACION,
       })
 
-      void buscarConsultoriosSinNumero().then(setSinNumero)
-      setDesenlace({
-        archivo: datos.archivo,
-        resultado: resultadoDeCarga(datos, hoyEnColombia()),
-        rechazos: datos.errores,
-      })
+      const resultado = desenlaceDeCarga(datos)
+      if (resultado) {
+        setDesenlace({ archivo: archivo.name, resultado })
+      } else {
+        // Respuesta sin la forma del contrato: la carga si entro, pero no hay
+        // que leer. Se dice eso y no se inventa un resumen.
+        toast.success('Agenda cargada', 'El servidor no envio el resumen de la carga. Revisa la agenda.')
+      }
       // La ventana de instrucciones ya cumplio: se cierra para dejar sitio al
       // resumen, que es lo que de verdad hay que leer.
       setAbierto(false)
@@ -210,14 +206,14 @@ export default function CargarReporteCitas({
 
   /** El 409 de dia pasado no es un fallo: es la pregunta. Lo demas, un aviso. */
   function avisarFallo(archivo: File, error: unknown) {
-    const pregunta = error instanceof ErrorApi ? peticionDeConfirmacion(error.cuerpo) : null
+    const pregunta = error instanceof ErrorApi && error.status === 409 ? preguntaDeDiaPasado(error.cuerpo) : null
     if (!pregunta) {
       toast.error('No se pudo cargar la agenda', mensajeDeError(error))
       return
     }
     // Se cierra la de instrucciones para no apilar dos ventanas.
     setAbierto(false)
-    setDiaPasado({ archivo, fechas: pregunta.fechas })
+    setDiaPasado({ archivo, mensaje: pregunta.mensaje, fechas: pregunta.fechas })
   }
 
   function confirmarDiaPasado() {
@@ -380,7 +376,9 @@ export default function CargarReporteCitas({
         title="¿Cargar un dia que ya paso?"
         message={
           diaPasado
-            ? `Este archivo es de un dia que ya paso (${diasEscritos(diaPasado.fechas, hoyEnColombia())}). ¿Seguro que quieres cargarlo?`
+            ? diaPasado.fechas.length > 0
+              ? `${diaPasado.mensaje} (${diasEscritos(diaPasado.fechas, hoyEnColombia())})`
+              : diaPasado.mensaje
             : undefined
         }
         confirmLabel="Si, cargar"
@@ -402,62 +400,31 @@ export default function CargarReporteCitas({
           </>
         ) : null}
       </Modal>
-      <NumerosQueFaltan
-        modulos={sinNumero}
-        abierto={preguntandoNumeros}
-        onClose={() => setPreguntandoNumeros(false)}
-        onGuardado={() => {
-          setPreguntandoNumeros(false)
-          setSinNumero([])
-        }}
-      />
     </>
   )
 }
 
-/**
- * Los consultorios en uso sin numero, despues de la carga (que pudo crear
- * consultorios nuevos). Si no se pueden leer (sin permiso de Modulos), no se
- * pregunta nada: el aviso sigue en Modulos para el administrador.
- */
-async function buscarConsultoriosSinNumero(): Promise<Modulo[]> {
-  try {
-    const [{ modulos }, { servicios }] = await Promise.all([
-      pedir<{ modulos: Modulo[] }>('/api/turnos/modulos?todos=1'),
-      pedir<{ servicios: Servicio[] }>('/api/turnos/servicios?todos=1'),
-    ])
-    return consultoriosSinNumero(modulos, new Set(servicios.filter((s) => s.activo).map((s) => s.id)))
-  } catch {
-    return []
-  }
-}
-
 /** El icono de la cabecera dice el desenlace antes de leer nada. */
-function IconoDeTono({ tono }: { tono: TonoDeCarga }) {
-  if (tono === 'exito') return <CheckCircle size={22} weight="fill" className="text-emerald-600" />
-  if (tono === 'con-problemas') return <Warning size={22} weight="fill" className="text-amber-600" />
-  return <XCircle size={22} weight="fill" className="text-red-600" />
+function IconoDeTono({ tono, tamano = 22 }: { tono: TonoDeCarga; tamano?: number }) {
+  if (tono === 'exito') return <CheckCircle size={tamano} weight="fill" className="text-emerald-600" />
+  if (tono === 'con-problemas') return <Warning size={tamano} weight="fill" className="text-amber-600" />
+  return <XCircle size={tamano} weight="fill" className="text-red-600" />
 }
 
 function Resultado({ desenlace }: { desenlace: Desenlace }) {
-  const { resultado, rechazos } = desenlace
+  const { resultado } = desenlace
   return (
     <div className="space-y-4 text-sm">
-      {resultado.tono === 'nada' ? null : (
-        <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 font-medium text-emerald-900">
-          <CheckCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-emerald-600" />
-          {resultado.mensaje}
-        </p>
-      )}
-      {resultado.omitidasPorInactivos ? (
+      {resultado.mensaje ? <MensajeConTono tono={resultado.tono} mensaje={resultado.mensaje} /> : null}
+      {resultado.avisoOculto ? (
         <p className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
           <Info size={17} weight="bold" className="mt-0.5 shrink-0 text-slate-500" />
-          {resultado.omitidasPorInactivos}
+          {resultado.avisoOculto}
         </p>
       ) : null}
-      {resultado.avisosDeConsultorio.length > 0 ? (
+      {resultado.avisos.length > 0 ? (
         <ul className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
-          {resultado.avisosDeConsultorio.map((aviso) => (
+          {resultado.avisos.map((aviso) => (
             <li key={aviso} className="flex items-start gap-2">
               <Info size={17} weight="bold" className="mt-0.5 shrink-0 text-slate-500" />
               {aviso}
@@ -465,26 +432,39 @@ function Resultado({ desenlace }: { desenlace: Desenlace }) {
           ))}
         </ul>
       ) : null}
-      {rechazos.length > 0 ? <Rechazos rechazos={rechazos} titulo={tituloDeRechazos(resultado)} /> : null}
+      {resultado.rechazos.length > 0 ? <Rechazos rechazos={resultado.rechazos} /> : null}
     </div>
   )
 }
 
-function tituloDeRechazos(resultado: ResultadoDeCarga) {
-  if (resultado.tono === 'nada') return resultado.mensaje
-  return 'Estos pacientes NO quedaron en la agenda. Corrige el archivo y vuelve a subirlo, o agendalos a mano.'
+/** El mensaje del Backend con el color de su tono. */
+const ESTILO_DE_TONO: Record<TonoDeCarga, string> = {
+  exito: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+  'con-problemas': 'border-amber-200 bg-amber-50 text-amber-900',
+  nada: 'border-red-200 bg-red-50 text-red-900',
 }
 
-function Rechazos({ rechazos, titulo }: { rechazos: Desenlace['rechazos']; titulo: string }) {
+function MensajeConTono({ tono, mensaje }: { tono: TonoDeCarga; mensaje: string }) {
+  return (
+    <p className={`flex items-start gap-2 rounded-lg border p-3 font-medium ${ESTILO_DE_TONO[tono]}`}>
+      <span className="mt-0.5 shrink-0">
+        <IconoDeTono tono={tono} tamano={18} />
+      </span>
+      {mensaje}
+    </p>
+  )
+}
+
+function Rechazos({ rechazos }: { rechazos: readonly RechazoDeFila[] }) {
   return (
     <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-red-800">
       <p className="flex items-start gap-2 font-semibold">
         <Warning size={17} weight="fill" className="mt-0.5 shrink-0" />
-        {titulo}
+        Estos pacientes NO quedaron en la agenda. Corrige el archivo y vuelve a subirlo, o agendalos a mano.
       </p>
       <ul className="mt-2 space-y-1">
-        {rechazos.slice(0, ERRORES_VISIBLES).map((rechazo) => (
-          <li key={`${rechazo.fila}-${rechazo.motivo}`} className="text-red-900">
+        {rechazos.slice(0, ERRORES_VISIBLES).map((rechazo, n) => (
+          <li key={`${rechazo.fila ?? n}-${rechazo.motivo}`} className="text-red-900">
             {lineaDeRechazo(rechazo)}
           </li>
         ))}

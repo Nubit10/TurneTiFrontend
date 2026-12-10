@@ -1,53 +1,55 @@
 'use client'
 
 /**
- * Cartelera o PIN, segun el televisor este vinculado.
+ * Cartelera o PIN, segun el televisor este vinculado (SPEC-23).
  *
- * Se arranca SIEMPRE por la cartelera: si el televisor ya tiene su sesion (el
- * caso de todos los dias), pinta los turnos sin pasar por ninguna portada. Solo
- * si el servidor no lo reconoce —nunca se vinculo, o lo desvincularon— se
- * muestra la entrada del PIN.
+ * Se arranca SIEMPRE por la cartelera: si el televisor ya esta vinculado (el
+ * caso de todos los dias), pinta los turnos sin pasar por ninguna portada. La
+ * foto sale de `/api/screens/board` y el canal de `/api/screens/stream`; el
+ * token del televisor lo pone `proxy.ts` desde su cookie.
  *
- * Con un PIN de DEMOSTRACION la cartelera es la del hospital de demostracion, y
- * la sesion vive solo en este estado: al recargar o reabrir la app se pierde y
- * se arranca otra vez por la cartelera real, que sin cookie pide el PIN.
- *
- * Con la SESION de la cuenta de demostracion abierta en este navegador, el
- * servidor sirve la cartelera de demostracion por las mismas rutas, sin PIN (y
- * gana a la cookie de un televisor real; ver `sesionDeTelevisor`). La foto
- * llega marcada como demostracion: la franja sale y no se guarda para sin red.
+ * Vuelve al PIN si el servidor no lo reconoce (401: nunca se vinculo, o lo
+ * desvincularon) o si el canal avisa `screen.unlinked`. Entonces se borra la
+ * cookie (`DELETE /api/screens/link`). Cualquier otro fallo (red, 5xx, canal
+ * lleno) NO lo desvincula: sigue con la ultima cartelera y reintenta.
  */
 import { useCallback, useState } from 'react'
 import PantallaEnVivo from '@/app/pantalla/PantallaEnVivo'
-import { rutasDelTelevisor } from '@/lib/pantallas/forma'
+import { leerFotoDelBackend } from '@/app/pantalla/leer-foto'
+import { RUTA_CANAL_DEL_TELEVISOR, RUTA_FOTO_DEL_TELEVISOR, RUTA_VINCULAR_TELEVISOR, rutaAudioDelTelevisor } from '@/lib/contratos/televisores'
+import { ContextoFuenteDelLogo, olvidarLogoLeido, type FuenteDelLogo } from '@/components/brand/useLogoDelNegocio'
 import IngresoConPin from './IngresoConPin'
-import { useSalidaDeDemostracion } from './useSalidaDeDemostracion'
 
-type Fase = { tipo: 'cartelera' } | { tipo: 'pin' } | { tipo: 'demostracion'; sesion: string }
+/** La cartelera del televisor pinta el logo de `GET /api/screens/brand` (SPEC-29). */
+const LOGO_DEL_TELEVISOR: FuenteDelLogo = { tipo: 'televisor' }
 
-export default function TvCliente() {
-  const [fase, setFase] = useState<Fase>({ tipo: 'cartelera' })
-  const pedirPin = useCallback(() => setFase({ tipo: 'pin' }), [])
-  const alIngresar = useCallback(
-    (sesion: string | null) => setFase(sesion ? { tipo: 'demostracion', sesion } : { tipo: 'cartelera' }),
-    [],
-  )
-  const sesionDemostracion = fase.tipo === 'demostracion' ? fase.sesion : null
-  const salirDeDemostracion = useSalidaDeDemostracion(sesionDemostracion, pedirPin)
+type Fase = 'cartelera' | 'pin'
 
-  if (fase.tipo === 'pin') return <IngresoConPin alIngresar={alIngresar} />
+export default function TvCliente({ codigoPorDefecto }: { codigoPorDefecto: string }) {
+  const [fase, setFase] = useState<Fase>('cartelera')
+  const pedirPin = useCallback(() => {
+    void fetch(RUTA_VINCULAR_TELEVISOR, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {})
+    setFase('pin')
+  }, [])
+  const alVincular = useCallback(() => {
+    // Recien vinculado (quiza a otro negocio): el logo se vuelve a pedir con el token nuevo.
+    olvidarLogoLeido()
+    setFase('cartelera')
+  }, [])
 
-  const rutas = rutasDelTelevisor(sesionDemostracion)
+  if (fase === 'pin') return <IngresoConPin codigoPorDefecto={codigoPorDefecto} alVincular={alVincular} />
+
   return (
+    <ContextoFuenteDelLogo.Provider value={LOGO_DEL_TELEVISOR}>
     <PantallaEnVivo
-      key={rutas.canal}
-      rutaEstado={rutas.estado}
-      cabecerasEstado={rutas.cabecerasEstado}
-      rutaCanal={rutas.canal}
+      rutaEstado={RUTA_FOTO_DEL_TELEVISOR}
+      rutaCanal={RUTA_CANAL_DEL_TELEVISOR}
+      leerFoto={leerFotoDelBackend}
+      canalDelBackend
       alQuedarSinSesion={pedirPin}
-      alSalirDeDemostracion={sesionDemostracion ? salirDeDemostracion : undefined}
-      // Solo la sala real guarda su cartelera para arrancar sin red: nunca la demostracion.
-      recordarSinRed={!sesionDemostracion}
+      recordarSinRed
+      rutaDelAudio={rutaAudioDelTelevisor}
     />
+    </ContextoFuenteDelLogo.Provider>
   )
 }

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { versionDelLogo } from '@/lib/backend/marca'
+import { LOGO_DE_FABRICA } from '@/lib/marca/tamanos-logo'
 
 /**
  * La app instalable ("Agregar a pantalla de inicio" / "Instalar").
@@ -10,15 +10,10 @@ import { versionDelLogo } from '@/lib/backend/marca'
  * no, al inicio de sesion. Asi en el computador del consultorio basta tocar el
  * icono y escribir el PIN, sin escribir nunca una direccion.
  *
- * LOS ICONOS SON EL LOGO DE AJUSTES (`/api/marca/logo` del Backend). Llevan la
- * version del logo en la direccion: al cambiar el logo cambia el manifiesto, y
- * asi Chrome y Android se enteran y actualizan el icono de la app ya instalada.
+ * EL ICONO ES EL LOGO DE FABRICA (la marca Turnetix): el manifiesto se pide
+ * sin sesion y no se sabe de que negocio es (SPEC-29, fuera de alcance).
  */
-export const dynamic = 'force-dynamic'
-
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const version = await versionDelLogo()
-  const icono = (para: string, tam: number) => `/api/marca/logo?para=${para}&tam=${tam}&v=${version}`
+export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Turnos · ESE Hospital San Rafael de Chinu',
     short_name: 'Turnos',
@@ -32,9 +27,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     background_color: '#ffffff',
     theme_color: '#0a2634',
     icons: [
-      { src: icono('icono', 192), sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: icono('icono', 512), sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: icono('adaptable', 512), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: LOGO_DE_FABRICA, sizes: 'any', type: 'image/png', purpose: 'any' },
     ],
   }
 }

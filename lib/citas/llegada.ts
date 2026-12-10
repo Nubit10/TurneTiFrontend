@@ -1,0 +1,220 @@
+/**
+ * Registro de llegada contra el Backend (SPEC-18): el comprobante, el turno
+ * que trae cada cita y la busqueda de Admisiones. TypeScript puro.
+ */
+import { diaColombia } from '@/lib/turnos/tiempo'
+import type { Cita, EstadoCita, EstadoTurno, TurnoDeLaCita } from '@/lib/turnos/types'
+
+export type { TurnoDeLaCita }
+
+type Objeto = Record<string, unknown>
+
+const esObjeto = (valor: unknown): valor is Objeto => typeof valor === 'object' && valor !== null && !Array.isArray(valor)
+
+function texto(objeto: Objeto, claves: readonly string[]): string | null {
+  for (const clave of claves) {
+    const valor = objeto[clave]
+    if (typeof valor === 'string' && valor.trim()) return valor
+    if (typeof valor === 'number' && Number.isFinite(valor)) return String(valor)
+  }
+  return null
+}
+
+function numero(objeto: Objeto, claves: readonly string[]): number | null {
+  for (const clave of claves) {
+    const valor = objeto[clave]
+    if (typeof valor === 'number' && Number.isFinite(valor)) return valor
+    if (typeof valor === 'string' && valor.trim() && Number.isFinite(Number(valor))) return Number(valor)
+  }
+  return null
+}
+
+const ESTADO_DEL_TURNO: Record<string, EstadoTurno> = {
+  WAITING: 'EN_ESPERA',
+  CALLED: 'LLAMADO',
+  IN_ATTENTION: 'EN_ATENCION',
+  IN_PROGRESS: 'EN_ATENCION',
+  ATTENDED: 'ATENDIDO',
+  COMPLETED: 'ATENDIDO',
+  ABSENT: 'AUSENTE',
+  NO_SHOW: 'AUSENTE',
+  CANCELLED: 'CANCELADO',
+  CANCELED: 'CANCELADO',
+}
+
+/** Lo que se dice del turno junto a su codigo. */
+export const ETIQUETA_DEL_TURNO: Record<EstadoTurno, string> = {
+  EN_ESPERA: 'En espera',
+  LLAMADO: 'Llamado',
+  EN_ATENCION: 'En consulta',
+  ATENDIDO: 'Atendido',
+  AUSENTE: 'No respondió',
+  CANCELADO: 'Cancelado',
+}
+
+/** `ticket` (o `ticketCode` suelto) de una cita del Backend; `null` si no ha llegado. */
+export function turnoDeLaCita(dto: unknown): TurnoDeLaCita | null {
+  if (!esObjeto(dto)) return null
+  const ticket = esObjeto(dto.ticket) ? dto.ticket : null
+  const codigo = (ticket ? texto(ticket, ['code', 'codigo']) : null) ?? texto(dto, ['ticketCode'])
+  if (!codigo) return null
+  const estado = ticket ? texto(ticket, ['status']) : null
+  return {
+    id: ticket ? texto(ticket, ['id']) : texto(dto, ['ticketId']),
+    codigo,
+    estado: estado ? (ESTADO_DEL_TURNO[estado.toUpperCase()] ?? null) : null,
+    tarde: ticket?.late === true,
+  }
+}
+
+/** El comprobante que se le dicta al paciente. */
+export interface ComprobanteDeLlegada {
+  codigo: string
+  servicio: string | null
+  profesional: string | null
+  consultorio: string | null
+  numeroConsultorio: number | null
+  /** "07:10" tal como lo manda el Backend. */
+  horaCita: string | null
+  paciente: string | null
+  tarde: boolean
+  /** Pacientes antes que el; `null` si no vino. */
+  antes: number | null
+}
+
+export function comprobanteDesdeBackend(cuerpo: unknown): ComprobanteDeLlegada | null {
+  if (!esObjeto(cuerpo)) return null
+  const dto = esObjeto(cuerpo.receipt) ? cuerpo.receipt : cuerpo
+  const codigo = texto(dto, ['code', 'codigo'])
+  if (!codigo) return null
+  return {
+    codigo,
+    servicio: texto(dto, ['service']),
+    profesional: texto(dto, ['professional']),
+    consultorio: texto(dto, ['office']),
+    numeroConsultorio: numero(dto, ['officeNumber']),
+    horaCita: texto(dto, ['appointmentTime']),
+    paciente: texto(dto, ['patientName']),
+    tarde: dto.late === true,
+    antes: numero(dto, ['ahead']),
+  }
+}
+
+export interface LlegadaRegistrada {
+  comprobante: ComprobanteDeLlegada
+  turnoId: string | null
+  yaRegistrada: boolean
+}
+
+/** La respuesta 201 de `POST /appointments/:id/arrival`. */
+export function llegadaDesdeBackend(cuerpo: unknown): LlegadaRegistrada | null {
+  if (!esObjeto(cuerpo)) return null
+  const ticket = esObjeto(cuerpo.ticket) ? cuerpo.ticket : null
+  const comprobante = comprobanteDesdeBackend(cuerpo.receipt ?? ticket)
+  if (!comprobante) return null
+  return {
+    comprobante,
+    turnoId: ticket ? texto(ticket, ['id']) : null,
+    yaRegistrada: cuerpo.alreadyRegistered === true,
+  }
+}
+
+/** "Consultorio 3 · CONS 03- CONSULTA EXTERNA"; sin numero, solo el nombre. */
+export function rotuloDelConsultorioDelComprobante(c: Pick<ComprobanteDeLlegada, 'consultorio' | 'numeroConsultorio'>): string | null {
+  if (c.numeroConsultorio !== null && c.consultorio) return `Consultorio ${c.numeroConsultorio} · ${c.consultorio}`
+  if (c.numeroConsultorio !== null) return `Consultorio ${c.numeroConsultorio}`
+  return c.consultorio
+}
+
+/** "2 pacientes antes que usted", "1 paciente…", "Nadie antes que usted". */
+export function pacientesAntes(antes: number): string {
+  if (antes <= 0) return 'Nadie antes que usted'
+  return `${antes} ${antes === 1 ? 'paciente' : 'pacientes'} antes que usted`
+}
+
+// ---------------------------------------------------------------------------
+// Busqueda de Admisiones
+// ---------------------------------------------------------------------------
+
+const ESTADO_DE_LA_CITA: Record<string, EstadoCita> = {
+  SCHEDULED: 'PROGRAMADA',
+  PENDING: 'PROGRAMADA',
+  PRESENTED: 'PRESENTADO',
+  ARRIVED: 'PRESENTADO',
+  CHECKED_IN: 'PRESENTADO',
+  ATTENDED: 'ATENDIDA',
+  COMPLETED: 'ATENDIDA',
+  CANCELLED: 'CANCELADA',
+  CANCELED: 'CANCELADA',
+}
+
+/** Una cita de la busqueda, con lo que Admisiones necesita del turno. */
+export interface CitaDeAdmision extends Cita {
+  turno: TurnoDeLaCita | null
+  profesionalNombre: string | null
+}
+
+function horaCitaDe(dto: Objeto): string | null {
+  const iso = texto(dto, ['scheduledAt', 'startsAt', 'dateTime', 'appointmentAt'])
+  if (iso && !Number.isNaN(Date.parse(iso))) return iso
+  const dia = texto(dto, ['date'])
+  const hora = texto(dto, ['time', 'appointmentTime'])
+  if (dia && hora && /^\d{4}-\d{2}-\d{2}/.test(dia) && /^\d{2}:\d{2}$/.test(hora)) return `${dia.slice(0, 10)}T${hora}:00-05:00`
+  return null
+}
+
+export function citaDeAdmisionDesdeBackend(dto: unknown): CitaDeAdmision | null {
+  if (!esObjeto(dto)) return null
+  const id = texto(dto, ['id'])
+  const horaCita = horaCitaDe(dto)
+  const estado = ESTADO_DE_LA_CITA[(texto(dto, ['status']) ?? 'SCHEDULED').toUpperCase()]
+  if (!id || !horaCita || !estado) return null
+  const turno = turnoDeLaCita(dto)
+  const profesional = esObjeto(dto.professional) ? dto.professional : null
+  return {
+    id,
+    documentoPaciente: texto(dto, ['patientDocument', 'document']) ?? '',
+    nombrePaciente: texto(dto, ['patientName']) ?? 'Paciente sin nombre',
+    profesionalId: texto(dto, ['professionalId']) ?? (profesional ? texto(profesional, ['id']) : null) ?? '',
+    servicioId: texto(dto, ['serviceId']) ?? '',
+    horaCita,
+    estado,
+    codigoTurno: turno?.codigo ?? null,
+    noSeAdmisionaPorque: texto(dto, ['cannotAdmitReason']),
+    turno,
+    profesionalNombre: texto(dto, ['professionalName']) ?? (profesional ? texto(profesional, ['name']) : null),
+  }
+}
+
+function listaDe(valor: unknown): CitaDeAdmision[] {
+  return (Array.isArray(valor) ? valor : [])
+    .map(citaDeAdmisionDesdeBackend)
+    .filter((cita): cita is CitaDeAdmision => cita !== null)
+    .sort((a, b) => a.horaCita.localeCompare(b.horaCita))
+}
+
+/**
+ * La respuesta de `POST /appointments/search`: una lista, o un objeto con la
+ * lista (`appointments`, `items`, `today`) y quiza las de otros dias
+ * (`others`, `otherDays`). Lo que no es de hoy va aparte: no se admisiona.
+ */
+export function busquedaDesdeBackend(cuerpo: unknown, hoy: string): { citas: CitaDeAdmision[]; otras: CitaDeAdmision[] } {
+  const objeto = esObjeto(cuerpo) ? cuerpo : null
+  const principal = Array.isArray(cuerpo)
+    ? cuerpo
+    : objeto
+      ? (objeto.appointments ?? objeto.items ?? objeto.today ?? objeto.data ?? [])
+      : []
+  const aparte = objeto ? (objeto.others ?? objeto.otherDays ?? objeto.upcoming ?? []) : []
+  const todas = [...listaDe(principal), ...listaDe(aparte)]
+  const vistas = new Set<string>()
+  const citas: CitaDeAdmision[] = []
+  const otras: CitaDeAdmision[] = []
+  for (const cita of todas) {
+    if (vistas.has(cita.id)) continue
+    vistas.add(cita.id)
+    if (diaColombia(cita.horaCita) === hoy) citas.push(cita)
+    else otras.push(cita)
+  }
+  return { citas, otras }
+}

@@ -7,7 +7,6 @@
  * (6-dic-2026), en `public/img/planes/`.
  */
 import {
-  ChatsCircle,
   CheckCircle,
   Desktop,
   GearSix,
@@ -15,15 +14,13 @@ import {
   Headset,
   Laptop,
   Minus,
-  StackSimple,
   Television,
   UsersThree,
-  WhatsappLogo,
 } from '@phosphor-icons/react/dist/ssr'
 import type { Icon } from '@phosphor-icons/react'
 import Image from 'next/image'
-import Link from 'next/link'
-import { CONTACTO, Etiqueta, Titulo } from './piezas'
+import { Etiqueta, Titulo } from './piezas'
+import { ArmaTuPlan } from './ALaMedida'
 
 const enlaceWhatsapp = (plan: string) =>
   `https://wa.me/573205685222?text=${encodeURIComponent(`Hola, quiero información del plan ${plan} de Turnetix para mi institución.`)}`
@@ -115,12 +112,6 @@ const COMPARACION: { funcion: string; tv: Celda; solo: Celda }[] = [
   { funcion: 'Implementación y acompañamiento', tv: true, solo: true },
 ]
 
-const VENTAJAS: { icono: Icon; titulo: string; texto: string }[] = [
-  { icono: Headset, titulo: 'Acompañamiento', texto: 'Te asesoramos y te guiamos en todo el proceso.' },
-  { icono: GearSix, titulo: 'Implementación', texto: 'Puesta en marcha ágil y segura de la solución.' },
-  { icono: StackSimple, titulo: 'Escalable', texto: 'Crece con tu institución: suma consultorios y pantallas cuando lo necesites.' },
-]
-
 export function SeccionPlanes() {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-[#f4f8ff] via-white to-white">
@@ -142,6 +133,9 @@ export function SeccionPlanes() {
           <TarjetaPlan plan={DIGITURNO_TV} destacado />
           <TarjetaPlan plan={SOLO_DIGITURNO} />
         </div>
+
+        {/* Justo debajo de los planes: que se pueden ampliar (SPEC-13). */}
+        <ArmaTuPlan />
 
         {/* Comparacion */}
         <div className="mt-16">
@@ -183,49 +177,6 @@ export function SeccionPlanes() {
           </p>
         </div>
 
-        {/* Ventajas */}
-        <ul className="mt-14 grid gap-4 md:grid-cols-3">
-          {VENTAJAS.map(({ icono: Icono, titulo, texto }) => (
-            <li key={titulo} className="flex items-start gap-4 rounded-2xl border border-inicio-borde bg-white p-5">
-              <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-inicio-azul-suave text-inicio-azul">
-                <Icono size={30} />
-              </span>
-              <div>
-                <h3 className="text-lg font-bold text-inicio-tinta">{titulo}</h3>
-                <p className="mt-1 leading-relaxed text-inicio-tinta-suave">{texto}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {/* Ayuda para elegir */}
-        <div className="mt-8 flex flex-col items-center gap-5 rounded-2xl bg-gradient-to-r from-[#eaf2fe] to-[#f4f8ff] px-6 py-7 text-center md:flex-row md:text-left">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white text-inicio-azul shadow-sm">
-            <ChatsCircle size={30} weight="fill" />
-          </span>
-          <div className="flex-1">
-            <h2 className="text-2xl font-bold tracking-tight text-inicio-tinta">¿No sabes cuál plan elegir?</h2>
-            <p className="mt-1 text-inicio-tinta-suave">
-              Conversemos sobre tus necesidades y te ayudamos a encontrar la mejor opción para tu institución.
-            </p>
-          </div>
-          <div className="flex flex-wrap justify-center gap-3">
-            <a
-              href={CONTACTO.whatsappEnlace}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#25d366] px-5 py-3 font-semibold text-white transition-colors hover:bg-[#1ebe5a]"
-            >
-              <WhatsappLogo size={22} weight="fill" /> WhatsApp
-            </a>
-            <Link
-              href="/contacto"
-              className="rounded-xl bg-inicio-azul px-5 py-3 font-semibold text-white transition-colors hover:bg-inicio-azul-hover"
-            >
-              Hablar con nosotros
-            </Link>
-          </div>
-        </div>
       </div>
     </section>
   )

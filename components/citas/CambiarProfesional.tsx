@@ -9,7 +9,7 @@
  * se muestran aqui mismo, sin cerrar la ventana, para corregir y reintentar.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, CaretLeft, CaretRight, MagnifyingGlass } from '@phosphor-icons/react/dist/ssr'
+import { ArrowRight, CaretLeft, CaretRight } from '@phosphor-icons/react/dist/ssr'
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Loader'
@@ -156,8 +156,8 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
 
         <Campo etiqueta="Nuevo profesional">
           <div className="relative">
-            <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <Entrada
+              type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar medico o consultorio…"

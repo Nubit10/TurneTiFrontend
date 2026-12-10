@@ -18,7 +18,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, MagicWand, Plus, Trash, WarningCircle } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { Entrada } from '@/components/admin/Campos'
-import { pedir } from '@/lib/api/cliente'
+import { pedirEspecialidades, pedirProgramas, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import {
   MAXIMO_ABREVIATURA,
   MAXIMO_ABREVIATURAS,
@@ -37,10 +37,10 @@ const SIN_NOMBRES: Nombres = { Servicio: [], Programa: [], Especialidad: [] }
 const PLURAL: Record<Grupo, string> = { Servicio: 'Servicios', Programa: 'Programas', Especialidad: 'Especialidades' }
 
 /** Cada lista por separado: si una no carga, las otras sirven igual. */
-async function nombresDe(ruta: string, clave: string): Promise<string[]> {
+async function nombresDe(pedirLista: () => Promise<Array<{ nombre: string }>>): Promise<string[]> {
   try {
-    const datos = await pedir<Record<string, Array<{ nombre: string }>>>(ruta)
-    return [...new Set((datos[clave] ?? []).map((elemento) => elemento.nombre.trim()).filter(Boolean))]
+    const lista = await pedirLista()
+    return [...new Set(lista.map((elemento) => elemento.nombre.trim()).filter(Boolean))]
   } catch {
     return []
   }
@@ -65,9 +65,9 @@ export default function EditorAbreviaturas({ abreviaturas, onChange }: Props) {
   useEffect(() => {
     let vigente = true
     void Promise.all([
-      nombresDe('/api/turnos/servicios', 'servicios'),
-      nombresDe('/api/turnos/programas', 'programas'),
-      nombresDe('/api/turnos/especialidades', 'especialidades'),
+      nombresDe(pedirServicios),
+      nombresDe(pedirProgramas),
+      nombresDe(pedirEspecialidades),
     ]).then(([Servicio, Programa, Especialidad]) => {
       if (vigente) setNombres({ Servicio, Programa, Especialidad })
     })

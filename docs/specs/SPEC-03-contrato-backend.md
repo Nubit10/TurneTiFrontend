@@ -81,8 +81,8 @@ que quedaron como DTO.
 | `/api/consultorio` | GET |
 | `/api/cuenta/contrasena` | POST |
 | `/api/fondos` | GET POST DELETE |
-| `/api/marca/logo` | GET |
-| `/api/marca` | GET POST PUT DELETE |
+| `/api/marca/logo` | GET (quitada en SPEC-29: `/api/brand`) |
+| `/api/marca` | GET POST PUT DELETE (quitada en SPEC-29) |
 | `/api/medico/pin` | GET POST |
 | `/api/pantallas/:id/grupo` | PUT |
 | `/api/pantallas/:id` | PATCH DELETE |
@@ -119,9 +119,9 @@ que quedaron como DTO.
 | `/api/turnos/catalogo/nombres` | GET |
 | `/api/turnos/cierres-sin-registrar` | GET DELETE |
 | `/api/turnos/citas/:id/profesional` | POST |
-| `/api/turnos/citas/importar` | POST |
+| `/api/turnos/citas/importar` | POST (Backend: `/api/appointments/import`, SPEC-15) |
 | `/api/turnos/citas/llegada` | POST |
-| `/api/turnos/citas/purga` | GET POST |
+| `/api/turnos/citas/purga` | GET POST (Backend: `/api/appointments/purge`, SPEC-15; recálculo: `POST /api/professionals/shifts/recalculate`) |
 | `/api/turnos/citas` | POST |
 | `/api/turnos/configuracion` | GET PUT |
 | `/api/turnos/consultorio-temporal/:id` | DELETE |

@@ -28,3 +28,22 @@ export const FONDO_FILA = '#FBFCFE'
  * plano se lee mas limpio y sigue siendo el azul aprobado.
  */
 export const FONDO_AZUL = AZUL_PROFUNDO
+
+/*
+ * EL DISEÑO DE SPEC-24 (dic. 2026), la pieza que mando el dueño.
+ */
+
+/** El fondo de toda la sala: azul muy claro. */
+export const FONDO_DE_LA_SALA = '#EAF2FC'
+/** La cajita del consultorio o del turno: azul vivo, con un degradado leve. */
+export const AZUL_VIVO = '#1A8BE6'
+export const AZUL_VIVO_FONDO = 'linear-gradient(180deg, #2499EE 0%, #1478D6 100%)'
+/** La cajita de la fila recien llamada: azul oscuro. */
+export const AZUL_OSCURO_FONDO = 'linear-gradient(180deg, #0F4C9C 0%, #0B3B7A 100%)'
+/** La fila recien llamada: azul claro con su borde. */
+export const FONDO_FILA_LLAMADA = '#DDEBFB'
+export const BORDE_FILA_LLAMADA = '#A8CBF2'
+/** La fila de los titulos de las columnas. */
+export const FONDO_TITULOS = '#F1F6FC'
+/** El icono de la persona en las filas de antes. */
+export const GRIS_AZULADO = '#6C85AD'

@@ -12,7 +12,7 @@
  * opcion que tiene puesta no informa de nada. El ancho va en el contenedor y
  * no en el campo, porque las clases base de `Seleccion` traen `w-full`.
  */
-import { Broom, Faders, MagnifyingGlass } from '@phosphor-icons/react/dist/ssr'
+import { Broom, Faders } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { Entrada, Seleccion } from '@/components/admin/Campos'
 
@@ -42,12 +42,8 @@ export function BarraDeFiltros(props: Props) {
       <label className="block min-w-[15rem] flex-1">
         <span className="mb-1.5 block text-[13px] font-medium text-slate-700">{props.etiqueta}</span>
         <span className="relative block">
-          <MagnifyingGlass
-            size={17}
-            weight="bold"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
           <Entrada
+            type="search"
             value={props.busqueda}
             onChange={(e) => props.alBuscar(e.target.value)}
             placeholder={props.placeholder}

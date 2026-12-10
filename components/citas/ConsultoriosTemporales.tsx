@@ -8,7 +8,10 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { pedir } from '@/lib/api/cliente'
-import type { AsignacionTemporalConsultorio } from '@/lib/turnos/consultorio-temporal'
+import { RUTA_ASIGNACIONES, RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
+import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
+import { serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
+import { modulosDesdeBackend, temporalesDelDiaDesdeBackend, type TemporalDelDia } from '@/lib/citas/backend'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
 
 export interface ConsultoriosTemporales {
@@ -16,7 +19,8 @@ export interface ConsultoriosTemporales {
   hoy: string
   /** Dia ya pasado: se consulta, no se cambia. */
   soloLectura: boolean
-  asignaciones: AsignacionTemporalConsultorio[]
+  /** Los cambios temporales que mandan ese dia (`GET /office-assignments?date=`). */
+  asignaciones: TemporalDelDia[]
   modulos: Modulo[]
   servicios: Servicio[]
   /** Ofrece "Definitivo" (cambiar el consultorio habitual); el servidor lo vuelve a exigir. */
@@ -55,25 +59,25 @@ export function ProveedorDeConsultoriosTemporales({
   recargarAgenda,
   children,
 }: ProveedorProps) {
-  const [asignaciones, setAsignaciones] = useState<AsignacionTemporalConsultorio[]>([])
+  const [asignaciones, setAsignaciones] = useState<TemporalDelDia[]>([])
   const [catalogo, setCatalogo] = useState<{ modulos: Modulo[]; servicios: Servicio[] }>({ modulos: [], servicios: [] })
   const [pedidas, setPedidas] = useState(0)
 
   useEffect(() => {
     if (!activo) return
     Promise.all([
-      pedir<{ modulos: Modulo[] }>('/api/turnos/modulos'),
-      pedir<{ servicios: Servicio[] }>('/api/turnos/servicios'),
+      pedir<unknown>(RUTA_CONSULTORIOS),
+      pedir<unknown>(RUTA_SERVICIOS),
     ])
-      .then(([{ modulos }, { servicios }]) => setCatalogo({ modulos, servicios }))
+      .then(([modulos, servicios]) => setCatalogo({ modulos: modulosDesdeBackend(modulos), servicios: serviciosDesdeBackend(servicios) }))
       .catch(() => setCatalogo({ modulos: [], servicios: [] }))
   }, [activo])
 
   useEffect(() => {
     if (!activo) return
     let vigente = true
-    pedir<{ asignaciones: AsignacionTemporalConsultorio[] }>(`/api/turnos/consultorio-temporal?fecha=${fecha}`)
-      .then((respuesta) => vigente && setAsignaciones(respuesta.asignaciones))
+    pedir<unknown>(`${RUTA_ASIGNACIONES}?date=${fecha}`)
+      .then((respuesta) => vigente && setAsignaciones(temporalesDelDiaDesdeBackend(respuesta)))
       .catch(() => vigente && setAsignaciones([]))
     return () => {
       vigente = false

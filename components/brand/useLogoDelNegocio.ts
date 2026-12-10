@@ -1,0 +1,110 @@
+'use client'
+
+/**
+ * Que logo pintar (SPEC-29). Devuelve la direccion de la imagen del negocio,
+ * `null` para el logo de fabrica, o `undefined` mientras se averigua (asi no
+ * parpadea el de fabrica antes del propio).
+ *
+ * - `personal`: `GET /api/brand` (Bearer del personal, lo pone el proxy).
+ * - `televisor`: `GET /api/screens/brand` (token del televisor).
+ * - `codigo`: sin sesion, `/api/brand/logo/{codigo}`, que redirige a la
+ *   imagen; con 404 la imagen falla y quien la pinta pone la de fabrica.
+ *
+ * UNA SOLA LECTURA POR PAGINA: todos los logos de la pantalla comparten lo
+ * leido. `brand.changed` (por `avisarLogoCambiado`) trae el logo nuevo y se
+ * repinta sin pedir nada; un aviso sin logo vuelve a pedirlo.
+ */
+import { createContext, useContext, useEffect, useState } from 'react'
+import { pedir } from '@/lib/api/cliente'
+import { RUTA_MARCA, RUTA_MARCA_DEL_TELEVISOR, rutaDelLogoPorCodigo } from '@/lib/contratos/marca'
+import { estadoDeLaMarcaDesde } from '@/lib/marca/backend'
+import { alCambiarElLogo } from '@/lib/marca/aviso-logo'
+
+export type FuenteDelLogo = { tipo: 'personal' } | { tipo: 'televisor' } | { tipo: 'codigo'; codigo: string }
+
+const PERSONAL: FuenteDelLogo = { tipo: 'personal' }
+
+/** De donde sale el logo en esta parte de la pagina. Por defecto, el del personal. */
+export const ContextoFuenteDelLogo = createContext<FuenteDelLogo>(PERSONAL)
+
+type Leido = { ruta: string; url: string | null }
+
+/** Lo leido en esta pagina, compartido por todos los logos. */
+let leido: Leido | null = null
+let pidiendo: { ruta: string; promesa: Promise<void> } | null = null
+const oyentes = new Set<() => void>()
+
+function avisar() {
+  for (const oyente of oyentes) oyente()
+}
+
+function leer(ruta: string): Promise<void> {
+  if (pidiendo?.ruta === ruta) return pidiendo.promesa
+  const promesa = pedir<unknown>(ruta, { sinRedirigirAlLogin: true })
+    .then(
+      (cuerpo) => {
+        leido = { ruta, url: estadoDeLaMarcaDesde(cuerpo).logo?.url ?? null }
+      },
+      () => {
+        // Sin red o sin permiso: el de fabrica, nunca una imagen rota.
+        leido = { ruta, url: null }
+      },
+    )
+    .finally(() => {
+      if (pidiendo?.promesa === promesa) pidiendo = null
+      avisar()
+    })
+  pidiendo = { ruta, promesa }
+  return promesa
+}
+
+/** Lo leido ya no vale (el televisor se vinculo a otro negocio): el proximo logo lo vuelve a pedir. */
+export function olvidarLogoLeido(): void {
+  leido = null
+}
+
+function rutaDeLectura(fuente: FuenteDelLogo): string | null {
+  if (fuente.tipo === 'personal') return RUTA_MARCA
+  if (fuente.tipo === 'televisor') return RUTA_MARCA_DEL_TELEVISOR
+  return null
+}
+
+export function useLogoDelNegocio(fuenteExplicita?: FuenteDelLogo): string | null | undefined {
+  const fuenteDelContexto = useContext(ContextoFuenteDelLogo)
+  const fuente = fuenteExplicita ?? fuenteDelContexto
+  const ruta = rutaDeLectura(fuente)
+  const codigo = fuente.tipo === 'codigo' ? fuente.codigo.trim() : ''
+  const [, setVuelta] = useState(0)
+  /** Con un codigo: el logo que trajo el aviso en vivo, que manda sobre la redireccion. */
+  const [delAviso, setDelAviso] = useState<string | null | undefined>(undefined)
+  /** Con un codigo: cambia la direccion para que la imagen se pida otra vez. */
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => {
+    const repintar = () => setVuelta((n) => n + 1)
+    oyentes.add(repintar)
+    if (ruta && leido?.ruta !== ruta) void leer(ruta)
+    const dejar = alCambiarElLogo(({ logo }) => {
+      if (ruta) {
+        if (logo === undefined) {
+          void leer(ruta)
+        } else {
+          leido = { ruta, url: logo?.url ?? null }
+          avisar()
+        }
+        return
+      }
+      setDelAviso(logo === undefined ? undefined : (logo?.url ?? null))
+      if (logo === undefined) setVersion((n) => n + 1)
+    })
+    return () => {
+      oyentes.delete(repintar)
+      dejar()
+    }
+  }, [ruta])
+
+  if (ruta) return leido?.ruta === ruta ? leido.url : undefined
+  if (!codigo) return null
+  if (delAviso !== undefined) return delAviso
+  return version ? `${rutaDelLogoPorCodigo(codigo)}?v=${version}` : rutaDelLogoPorCodigo(codigo)
+}

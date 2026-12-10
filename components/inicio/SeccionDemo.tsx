@@ -1,18 +1,21 @@
 'use client'
 
 /**
- * Demo del digiturno, pagina `/demo` (SPEC-08): el visitante prueba el digiturno. Arriba el
- * televisor de la sala de espera; abajo el panel del operador con la cola.
- * Al llamar, el televisor muestra el nombre y el consultorio y suena el
- * llamado (campana y voz). Todo en el navegador, con pacientes ficticios.
+ * Demo del digiturno, pagina `/demo` (SPEC-08, mejorada en SPEC-12): el
+ * visitante elige un area (consulta, examenes, resultados) y prueba el
+ * llamado. Televisor y panel van lado a lado desde 1280 px para que el
+ * efecto del llamado se vea en la misma vista; en pantallas menores el panel
+ * repite "Ahora en pantalla". Al llamar suena la campana y la voz. Todo en
+ * el navegador, con pacientes ficticios.
  */
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowCounterClockwise,
-  ArrowUp,
   ArrowsClockwise,
   Check,
   Clock,
+  Flask,
+  FileText,
   Monitor,
   Play,
   SpeakerHigh,
@@ -20,16 +23,20 @@ import {
   Stethoscope,
   User,
 } from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
 import {
+  AREAS,
   completar,
   enEspera,
   estadoInicial,
   fraseDelLlamado,
-  llamar,
+  llamarSiguiente,
+  lugarVisible,
   pacienteSeleccionado,
   pasoDelRecorrido,
   rellamar,
   seleccionar,
+  type AreaDeLaDemo,
   type EstadoDeLaDemo,
   type EstadoDelPaciente,
 } from '@/lib/demo-digiturno/demo'
@@ -47,6 +54,25 @@ const ESTADOS: Record<EstadoDelPaciente, { texto: string; clase: string }> = {
 }
 
 type Modo = 'libre' | 'guiado'
+
+const ICONO_DEL_AREA: Record<AreaDeLaDemo, Icon> = {
+  consulta: Stethoscope,
+  examenes: Flask,
+  resultados: FileText,
+}
+
+const ORDEN_DE_AREAS: AreaDeLaDemo[] = ['consulta', 'examenes', 'resultados']
+
+/** Nombre corto para las pestañas en celular: las tres caben sin desplazar. */
+const NOMBRE_CORTO: Record<AreaDeLaDemo, string> = {
+  consulta: 'Consulta',
+  examenes: 'Exámenes',
+  resultados: 'Resultados',
+}
+
+const PASOS_DE_USO = ['Elige un área', 'Toca «Llamar siguiente»', 'Mira y escucha la sala']
+
+const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inicio-azul'
 
 function useHora() {
   const [hora, setHora] = useState<string | null>(null)
@@ -79,8 +105,8 @@ export function SeccionDemo() {
   useEffect(() => {
     if (estado.llamados === llamadosSonados.current) return
     llamadosSonados.current = estado.llamados
-    if (!silencio && estado.actual) anunciar(fraseDelLlamado(estado.actual))
-  }, [estado.llamados, estado.actual, silencio, anunciar])
+    if (!silencio && estado.actual) anunciar(fraseDelLlamado(estado.actual, estado.area))
+  }, [estado.llamados, estado.actual, estado.area, silencio, anunciar])
 
   // Recorrido guiado: un llamado cada pocos segundos hasta vaciar la cola.
   useEffect(() => {
@@ -96,7 +122,7 @@ export function SeccionDemo() {
   const iniciarRecorrido = () => {
     prepararAudio()
     llamadosSonados.current = 0
-    setEstado(pasoDelRecorrido(estadoInicial(), horaDeAhora()))
+    setEstado(pasoDelRecorrido(estadoInicial(estado.area), horaDeAhora()))
     setModo('guiado')
   }
 
@@ -113,250 +139,268 @@ export function SeccionDemo() {
     setSilencio((s) => !s)
   }
 
-  const reiniciar = () => {
+  const empezarDeNuevo = (area: AreaDeLaDemo) => {
     callar()
     llamadosSonados.current = 0
     setModo('libre')
-    setEstado(estadoInicial())
+    setEstado(estadoInicial(area))
   }
 
   const seleccionado = pacienteSeleccionado(estado)
   const quedan = enEspera(estado)
   const totalLlamados = estado.pacientes.filter((p) => p.estado !== 'espera').length
+  const area = AREAS[estado.area]
+  const IconoArea = ICONO_DEL_AREA[estado.area]
+  const enPantalla = estado.actual
+  const textoDelBoton =
+    seleccionado?.estado === 'espera' && enPantalla?.pacienteId !== seleccionado.id
+      ? `Llamar a ${seleccionado.nombre}`
+      : 'Llamar siguiente'
 
   return (
     <section className="bg-gradient-to-b from-white to-inicio-fondo">
-      <div className="mx-auto max-w-[1200px] px-5 py-12 sm:px-8 lg:py-16">
+      <div className="mx-auto max-w-[1240px] px-5 pb-12 pt-8 sm:px-8 lg:pb-14 lg:pt-10">
+        {/* Encabezado y como usarla */}
         <div className="text-center">
-          <Titulo como="h1" texto="Demo interactiva del" resaltado="digiturno" className="text-[2rem] leading-tight sm:text-[2.6rem]" />
-          <p className="mx-auto mt-3 max-w-[620px] text-inicio-tinta-suave">
-            Llama a un paciente desde el panel del operador y mira cómo aparece al instante en la pantalla de la sala de espera.
+          <Titulo como="h1" texto="Prueba el" resaltado="digiturno" className="text-[2rem] leading-tight sm:text-[2.6rem]" />
+          <p className="mx-auto mt-3 max-w-[640px] text-inicio-tinta-suave">
+            Llama a un paciente desde el panel y mira cómo aparece al instante en el televisor de la sala, con campana y
+            voz.
           </p>
+          <ol className="mt-5 flex flex-wrap justify-center gap-2 text-sm">
+            {PASOS_DE_USO.map((paso, n) => (
+              <li key={paso} className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 ring-1 ring-inicio-borde">
+                <span className="grid size-5 place-items-center rounded-full bg-inicio-azul text-[11px] font-bold text-white">
+                  {n + 1}
+                </span>
+                <span className="text-inicio-tinta">{paso}</span>
+              </li>
+            ))}
+          </ol>
         </div>
 
-        {/* Controles */}
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={iniciarRecorrido}
-            className="inline-flex items-center gap-2.5 rounded-xl bg-inicio-azul px-5 py-3 font-semibold text-white shadow-[0_8px_20px_-8px_rgba(5,89,244,0.7)] transition-colors hover:bg-inicio-azul-hover"
-          >
-            <Play size={18} weight="fill" />
-            {modo === 'guiado' ? 'Reiniciar recorrido' : 'Iniciar recorrido guiado'}
-          </button>
-          <button
-            type="button"
-            onClick={alternarSonido}
-            aria-pressed={silencio}
-            className="inline-flex items-center gap-2.5 rounded-xl border border-inicio-borde bg-white px-5 py-3 font-medium text-inicio-tinta transition-colors hover:border-inicio-azul/40"
-          >
-            {silencio ? <SpeakerSlash size={20} /> : <SpeakerHigh size={20} />}
-            {silencio ? 'Activar sonido' : 'Silenciar'}
-          </button>
+        {/* Areas y controles */}
+        <div className="mt-6 flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
+          <div role="group" aria-label="Área de la demo" className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white p-1 ring-1 ring-inicio-borde lg:flex lg:w-auto">
+            {ORDEN_DE_AREAS.map((clave) => {
+              const Icono = ICONO_DEL_AREA[clave]
+              const activa = clave === estado.area
+              return (
+                <button
+                  key={clave}
+                  type="button"
+                  aria-pressed={activa}
+                  onClick={() => empezarDeNuevo(clave)}
+                  className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors sm:gap-2 sm:px-4 ${FOCO} ${
+                    activa ? 'bg-inicio-azul text-white shadow-[0_8px_18px_-10px_rgba(5,89,244,0.8)]' : 'text-inicio-tinta-suave hover:bg-inicio-azul-suave hover:text-inicio-azul'
+                  }`}
+                >
+                  <Icono size={18} weight={activa ? 'fill' : 'regular'} className="shrink-0" />
+                  <span className="sm:hidden">{NOMBRE_CORTO[clave]}</span>
+                  <span className="hidden sm:inline">{AREAS[clave].nombre}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={iniciarRecorrido}
+              className={`inline-flex items-center gap-2 rounded-xl border border-inicio-borde bg-white px-4 py-2.5 text-sm font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul hover:text-inicio-azul ${FOCO}`}
+            >
+              <Play size={16} weight="fill" className="text-inicio-azul" />
+              {modo === 'guiado' ? 'Reiniciar recorrido' : 'Recorrido automático'}
+            </button>
+            <button
+              type="button"
+              onClick={alternarSonido}
+              aria-pressed={silencio}
+              className={`inline-flex items-center gap-2 rounded-xl border border-inicio-borde bg-white px-4 py-2.5 text-sm font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul hover:text-inicio-azul ${FOCO}`}
+            >
+              {silencio ? <SpeakerSlash size={18} /> : <SpeakerHigh size={18} />}
+              {silencio ? 'Activar sonido' : 'Silenciar'}
+            </button>
+          </div>
         </div>
-        {disponible === 'no' && !silencio ? (
-          <p className="mt-3 text-center text-sm text-inicio-tinta-suave">
+        <p className="mt-3 text-center text-sm text-inicio-tinta-suave lg:text-left">
+          Cada área de tu institución puede tener su propia fila y su propio televisor.
+        </p>
+        {disponible === 'no' && !silencio && estado.llamados > 0 ? (
+          <p role="status" className="mt-2 text-center text-sm text-inicio-tinta-suave lg:text-left">
             Este navegador no tiene una voz en español: sonará solo la campana del llamado.
           </p>
         ) : null}
 
-        {/* Televisor de la sala de espera */}
-        <div className="mx-auto mt-10 max-w-[1000px] rounded-[22px] bg-[#1b2230] p-2.5 shadow-[0_30px_60px_-25px_rgba(16,24,40,0.55)] sm:p-3">
-          <div className="overflow-hidden rounded-[14px] bg-white">
-            <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b3fae] to-inicio-azul px-4 py-3 text-white sm:px-6">
-              <span className="rounded-md bg-white px-2 py-1">
-                <LogoMini alto={18} />
-              </span>
-              <span className="hidden text-sm text-white/85 sm:block">Digiturno – Sala de espera</span>
-              <span className="text-xl font-bold tabular-nums sm:text-2xl" suppressHydrationWarning>
-                {hora ?? '--:--'}
-              </span>
-            </div>
+        <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1.25fr_1fr]">
+          {/* Televisor de la sala */}
+          <div className="rounded-[22px] bg-[#1b2230] p-2.5 shadow-[0_30px_60px_-25px_rgba(16,24,40,0.55)] sm:p-3">
+            <div className="overflow-hidden rounded-[14px] bg-white">
+              <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-[#0b3fae] to-inicio-azul px-4 py-3 text-white sm:px-5">
+                <span className="rounded-md bg-white px-2 py-1">
+                  <LogoMini alto={18} />
+                </span>
+                <span className="hidden items-center gap-2 text-sm font-semibold text-white/90 sm:inline-flex">
+                  <IconoArea size={18} /> {area.nombre}
+                </span>
+                <span className="text-xl font-bold tabular-nums sm:text-2xl" suppressHydrationWarning>
+                  {hora ?? '--:--'}
+                </span>
+              </div>
 
-            <div className="grid lg:grid-cols-[1fr_280px]">
               <div
-                className="relative flex min-h-[260px] flex-col items-center justify-center bg-gradient-to-br from-[#eef5fe] via-white to-[#e3eefe] px-5 py-10 text-center"
+                className="relative flex min-h-[250px] flex-col items-center justify-center bg-gradient-to-br from-[#eef5fe] via-white to-[#e3eefe] px-5 py-9 text-center"
                 aria-live="polite"
               >
-                {estado.actual ? (
+                {enPantalla ? (
                   <div key={estado.llamados} className="flex animate-pop-in flex-col items-center">
                     <span className="relative inline-flex items-center gap-2 rounded-full bg-inicio-azul-suave px-5 py-2 font-semibold text-inicio-azul">
                       <span className="absolute inset-0 animate-ping rounded-full bg-inicio-azul/15 [animation-iteration-count:3]" />
                       <SpeakerHigh size={20} weight="bold" />
                       Paciente llamado
                     </span>
-                    <p className="mt-5 text-[2.2rem] font-extrabold leading-[1.05] tracking-[-0.03em] text-inicio-tinta sm:text-[3.4rem]">
-                      {estado.actual.nombre}
+                    <p className="mt-5 text-[2rem] font-extrabold leading-[1.05] tracking-[-0.03em] text-inicio-tinta sm:text-[3rem]">
+                      {enPantalla.nombre}
                     </p>
-                    <span className="mt-6 inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-[#0b3fae] to-inicio-azul px-7 py-3 text-2xl font-bold text-white shadow-[0_12px_28px_-12px_rgba(5,89,244,0.8)] sm:text-3xl">
-                      <Stethoscope size={30} weight="bold" />
-                      Consultorio {estado.actual.consultorio}
+                    <span className="mt-5 inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-[#0b3fae] to-inicio-azul px-7 py-3 text-2xl font-bold text-white shadow-[0_12px_28px_-12px_rgba(5,89,244,0.8)] sm:text-3xl">
+                      <IconoArea size={30} weight="bold" />
+                      {lugarVisible(estado.area, enPantalla.consultorio)}
                     </span>
                   </div>
                 ) : (
                   <div className="flex flex-col items-center text-inicio-tinta-suave">
                     <Monitor size={44} className="text-inicio-azul/60" />
                     <p className="mt-3 text-lg font-semibold text-inicio-tinta">Esperando el primer llamado</p>
-                    <p className="mt-1 text-sm">Toca «Llamar paciente» en el panel del operador.</p>
+                    <p className="mt-1 text-sm">Toca «Llamar siguiente» en el panel.</p>
                   </div>
                 )}
               </div>
 
-              <aside className="border-t border-inicio-borde bg-[#f7faff] p-4 lg:border-l lg:border-t-0">
-                <h3 className="flex items-center gap-2 rounded-lg bg-inicio-azul-suave/70 px-3 py-2 font-semibold text-inicio-tinta">
-                  <Clock size={20} /> Llamados recientes
-                </h3>
+              <div className="border-t border-inicio-borde bg-[#f7faff] px-4 py-3">
+                <p className="flex items-center gap-2 text-sm font-semibold text-inicio-tinta">
+                  <Clock size={18} /> Llamados recientes
+                </p>
                 {estado.recientes.length > 0 ? (
-                  <ul className="mt-1 divide-y divide-inicio-borde">
+                  <ul className="mt-2 grid gap-2 sm:grid-cols-3">
                     {estado.recientes.map((l) => (
-                      <li key={`${l.pacienteId}-${l.hora}`} className="flex animate-fade-in items-center justify-between gap-2 px-2 py-3">
-                        <div>
-                          <p className="font-semibold text-inicio-tinta">{l.nombre}</p>
-                          <p className="text-sm text-inicio-tinta-suave">Consultorio {l.consultorio}</p>
-                        </div>
-                        <span className="rounded-md bg-white px-2 py-1 text-sm tabular-nums text-inicio-tinta-suave ring-1 ring-inicio-borde">
-                          {l.hora}
+                      <li
+                        key={`${l.pacienteId}-${l.hora}`}
+                        className="flex animate-fade-in items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 ring-1 ring-inicio-borde"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-inicio-tinta">{l.nombre}</span>
+                          <span className="block text-xs text-inicio-tinta-suave">{lugarVisible(estado.area, l.consultorio)}</span>
                         </span>
+                        <span className="text-xs tabular-nums text-inicio-tinta-suave">{l.hora}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="px-2 py-4 text-sm text-inicio-tinta-suave">Aún no hay llamados anteriores.</p>
+                  <p className="mt-1 text-sm text-inicio-tinta-suave">Aún no hay llamados anteriores.</p>
                 )}
-              </aside>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Puente entre el panel y la pantalla */}
-        <div className="flex flex-col items-center">
-          <ArrowUp size={26} weight="bold" className="mt-3 text-inicio-azul" />
-          <p className="mt-2 inline-flex max-w-full items-center gap-3 rounded-full border border-inicio-azul/30 bg-white px-5 py-2.5 text-center text-sm font-medium text-[#0b3fae] sm:text-base">
-            <Monitor size={22} className="shrink-0" />
-            {modo === 'guiado' && seleccionado
-              ? `Recorrido guiado · llamado ${totalLlamados} de ${estado.pacientes.length}: el operador llama a ${seleccionado.nombre} y la sala lo ve al instante.`
-              : 'Al llamar un paciente, el digiturno se actualiza al instante.'}
-          </p>
-        </div>
+          {/* Panel del operador */}
+          <div className="rounded-2xl border border-inicio-borde bg-white p-4 shadow-[0_20px_50px_-30px_rgba(16,24,40,0.35)] sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-3 text-lg font-bold text-inicio-tinta">
+                <span className="grid size-9 place-items-center rounded-xl bg-inicio-azul text-white">
+                  <User size={20} weight="bold" />
+                </span>
+                Panel del operador
+              </h2>
+              {quedan === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => empezarDeNuevo(estado.area)}
+                  className={`inline-flex items-center gap-2 rounded-lg border border-inicio-borde px-3 py-2 text-sm font-medium text-inicio-tinta hover:border-inicio-azul/40 ${FOCO}`}
+                >
+                  <ArrowCounterClockwise size={16} /> Empezar de nuevo
+                </button>
+              ) : (
+                <span className="text-sm text-inicio-tinta-suave">{quedan} en espera</span>
+              )}
+            </div>
 
-        {/* Panel del operador */}
-        <div className="mx-auto mt-6 max-w-[1080px] rounded-2xl border border-inicio-borde bg-white p-4 shadow-[0_20px_50px_-30px_rgba(16,24,40,0.35)] sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="flex items-center gap-3 text-xl font-bold text-inicio-tinta">
-              <span className="grid size-10 place-items-center rounded-xl bg-inicio-azul text-white">
-                <User size={22} weight="bold" />
-              </span>
-              Panel del operador
-            </h3>
-            {quedan === 0 ? (
+            {/* Lo que ve la sala, para pantallas donde el televisor queda arriba */}
+            <p className="mt-3 flex items-center gap-2 rounded-xl bg-inicio-azul-suave px-3 py-2 text-sm text-[#0b3fae] xl:hidden" aria-hidden="true">
+              <Monitor size={18} className="shrink-0" />
+              {enPantalla
+                ? `En pantalla: ${enPantalla.nombre} · ${lugarVisible(estado.area, enPantalla.consultorio)}`
+                : 'El televisor de arriba muestra cada llamado.'}
+            </p>
+
+            <ul className="mt-4 overflow-hidden rounded-xl border border-inicio-borde">
+              {estado.pacientes.map((p, i) => {
+                const activo = p.id === estado.seleccionado
+                return (
+                  <li key={p.id} className="border-t border-inicio-borde first:border-t-0">
+                    <button
+                      type="button"
+                      onClick={() => aMano((e) => seleccionar(e, p.id))}
+                      aria-pressed={activo}
+                      className={`grid w-full grid-cols-[1fr_auto] items-center gap-3 px-3 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-inicio-azul ${
+                        activo ? 'bg-inicio-azul-suave' : 'hover:bg-[#f7faff]'
+                      } ${p.estado === 'atendido' ? 'opacity-60' : ''}`}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span
+                          className={`grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold ${
+                            activo ? 'bg-inicio-azul text-white' : 'bg-slate-100 text-inicio-tinta'
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-inicio-tinta">{p.nombre}</span>
+                          <span className="block text-xs text-inicio-tinta-suave">{lugarVisible(estado.area, p.consultorio)}</span>
+                        </span>
+                      </span>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${ESTADOS[p.estado].clase}`}>
+                        {ESTADOS[p.estado].texto}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+
+            <button
+              type="button"
+              onClick={() => aMano((e) => llamarSiguiente(e, horaDeAhora()))}
+              disabled={quedan === 0}
+              className={`mt-4 inline-flex w-full items-center justify-center gap-3 rounded-xl bg-inicio-azul px-5 py-3.5 text-lg font-bold text-white shadow-[0_10px_24px_-10px_rgba(5,89,244,0.8)] transition-colors hover:bg-inicio-azul-hover disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none ${FOCO}`}
+            >
+              <SpeakerHigh size={24} weight="fill" className="shrink-0" />
+              <span className="truncate">{quedan === 0 ? 'No queda nadie en espera' : textoDelBoton}</span>
+            </button>
+            <div className="mt-3 grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={reiniciar}
-                className="inline-flex items-center gap-2 rounded-lg border border-inicio-borde px-3 py-2 text-sm font-medium text-inicio-tinta hover:border-inicio-azul/40"
+                onClick={() => aMano((e) => rellamar(e, horaDeAhora()))}
+                disabled={seleccionado?.estado !== 'llamado'}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border border-inicio-borde bg-white px-3 py-2.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul/40 disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
               >
-                <ArrowCounterClockwise size={16} /> Reiniciar demo
+                <ArrowsClockwise size={18} /> Repetir llamado
               </button>
-            ) : null}
-          </div>
-
-          <div className="mt-5 grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-            {/* Cola */}
-            <div className="overflow-hidden rounded-xl border border-inicio-borde">
-              <div className="grid grid-cols-[1fr_auto] gap-3 bg-[#f4f7fc] px-4 py-2.5 text-sm text-inicio-tinta-suave sm:grid-cols-[1fr_120px_100px]">
-                <span>Cola de pacientes ({quedan})</span>
-                <span className="hidden sm:block">Consultorio</span>
-                <span>Estado</span>
-              </div>
-              <ul>
-                {estado.pacientes.map((p, i) => {
-                  const activo = p.id === estado.seleccionado
-                  return (
-                    <li key={p.id} className="border-t border-inicio-borde first:border-t-0">
-                      <button
-                        type="button"
-                        onClick={() => aMano((e) => seleccionar(e, p.id))}
-                        aria-pressed={activo}
-                        className={`grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left transition-colors sm:grid-cols-[1fr_120px_100px] ${
-                          activo ? 'bg-inicio-azul-suave' : 'hover:bg-[#f7faff]'
-                        } ${p.estado === 'atendido' ? 'opacity-60' : ''}`}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          <span
-                            className={`grid size-7 shrink-0 place-items-center rounded-md text-sm font-bold ${
-                              activo ? 'bg-inicio-azul text-white' : 'bg-slate-100 text-inicio-tinta'
-                            }`}
-                          >
-                            {i + 1}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold text-inicio-tinta">{p.nombre}</span>
-                            <span className="block text-xs text-inicio-tinta-suave sm:hidden">Consultorio {p.consultorio}</span>
-                          </span>
-                        </span>
-                        <span className="hidden text-inicio-tinta-suave sm:block">Consultorio {p.consultorio}</span>
-                        <span className={`justify-self-start rounded-full px-2.5 py-1 text-xs font-semibold ${ESTADOS[p.estado].clase}`}>
-                          {ESTADOS[p.estado].texto}
-                        </span>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+              <button
+                type="button"
+                onClick={() => aMano(completar)}
+                disabled={seleccionado?.estado !== 'llamado'}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border border-inicio-borde bg-white px-3 py-2.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul/40 disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+              >
+                <Check size={18} /> Atendido
+              </button>
             </div>
-
-            {/* Paciente seleccionado */}
-            <div className="flex flex-col rounded-xl border border-inicio-borde bg-[#f7faff] p-4">
-              <p className="flex items-center gap-2 text-sm text-inicio-tinta-suave">
-                <User size={18} /> Paciente seleccionado
-              </p>
-              {seleccionado ? (
-                <>
-                  <div className="mt-3 rounded-xl bg-white px-4 py-5 text-center ring-1 ring-inicio-borde">
-                    <p className="text-2xl font-extrabold tracking-[-0.02em] text-inicio-tinta">{seleccionado.nombre}</p>
-                    <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-inicio-azul-suave px-4 py-1.5 font-semibold text-inicio-azul">
-                      <Stethoscope size={18} /> Consultorio {seleccionado.consultorio}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => aMano((e) => llamar(e, horaDeAhora()))}
-                    disabled={seleccionado.estado !== 'espera'}
-                    className="mt-4 inline-flex items-center justify-center gap-3 rounded-xl bg-inicio-azul px-5 py-3.5 text-lg font-bold text-white shadow-[0_10px_24px_-10px_rgba(5,89,244,0.8)] transition-colors hover:bg-inicio-azul-hover disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-                  >
-                    <SpeakerHigh size={24} weight="fill" />
-                    Llamar paciente
-                  </button>
-                  <div className="mt-3 grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => aMano((e) => rellamar(e, horaDeAhora()))}
-                      disabled={seleccionado.estado !== 'llamado'}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-inicio-borde bg-white px-3 py-2.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul/40 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <ArrowsClockwise size={18} /> Rellamar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => aMano(completar)}
-                      disabled={seleccionado.estado !== 'llamado'}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-inicio-borde bg-white px-3 py-2.5 font-semibold text-inicio-tinta transition-colors hover:border-inicio-azul/40 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Check size={18} /> Completar
-                    </button>
-                  </div>
-                  <p className="mt-3 text-center text-xs text-inicio-tinta-suave">
-                    {seleccionado.estado === 'espera'
-                      ? 'Llámalo y mira la pantalla de arriba.'
-                      : seleccionado.estado === 'llamado'
-                        ? 'Ya está en pantalla. Rellama o complétalo para pasar al siguiente.'
-                        : 'Ya fue atendido. Elige otro paciente de la cola.'}
-                  </p>
-                </>
-              ) : null}
-            </div>
+            <p className="mt-3 text-center text-xs text-inicio-tinta-suave">
+              {modo === 'guiado'
+                ? `Recorrido automático · llamado ${totalLlamados} de ${estado.pacientes.length}. Toca el panel para tomar el control.`
+                : 'Puedes elegir un paciente de la fila antes de llamar.'}
+            </p>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-inicio-tinta-suave">Pacientes ficticios. La demo funciona en tu navegador y no guarda nada.</p>
+        <p className="mt-5 text-center text-xs text-inicio-tinta-suave">Pacientes ficticios. La demo funciona en tu navegador y no guarda nada.</p>
       </div>
     </section>
   )

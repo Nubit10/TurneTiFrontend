@@ -7,21 +7,11 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { NOMBRE_INSTITUCION } from '@/components/brand/Marca'
-import type { EstadoTurno } from '@/lib/turnos/types'
-import type { FilaReporte } from './filas'
+import { RUTA_MARCA } from '@/lib/contratos/marca'
+import { estadoDeLaMarcaDesde } from '@/lib/marca/backend'
+import { estadoDeLaFila, type FilaReporte } from './filas'
 import type { ResumenDeProfesional } from './por-profesional'
-
-/** El logo subido en Ajustes (ver `app/api/marca/logo`), y el de siempre si ese no llega. */
-const RUTAS_LOGO = ['/api/marca/logo?para=pdf', '/img/logo-hospital.png']
-
-const etiquetaEstado: Record<EstadoTurno, string> = {
-  EN_ESPERA: 'En espera',
-  LLAMADO: 'Llamado',
-  EN_ATENCION: 'En atencion',
-  ATENDIDO: 'Atendido',
-  AUSENTE: 'Ausente',
-  CANCELADO: 'Cancelado',
-}
+import type { ResumenDeTurnos } from './resumen'
 
 function horaCorta(iso?: string | null) {
   if (!iso) return '—'
@@ -43,22 +33,47 @@ function fechaLarga(fecha: string) {
 
 let logoCache: string | null = null
 
+/** La imagen del logo del negocio (SPEC-29, `GET /api/brand`), o null sin logo subido. */
+async function urlDelLogoDelNegocio(): Promise<string | null> {
+  try {
+    const respuesta = await fetch(RUTA_MARCA, { headers: { Accept: 'application/json' } })
+    if (!respuesta.ok) return null
+    return estadoDeLaMarcaDesde(await respuesta.json()).logo?.url ?? null
+  } catch {
+    return null
+  }
+}
+
+/** jsPDF lo pide en PNG: un JPG o WEBP de Cloudinary se pasa por un lienzo. */
+async function comoPng(blob: Blob): Promise<Blob | null> {
+  if (blob.type === 'image/png') return blob
+  if (!blob.type.startsWith('image/') || typeof createImageBitmap !== 'function') return null
+  const mapa = await createImageBitmap(blob)
+  const lienzo = document.createElement('canvas')
+  lienzo.width = mapa.width
+  lienzo.height = mapa.height
+  lienzo.getContext('2d')?.drawImage(mapa, 0, 0)
+  return new Promise((resolve) => lienzo.toBlob((png) => resolve(png), 'image/png'))
+}
+
 /**
- * El logo como data URL, o null si no se pudo traer una imagen PNG.
+ * El logo como data URL, o null si no se pudo traer una imagen.
  *
- * Un fallo (404 que devuelve HTML, archivo que no es PNG) NO se guarda: antes
- * quedaba en cache y `addImage` lanzaba en cada intento, sin ningun PDF en toda
- * la sesion.
+ * Un fallo (404 que devuelve HTML, archivo que no es imagen) NO se guarda:
+ * antes quedaba en cache y `addImage` lanzaba en cada intento, sin ningun PDF
+ * en toda la sesion.
  */
 async function cargarLogo(): Promise<string | null> {
   if (logoCache) return logoCache
-  for (const ruta of RUTAS_LOGO) {
+  // Solo el del negocio (SPEC-31): sin logo subido, o si la imagen falla, el PDF sale sin logo.
+  const rutas = [await urlDelLogoDelNegocio()].filter((ruta): ruta is string => Boolean(ruta))
+  for (const ruta of rutas) {
     try {
       const respuesta = await fetch(ruta)
       if (!respuesta.ok) continue
-      const blob = await respuesta.blob()
-      if (blob.type !== 'image/png') continue
-      logoCache = await leerComoDataUrl(blob)
+      const png = await comoPng(await respuesta.blob())
+      if (!png) continue
+      logoCache = await leerComoDataUrl(png)
       return logoCache
     } catch {
       // Sin red o sin Cloudinary: se prueba con el siguiente.
@@ -182,6 +197,27 @@ function dibujarAntesDelDetalle(doc: jsPDF, resumen: ResumenDeProfesional[], ini
   return y + 8
 }
 
+/** Las tarjetas de la pantalla (Total, Atendidos, Ausentes, Espera promedio) en una fila. Devuelve donde sigue. */
+function dibujarTarjetasDelResumen(doc: jsPDF, resumen: ResumenDeTurnos, inicio: { y: number; margen: number }): number {
+  const pct = (n: number) => (resumen.total > 0 ? ` (${Math.round((n / resumen.total) * 100)} %)` : '')
+  autoTable(doc, {
+    startY: inicio.y,
+    margin: { left: inicio.margen, right: inicio.margen },
+    head: [['Total', 'Atendidos', 'Ausentes', 'Espera promedio']],
+    body: [
+      [
+        String(resumen.total),
+        `${resumen.atendidos}${pct(resumen.atendidos)}`,
+        `${resumen.ausentes}${pct(resumen.ausentes)}`,
+        resumen.esperaPromedioMin === null ? '—' : `${resumen.esperaPromedioMin} min`,
+      ],
+    ],
+    styles: { fontSize: 11, cellPadding: 6, halign: 'center', fontStyle: 'bold' },
+    headStyles: { fillColor: [241, 245, 249], textColor: [71, 85, 105], fontSize: 8.5 },
+  })
+  return (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 16
+}
+
 /** Lo que se filtro, ya en nombres: el PDF no conoce los catalogos. */
 export interface FiltradoDelReporte {
   servicio?: string
@@ -203,8 +239,10 @@ export async function generarReportePdf(params: {
   parcial?: boolean
   /** Si se maneja el codigo de turno: sin el, el PDF no lleva la columna "Turno". */
   conCodigo?: boolean
+  /** Las tarjetas del resumen (SPEC-31): las del Backend, que cuentan todo el periodo. */
+  resumen?: ResumenDeTurnos
 }) {
-  const { filas, fechaDesde, fechaHasta, parcial = false, conCodigo = false, filtrado = {}, resumenPorProfesional = [] } = params
+  const { filas, fechaDesde, fechaHasta, parcial = false, conCodigo = false, filtrado = {}, resumenPorProfesional = [], resumen } = params
   const logo = await cargarLogo()
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -238,16 +276,18 @@ export async function generarReportePdf(params: {
   doc.setFontSize(9)
   doc.setTextColor(148, 163, 184)
   doc.text(`Generado el ${generadoEl}`, doc.internal.pageSize.getWidth() - margen, 30, { align: 'right' })
-  doc.text(`Total de turnos: ${filas.length}`, doc.internal.pageSize.getWidth() - margen, 44, { align: 'right' })
+  doc.text(`Total de turnos: ${resumen?.total ?? filas.length}`, doc.internal.pageSize.getWidth() - margen, 44, { align: 'right' })
 
-  const inicioDelDetalle = dibujarAntesDelDetalle(doc, resumenPorProfesional, { y: filtrosDelPdf ? 112 : 96, margen })
+  let y = filtrosDelPdf ? 112 : 96
+  if (resumen) y = dibujarTarjetasDelResumen(doc, resumen, { y, margen })
+  const inicioDelDetalle = dibujarAntesDelDetalle(doc, resumenPorProfesional, { y, margen })
 
   autoTable(doc, {
     startY: inicioDelDetalle,
     margin: { left: margen, right: margen },
     // El PACIENTE primero: es lo que se busca en el reporte. El turno al final,
     // como referencia.
-    head: [['Fecha', 'Paciente', 'Documento', 'Medico', 'Servicio', 'Consultorio', 'Procedimiento', 'Cita', 'Llegada', 'Llamado', 'Rellamados', 'Atencion', 'Estado', ...(conCodigo ? ['Turno'] : [])]],
+    head: [['Fecha', 'Paciente', 'Documento', 'Medico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atencion', 'Estado', ...(conCodigo ? ['Turno'] : [])]],
     body: filas.map((fila) => [
       fechaCorta(fila.fecha),
       fila.paciente,
@@ -256,13 +296,13 @@ export async function generarReportePdf(params: {
       fila.servicio,
       fila.consultorio,
       fila.procedimiento,
-      horaCorta(fila.turno.horaCita),
-      horaCorta(fila.turno.fechaGeneracion),
-      horaCorta(fila.turno.horaPrimerLlamado ?? fila.turno.horaLlamado),
+      horaCorta(fila.llegada),
+      horaCorta(fila.llamado),
       fila.rellamados,
-      horaCorta(fila.turno.horaAtencion),
-      etiquetaEstado[fila.turno.estado],
-      ...(conCodigo ? [fila.turno.codigo] : []),
+      horaCorta(fila.atencion),
+      // jsPDF con helvetica no lleva tildes sin fuente propia: se escriben sin ellas.
+      estadoDeLaFila(fila).normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
+      ...(conCodigo ? [fila.codigo] : []),
     ]),
     styles: { fontSize: 7.5, cellPadding: 4, overflow: 'linebreak' },
     columnStyles: { 1: { cellWidth: 110, fontStyle: 'bold' }, 3: { cellWidth: 95 }, 6: { cellWidth: 90 } },

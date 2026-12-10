@@ -15,6 +15,16 @@ import { cn } from '@/lib/utils'
  * las fichas que se EDITAN (todo ya tiene valor y no hay orden obligatorio).
  * Ahi "hecho" significa "ya visto", no "completo".
  */
+/**
+ * Botones del pie de las ventanas, como en CliqCut: anchos parejos, altos y
+ * con esquinas amplias. Lo comparten el `footer` de `Modal` y `PieDeVentana`.
+ */
+export const BOTONES_DEL_PIE =
+  '[&_button]:min-h-12 [&_button]:flex-1 [&_button]:rounded-xl [&_button]:font-semibold [&>div]:w-full [&>div]:gap-3'
+
+/** Pasos que se ven a la vez; los demas entran corriendose (como en CliqCut). */
+const PASOS_VISIBLES = 3
+
 export function PasosDeVentana({
   pasos,
   actual,
@@ -26,68 +36,81 @@ export function PasosDeVentana({
   alElegir?: (paso: number) => void
   className?: string
 }) {
+  // Estilo de CliqCut (pedido del dueño, 8-dic-2026): cada paso es una
+  // pildora con su numero y nombre. El que esta en curso se marca en azul y
+  // los que ya pasaron quedan en azul lleno con una palomita. Siempre se ven
+  // tres a la vez para que ningun nombre se corte; la tira se corre sola y no
+  // se puede arrastrar: la posicion la decide el paso en curso.
+  const indiceActivo = Math.max(0, Math.min(actual - 1, pasos.length - 1))
+  const corrimiento = Math.max(0, Math.min(indiceActivo - 1, pasos.length - PASOS_VISIBLES))
+  const ancho = 100 / Math.min(PASOS_VISIBLES, pasos.length)
+
   return (
-    <ol aria-label="Pasos" className={cn('flex items-center gap-2', className)}>
-      {pasos.map((titulo, indice) => {
-        const numero = indice + 1
-        const hecho = numero < actual
-        const enCurso = numero === actual
-        const contenido = (
-          <>
-            <span
-              className={cn(
-                'grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-[var(--suave)]',
-                hecho && 'bg-brand-700 text-white',
-                enCurso && 'border-2 border-brand-700 bg-white text-brand-700',
-                !hecho && !enCurso && 'border border-slate-300 bg-white text-slate-400',
-              )}
+    <div className={cn('overflow-hidden', className)}>
+      <ol
+        aria-label={`Paso ${Math.min(actual, pasos.length)} de ${pasos.length}`}
+        className="-mx-1 flex transition-transform duration-300 ease-out motion-reduce:transition-none"
+        style={{ transform: `translateX(-${corrimiento * ancho}%)` }}
+      >
+        {pasos.map((titulo, indice) => {
+          const numero = indice + 1
+          const hecho = numero < actual
+          const enCurso = numero === actual
+          const clase = cn(
+            'flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2.5 transition-colors duration-[var(--suave)]',
+            hecho && 'border-brand-600 bg-brand-600 text-white',
+            enCurso && 'border-brand-600 bg-brand-50 text-brand-700 ring-1 ring-brand-600',
+            !hecho && !enCurso && 'border-slate-200 bg-slate-50 text-slate-400',
+          )
+          const contenido = (
+            <>
+              <span className="shrink-0 text-xs font-black tabular-nums">
+                {hecho ? <Check size={14} weight="bold" aria-hidden="true" /> : numero}
+              </span>
+              <span className="min-w-0 truncate text-xs font-bold">
+                {titulo}
+                <span className="sr-only">{hecho ? ' (hecho)' : enCurso ? ' (paso actual)' : ''}</span>
+              </span>
+            </>
+          )
+          return (
+            <li
+              key={titulo}
+              aria-current={enCurso ? 'step' : undefined}
+              className="shrink-0 px-1"
+              style={{ flexBasis: `${ancho}%` }}
             >
-              {hecho ? <Check size={12} weight="bold" aria-hidden="true" /> : numero}
-            </span>
-            <span
-              className={cn(
-                'truncate text-[13px] font-medium',
-                enCurso ? 'text-slate-900' : hecho ? 'text-slate-600' : 'text-slate-400',
+              {alElegir ? (
+                <button
+                  type="button"
+                  onClick={() => alElegir(numero)}
+                  className={cn(clase, hecho ? 'hover:bg-brand-700' : !enCurso && 'hover:border-brand-200 hover:text-slate-600')}
+                >
+                  {contenido}
+                </button>
+              ) : (
+                <div className={clase}>{contenido}</div>
               )}
-            >
-              {titulo}
-              <span className="sr-only">{hecho ? ' (hecho)' : enCurso ? ' (paso actual)' : ''}</span>
-            </span>
-          </>
-        )
-        return (
-          <li key={titulo} aria-current={enCurso ? 'step' : undefined} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
-            {alElegir ? (
-              <button
-                type="button"
-                onClick={() => alElegir(numero)}
-                className="flex min-w-0 items-center gap-2 rounded-md py-0.5 pr-1 hover:[&>span:last-child]:text-slate-900"
-              >
-                {contenido}
-              </button>
-            ) : (
-              contenido
-            )}
-            {numero < pasos.length ? (
-              <span aria-hidden="true" className={cn('h-px min-w-4 flex-1', hecho ? 'bg-brand-700' : 'bg-slate-200')} />
-            ) : null}
-          </li>
-        )
-      })}
-    </ol>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 
 /**
  * El pie de una ventana cuando sus botones viven dentro del formulario del
  * paso: se pega abajo del cuerpo y se ve igual que el `footer` de `Modal`
- * (fondo gris, linea arriba), sin sacar los botones de su `<form>`.
+ * (fondo blanco, linea arriba, botones parejos), sin sacar los botones de su
+ * `<form>`.
  */
 export function PieDeVentana({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        'sticky bottom-0 z-10 -mx-6 -mb-5 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-6 py-3.5',
+        'sticky bottom-0 z-10 -mx-6 -mb-5 mt-5 flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-6 py-4',
+        BOTONES_DEL_PIE,
         className,
       )}
     >

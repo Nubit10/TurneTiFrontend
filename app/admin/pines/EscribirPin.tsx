@@ -13,6 +13,7 @@ import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Campo, Entrada } from '@/components/admin/Campos'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { rutaPinDelMedico } from '@/lib/consultorio/pines-del-backend'
 import { DIGITOS_PIN } from '@/lib/turnos/forma-pin'
 
 export interface EscribirPinProps {
@@ -38,7 +39,7 @@ export default function EscribirPin({ medico, onClose, onHecho }: EscribirPinPro
     setEnviando(true)
     setError(null)
     try {
-      await pedir(`/api/profesionales/${medico.profesionalId}/pin`, { method: 'PUT', body: JSON.stringify({ pin }) })
+      await pedir(rutaPinDelMedico(medico.profesionalId), { method: 'PUT', body: JSON.stringify({ pin }) })
       onHecho(medico.nombre, pin)
     } catch (falla) {
       setError(mensajeDeError(falla) ?? 'No se pudo guardar el PIN. Intenta de nuevo.')

@@ -10,7 +10,7 @@ import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Tabla } from '@/components/admin/Campos'
 import { ETIQUETA_ESTADO_TURNO } from '@/components/admin/TablaDeTurnos'
 import { horaCorta } from '@/lib/api/cliente'
-import type { FilaReporte } from '@/lib/reportes/filas'
+import { estadoDeLaFila, type FilaReporte } from '@/lib/reportes/filas'
 
 /**
  * Seis columnas y no diez: lo que va junto se lee junto (medico con su
@@ -18,7 +18,7 @@ import type { FilaReporte } from '@/lib/reportes/filas'
  * su estado). Asi la tabla cabe entera en un portatil sin desplazarse de lado.
  * El PDF, que es apaisado, si lleva cada dato en su columna.
  */
-export const COLUMNAS_DEL_REPORTE = ['Paciente', 'Medico', 'Cita', 'Recorrido', 'Rellamados', 'Estado']
+export const COLUMNAS_DEL_REPORTE = ['Paciente', 'Médico', 'Procedimiento', 'Recorrido', 'Rellamados', 'Estado']
 
 /** Una hora del recorrido: la etiqueta pequeña y la hora, o una raya si no paso. */
 function Hora({ etiqueta, valor }: { etiqueta: string; valor?: string | null }) {
@@ -51,10 +51,9 @@ export function TablaDeReporte({
     <>
       <Tabla columnas={COLUMNAS_DEL_REPORTE}>
         {pagina.visibles.map((fila) => {
-          const { turno } = fila
-          const estado = ETIQUETA_ESTADO_TURNO[turno.estado]
+          const estado = ETIQUETA_ESTADO_TURNO[fila.estado]
           return (
-            <tr key={turno.id} className="align-top hover:bg-slate-50">
+            <tr key={fila.id} className="align-top hover:bg-slate-50">
               <td className="px-4 py-3">
                 <p className="font-semibold text-slate-900">{fila.paciente}</p>
                 <p data-cifras className="mt-0.5 text-xs font-medium text-slate-500">
@@ -67,20 +66,18 @@ export function TablaDeReporte({
                   {fila.servicio} · {fila.consultorio}
                 </p>
               </td>
-              <td className="px-4 py-3 tabular-nums text-slate-700">
-                {variosDias ? <span className="block whitespace-nowrap text-xs text-slate-500">{fechaCorta(fila.fecha)}</span> : null}
-                <span className="whitespace-nowrap">{horaCorta(turno.horaCita)}</span>
-              </td>
+              <td className="px-4 py-3 text-slate-700">{fila.procedimiento}</td>
               <td className="space-y-0.5 px-4 py-3">
-                <Hora etiqueta="Llegada" valor={turno.fechaGeneracion} />
-                <Hora etiqueta="Llamado" valor={turno.horaPrimerLlamado ?? turno.horaLlamado} />
-                <Hora etiqueta="Atencion" valor={turno.horaAtencion} />
+                {variosDias ? <span className="block whitespace-nowrap text-xs font-semibold text-slate-500">{fechaCorta(fila.fecha)}</span> : null}
+                <Hora etiqueta="Llegada" valor={fila.llegada} />
+                <Hora etiqueta="Llamado" valor={fila.llamado} />
+                <Hora etiqueta="Atención" valor={fila.atencion} />
               </td>
               <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{fila.rellamados}</td>
               <td className="px-4 py-3">
-                <Badge tone={estado.tono}>{estado.texto}</Badge>
+                <Badge tone={fila.sinConfirmar ? 'slate' : estado.tono}>{estadoDeLaFila(fila)}</Badge>
                 {conCodigo ? (
-                  <p className="mt-1 whitespace-nowrap text-xs font-semibold tabular-nums text-slate-500">Turno {turno.codigo}</p>
+                  <p className="mt-1 whitespace-nowrap text-xs font-semibold tabular-nums text-slate-500">Turno {fila.codigo}</p>
                 ) : null}
               </td>
             </tr>

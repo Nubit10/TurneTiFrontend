@@ -22,6 +22,9 @@ export const metadata = { title: 'Turnos TV' }
  */
 export const viewport: Viewport = { width: 1920 }
 
+export const dynamic = 'force-dynamic'
+
+/** `TURNOS_CODIGO_DEL_NEGOCIO` llena el codigo del negocio en la pantalla del PIN. */
 export default function TvPage() {
-  return <TvCliente />
+  return <TvCliente codigoPorDefecto={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />
 }

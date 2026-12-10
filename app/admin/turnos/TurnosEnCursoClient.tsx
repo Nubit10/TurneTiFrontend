@@ -40,7 +40,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Loader'
 import { hoyEnColombia, horaCorta, pedir } from '@/lib/api/cliente'
-import AvisoCierresSinRegistrar from './AvisoCierresSinRegistrar'
+import { pedirConsultorios, pedirProfesionales, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import type { ResultadoDeCarga } from '@/lib/api/reintento'
 import { useCargaConReintento, useLimitador, useNombresDeRespaldo, useRecargaEnVivo, useUltimaPeticion } from '@/lib/hooks'
 import { conInactivosMarcados, conRespaldo } from '@/lib/turnos/nombres-de-respaldo'
@@ -49,7 +49,10 @@ import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
 import { iconoDeServicio } from '@/components/ui/iconos-servicio'
 import { TarjetaIndicador, TONOS_INDICADOR } from '@/components/ui/TarjetaIndicador'
 import { muestraCodigoDeTurno, nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
-import type { CasillaPantalla, ConfiguracionSistema, Modulo, Profesional, Servicio, Turno } from '@/lib/turnos/types'
+import type { CasillaPantalla, Modulo, Profesional, Servicio, Turno } from '@/lib/turnos/types'
+import { RUTA_FOTO_DE_LA_CARTELERA } from '@/lib/contratos/cartelera'
+import { fotoDesdeElBackend } from '@/lib/cartelera/backend'
+import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
 
 /** Cada cuanto, como mucho, se vuelve a pedir el dia completo (ver `useLimitador`). */
 const MS_ENTRE_CARGAS_DEL_DIA = 5000
@@ -161,20 +164,20 @@ export default function TurnosEnCursoClient() {
     const carga = cargasDeCatalogos.iniciar()
     const { signal } = carga
     const [catalogo, puntos, equipo] = await Promise.all([
-      pedir<{ servicios: Servicio[] }>('/api/turnos/servicios', { signal }),
+      pedirServicios({ signal }),
       // Los consultorios hacen falta para poner nombre al `moduloId` de cada
       // turno: la pantalla de la sala de espera solo trae los que estan
       // ocupados ahora mismo.
-      pedir<{ modulos: Modulo[] }>('/api/turnos/modulos', { signal }),
+      pedirConsultorios({ signal }),
       // Y los profesionales, para el consultorio del que TODAVIA espera: su
       // turno aun no tiene modulo (se pone al llamarlo), pero en admisiones ya
       // le dijeron a que consultorio va: el de HOY de su doctor (el temporal, si tiene).
-      pedir<{ profesionales: Profesional[] }>(`/api/turnos/profesionales?fecha=${hoyEnColombia()}`, { signal }),
+      pedirProfesionales({ fecha: hoyEnColombia(), signal }),
     ])
     if (!carga.esVigente()) return 'reemplazada'
-    setServicios(catalogo.servicios)
-    setModulos(puntos.modulos)
-    setProfesionales(equipo.profesionales)
+    setServicios(catalogo)
+    setModulos(puntos)
+    setProfesionales(equipo)
   }, [cargasDeCatalogos])
 
   const cargasDeSala = useUltimaPeticion()
@@ -193,14 +196,14 @@ export default function TurnosEnCursoClient() {
   /** Quien esta en cada consultorio ahora: ligero (la sala va en cache), con cada evento. */
   const cargarSala = useCallback(async (): Promise<ResultadoDeCarga> => {
     const carga = cargasDeSala.iniciar()
-    const pantalla = await pedir<{ casillas: CasillaPantalla[]; configuracion?: Pick<ConfiguracionSistema, 'columnasCartelera'> }>(
-      '/api/turnos/pantalla',
-      { signal: carga.signal },
-    )
+    // La foto del Backend (SPEC-22); el servidor la guarda 1,5 s, pedirla seguido no cuesta.
+    const respuesta = await pedir<unknown>(RUTA_FOTO_DE_LA_CARTELERA, { signal: carga.signal })
     if (!carga.esVigente()) return 'reemplazada'
-    setCasillas(pantalla.casillas)
+    const foto = fotoDesdeElBackend(respuesta, CONFIGURACION_INICIAL)
+    if (!foto) throw new Error('El servidor no mando la cartelera de la sala.')
+    setCasillas(foto.casillas)
     // Sin la columna "Turno" en la cartelera, el codigo no se maneja: se nombra al paciente.
-    setConNombres(!muestraCodigoDeTurno(pantalla.configuracion))
+    setConNombres(!muestraCodigoDeTurno(foto.configuracion))
   }, [cargasDeSala])
 
   /**
@@ -366,7 +369,6 @@ export default function TurnosEnCursoClient() {
 
   return (
     <div className="space-y-6">
-      <AvisoCierresSinRegistrar />
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <TarjetaIndicador
           icono={UsersThree}

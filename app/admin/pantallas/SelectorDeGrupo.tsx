@@ -14,6 +14,7 @@ import { Seleccion } from '@/components/admin/Campos'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
+import { rutaDelGrupoDelTelevisor } from '@/lib/contratos/grupos-de-televisores'
 import { confirmacionDeCambioDeGrupo, opcionesDeGrupo, type OpcionDeGrupo } from '@/lib/pantallas/grupos/panel'
 import type { GrupoDelPanel } from './useGruposDeTelevisores'
 
@@ -39,7 +40,7 @@ export default function SelectorDeGrupo({ televisor, grupos, grupoActualId, alCa
     if (!propuesta) return
     setEnviando(true)
     try {
-      await pedir(`/api/pantallas/${televisor.id}/grupo`, { method: 'PUT', body: JSON.stringify({ grupoId: propuesta.valor || null }) })
+      await pedir(rutaDelGrupoDelTelevisor(televisor.id), { method: 'PUT', body: JSON.stringify({ grupoId: propuesta.valor || null }) })
       toast.info('Grupo del televisor cambiado', `${televisor.nombre}: ${propuesta.etiqueta}`)
       setPropuesta(null)
       await alCambiar()

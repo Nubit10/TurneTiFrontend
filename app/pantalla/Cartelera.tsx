@@ -1,19 +1,19 @@
 'use client'
 
 /**
- * LA CARTELERA CON PACIENTES, la unica pantalla publica de turnos (decision
- * del hospital): cabecera con la marca a la izquierda y la hora a la derecha,
- * la tabla de pacientes y, al pie, los avisos y el mensaje institucional (ver
- * `MarcoCartelera`).
+ * LA CARTELERA CON PACIENTES, la unica pantalla publica de turnos. Diseño de
+ * SPEC-24: cabecera con la marca a la izquierda y la hora y la conexion a la
+ * derecha; la tarjeta "Turnos en atencion" con la tabla y, a su derecha, el
+ * panel de contenido institucional (ver `MarcoCartelera`).
  *
  * LAS COLUMNAS LAS DECIDE EL ADMINISTRADOR en Ajustes (ver
  * `lib/turnos/columnas-cartelera.ts`): cuales, en que orden y con que titulo,
  * y las abreviaturas de las especialidades. Aqui no hay ninguna columna
  * escrita a mano: la tabla se arma con `configuracion.columnasCartelera`.
  *
- * LA TABLA CRECE CON LOS LLAMADOS: hasta 5 pacientes, un bloque centrado; desde
- * 6, aparece el segundo a su derecha, con las mismas columnas y las filas
- * repartidas por mitades (ver `planDeCartelera`). Se muestran TODOS los pacientes en atencion; con
+ * LA TABLA CRECE CON LOS LLAMADOS: hasta 7 pacientes, un bloque centrado; desde
+ * 8, aparece el segundo a su derecha, con las mismas columnas y las filas
+ * repartidas por mitades (8 = 4 + 4, 12 = 6 + 6) (ver `planDeCartelera`). Se muestran TODOS los pacientes en atencion; con
  * muchos, las filas se aprietan y, como ultimo recurso, rotan en paginas.
  *
  * No consulta nada ni calcula turnos: solo acomoda las casillas.
@@ -29,9 +29,10 @@ import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
 import { cn } from '@/lib/ui'
 import { useEspacioMedido, usePaginaRotativa } from './useDistribucion'
 import IndicadorDePagina from './IndicadorDePagina'
-import { CabeceraCartelera, FotoCartelera, PieCartelera } from './MarcoCartelera'
-import { adornoDeColumna, EncabezadoDeColumna, FilaCartelera } from './FilaCartelera'
-import { FONDO_AZUL } from './colores-cartelera'
+import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
+import type { EstadoConexionEnVivo } from '@/lib/hooks'
+import { CabeceraCartelera, FondoDeLaSala, PanelInstitucional, TarjetaDeTurnos } from './MarcoCartelera'
+import { adornoDeColumna, FilaCartelera } from './FilaCartelera'
 
 type CarteleraProps = {
   casillas: CasillaPantalla[]
@@ -39,15 +40,15 @@ type CarteleraProps = {
   /** Modulo cuyo turno se acaba de llamar; se resalta unos segundos. */
   resaltes: Resaltes
   hora: string | null
-  /** La fecha de hoy, ya escrita ("Mié, 14 de mayo de 2025"). */
-  fecha?: string | null
+  /** El estado del canal en vivo: "Pantalla conectada" o "Reconectando". */
+  conexion: EstadoConexionEnVivo
   /** Los mandos del televisor (sonido, pantalla completa), ya montados. */
   controles: ReactNode
   /** Lo que se lee sin ningun llamado: distinto si aun no llegaron datos. */
   mensajeSinLlamados: string
 }
 
-export default function Cartelera({ casillas: recibidas, configuracion, resaltes, hora, fecha, controles, mensajeSinLlamados }: CarteleraProps) {
+export default function Cartelera({ casillas: recibidas, configuracion, resaltes, hora, conexion, controles, mensajeSinLlamados }: CarteleraProps) {
   // El consultorio partido en lugar y numero: solo lo que se pinta.
   const casillas = useMemo(() => conNombresDePantalla(recibidas, 'cartelera'), [recibidas])
   /*
@@ -70,22 +71,30 @@ export default function Cartelera({ casillas: recibidas, configuracion, resaltes
   const abreviaturas = useMemo(() => normalizarAbreviaturas(configuracion.abreviaturas), [configuracion.abreviaturas])
 
   return (
-    <Pantalla ruta={configuracion.fondoPantalla}>
+    <Pantalla>
       {(pantalla) => (
         <>
-          <CabeceraCartelera hora={hora} fecha={fecha ?? null} controles={controles} />
-          <div className="relative z-10 flex min-h-0 flex-1 px-[2.5vmin] pb-[1.6vmin]">
-            <Tabla
-              filas={filas}
-              referencia={referencia}
-              columnas={columnas}
-              abreviaturas={abreviaturas}
-              pantalla={pantalla}
-              resaltes={resaltes}
-              mensajeSinLlamados={mensajeSinLlamados}
-            />
+          <CabeceraCartelera
+            hora={hora}
+            conectada={conexion === 'en-vivo'}
+            // Solo se ve si se cae: conectada, basta el punto verde junto a la hora.
+            conexion={conexion === 'en-vivo' ? null : <IndicadorConexion estado={conexion} enLaSala />}
+            controles={controles}
+          />
+          <div className="relative z-10 flex min-h-0 flex-1 gap-[2vmin] px-[1.8vmin] pb-[2vmin] pt-[1vmin]">
+            <TarjetaDeTurnos>
+              <Tabla
+                filas={filas}
+                referencia={referencia}
+                columnas={columnas}
+                abreviaturas={abreviaturas}
+                pantalla={pantalla}
+                resaltes={resaltes}
+                mensajeSinLlamados={mensajeSinLlamados}
+              />
+            </TarjetaDeTurnos>
+            <PanelInstitucional ruta={configuracion.fondoPantalla} />
           </div>
-          <PieCartelera mensaje={configuracion.mensajePie} />
         </>
       )}
     </Pantalla>
@@ -93,11 +102,11 @@ export default function Cartelera({ casillas: recibidas, configuracion, resaltes
 }
 
 /** El lienzo: mide la pantalla entera, porque la letra se calcula contra ella. */
-function Pantalla({ ruta, children }: { ruta: string; children: (pantalla: Espacio) => ReactNode }) {
+function Pantalla({ children }: { children: (pantalla: Espacio) => ReactNode }) {
   const [pantalla, medir] = useEspacioMedido()
   return (
-    <main ref={medir} data-pantalla-tv className="relative flex h-screen flex-col overflow-hidden bg-[#EEF4FB] text-slate-900">
-      <FotoCartelera ruta={ruta} />
+    <main ref={medir} data-pantalla-tv className="relative flex h-screen flex-col overflow-hidden text-slate-900">
+      <FondoDeLaSala />
       {children(pantalla)}
     </main>
   )
@@ -171,9 +180,9 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
 
   return (
     <section ref={medirHueco} className={cn('relative h-full w-full min-w-0', !medida && 'invisible')}>
-      <div className="flex items-start" style={{ gap: plan.separacionBloques }}>
+      <div className="relative flex items-start" style={{ gap: plan.separacionBloques }}>
         {bloques.map((filasDelBloque, i) => (
-          <Bloque key={i} plan={plan} relleno={relleno} columnas={columnas} margen={i === 0 ? margen : 0} entra={i > 0}>
+          <Bloque key={i} plan={plan} relleno={relleno} margen={i === 0 ? margen : 0} entra={i > 0}>
             {filasDelBloque.length > 0 ? (
               filasDelBloque.map((casilla) => (
                 <div key={claveDeCasilla(casilla)} style={{ height: plan.altoFila }}>
@@ -185,6 +194,7 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
                     destacada={resaltes.resaltados.has(claveDeCasilla(casilla))}
                     resaltada={resaltes.resaltados.has(claveDeCasilla(casilla))}
                     nueva={resaltes.nuevos.has(claveDeCasilla(casilla))}
+                    ancha={plan.bloques <= 1}
                   />
                 </div>
               ))
@@ -212,14 +222,12 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
 function Bloque({
   plan,
   relleno,
-  columnas,
   margen,
   entra,
   children,
 }: {
   plan: PlanDeCartelera
   relleno: number
-  columnas: ColumnaCartelera[]
   /** Margen izquierdo: centra la columna unica y se anima al partirse la tabla. */
   margen: number
   /** La segunda columna, que entra deslizandose al aparecer. */
@@ -229,17 +237,13 @@ function Bloque({
   return (
     <div
       className={cn(
-        // Casi opaco: con la foto de fondo ya nitida (ver `FotoCartelera`), los
-        // nombres de los pacientes no pueden depender de que imagen se suba.
-        'shrink-0 overflow-hidden rounded-[1.25rem] border border-white/70 bg-white/[0.95] shadow-[0_1px_3px_rgba(11,59,122,.08),0_12px_32px_rgba(11,59,122,.12)] backdrop-blur-md',
+        // Sin tarjeta propia (SPEC-24): la tarjeta es "Turnos en atencion", que los envuelve.
+        'shrink-0',
         'transition-[margin,width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
         entra && 'entra-bloque-tv',
       )}
       style={{ width: plan.anchoBloque + 2 * relleno, marginLeft: margen }}
     >
-      <div style={{ backgroundColor: FONDO_AZUL, paddingInline: relleno }}>
-        <EncabezadoDeColumna columnas={columnas} plan={plan} />
-      </div>
       <div className="flex flex-col" style={{ padding: relleno, gap: plan.separacionFilas }}>
         {children}
       </div>

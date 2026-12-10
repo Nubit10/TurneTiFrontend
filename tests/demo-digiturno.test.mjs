@@ -59,3 +59,37 @@ test('completar o rellamar a alguien en espera no cambia nada', () => {
   assert.equal(demo.completar(e), e)
   assert.equal(demo.rellamar(e, '10:00'), e)
 })
+
+// SPEC-12: "Llamar siguiente" y areas.
+test('llamar siguiente termina al que esta en pantalla y llama al siguiente en un solo paso', () => {
+  let e = demo.llamarSiguiente(demo.estadoInicial(), '10:00')
+  assert.equal(e.actual.nombre, 'María José Pérez')
+  e = demo.llamarSiguiente(e, '10:01')
+  assert.equal(e.actual.nombre, 'Carlos Ramírez')
+  assert.equal(e.pacientes[0].estado, 'atendido')
+  assert.deepEqual(e.recientes.map((l) => l.nombre), ['María José Pérez'])
+})
+
+test('llamar siguiente respeta al paciente que el visitante eligio de la fila', () => {
+  let e = demo.llamarSiguiente(demo.estadoInicial(), '10:00')
+  e = demo.llamarSiguiente(demo.seleccionar(e, 4), '10:01')
+  assert.equal(e.actual.nombre, 'Luis Miranda')
+  assert.equal(e.pacientes[1].estado, 'espera')
+})
+
+test('llamar siguiente sin nadie en espera no cambia nada', () => {
+  let e = demo.estadoInicial()
+  for (let i = 0; i < 5; i++) e = demo.llamarSiguiente(e, `10:0${i}`)
+  assert.equal(demo.enEspera(e), 0)
+  assert.equal(demo.llamarSiguiente(e, '10:09'), e)
+})
+
+test('cada area tiene su fila, su lugar y su frase', () => {
+  const r = demo.estadoInicial('resultados')
+  assert.equal(r.area, 'resultados')
+  assert.equal(demo.pacienteSeleccionado(r).nombre, 'Rosa Elena Díaz')
+  const l = demo.llamar(r, '11:00').actual
+  assert.equal(demo.fraseDelLlamado(l, 'resultados'), 'Rosa Elena Díaz, ventanilla número 1')
+  assert.equal(demo.lugarVisible('examenes', 2), 'Sala 2')
+  assert.equal(demo.lugarVisible('consulta', 3), 'Consultorio 3')
+})
