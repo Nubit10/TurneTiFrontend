@@ -7,7 +7,7 @@ import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Eye, EyeSlash, Fingerprint, LockKey, User } from '@phosphor-icons/react'
 import { AuthShell, COLORES_INGRESO, FieldIcon, MarcaTurnetix } from '@/components/auth/AuthBrandPanel'
 import { loginSchema, type LoginInput } from '@/lib/validators/auth'
-import { MENSAJES_DE_INGRESO, ingresarConCredenciales } from '@/lib/auth-ingreso'
+import { ingresar } from '@/lib/auth-ingreso'
 import { destinoTrasEntrar } from '@/lib/auth-routing'
 
 export default function LoginClient({ conPin }: { conPin: boolean }) {
@@ -40,10 +40,12 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
     // No lanza nunca: una red caida, un 429 de nginx o una base caida vuelven
     // como resultado, cada uno con su mensaje (ver `lib/auth-ingreso.ts`). Asi
     // el boton no se queda cargando y la contrasena solo se culpa cuando es ella.
-    const resultado = await ingresarConCredenciales(parsed.data)
+    // Con SPEC-44, un 503 trae el texto del Backend ("No pudimos validar tu
+    // usuario con Salud Plus...") y se muestra tal cual.
+    const { resultado, mensaje } = await ingresar(parsed.data)
 
     if (resultado !== 'ingreso') {
-      setError(MENSAJES_DE_INGRESO[resultado])
+      setError(mensaje)
       setCargando(false)
       return
     }

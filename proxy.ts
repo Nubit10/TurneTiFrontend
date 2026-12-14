@@ -21,10 +21,12 @@
  *    le devuelve la respuesta sin el. Las demas `/api/doctor/*` salen con ese
  *    token como Bearer, nunca con el del personal.
  *
- * 4. EL TELEVISOR (SPEC-23) se vincula con el codigo del negocio y el PIN de
- *    televisores. `POST /api/screens/link` lo hace esta puerta: guarda el
- *    token en la cookie `turnos_televisor` (`HttpOnly`, solo `/api/screens`)
- *    y al navegador le devuelve solo el nombre. `GET /api/screens/board` y
+ * 4. EL TELEVISOR (SPEC-40) muestra un codigo de 6 digitos y pregunta
+ *    `GET /api/screens/pairing/:id` hasta que lo vinculan: esa pregunta la
+ *    hace esta puerta y, con `linked`, guarda el token en la cookie
+ *    `turnos_televisor` (`HttpOnly`, solo `/api/screens`) y al navegador le
+ *    da la respuesta sin el. `POST /api/screens/pairing` sale sin token. La
+ *    entrada vieja `POST /api/screens/link` (SPEC-23) se guarda igual. `GET /api/screens/board` y
  *    `/api/screens/stream` salen con ese token; sin cookie, 401
  *    `screen_not_linked` sin llamar al Backend. `DELETE /api/screens/link` lo
  *    responde esta puerta: borra la cookie (el televisor vuelve al PIN).
@@ -44,8 +46,10 @@ import { SEGUNDOS_DE_LA_SESION_DEL_MEDICO, sinToken, tokenDeLaSesion } from '@/l
 import {
   CODIGO_TELEVISOR_SIN_VINCULAR,
   COOKIE_DEL_TELEVISOR,
+  RUTA_EMPAREJAR_TELEVISOR,
   RUTA_VINCULAR_TELEVISOR,
   esRutaConTokenDelTelevisor,
+  esRutaDeUnEmparejamiento,
   SEGUNDOS_DE_LA_COOKIE_DEL_TELEVISOR,
 } from '@/lib/contratos/televisores'
 import { VERSION_DEL_SISTEMA } from '@/lib/version/version-del-sistema'
@@ -89,17 +93,22 @@ async function reenviarAlBackend(request: NextRequest) {
   if (esDelMedico && pathname === RUTA_SESION_DEL_MEDICO && request.method === 'POST') return abrirSesionDelMedico(request)
   if (pathname === RUTA_VINCULAR_TELEVISOR && request.method === 'POST') return vincularTelevisor(request)
   if (pathname === RUTA_VINCULAR_TELEVISOR && request.method === 'DELETE') return olvidarTelevisor()
+  if (esRutaDeUnEmparejamiento(pathname) && request.method === 'GET') return preguntarPorElEmparejamiento(request)
+  const esElEmparejamiento = pathname === RUTA_EMPAREJAR_TELEVISOR
 
   const esDelTelevisor = esRutaConTokenDelTelevisor(pathname)
   const cabeceras = cabecerasHaciaElBackend(request)
-  const token = esDelMedico
-    ? request.cookies.get(COOKIE_DEL_MEDICO)?.value
-    : esDelTelevisor
-      ? request.cookies.get(COOKIE_DEL_TELEVISOR)?.value
-      : await tokenDelPersonal(request)
+  // El televisor sin vincular pide su codigo sin ningun token.
+  const token = esElEmparejamiento
+    ? undefined
+    : esDelMedico
+      ? request.cookies.get(COOKIE_DEL_MEDICO)?.value
+      : esDelTelevisor
+        ? request.cookies.get(COOKIE_DEL_TELEVISOR)?.value
+        : await tokenDelPersonal(request)
   if (esDelTelevisor && !token) {
     return NextResponse.json(
-      { statusCode: 401, code: CODIGO_TELEVISOR_SIN_VINCULAR, message: 'Este televisor no esta vinculado. Escribe el codigo del negocio y el PIN.' },
+      { statusCode: 401, code: CODIGO_TELEVISOR_SIN_VINCULAR, message: 'Este televisor no esta vinculado. Vinculalo con el codigo que muestra.' },
       { status: 401, headers: { 'Cache-Control': 'no-store' } },
     )
   }
@@ -134,6 +143,10 @@ interface CookieDelToken {
   segundos: number
   /** Lo que dice el 502 si el Backend respondio bien pero sin token. */
   sinToken: string
+  /** `GET` sin cuerpo (la pregunta del emparejamiento); por defecto `POST`. */
+  metodo?: 'GET' | 'POST'
+  /** Una respuesta buena sin token se pasa tal cual (el emparejamiento que sigue esperando). */
+  tokenOpcional?: boolean
 }
 
 /**
@@ -159,6 +172,18 @@ function vincularTelevisor(request: NextRequest) {
   })
 }
 
+/** `GET /api/screens/pairing/:id`: con `linked` trae el token del televisor (una sola vez). */
+function preguntarPorElEmparejamiento(request: NextRequest) {
+  return ingresarYGuardarElToken(request, {
+    nombre: COOKIE_DEL_TELEVISOR,
+    ruta: '/api/screens',
+    segundos: SEGUNDOS_DE_LA_COOKIE_DEL_TELEVISOR,
+    sinToken: 'El servidor no entrego la vinculacion del televisor. Vuelve a intentarlo.',
+    metodo: 'GET',
+    tokenOpcional: true,
+  })
+}
+
 function olvidarTelevisor() {
   const respuesta = new NextResponse(null, { status: 204 })
   respuesta.cookies.set(COOKIE_DEL_TELEVISOR, '', { path: '/api/screens', maxAge: 0 })
@@ -171,10 +196,11 @@ async function ingresarYGuardarElToken(request: NextRequest, cookie: CookieDelTo
   cabeceras.delete('content-length')
   let respuesta: Response
   try {
+    const metodo = cookie.metodo ?? 'POST'
     respuesta = await fetch(rutaEnElBackend(request.nextUrl.pathname), {
-      method: 'POST',
+      method: metodo,
       headers: cabeceras,
-      body: await request.text(),
+      body: metodo === 'POST' ? await request.text() : undefined,
       cache: 'no-store',
     })
   } catch {
@@ -189,6 +215,9 @@ async function ingresarYGuardarElToken(request: NextRequest, cookie: CookieDelTo
     })
   }
   const token = tokenDeLaSesion(cuerpo)
+  if (!token && cookie.tokenOpcional) {
+    return NextResponse.json(cuerpo, { status: respuesta.status, headers: { 'Cache-Control': 'no-store' } })
+  }
   if (!token) {
     return NextResponse.json({ statusCode: 502, message: cookie.sinToken }, { status: 502 })
   }

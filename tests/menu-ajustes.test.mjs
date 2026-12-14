@@ -24,16 +24,16 @@ test('el menu del administrador ya no muestra Pantalla ni Televisores, y si Ajus
 test('los permisos de pantalla y televisores siguen igual', () => {
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/pantalla'), true)
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/pantallas'), true)
-  assert.equal(puedeVerSeccion('OPERADOR', ['/admin/pantalla'], '/admin/pantalla'), true)
-  assert.equal(puedeVerSeccion('OPERADOR', ['/admin/pantallas'], '/admin/pantallas'), false, 'televisores sigue siendo solo del administrador')
+  assert.equal(puedeVerSeccion('ADMISIONISTA', ['/admin/pantalla'], '/admin/pantalla'), true)
+  assert.equal(puedeVerSeccion('ADMISIONISTA', ['/admin/pantallas'], '/admin/pantallas'), false, 'televisores sigue siendo solo del administrador')
   assert.ok(seccionesRepartibles.some((s) => s.href === '/admin/pantalla'), 'Usuarios la sigue pudiendo dar')
 })
 
 test('un operador con Pantalla y sin Ajustes la sigue viendo en su menu y entra por su ruta', () => {
   const secciones = ['/operador/admisiones', '/admin/pantalla']
-  assert.ok(hrefsDelMenu('OPERADOR', secciones).includes('/admin/pantalla'))
-  assert.equal(destinoEnAjustes({ rol: 'OPERADOR', secciones }, '/admin/pantalla'), null)
-  assert.equal(primeraRutaPermitida('OPERADOR', ['/admin/pantalla']), '/admin/pantalla', 'sin bucle de redirecciones')
+  assert.ok(hrefsDelMenu('ADMISIONISTA', secciones).includes('/admin/pantalla'))
+  assert.equal(destinoEnAjustes({ rol: 'ADMISIONISTA', secciones }, '/admin/pantalla'), null)
+  assert.equal(primeraRutaPermitida('ADMISIONISTA', ['/admin/pantalla']), '/admin/pantalla', 'sin bucle de redirecciones')
 })
 
 test('las direcciones viejas llevan al administrador a su parte de Ajustes > Sala de espera', () => {

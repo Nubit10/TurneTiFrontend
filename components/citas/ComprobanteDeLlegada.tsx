@@ -26,7 +26,7 @@ import {
   type ComprobanteDeLlegada,
 } from '@/lib/citas/llegada'
 
-interface EnPantalla {
+export interface EnPantalla {
   comprobante: ComprobanteDeLlegada
   /** Se acaba de registrar (true) o se esta volviendo a ver (false). */
   recienRegistrada: boolean
@@ -76,16 +76,37 @@ export function useRegistroDeLlegada({ alTerminar }: { alTerminar: () => void })
   return { registrar, verComprobante, ocupado, ventana }
 }
 
-function VentanaDelComprobante({ enPantalla, onCerrar }: { enPantalla: EnPantalla | null; onCerrar: () => void }) {
+/**
+ * La ventana del comprobante. La usa tambien "Entregar turno" (SPEC-32), con
+ * comprobantes sin medico ni hora de cita: esas filas no salen y en lugar del
+ * medico va el servicio.
+ */
+export function VentanaDelComprobante({
+  enPantalla,
+  onCerrar,
+  titulo,
+  acciones,
+}: {
+  enPantalla: EnPantalla | null
+  onCerrar: () => void
+  titulo?: string
+  /** Botones antes de "Listo" (p. ej. "Imprimir otra vez"). */
+  acciones?: React.ReactNode
+}) {
   const c = enPantalla?.comprobante
   const consultorio = c ? rotuloDelConsultorioDelComprobante(c) : null
   return (
     <Modal
       open={!!enPantalla}
       onClose={onCerrar}
-      title={enPantalla?.recienRegistrada ? 'Llegada registrada' : 'Comprobante de llegada'}
+      title={titulo ?? (enPantalla?.recienRegistrada ? 'Llegada registrada' : 'Comprobante de llegada')}
       description={c?.paciente ?? undefined}
-      footer={<Button onClick={onCerrar}>Listo</Button>}
+      footer={
+        <>
+          {acciones}
+          <Button onClick={onCerrar}>Listo</Button>
+        </>
+      }
     >
       {c && enPantalla ? (
         <div className="space-y-4">
@@ -113,8 +134,12 @@ function VentanaDelComprobante({ enPantalla, onCerrar }: { enPantalla: EnPantall
 
           <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
             <Fila icono={MapPin} etiqueta="Consultorio" valor={consultorio ?? 'Se indica en la pantalla'} />
-            <Fila icono={Stethoscope} etiqueta="Médico" valor={c.profesional ?? c.servicio ?? '—'} detalle={c.profesional ? c.servicio : null} />
-            <Fila icono={Clock} etiqueta="Hora de la cita" valor={c.horaCita ?? 'Sin hora'} />
+            {c.profesional ? (
+              <Fila icono={Stethoscope} etiqueta="Médico" valor={c.profesional} detalle={c.servicio} />
+            ) : (
+              <Fila icono={Stethoscope} etiqueta="Servicio" valor={c.servicio ?? '—'} />
+            )}
+            {c.horaCita || c.profesional ? <Fila icono={Clock} etiqueta="Hora de la cita" valor={c.horaCita ?? 'Sin hora'} /> : null}
             {c.antes !== null ? <Fila icono={UsersThree} etiqueta="En la fila" valor={pacientesAntes(c.antes)} /> : null}
           </dl>
         </div>

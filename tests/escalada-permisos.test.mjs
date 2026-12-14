@@ -25,7 +25,7 @@ const ADMIN = { id: 'u-admin', rol: 'ADMINISTRADOR', secciones: null }
  * Es el caso real —al mostrador se le delega esa seccion— y el que abre la
  * puerta si las reglas miran solo que rol se asigna y no sobre quien se actua.
  */
-const ENCARGADO_DE_CUENTAS = { id: 'u-cuentas', rol: 'OPERADOR', secciones: ['/admin/usuarios'] }
+const ENCARGADO_DE_CUENTAS = { id: 'u-cuentas', rol: 'ADMISIONISTA', secciones: ['/admin/usuarios'] }
 
 /** Una cuenta cualquiera, tal como esta guardada. */
 function cuenta(campos) {
@@ -33,7 +33,7 @@ function cuenta(campos) {
     id: 'u-otro',
     nombre: 'Otro Funcionario',
     usuario: 'otro',
-    rol: 'OPERADOR',
+    rol: 'ADMISIONISTA',
     area: null,
     activo: true,
     fechaCreacion: new Date().toISOString(),
@@ -80,7 +80,7 @@ test('crear una cuenta con secciones nulas no sirve para colar las del rol opera
   // `null` da /operador/agenda, /operador/admisiones y /operador/pantalla, que
   // el encargado de cuentas no tiene. El filtro viejo hacia `(secciones ?? [])`
   // y con null no tenia nada que comparar, asi que pasaba limpio.
-  const rechazo = revisarAlta(ENCARGADO_DE_CUENTAS, { rol: 'OPERADOR', secciones: null })
+  const rechazo = revisarAlta(ENCARGADO_DE_CUENTAS, { rol: 'ADMISIONISTA', secciones: null })
 
   assert.ok(rechazo, 'secciones nulas conceden las del rol y tienen que compararse igual')
   assert.equal(rechazo.estado, 403)
@@ -96,7 +96,7 @@ test('ponerle secciones nulas a una cuenta existente tampoco cuela', () => {
 })
 
 test('el administrador si puede dejar una cuenta con las secciones de su rol', () => {
-  assert.equal(revisarAlta(ADMIN, { rol: 'OPERADOR', secciones: null }), null)
+  assert.equal(revisarAlta(ADMIN, { rol: 'ADMISIONISTA', secciones: null }), null)
 })
 
 // ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ test('el administrador si puede dejar una cuenta con las secciones de su rol', (
 // ---------------------------------------------------------------------------
 
 test('una lista vacia se rechaza aunque la peticion no mande el rol', () => {
-  // La regla vieja era `cambio.rol === 'OPERADOR' && ...`, asi que un cambio
+  // La regla vieja era `cambio.rol === 'ADMISIONISTA' && ...`, asi que un cambio
   // que mandara solo `secciones: []` se la saltaba entera. El resultado
   // dependia de la implementacion: contra Postgres la cuenta terminaba con
   // TODAS las de su rol, y en memoria sin ni una.
@@ -161,12 +161,12 @@ test('un administrador no puede quitarse a si mismo el acceso', () => {
   const yo = cuenta({ id: ADMIN.id, rol: 'ADMINISTRADOR' })
 
   assert.ok(revisarCambio(ADMIN, yo, { activo: false }))
-  assert.ok(revisarCambio(ADMIN, yo, { rol: 'OPERADOR' }))
+  assert.ok(revisarCambio(ADMIN, yo, { rol: 'ADMISIONISTA' }))
 })
 
 test('no se reparten secciones sueltas que uno mismo no tiene', () => {
   const rechazo = revisarAlta(ENCARGADO_DE_CUENTAS, {
-    rol: 'OPERADOR',
+    rol: 'ADMISIONISTA',
     secciones: ['/admin/usuarios', '/admin/seguridad'],
   })
 
@@ -176,7 +176,7 @@ test('no se reparten secciones sueltas que uno mismo no tiene', () => {
 
 test('si se reparte solo lo que uno tiene, se permite', () => {
   assert.equal(
-    revisarAlta(ENCARGADO_DE_CUENTAS, { rol: 'OPERADOR', secciones: ['/admin/usuarios'] }),
+    revisarAlta(ENCARGADO_DE_CUENTAS, { rol: 'ADMISIONISTA', secciones: ['/admin/usuarios'] }),
     null,
   )
 })
@@ -186,7 +186,7 @@ test('si se reparte solo lo que uno tiene, se permite', () => {
 // ---------------------------------------------------------------------------
 
 test('el alcance de una cuenta sin lista son las secciones de su rol', () => {
-  const alcance = alcanceDe('OPERADOR', null)
+  const alcance = alcanceDe('ADMISIONISTA', null)
 
   assert.ok(alcance.has('/operador/agenda'))
   assert.ok(alcance.has('/operador/admisiones'))
@@ -196,7 +196,7 @@ test('el alcance de una cuenta sin lista son las secciones de su rol', () => {
 test('una lista vacia se trata igual que no tener lista, no como no tener acceso', () => {
   // Coherente con lo que guardan las dos implementaciones del repositorio,
   // que normalizan la lista vacia a null.
-  assert.deepEqual([...alcanceDe('OPERADOR', [])], [...alcanceDe('OPERADOR', null)])
+  assert.deepEqual([...alcanceDe('ADMISIONISTA', [])], [...alcanceDe('ADMISIONISTA', null)])
 })
 
 test('la contrasena propia no se cambia desde la administracion de usuarios: exige la actual en Mi cuenta', () => {
@@ -223,7 +223,7 @@ test('la llave de cambiar paciente de profesional solo la da o la quita un admin
     revisarCambio(encargadoConLlave, cuenta({ secciones: ['/operador/agenda', LLAVE] }), { secciones: ['/operador/agenda'] })?.estado,
     403,
   )
-  assert.equal(revisarAlta(encargadoConLlave, { rol: 'OPERADOR', secciones: ['/operador/agenda', LLAVE] })?.estado, 403)
+  assert.equal(revisarAlta(encargadoConLlave, { rol: 'ADMISIONISTA', secciones: ['/operador/agenda', LLAVE] })?.estado, 403)
   assert.equal(revisarCambio(ADMIN, operador, { secciones: ['/operador/agenda', LLAVE] }), null)
 })
 
@@ -235,5 +235,5 @@ test('el encargado de cuentas puede editar otras secciones sin tocar la llave qu
 })
 
 test('una cuenta con solo llaves de accion no tiene a donde entrar', () => {
-  assert.equal(revisarAlta(ADMIN, { rol: 'OPERADOR', secciones: [LLAVE] })?.estado, 400)
+  assert.equal(revisarAlta(ADMIN, { rol: 'ADMISIONISTA', secciones: [LLAVE] })?.estado, 400)
 })

@@ -3,7 +3,7 @@
  *
  * La app es un navegador a pantalla completa que abre esta pagina (ver
  * `android-pantalla/`). Aqui se decide que mostrar: la cartelera si el
- * televisor esta vinculado, o la entrada del PIN si no.
+ * televisor esta vinculado, o el codigo de vinculacion con su QR si no (SPEC-40).
  */
 import type { Viewport } from 'next'
 import TvCliente from './TvCliente'
@@ -24,7 +24,6 @@ export const viewport: Viewport = { width: 1920 }
 
 export const dynamic = 'force-dynamic'
 
-/** `TURNOS_CODIGO_DEL_NEGOCIO` llena el codigo del negocio en la pantalla del PIN. */
 export default function TvPage() {
-  return <TvCliente codigoPorDefecto={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />
+  return <TvCliente />
 }

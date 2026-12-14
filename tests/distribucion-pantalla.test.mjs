@@ -87,7 +87,7 @@ const espacioDe = (tv) => conEncabezado(tv.ancha, tv.pantalla)
 function plan(nombre, n, juego = 'iniciales', opciones = {}) {
   const tv = PANTALLAS[nombre]
   const filas = casillas(n, opciones)
-  return planDeCartelera(espacioDe(tv, n), aMedir(JUEGOS[juego] ?? juego, filas, opciones), n, tv.pantalla)
+  return planDeCartelera(espacioDe(tv, n), aMedir(JUEGOS[juego] ?? juego, filas, opciones), n, tv.pantalla, opciones.corte)
 }
 
 /** Holgura de medio pixel: el navegador redondea. */
@@ -196,9 +196,9 @@ test('con pocos pacientes la letra nunca es menor que con muchos', () => {
 const REPARTO = { 1: [1], 5: [5], 6: [6], 7: [7], 8: [4, 4], 9: [5, 4], 10: [5, 5], 11: [6, 5], 12: [6, 6], 13: [7, 6], 14: [7, 7], 15: [8, 7], 16: [8, 8] }
 
 for (const nombre of ['1920x1080', '1366x768', '1280x720', '3840x2160', '2560x1080 (21:9)', '1680x1050 (16:10)']) {
-  test(`${nombre}: hasta 7 una columna; con 8 o mas, dos equilibradas (8 = 4 + 4 ... 14 = 7 + 7)`, () => {
+  test(`${nombre}: con el corte en 7, hasta 7 una columna; con 8 o mas, dos equilibradas (8 = 4 + 4 ... 14 = 7 + 7)`, () => {
     for (const [n, esperado] of Object.entries(REPARTO)) {
-      const p = plan(nombre, Number(n))
+      const p = plan(nombre, Number(n), 'iniciales', { corte: 7 })
       assert.equal(p.paginas, 1, `con ${n} todos a la vista`)
       const porColumna = Array.from({ length: p.bloques }, (_, i) => Math.min(p.filasPorBloque, Number(n) - i * p.filasPorBloque))
       assert.deepEqual(porColumna, esperado, `con ${n}`)
@@ -206,7 +206,7 @@ for (const nombre of ['1920x1080', '1366x768', '1280x720', '3840x2160', '2560x10
   })
 
   test(`${nombre}: la letra se calibra con las filas de la columna mas larga`, () => {
-    const letra = (n) => plan(nombre, n).letra
+    const letra = (n) => plan(nombre, n, 'iniciales', { corte: 7 }).letra
     assert.ok(letra(10) >= letra(14), '5 + 5 no es mas chica que 7 + 7')
     assert.ok(letra(8) >= letra(12), '4 + 4 no es mas chica que 6 + 6')
     assert.ok(letra(1) >= letra(5), '1 en una columna no es mas chica que 5')
@@ -247,14 +247,17 @@ const MEDICOS = {
 function casillasDelDia(medicos) {
   return casillas(11).map((casilla, i) => ({ ...casilla, profesionalNombre: medicos ? medicos[i % medicos.length] : casilla.profesionalNombre }))
 }
-function planDelHospital(campos, n, pantalla, espacio, { medicos } = {}) {
-  const columnas = aMedir(campos, casillasDelDia(medicos), { titulos: { consultorio: 'Consultorio' } }).map((c, i) => ({
+function columnasDelHospital(campos, medicos) {
+  return aMedir(campos, casillasDelDia(medicos), { titulos: { consultorio: 'Consultorio' } }).map((c, i) => ({
     ...c,
     reservaEm: CAMPOS[campos[i]].reservaEm,
     minimoEm: CAMPOS[campos[i]].minimoEm,
     adornoEm: ADORNOS[campos[i]],
   }))
-  return planDeCartelera(espacio, columnas, n, pantalla)
+}
+
+function planDelHospital(campos, n, pantalla, espacio, { medicos } = {}) {
+  return planDeCartelera(espacio, columnasDelHospital(campos, medicos), n, pantalla)
 }
 
 /** Donde empieza y termina cada titulo del encabezado, en pixeles desde el borde de la primera celda. */
@@ -279,9 +282,19 @@ const COMPLETAS = {
 // en UNA columna; en una ventana mas baja, si se partia.
 for (const [nombre, { pantalla, espacio }] of Object.entries(COMPLETAS)) {
   for (const [juego, campos] of Object.entries(DEL_HOSPITAL)) {
-    test(`${nombre} en pantalla completa, columnas ${juego} del hospital: 7 en una columna; 8, 10 y 12 en dos`, () => {
-      for (const n of [5, 7]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 1, `con ${n}`)
-      for (const n of [8, 10, 12]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 2, `con ${n}`)
+    // El corte depende del espacio (SPEC-35 T-35.12): gana la tabla de letra mas grande, con ventaja
+    // para una sola columna. Nunca se parte con 5 o menos, y con 12 o mas ya no cabe en una.
+    test(`${nombre} en pantalla completa, columnas ${juego} del hospital: una o dos columnas, la de letra mas grande`, () => {
+      for (const n of [1, 5]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 1, `con ${n}`)
+      for (const n of [12, 14]) assert.equal(planDelHospital(campos, n, pantalla, espacio).bloques, 2, `con ${n}`)
+      for (const n of [6, 7, 8, 9, 10, 11]) {
+        const elegido = planDelHospital(campos, n, pantalla, espacio)
+        const una = planDeCartelera(espacio, columnasDelHospital(campos), n, pantalla, Infinity)
+        const dos = planDeCartelera(espacio, columnasDelHospital(campos), n, pantalla, 0)
+        const mejor = Math.max(una.letra, dos.paginas <= una.paginas ? dos.letra : 0)
+        if (n >= 10 && dos.bloques === 2) assert.equal(elegido.bloques, 2, `con ${n}, dos columnas`)
+        else assert.ok(elegido.letra >= mejor / 1.2 - 0.01, `con ${n}: ${elegido.letra.toFixed(1)} frente a ${mejor.toFixed(1)}`)
+      }
     })
 
     // Pedido del hospital ("muy importante"): Paciente, Consultorio y Medico del
@@ -614,4 +627,22 @@ test('SPEC-24: en 1080p caben 12 y 14 turnos a la vista, en dos columnas y sin p
     assert.equal(p.bloques, 2, `${n} turnos: ${p.bloques} columnas`)
     alMenos(p.letra, 18, `${n} turnos`)
   }
+})
+
+// SPEC-35 T-35.12: el corte depende del diseño de la pantalla. Huecos de la tabla
+// medidos en la vista previa a 1920x1080, con las columnas de fabrica.
+test('el corte entre una y dos columnas depende del diseño de la pantalla', () => {
+  const pantalla = { ancho: 1920, alto: 1080 }
+  const columnasDe = (casillasDe) => aMedir(JUEGOS.iniciales, casillasDe)
+  const bloques = (espacio, n) => planDeCartelera(espacio, columnasDe(casillas(n)), n, pantalla).bloques
+  const deFabrica = { ancho: 1204, alto: 814 }
+  for (const n of [6, 7, 8, 9]) assert.equal(bloques(deFabrica, n), 1, `de fabrica, ${n} en una columna`)
+  for (const n of [10, 12, 14]) assert.equal(bloques(deFabrica, n), 2, `de fabrica, ${n} en dos`)
+  const soloTurnos = { ancho: 1840, alto: 814 }
+  assert.equal(bloques(soloTurnos, 7), 1, 'solo turnos, 7 en una')
+  for (const n of [8, 10, 14]) assert.equal(bloques(soloTurnos, n), 2, `solo turnos, ${n} en dos`)
+  const videoAbajo = { ancho: 1840, alto: 500 }
+  for (const n of [6, 8, 14]) assert.equal(bloques(videoAbajo, n), 2, `video abajo, ${n} en dos`)
+  const mitad = { ancho: 905, alto: 814 }
+  for (const n of [8, 11]) assert.equal(bloques(mitad, n), 1, `mitad y mitad, ${n} en una`)
 })

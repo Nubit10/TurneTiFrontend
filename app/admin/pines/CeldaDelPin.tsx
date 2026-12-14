@@ -5,13 +5,13 @@
  * (`pinParaElPanel`): se ve tapado y sin el boton de mostrarlo.
  */
 import { Eye, EyeSlash } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
 import type { PinDelPanel } from '@/lib/consultorio/pin-del-panel'
 
-const PIN_TAPADO = '••••••'
-const PIN_SIN_LLAVE = '●●●●●●'
+/** Tapado con la forma de su PIN: `•••-••••••` el nuevo (SPEC-40), `••••••` el viejo. */
+const tapado = (pin: PinDelPanel) => (pin.formato === 'v1' ? '••••••' : '•••-••••••')
+const PIN_SIN_LLAVE = '●●●-●●●●●●'
 
-const CLASE_PIN = 'min-w-[5.5rem] font-mono text-base font-semibold tracking-[0.25em] text-slate-900'
+const CLASE_PIN = 'min-w-[7.5rem] font-mono text-base font-semibold tracking-[0.08em] text-slate-900'
 
 export default function CeldaDelPin(props: {
   nombre: string
@@ -20,7 +20,7 @@ export default function CeldaDelPin(props: {
   onAlternar: () => void
 }) {
   const { nombre, pin, visible, onAlternar } = props
-  if (!pin) return <Badge tone="amber">Sin PIN</Badge>
+  if (!pin) return <span className="text-sm font-medium text-slate-400">Sin asignar</span>
   if (!('pin' in pin)) {
     return (
       <span className={CLASE_PIN} aria-label="PIN oculto">
@@ -30,7 +30,7 @@ export default function CeldaDelPin(props: {
   }
   return (
     <span className="inline-flex items-center gap-2">
-      <span className={CLASE_PIN}>{visible ? (pin.pin ?? 'ilegible') : PIN_TAPADO}</span>
+      <span className={CLASE_PIN}>{visible ? (pin.pin ?? 'ilegible') : tapado(pin)}</span>
       <button
         type="button"
         onClick={onAlternar}

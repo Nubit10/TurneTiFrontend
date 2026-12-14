@@ -2,15 +2,18 @@
  * CONTRATO CON EL BACKEND: los televisores de la sala (SPEC-20 del Backend;
  * SPEC-23 del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
- * Panel del administrador (seccion `screens`, Bearer del personal):
- *   GET    /api/screens            -> { screens, pin }
- *   POST   /api/screens/pin        -> { pin, createdAt }   crea o cambia el PIN
- *   PATCH  /api/screens/:id        { name } -> el televisor (400, 404)
- *   DELETE /api/screens/:id        -> { ok: true } (404)
+ * Panel del administrador: salas y televisores, en `lib/contratos/salas.ts`
+ * (SPEC-34). Ya no hay `GET /api/screens` ni PIN general.
  *
- * App del televisor:
+ * App del televisor (SPEC-40: sin escribir nada en el):
+ *   POST   /api/screens/pairing           X-Device-Id -> 201 { pairingId, code, expiresAt, secret } (429 Retry-After)
+ *   GET    /api/screens/pairing/:id       X-Pairing-Secret -> { status: 'waiting', expiresAt } | { status: 'expired' }
+ *                                         | { status: 'linked', token, screen: { id, name, roomName, floor } } (una vez) | 404
+ *   `proxy.ts` guarda el `token` de `linked` en la cookie y lo quita de la respuesta.
+ *
+ * La entrada vieja (codigo del negocio + PIN de 3 digitos; 410 desde el 2026-12-28):
  *   GET    /api/screens/link?businessCode=   X-Device-Id -> { blocked, until?, message? }
- *   POST   /api/screens/link       { businessCode, pin } X-Device-Id -> 201 { token, name } (401, 429)
+ *   POST   /api/screens/link       { businessCode, pin } X-Device-Id -> 201 { token, screenId, name, roomName, floor } (401, 429)
  *   GET    /api/screens/board      Bearer del televisor -> la foto de `/tickets/board`
  *   GET    /api/screens/stream     Bearer del televisor -> canal SSE (como SPEC-18)
  *   GET    /api/screens/voice/:id  Bearer del televisor -> bytes del audio del llamado (SPEC-28)
@@ -24,9 +27,15 @@
  */
 import { RUTA_MARCA_DEL_TELEVISOR } from './marca'
 
-export const RUTA_TELEVISORES = '/api/screens'
-export const RUTA_PIN_DE_TELEVISORES = '/api/screens/pin'
 export const RUTA_VINCULAR_TELEVISOR = '/api/screens/link'
+export const RUTA_EMPAREJAR_TELEVISOR = '/api/screens/pairing'
+export const rutaDelEmparejamiento = (id: string) => `${RUTA_EMPAREJAR_TELEVISOR}/${encodeURIComponent(id)}`
+/** `GET /api/screens/pairing/:id`: la que trae el token al vincular. */
+export function esRutaDeUnEmparejamiento(ruta: string): boolean {
+  return ruta.startsWith(`${RUTA_EMPAREJAR_TELEVISOR}/`) && ruta.length > RUTA_EMPAREJAR_TELEVISOR.length + 1
+}
+/** El secreto del emparejamiento: solo en memoria del televisor. */
+export const CABECERA_SECRETO_DEL_EMPAREJAMIENTO = 'x-pairing-secret'
 export const RUTA_FOTO_DEL_TELEVISOR = '/api/screens/board'
 export const RUTA_CANAL_DEL_TELEVISOR = '/api/screens/stream'
 
@@ -52,25 +61,5 @@ export const CABECERA_ID_DEL_EQUIPO = 'x-device-id'
 export const CODIGO_TELEVISOR_DESVINCULADO = 'screen_unlinked'
 /** El `code` del 401 que da `proxy.ts` si este navegador no tiene televisor vinculado. */
 export const CODIGO_TELEVISOR_SIN_VINCULAR = 'screen_not_linked'
-
-export interface TelevisorDelBackend {
-  id: string
-  name: string
-  createdAt: string
-  lastConnectionAt: string | null
-  appVersion: string | null
-  /** Tiene el canal abierto AHORA (una foto: no se actualiza sola). */
-  connected: boolean
-}
-
-export interface PinDeTelevisoresDelBackend {
-  pin: string
-  createdAt: string
-}
-
-export interface ListaDeTelevisoresDelBackend {
-  screens: TelevisorDelBackend[]
-  pin: PinDeTelevisoresDelBackend | null
-}
 
 export type EstadoDelEquipoDelBackend = { blocked: false } | { blocked: true; until: string; message: string }

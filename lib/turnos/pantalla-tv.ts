@@ -141,6 +141,8 @@ const EVENTOS_QUE_RESINCRONIZAN: ReadonlySet<string> = new Set([
   'configuracion.cambiada',
   'datos.reiniciados',
   'dia.cambiado',
+  // SPEC-34: cambio el diseño, el contenido o lo que muestra este televisor.
+  'televisor.cambiado',
 ])
 
 /**

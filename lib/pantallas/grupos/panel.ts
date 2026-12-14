@@ -11,7 +11,7 @@
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import type { Programa } from '@/lib/programas/repository'
 import type { Servicio } from '@/lib/turnos/types'
-import type { CoberturaDeServicio, GrupoTv } from './repository'
+import type { CoberturaDeServicio } from './repository'
 
 export interface CatalogoDelPanel {
   servicios: Servicio[]
@@ -115,99 +115,7 @@ export function especialidadesParaElegir<E extends ElementoDelCatalogo>(especial
   return delServicio.filter((e) => e.activo || estaMarcada(de.borrador, de.servicioId, { tipo: 'especialidad', especialidadId: e.id }))
 }
 
-export interface OpcionDeGrupo {
-  /** Vacio = sin grupo: el televisor muestra todo. */
-  valor: string
-  etiqueta: string
-}
-
-const SIN_GRUPO: OpcionDeGrupo = { valor: '', etiqueta: 'Sin grupo: muestra todo' }
-
-/** "Sin grupo" y los grupos activos; el grupo actual del televisor siempre esta, para no esconderlo. */
-export function opcionesDeGrupo(grupos: GrupoTv[], grupoActualId: string | null): OpcionDeGrupo[] {
-  const elegibles = grupos.filter((g) => g.activo || g.id === grupoActualId)
-  return [SIN_GRUPO, ...elegibles.map((g) => ({ valor: g.id, etiqueta: g.activo ? g.nombre : `${g.nombre} (desactivado)` }))]
-}
-
-/**
- * Sin grupos que elegir, la lista de televisores se ve como antes de los
- * grupos: sin la columna del selector.
- */
-export function hayGruposParaElegir(grupos: GrupoTv[], grupoDeTelevisor: Record<string, string>): boolean {
-  return grupos.some((g) => g.activo) || Object.keys(grupoDeTelevisor).length > 0
-}
-
 export function cuantosTelevisores(cantidad: number): string {
   if (cantidad === 0) return 'Sin televisores'
   return cantidad === 1 ? '1 televisor' : `${cantidad} televisores`
-}
-
-/** Lo que se confirma antes de mover un televisor de grupo: el cambio sale en vivo en su sala. */
-export function confirmacionDeCambioDeGrupo(televisor: string, destino: OpcionDeGrupo): { titulo: string; descripcion: string } {
-  const que = destino.valor === SIN_GRUPO.valor ? 'queda sin grupo y volvera a mostrar todo' : `pasa al grupo ${destino.etiqueta}`
-  return { titulo: `Cambiar el grupo de ${televisor}`, descripcion: `${televisor} ${que}. El cambio se ve de inmediato en esa sala.` }
-}
-
-/** El aviso del editor de un grupo que ya tiene televisores; null si no tiene ninguno. */
-export function avisoDeGrupoConTelevisores(cantidad: number): string | null {
-  if (cantidad === 0) return null
-  const salas = cantidad === 1 ? 'esa sala' : 'esas salas'
-  return `Este grupo tiene ${cuantosTelevisores(cantidad)}: el cambio se ve de inmediato en ${salas}.`
-}
-
-/** Lo que el panel sabe del PIN general: el numero y, si ya paso a un grupo, a cual. */
-export interface PinGeneralDelPanel {
-  pin: string | null
-  cedidoAGrupo?: string | null
-  /** Si el grupo que lo recibio todavia lo tiene. */
-  cedidoEnUso?: boolean
-}
-
-interface GrupoConPin {
-  nombre: string
-  pin: string | null
-}
-
-type Confirmacion = { titulo: string; descripcion: string }
-
-/** El numero del PIN general que se puede pasar a un grupo, o null si no hay o ya paso a uno. */
-export function pinGeneralParaCeder(general: PinGeneralDelPanel | null): string | null {
-  if (!general || general.cedidoAGrupo) return null
-  return general.pin
-}
-
-/** Lo que se confirma antes de pasar el PIN general al grupo. */
-export function confirmacionDeCederPin(pin: string, grupo: GrupoConPin): Confirmacion {
-  const actual = grupo.pin ? `El PIN actual del grupo (${grupo.pin})` : 'El PIN actual del grupo'
-  return {
-    titulo: `Usar el PIN ${pin} en ${grupo.nombre}`,
-    descripcion: `Los televisores nuevos que usen el PIN ${pin} entraran a este grupo. ${actual} deja de servir para televisores nuevos. Los ya vinculados no cambian; muevelos con el selector. Despues puedes crear un PIN general nuevo para los televisores que deban mostrar todo.`,
-  }
-}
-
-/** Lo que se confirma antes de sortear un PIN nuevo para el grupo; avisa si con eso se pierde el PIN general cedido. */
-export function confirmacionDeCambiarPinDeGrupo(grupo: GrupoConPin, general: PinGeneralDelPanel | null): Confirmacion {
-  const titulo = `Cambiar el PIN de ${grupo.nombre}`
-  if (!tieneElPinCedido(grupo, general)) {
-    return { titulo, descripcion: 'Se sortea un PIN nuevo y el actual deja de servir para vincular televisores nuevos a este grupo. Los que ya estan vinculados siguen funcionando.' }
-  }
-  return { titulo, descripcion: `Se sortea un PIN nuevo para este grupo. El PIN ${grupo.pin} (el que usaban los televisores nuevos) dejará de servir. Los televisores ya vinculados siguen igual.` }
-}
-
-/** Un grupo solo puede tener el numero del PIN general si se lo cedieron: el sorteo nunca lo repite. */
-function tieneElPinCedido(grupo: GrupoConPin, general: PinGeneralDelPanel | null): boolean {
-  return Boolean(general?.cedidoAGrupo && general.pin && grupo.pin === general.pin)
-}
-
-/** El aviso del PIN general que ya paso a un grupo, o que ese grupo ya cambio y no sirve. */
-export function avisoDePinCedido(general: PinGeneralDelPanel): string | null {
-  if (!general.cedidoAGrupo) return null
-  if (general.cedidoEnUso === false) return avisoDePinCedidoSinUso(general.pin)
-  const numero = general.pin ? `El PIN ${general.pin}` : 'Este PIN'
-  return `${numero} paso al grupo ${general.cedidoAGrupo}: los televisores nuevos que lo usen entran a ese grupo. Ya no hay un PIN general que muestre todo; crea uno nuevo si lo necesitas.`
-}
-
-function avisoDePinCedidoSinUso(pin: string | null): string {
-  const numero = pin ? `El PIN general ${pin}` : 'El PIN general'
-  return `${numero} fue cedido y ya no está en uso: el grupo que lo recibió lo cambió y ese número no sirve para vincular televisores. Crea un PIN general nuevo si lo necesitas.`
 }

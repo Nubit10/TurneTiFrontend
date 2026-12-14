@@ -5,31 +5,23 @@
  * un video de la galeria del negocio. Elegir edita una copia; la guarda la
  * barra "Guardar cambios" de la Cartelera con `PUT /api/settings/board`.
  *
- * Subir y borrar de la galeria NO esperan a "Guardar": van solos al Backend
- * (`/api/media`). Borrar el que esta de fondo lo devuelve al de fabrica en el
- * servidor; aqui se relee la cartelera (`alQuitarseElFondo`).
+ * Aqui solo se ELIGE (SPEC-35): subir y borrar fotos y videos se hace en el
+ * editor de cada televisor (Televisores → un televisor → Contenido), donde se
+ * usan. Por eso este panel ya no es un modulo de carga aparte.
  */
-import { useEffect, useRef, useState } from 'react'
-import { CheckCircle, FilmStrip, Image as IconoImagen, Trash, UploadSimple, Warning } from '@phosphor-icons/react/dist/ssr'
+import { useState } from 'react'
+import Link from 'next/link'
+import { CheckCircle, FilmStrip, Image as IconoImagen, Warning } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
-import ConfirmModal from '@/components/ui/ConfirmModal'
 import { Skeleton } from '@/components/ui/Loader'
 import { Pestanas } from '@/components/ui/Pestanas'
-import { toast } from '@/components/ui/toast'
-import { mensajeDeError } from '@/lib/api/cliente'
 import { MAXIMO_URL_DEL_FONDO } from '@/lib/cartelera/backend'
-import {
-  ACEPTA,
-  duracionLegible,
-  marcarEnUso,
-  problemaDelArchivo,
-  tipoDelArchivo,
-  type ElementoDeGaleria,
-  type TipoDeElemento,
-} from '@/lib/galeria/backend'
+import { direccionDeSeccion } from '@/lib/ajustes/secciones'
+import { duracionLegible, marcarEnUso, type ElementoDeGaleria, type TipoDeElemento } from '@/lib/galeria/backend'
 import { FONDO_POR_DEFECTO, SIN_FONDO, esFotoDeGaleria, esVideoDeGaleria, posterDelVideo } from '@/lib/turnos/fondo-pantalla'
 import { cn } from '@/lib/ui'
-import { useGaleria } from './useGaleria'
+import { useGaleria } from '@/components/galeria/useGaleria'
+import { ESTILO_DEL_MEDIO, MedioCompleto } from '@/app/pantalla/MedioCompleto'
 
 type Opcion = 'fabrica' | 'liso' | 'galeria'
 
@@ -57,12 +49,20 @@ export function resumenDelFondo(fondo: string): string {
 }
 
 const OPCIONES: { id: Opcion; titulo: string; detalle: string }[] = [
-  { id: 'fabrica', titulo: 'Fondo de fábrica', detalle: 'La foto que trae el sistema.' },
+  {
+    id: 'fabrica',
+    titulo: 'Fondo de fábrica',
+    detalle: 'La foto que trae el sistema.',
+  },
   { id: 'liso', titulo: 'Liso', detalle: 'Color institucional, sin imagen.' },
-  { id: 'galeria', titulo: 'De la galería', detalle: 'Una imagen o un video subido aquí.' },
+  {
+    id: 'galeria',
+    titulo: 'De la galería',
+    detalle: 'Una foto o un video ya subido.',
+  },
 ]
 
-const SIN_SUBIDA = 'La subida de imágenes no está configurada en el servidor.'
+const DONDE_SE_SUBE = direccionDeSeccion('sala', 'televisores')
 
 const PESTANAS = [
   { id: 'imagen', etiqueta: 'Imágenes', icono: IconoImagen },
@@ -74,29 +74,15 @@ type Props = {
   /** El que esta guardado: lleva la marca "En uso". */
   fondoGuardado: string
   alCambiar: (fondo: string) => void
-  /** Se borro el elemento que estaba de fondo: el servidor volvio al de fabrica. */
-  alQuitarseElFondo: () => void
+  /** Ya no se usa aqui (se borra desde los televisores); se conserva para no cambiar a quien lo llama. */
+  alQuitarseElFondo?: () => void
 }
 
-export default function PanelFondoDeLaCartelera({ fondo, fondoGuardado, alCambiar, alQuitarseElFondo }: Props) {
+export default function PanelFondoDeLaCartelera({ fondo, fondoGuardado, alCambiar }: Props) {
   const opcion = opcionDelFondoDeLaCartelera(fondo)
   const elegido = fondo.trim()
-  const { galeria, error, recargar, subir, borrar } = useGaleria()
+  const { galeria, error } = useGaleria()
   const [pestana, setPestana] = useState<TipoDeElemento>(() => (esVideoDeGaleria(fondoGuardado) ? 'video' : 'imagen'))
-  const [avance, setAvance] = useState<number | null>(null)
-  const [aBorrar, setABorrar] = useState<ElementoDeGaleria | null>(null)
-  const [borrando, setBorrando] = useState(false)
-  const entrada = useRef<HTMLInputElement>(null)
-  const subiendo = avance !== null
-
-  // A mitad de una subida no se sale de la pagina sin preguntar.
-  useEffect(() => {
-    if (!subiendo) return
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', avisar)
-    return () => window.removeEventListener('beforeunload', avisar)
-  }, [subiendo])
-
   function elegirOpcion(id: Opcion) {
     if (id === opcion) return
     if (id === 'fabrica') alCambiar('')
@@ -105,55 +91,9 @@ export default function PanelFondoDeLaCartelera({ fondo, fondoGuardado, alCambia
     else alCambiar(galeria?.elementos.find((e) => e.tipo === pestana)?.url ?? ' ')
   }
 
-  async function alElegirArchivo(archivo: File | undefined) {
-    if (entrada.current) entrada.current.value = ''
-    if (!archivo || !galeria || subiendo) return
-    const tipo = tipoDelArchivo(archivo)
-    const segundos = tipo === 'video' ? await duracionDelVideo(archivo) : null
-    const problema = problemaDelArchivo(archivo, galeria, segundos)
-    if (problema) {
-      toast.error('No se puede subir ese archivo', problema)
-      return
-    }
-    setAvance(0)
-    try {
-      const nuevo = await subir(archivo, setAvance)
-      setPestana(nuevo.tipo)
-      toast.success(nuevo.tipo === 'video' ? 'Video subido' : 'Imagen subida', 'Pulsa "Poner de fondo" y guarda para verla en los televisores.')
-    } catch (fallo) {
-      toast.error('No se pudo subir el archivo', mensajeDeError(fallo))
-    } finally {
-      setAvance(null)
-    }
-  }
-
-  async function confirmarBorrado() {
-    if (!aBorrar) return
-    const borrado = aBorrar
-    const estabaDeFondo = borrado.url === fondoGuardado.trim()
-    setBorrando(true)
-    try {
-      await borrar(borrado.id)
-      setABorrar(null)
-      if (elegido === borrado.url) alCambiar('')
-      if (estabaDeFondo) {
-        alQuitarseElFondo()
-        toast.info('Borrado', 'Los televisores vuelven al fondo de fábrica.')
-      } else {
-        toast.success('Borrado de la galería')
-      }
-    } catch (fallo) {
-      toast.error('No se pudo borrar', mensajeDeError(fallo))
-      void recargar()
-    } finally {
-      setBorrando(false)
-    }
-  }
-
   const elementos = galeria ? marcarEnUso(galeria.elementos, fondoGuardado) : []
   const deLaPestana = elementos.filter((e) => e.tipo === pestana)
   const tope = galeria ? (pestana === 'imagen' ? galeria.limites.imagenes : galeria.limites.videos) : 0
-  const puedeSubir = Boolean(galeria?.configurada) && !subiendo
   const problema = problemaDelFondo(fondo)
 
   return (
@@ -185,38 +125,23 @@ export default function PanelFondoDeLaCartelera({ fondo, fondoGuardado, alCambia
           <Pestanas
             idBase="galeria"
             etiqueta="Galería del negocio"
-            pestanas={PESTANAS.map((p) => ({ ...p, contador: galeria ? elementos.filter((e) => e.tipo === p.id).length : null }))}
+            pestanas={PESTANAS.map((p) => ({
+              ...p,
+              contador: galeria ? elementos.filter((e) => e.tipo === p.id).length : null,
+            }))}
             activa={pestana}
             alCambiar={setPestana}
           />
-          <input
-            ref={entrada}
-            type="file"
-            accept={ACEPTA[pestana]}
-            className="hidden"
-            onChange={(e) => void alElegirArchivo(e.target.files?.[0])}
-          />
-          <Button
-            size="sm"
-            onClick={() => entrada.current?.click()}
-            disabled={!puedeSubir}
-            loading={subiendo}
-            title={galeria && !galeria.configurada ? SIN_SUBIDA : undefined}
-          >
-            {subiendo ? null : <UploadSimple size={16} weight="bold" />}
-            {pestana === 'imagen' ? 'Subir imagen' : 'Subir video'}
-          </Button>
+          <Link href={DONDE_SE_SUBE} className="text-sm font-semibold text-brand-700 underline-offset-2 hover:underline">
+            Subir fotos o videos (en cada televisor)
+          </Link>
         </div>
 
-        {galeria && !galeria.configurada ? <Aviso>{SIN_SUBIDA}</Aviso> : null}
         {error ? <Aviso>{error}</Aviso> : null}
-        {subiendo ? <BarraDeAvance fraccion={avance} /> : null}
 
         {galeria ? (
           <p className="text-xs text-slate-500">
-            {pestana === 'imagen'
-              ? `PNG, JPG o WEBP hasta ${Math.round(galeria.limites.bytesImagen / 1048576)} MB. ${deLaPestana.length} de ${tope}.`
-              : `MP4, WEBM o MOV hasta ${Math.round(galeria.limites.bytesVideo / 1048576)} MB y ${Math.round(galeria.limites.segundosVideo / 60)} minutos. Se ve sin sonido y en bucle. ${deLaPestana.length} de ${tope}.`}
+            {pestana === 'imagen' ? `${deLaPestana.length} de ${tope} imágenes en la galería.` : `${deLaPestana.length} de ${tope} videos en la galería. De fondo se ve sin sonido y en bucle.`}
           </p>
         ) : null}
 
@@ -228,74 +153,34 @@ export default function PanelFondoDeLaCartelera({ fondo, fondoGuardado, alCambia
           </div>
         ) : galeria && !deLaPestana.length ? (
           <p className="rounded-lg bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-            {pestana === 'imagen' ? 'Aún no hay imágenes.' : 'Aún no hay videos.'}
+            {pestana === 'imagen' ? 'Aún no hay imágenes. Súbelas desde el Contenido de un televisor.' : 'Aún no hay videos. Súbelos desde el Contenido de un televisor.'}
           </p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {deLaPestana.map((elemento) => (
-              <Miniatura
-                key={elemento.id}
-                elemento={elemento}
-                elegido={elegido === elemento.url}
-                alPonerDeFondo={() => alCambiar(elemento.url)}
-                alBorrar={() => setABorrar(elemento)}
-              />
+              <Miniatura key={elemento.id} elemento={elemento} elegido={elegido === elemento.url} alPonerDeFondo={() => alCambiar(elemento.url)} />
             ))}
           </ul>
         )}
       </div>
-
-      <ConfirmModal
-        open={aBorrar !== null}
-        onClose={() => (borrando ? undefined : setABorrar(null))}
-        onConfirm={() => void confirmarBorrado()}
-        loading={borrando}
-        danger
-        title={aBorrar?.tipo === 'video' ? '¿Borrar este video?' : '¿Borrar esta imagen?'}
-        description={
-          aBorrar && aBorrar.url === fondoGuardado.trim()
-            ? 'Es el fondo de la sala; volverá el de fábrica.'
-            : 'Se quita de la galería. No se puede deshacer.'
-        }
-        confirmLabel="Borrar"
-      />
     </div>
   )
 }
 
-function Miniatura({
-  elemento,
-  elegido,
-  alPonerDeFondo,
-  alBorrar,
-}: {
-  elemento: ElementoDeGaleria
-  elegido: boolean
-  alPonerDeFondo: () => void
-  alBorrar: () => void
-}) {
+function Miniatura({ elemento, elegido, alPonerDeFondo }: { elemento: ElementoDeGaleria; elegido: boolean; alPonerDeFondo: () => void }) {
   const [rota, setRota] = useState(false)
   const imagen = elemento.miniatura ?? (elemento.tipo === 'video' ? posterDelVideo(elemento.url) : elemento.url)
   return (
-    <li
-      className={cn(
-        'overflow-hidden rounded-lg border bg-superficie',
-        elegido ? 'border-primario ring-1 ring-primario' : 'border-borde',
-      )}
-    >
+    <li className={cn('overflow-hidden rounded-lg border bg-superficie', elegido ? 'border-primario ring-1 ring-primario' : 'border-borde')}>
       <div className="relative aspect-video bg-slate-100">
         {rota ? (
-          <span className="grid h-full place-items-center text-slate-400">
-            {elemento.tipo === 'video' ? <FilmStrip size={28} aria-hidden /> : <IconoImagen size={28} aria-hidden />}
-          </span>
+          <span className="grid h-full place-items-center text-slate-400">{elemento.tipo === 'video' ? <FilmStrip size={28} aria-hidden /> : <IconoImagen size={28} aria-hidden />}</span>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- miniatura de Cloudinary
           <img src={imagen} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setRota(true)} />
         )}
         {elemento.tipo === 'video' && elemento.duracion !== null ? (
-          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">
-            {duracionLegible(elemento.duracion)}
-          </span>
+          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-medium text-white">{duracionLegible(elemento.duracion)}</span>
         ) : null}
         {elemento.enUso || elegido ? (
           <span
@@ -317,9 +202,6 @@ function Miniatura({
           <Button size="sm" variant={elegido ? 'secondary' : 'primary'} className="flex-1" onClick={alPonerDeFondo} disabled={elegido}>
             {elegido ? 'De fondo' : 'Poner de fondo'}
           </Button>
-          <Button size="iconSm" variant="ghost" onClick={alBorrar} aria-label={`Borrar ${elemento.nombre || 'elemento'}`} title="Borrar">
-            <Trash size={16} />
-          </Button>
         </div>
       </div>
     </li>
@@ -330,55 +212,28 @@ function VistaPrevia({ fondo }: { fondo: string }) {
   const opcion = opcionDelFondoDeLaCartelera(fondo)
   const url = fondo.trim()
   const clase = 'aspect-video w-full overflow-hidden rounded-xl border border-borde bg-[var(--turnos-bg)]'
+  // Lo de la galeria, llenando el recuadro como en el televisor.
   if (opcion === 'galeria' && esVideoDeGaleria(url)) {
     return (
       <div className={clase}>
-        <video
-          key={url}
-          src={url}
-          poster={posterDelVideo(url)}
-          autoPlay
-          muted
-          loop
-          playsInline
-          aria-label="Vista previa del fondo"
-          className="h-full w-full object-cover"
-        />
+        <MedioCompleto>
+          <video key={url} src={url} poster={posterDelVideo(url)} autoPlay muted loop playsInline aria-label="Vista previa del fondo" style={ESTILO_DEL_MEDIO} />
+        </MedioCompleto>
       </div>
     )
   }
-  const imagen = opcion === 'fabrica' ? FONDO_POR_DEFECTO : opcion === 'galeria' && esFotoDeGaleria(url) ? url : null
-  return (
-    <div
-      className={cn(clase, 'bg-cover bg-center')}
-      style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined}
-      aria-label="Vista previa del fondo"
-      role="img"
-    />
-  )
-}
-
-function BarraDeAvance({ fraccion }: { fraccion: number | null }) {
-  const porcentaje = Math.round((fraccion ?? 0) * 100)
-  const procesando = porcentaje >= 100
-  return (
-    <div className="space-y-1.5" role="status" aria-live="polite">
-      <div className="flex justify-between text-xs text-slate-600">
-        <span>{procesando ? 'Procesando en el servidor… no cierres esta página.' : 'Subiendo… no cierres esta página.'}</span>
-        <span>{porcentaje} %</span>
+  if (opcion === 'galeria' && esFotoDeGaleria(url)) {
+    return (
+      <div className={clase}>
+        <MedioCompleto>
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la galeria (Cloudinary) */}
+          <img src={url} alt="Vista previa del fondo" style={ESTILO_DEL_MEDIO} />
+        </MedioCompleto>
       </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-slate-100"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={porcentaje}
-        aria-label="Avance de la subida"
-      >
-        <div className={cn('h-full bg-brand-600 transition-[width]', procesando && 'animate-pulse')} style={{ width: `${porcentaje}%` }} />
-      </div>
-    </div>
-  )
+    )
+  }
+  const imagen = opcion === 'fabrica' ? FONDO_POR_DEFECTO : null
+  return <div className={cn(clase, 'bg-cover bg-center')} style={imagen ? { backgroundImage: `url("${imagen}")` } : undefined} aria-label="Vista previa del fondo" role="img" />
 }
 
 function Aviso({ children }: { children: React.ReactNode }) {
@@ -388,22 +243,4 @@ function Aviso({ children }: { children: React.ReactNode }) {
       <span className="min-w-0 flex-1">{children}</span>
     </div>
   )
-}
-
-/** Cuanto dura el video, si el navegador lo puede leer en 5 s; si no, `null` (lo revisa el servidor). */
-function duracionDelVideo(archivo: File): Promise<number | null> {
-  return new Promise((resolver) => {
-    const url = URL.createObjectURL(archivo)
-    const video = document.createElement('video')
-    const terminar = (segundos: number | null) => {
-      clearTimeout(reloj)
-      URL.revokeObjectURL(url)
-      resolver(segundos)
-    }
-    const reloj = setTimeout(() => terminar(null), 5000)
-    video.preload = 'metadata'
-    video.onloadedmetadata = () => terminar(Number.isFinite(video.duration) ? video.duration : null)
-    video.onerror = () => terminar(null)
-    video.src = url
-  })
 }

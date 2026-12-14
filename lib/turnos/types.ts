@@ -73,6 +73,8 @@ export interface Modulo {
    * `numeroEfectivo` en `nombre-consultorio.ts`). La carga nunca lo pisa.
    */
   numero?: number | null
+  /** Sala del consultorio (SPEC-43); null = sin sala. */
+  salaId?: string | null
 }
 
 /**
@@ -737,6 +739,12 @@ export interface CasillaPantalla {
   moduloNombre: string
   servicioId: string
   servicioNombre: string
+  /**
+   * Puesto de ADMISION (SPEC-39): la casilla trae su sala y se pinta con el
+   * nombre de la persona en grande y "Admisiones · Puesto 1" debajo.
+   */
+  esAdmision?: boolean
+  salaId?: string
   /**
    * Lo que va en la columna "Servicio" tal como lo resolvio el Backend (ya
    * abreviado o cambiado por programa/especialidad, SPEC-22). Si viene, la

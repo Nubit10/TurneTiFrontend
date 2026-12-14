@@ -10,7 +10,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Key, UserCircle } from '@phosphor-icons/react'
+import { Key, SignIn, UserCircle } from '@phosphor-icons/react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Campo, Entrada } from '@/components/admin/Campos'
@@ -21,13 +21,16 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 // y no en la pagina (que corre en el servidor).
 import { rolLabels } from '@/components/layout/navigation'
 import type { RolUsuario } from '@/lib/usuarios/types'
+import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
+import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
+import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
 
 /** El mismo minimo que pide la administracion de usuarios. */
 const MINIMO_CARACTERES = 8
 
 const CLAVE_VACIA = { actual: '', nueva: '', repetida: '' }
 
-export default function MiCuentaClient({ usuario, rol }: { usuario: string; rol: RolUsuario }) {
+export default function MiCuentaClient({ usuario, rol, entraCon }: { usuario: string; rol: RolUsuario; entraCon: FuenteDeIngreso }) {
   const router = useRouter()
   const [usuarioActual, setUsuarioActual] = useState(usuario)
 
@@ -41,7 +44,8 @@ export default function MiCuentaClient({ usuario, rol }: { usuario: string; rol:
           router.refresh()
         }}
       />
-      <CambiarContrasena />
+      {/* SPEC-44: su contrasena es la del sistema del negocio; aqui no se cambia. */}
+      {entraCon === 'EXTERNAL' ? <ContrasenaDeAfuera /> : <CambiarContrasena />}
 
       <Card className="lg:col-span-2">
         <CardHeader>
@@ -212,6 +216,27 @@ function CambiarContrasena() {
             </Button>
           </div>
         </form>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** La cuenta entra con el usuario del sistema del negocio (SPEC-44). */
+function ContrasenaDeAfuera() {
+  const proveedor = useProveedorDeIngreso()
+  const sistema = nombreDelSistema(proveedor || null)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Tu contraseña</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="flex items-start gap-2.5 rounded-lg bg-slate-50 px-3.5 py-3 text-sm leading-6 text-slate-700">
+          <SignIn size={18} weight="bold" className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
+          <span>
+            Entras con tu usuario de {sistema}. Tu contraseña se cambia en {sistema}.
+          </span>
+        </p>
       </CardContent>
     </Card>
   )

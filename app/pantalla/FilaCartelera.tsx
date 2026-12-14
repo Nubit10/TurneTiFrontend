@@ -106,6 +106,7 @@ type FilaProps = {
  * que la tabla se viera torcida desde la sala.
  */
 export function FilaCartelera({ casilla, columnas, abreviaturas, plan, destacada, resaltada, nueva, ancha = false }: FilaProps) {
+  if (casilla.esAdmision) return <FilaDeAdmision casilla={casilla} plan={plan} destacada={destacada} resaltada={resaltada} nueva={nueva} />
   const conIcono = iconoDelServicioEnConsultorio(columnas)
   const formas = columnas.map((c) => CAMPOS[c.campo].forma)
   return (
@@ -163,6 +164,58 @@ export function FilaCartelera({ casilla, columnas, abreviaturas, plan, destacada
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * Un PUESTO DE ADMISION (SPEC-39): quien llega sin cita no tiene turno que
+ * leer, asi que va su NOMBRE en grande y debajo "Admisiones · Puesto 1". No
+ * usa las columnas de la cartelera: ocupa la fila entera. El servidor ya
+ * filtra que solo lleguen los puestos de la sala de este televisor.
+ */
+function FilaDeAdmision({ casilla, plan, destacada, resaltada, nueva }: Pick<FilaProps, 'casilla' | 'plan' | 'destacada' | 'resaltada' | 'nueva'>) {
+  const nombre = casilla.nombrePaciente ?? casilla.codigo ?? ''
+  const lugar = `${casilla.servicioNombre} · ${casilla.moduloNombre}`
+  return (
+    <div
+      className={cn(
+        'resalte-tv relative flex h-full min-h-0 items-center overflow-hidden rounded-[0.7rem] border-2 shadow-[0_2px_8px_rgba(11,59,122,.08)] transition-[background-color,border-color] duration-700 ease-[var(--curva)]',
+        resaltada && 'llamado-tv',
+      )}
+      style={{
+        paddingInline: plan.rellenoX,
+        gap: plan.letra * HUECO_EM,
+        backgroundColor: destacada ? FONDO_FILA_LLAMADA : '#FFFFFF',
+        borderColor: destacada ? BORDE_FILA_LLAMADA : '#EEF2F8',
+      }}
+    >
+      {nueva ? <EtiquetaNuevo tamano={plan.letra * 0.42} className="left-[0.4rem] top-[0.2rem]" /> : null}
+      <span
+        aria-hidden
+        className="grid shrink-0 place-items-center rounded-[0.3em]"
+        style={{
+          fontSize: plan.letra,
+          width: `${CIRCULO_EM}em`,
+          height: `${CIRCULO_EM}em`,
+          color: destacada ? '#FFFFFF' : AZUL_FILA_ACTUAL,
+          backgroundColor: destacada ? AZUL_FILA_ACTUAL : '#E3EDFB',
+        }}
+      >
+        <User size="1.5em" weight="fill" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <p
+          className="truncate font-extrabold uppercase tracking-[-0.01em]"
+          style={{ fontSize: plan.letra * 1.15, lineHeight: ALTO_LINEA_EM, color: AZUL_PROFUNDO }}
+        >
+          {nombre}
+        </p>
+        <p className="truncate font-bold" style={{ fontSize: plan.letra * ETIQUETA_EM, lineHeight: ALTO_LINEA_EM, color: '#1E3A5F' }}>
+          {lugar}
+        </p>
+      </div>
+      {destacada ? <span style={{ fontSize: plan.letra }}><EnAtencion /></span> : null}
     </div>
   )
 }
@@ -259,7 +312,7 @@ function EnAtencion() {
   return (
     <span
       className="mt-[0.12em] inline-flex items-center gap-[0.35em] whitespace-nowrap rounded-full font-bold leading-none"
-      style={{ fontSize: '0.45em', padding: '0.3em 0.75em', backgroundColor: '#DDF5E6', color: '#14783C' }}
+      style={{ fontSize: '0.55em', padding: '0.3em 0.75em', backgroundColor: '#DDF5E6', color: '#14783C' }}
     >
       <span aria-hidden className="inline-block h-[0.65em] w-[0.65em] rounded-full bg-[#22B35A]" />
       En atención

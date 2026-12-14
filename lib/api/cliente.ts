@@ -136,6 +136,11 @@ export async function pedir<T>(url: string, opciones?: OpcionesPedir): Promise<T
       segundosDeReintento(res.headers.get('retry-after')),
     )
   }
+  // 204 (borrar el conector, SPEC-42) no trae cuerpo y es una respuesta buena.
+  if (res.status === 204) {
+    if (esEscritura(init)) avisarDatosGuardados()
+    return undefined as T
+  }
   // Un 200 que no es JSON no es una respuesta buena: es un portal cautivo o
   // una pagina intermedia. Antes se devolvia `{}` como si lo fuera, y la
   // pantalla se caia al leer `modulos` o `pendientes` de un objeto vacio.

@@ -131,17 +131,92 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-22 Cartelera de la sala | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN; D-1 (fondo por URL) |
 | SPEC-23 Televisores | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (APK) |
 | SPEC-24 Diseño de la cartelera | en progreso: hecho; falta que el dueño lo revise en el televisor; D-1, D-2 |
-| SPEC-25 Grupos de televisores | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-25 Grupos de televisores | reemplazada por SPEC-34 (el Backend quitó los grupos y el PIN general) |
 | SPEC-26 Voz del llamado | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN |
 | SPEC-27 Ajustes en páginas | en progreso: hecha; falta que el dueño la revise (sin verla a la vista: pide `admin`) |
 | SPEC-28 Audio de la voz desde el servidor | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN |
 | SPEC-29 Logo del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-30 Galería del negocio (fondo con imagen o video) | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-31 Historial y Reportes | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-32 Entregar turno y Ventanilla | en progreso: conectada; falta la prueba por el túnel con `admin` y dos operadores |
+| SPEC-33 Estadísticas | en progreso: conectada; falta la prueba por el túnel con `admin.prueba` |
+| SPEC-35 Rediseño de Televisores (UX) | en progreso: hecho (dos vueltas); falta la prueba con personas (T-35.8) |
+| SPEC-36 Modo de prueba sin Backend | retirada (el dueño pidió quitarlo del login) |
+| SPEC-37 Integraciones y guía para desarrolladores | en progreso: conectada; guía rediseñada (T-37.6); falta la prueba por el túnel con `admin` |
+| SPEC-34 Salas y diseño del televisor | en progreso: conectada; falta la prueba por el túnel con `admin.prueba` |
+| SPEC-38 Pantalla solo de publicidad | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-40 Entrar sin el código del negocio | en progreso: conectada; falta la prueba por el túnel con `admin.prueba` |
+| SPEC-41 Pantalla de vinculación del televisor | en progreso: hecha; falta que el dueño la vea en el televisor |
+| SPEC-42 Traer la agenda del sistema del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-43 Televisor por consultorios y varios aparatos | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-44 Entrar con el usuario del sistema del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-45 Vista del médico | en progreso: hecha; falta que el dueño la revise y la prueba con un PIN de médico |
+| SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
 ## Tablero de tareas
 
 ### Bloqueadas
+- T-34.9 Prueba en un TV vinculado por el túnel: videos e imágenes llenan
+  su sección sin franjas en varios tamaños; cambiar el diseño sin reiniciar
+  el video. **Falta:** la contraseña de `admin`.
+- T-44.6 Prueba de SPEC-44 por el túnel (pasos 1-5 de la guía del Backend:
+  configurar «Inicio de sesión» contra un servidor de prueba y recargar
+  (secreta «Guardada ✓»), Probar con contraseña buena y mala, admisionista
+  «Entra con {sistema}» sin contraseña, entrar con la del otro sistema y Mi
+  cuenta sin cambiar contraseña, apagarlo y ver el 503 con su mensaje).
+  **Falta:** la contraseña de `admin` y un servidor de prueba de login.
+- T-43.5 Prueba de SPEC-43 por el túnel (pasos 1-7 de la guía del Backend:
+  sala con 2 consultorios y televisor en «Los consultorios de su sala», 2
+  aparatos «2 aparatos · 2 conectados», 3.er consultorio sin recargar, «Con
+  voz» apagado en uno y «Probar en los TV», desvincular uno, «Elegir
+  consultorios» y «Todo el negocio», 4.º aparato rechazado). **Falta:** la
+  contraseña de `admin`.
+- T-42.4 Prueba de SPEC-42 por el túnel (pasos 1-5 de la guía del Backend:
+  conexión con `appointments:write`, «Traer la agenda» con URL inventada →
+  error en rojo, ruta `data.citas` → error junto a «Ruta de la lista»,
+  recargar → secretos «Guardado ✓», «Sincronizar ahora» cambia el estado
+  solo). **Falta:** la contraseña de `admin`.
+- T-40.7 Prueba de SPEC-40 por el túnel (pasos 1-5 de la guía del Backend:
+  `/tv` sin token con código y QR, «Vincular televisor» pasa el TV a la
+  cartelera en ≤ 3 s, «Cambiar aparato» devuelve el primero al código,
+  código inventado → 400, «Generar los PIN nuevos» y entrar en `/medico`
+  con el PIN en minúsculas y sin guion; escanear el QR con un celular).
+  **Falta:** la contraseña de `admin.prueba`.
+- T-39.7 Prueba de SPEC-39 por el túnel (pasos 1-5 de la guía del Backend:
+  salas, puestos y usuarios; portero con Enter-Enter, repetido y Deshacer;
+  la admisionista llama y solo el TV de esa sala lo dice; doble toque sin
+  error; «cualquier orden» llama a la tercera; portero sin otras secciones y
+  Admisiones fuera de Ventanilla). **Falta:** la contraseña de `admin`.
+- T-38.4 Prueba de SPEC-38 por el túnel (pasos 1-8 de la guía del Backend:
+  "Solo video" con etiqueta y aviso, el TV cambia sin recargar, sin
+  encabezado, llamado que no sale ni suena en el TV de publicidad, tres
+  apagadas no se deja, "Solo imágenes" y "Video + imágenes", volver a
+  Turnos, aplicar a toda la sala). **Falta:** la contraseña de `admin`.
+- T-37.5 Prueba de SPEC-37 por el túnel (pasos 1-10 de la guía del Backend:
+  estado vacío, "Nueva conexión" con plantilla y webhook.site, secretos y
+  `.env`, operador sin la sección, "Probar webhook", `curl /me` → "En uso",
+  cita por la API sin datos del paciente en el evento, entregas con 500 y
+  Reintentar, rotar llave, apagar, `/desarrolladores` en incógnito, borrar).
+  **Falta:** la contraseña de `admin` y el túnel en `TURNOS_API_URL`.
+- T-34.7 Prueba de SPEC-34 por el túnel (13 pasos de la guía del Backend:
+  crear sala y piso, televisores con su PIN, vincular `/tv` con `prueba`,
+  "Conectado como…", diseño con video e imágenes, "Aplicar a toda la sala",
+  arrastrar salas y televisores, cambio en vivo sin recargar, desconectar y
+  borrar). **Falta:** la contraseña de `admin.prueba` y poner en
+  `TURNOS_API_URL` el túnel de la guía (`9eba-…ngrok-free.app/api`; el
+  `.env` lo cambia el usuario).
+- T-33.4 Prueba de SPEC-33 por el túnel (pasos 1-5 de la guía del Backend:
+  Estadísticas carga hoy, 1-10 dic con 10 días en la gráfica y tablas por
+  servicio, médico y Ventanilla, filtro Consulta externa, 93 días con el
+  mensaje del servidor, operador sin la sección). **Falta:** la contraseña
+  de `admin.prueba` y poner en `TURNOS_API_URL` el túnel de la guía
+  (`49ca-…ngrok-free.app/api`; el `.env` lo cambia el usuario).
+- T-32.5 Prueba de SPEC-32 por el túnel (pasos 1-7 de la guía del Backend:
+  Caja con Ventanilla 1 y 2, dos operadores con "Ventanilla" y uno con
+  "Entregar turno", CAJ-001…003 con "2 antes", dos navegadores en vivo,
+  llamados a la vez, "lo está usando…", Repetir/Atendido/No se presentó).
+  **Falta:** la contraseña de `admin`; las casillas de los operadores se
+  marcan en el Backend mientras Usuarios siga en `/api/usuarios` (T-03.2).
 - T-31.4 Prueba de SPEC-31 por el túnel (Historial de ayer y por estado,
   Reportes de hoy con código, PDF con logo, periodo > 92 días).
   **Falta:** la contraseña de `admin`.
@@ -166,11 +241,6 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   dice otra vez, voz apagada = solo campana). **Falta:** la contraseña de
   `admin`, el PIN de un médico y poner en `TURNOS_API_URL` el túnel nuevo
   de la guía (`fc79-…ngrok-free.app/api`; el `.env` lo cambia el usuario).
-- T-25.4 Prueba de SPEC-25 por el túnel: crear un grupo con un servicio,
-  vincular `/tv` con su PIN y ver solo ese servicio, mover un televisor de
-  grupo, "Usar el PIN general", columna Servicio por grupo y aviso de
-  médicos sin televisor. **Falta:** la contraseña de `admin` (y el túnel
-  arriba: el 9-dic respondía la página de error de ngrok).
 - T-23.5 Prueba de SPEC-23 por el túnel (pasos 1-5 de la guía del Backend:
   Crear PIN, vincular `/tv` con `hospital-chinu`, llamado en el televisor,
   4 PIN malos y desbloqueo como Televisor, renombrar y desvincular).
@@ -223,6 +293,11 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-45 T-45.5: que el dueño revise la vista del médico
+  (`/muestra-consultorio`, `?vacio=1` sin nadie en consulta) y probarla con
+  el PIN de un médico por el túnel.
+- SPEC-41 T-41.3: que el dueño vea en el televisor (APK) y en el PC la
+  vinculación nueva y la carga al vincular.
 - SPEC-27 T-27.4: que el dueño revise Ajustes por secciones (índice →
   Sala de espera con Cartelera / Sonido y voz / Televisores, Agenda, Sistema).
 - SPEC-24 T-24.4: que el dueño revise el diseño nuevo en el televisor. D-1
@@ -268,6 +343,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   monolito (aún no existen en el Backend).
 
 ### Completadas
+- 10-dic-2026 · SPEC-34 T-34.1…T-34.6 Salas con sus televisores y diseño de cada pantalla (`/rooms`, `/tv` en cuadrícula 12×12).
+- 10-dic-2026 · SPEC-33 T-33.1…T-33.3 Estadísticas (`/statistics`) en "Informes y registros".
+- 10-dic-2026 · SPEC-32 T-32.1…T-32.4 Entregar turno (`/walk-in-tickets`) y Ventanilla (`/counter`) en Atención.
 - 9-dic-2026 · SPEC-31 T-31.1…T-31.3 Historial (`/history`) y Reportes (`/reports/tickets`) contra el Backend.
 - 9-dic-2026 · SPEC-30 T-30.1…T-30.3 Galería del negocio y video de fondo en la cartelera.
 - 9-dic-2026 · SPEC-29 T-29.1…T-29.4 Logo del negocio contra `/api/brand` y sin `/api/marca`.
@@ -306,6 +384,424 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 13-dic-2026 — SPEC-45 T-45.7: se quitó el calendario de «Pacientes de
+  hoy» (el médico solo llama a los del día); `useEscritorio` ya no recibe
+  fecha. `verify` en verde.
+
+- 13-dic-2026 — SPEC-45 T-45.6 (imagen del dueño): «Paciente en atención
+  como tarjeta grande con «Consultorio libre» / «En consulta» y cuatro
+  botones grandes debajo (Llamar siguiente paciente, Atendido, Repetir
+  llamado, No se presentó). SPEC-34: el TV seguía con franjas borrosas
+  porque guardaba la hoja de estilos vieja; MedioCompleto pasa a estilo
+  en línea (ESTILO_DEL_MEDIO, object-fit: cover) y se borró
+  medio-completo.module.css. Visto en build temporal. erify en verde.
+
+- 13-dic-2026 — SPEC-34 T-34.10 (pedido del dueño, con foto del TV): los
+  videos e imágenes del televisor LLENAN el 100 % de su sección
+  (`object-fit: cover` centrado en `medio-completo.module.css`); se pierde
+  un poco por los bordes si la forma no coincide. Se quitó el relleno
+  borroso de T-34.8 (`MedioCompleto` ya no recibe `relleno`). Sin verlo a
+  la vista (el panel no carga el `next dev` de otro chat). `verify` en verde.
+
+- 13-dic-2026 — SPEC-45: vista del médico (`/consultorio`) con el diseño de
+  la imagen del dueño. Cabecera (Turnetix, logo y nombre del negocio de
+  `GET /doctor/session`, «En vivo»/«Reconectando…», consultorio, iniciales
+  y servicio, Salir); «Paciente en atención» con documento, turno, franja
+  (hora de la cita, de llegada, consulta, veces llamado) y botones grandes
+  «Repetir llamado» (R), «No se presentó» (N), «Terminar consulta» (A) y
+  «Terminar y llamar al siguiente» (S: `attended` y luego `next`, sin dejar
+  «Por confirmar»); sin nadie, «Llamar a {nombre}». «Pacientes de hoy»:
+  pestañas En espera / Atendidos (con «N por confirmar») / Aún no llegan,
+  buscador (nombre, documento, turno), tabla con «Sigue», «Espera 12 min»,
+  Llamar, «Sí entró»/«No vino», Volver a llamar; otro día solo se mira.
+  Edad y observación de la imagen no las da el Backend: no se muestran.
+  Lógica pura `lib/consultorio/vista-del-medico.ts` (8 pruebas). Muestra en
+  `/muestra-consultorio`. El panel del navegador no carga los archivos del
+  `next dev` de otro chat: se vio con un build temporal en `next start`
+  (1366 × 900 y 375). `verify` en verde (1302).
+
+- 13-dic-2026 — SPEC-34 T-34.8 (pedido del Backend, solo Frontend): videos
+  e imágenes del televisor COMPLETOS, nunca recortados. `MedioCompleto`
+  (`app/pantalla/MedioCompleto.tsx` + `medio-completo.module.css`):
+  `object-fit: contain` y detrás la misma imagen o el poster, borroso. En
+  Video, cada imagen del slide, el fondo de la galería en el panel (sin
+  encuadre ni rótulo encima; la foto de fábrica sigue recortada) y las
+  vistas previas (miniatura del televisor, fondo en Ajustes). Ojo:
+  `globals.css` apaga `filter` dentro de botones; el relleno lo fuerza.
+  Visto en `/muestra-televisores` («Ver en pantalla completa»: imagen entera
+  con relleno). `verify` en verde.
+
+- 13-dic-2026 — SPEC-44 (SPEC-33 del Backend): entrar con el usuario del
+  sistema del negocio. Login: el 503 con `message` se muestra tal cual
+  (`lib/auth.ts` lo pasa en el `code` de Auth.js con el prefijo
+  `sistema_del_negocio:`; `ingresar` en `lib/auth-ingreso.ts` lo lee); la
+  sesión guarda `entraCon` (`authSource`). Mi cuenta: con EXTERNAL, «Tu
+  contraseña se cambia en {sistema}» en vez del formulario. Integraciones:
+  pestaña «Inicio de sesión» (`?parte=inicio`, `PanelDeInicioDeSesion`)
+  contra `/api/identity-provider`: Sistema, Petición (cuerpo con botones
+  `{{username}}`/`{{password}}`, cabeceras fijas y secretas «Guardada ✓»),
+  Cómo saber que entró, Opcional; 400 `{ field }` junto al campo; Probar a
+  la derecha prueba lo guardado (`{ username, password }` según el Swagger),
+  apagado con cambios sin guardar, borra la contraseña. Usuarios: «¿Cómo
+  entra?» (opción de afuera apagada con enlace si `provider: null`), «Usuario
+  en {sistema}», contraseña obligatoria al volver a LOCAL, aviso de sesiones
+  cerradas y «Entra con {sistema}» en la lista. Lógica pura
+  `lib/integraciones/inicio-de-sesion.ts` y `lib/usuarios/backend.ts`
+  (8 pruebas + 3 del login). Visto en `/muestra-integraciones?parte=inicio`
+  (`?inicio=ninguno` sin configurar; usuario `caido` o contraseña distinta
+  de `buena` en Probar). Usuarios y Mi cuenta sin ver (piden `admin`).
+
+- 13-dic-2026 — Cartelera (`/pantalla`, `/tv`): los mandos van al final de
+  la cabecera, tras la hora y un separador. Con el sonido activo no hay
+  botón; en silencio, la pastilla «Sala en silencio» lo vuelve a activar.
+  En pantalla completa el botón se va y queda una X tenue para salir.
+  Visto en `/pantalla/muestra`. `verify` en verde.
+
+- 13-dic-2026 — SPEC-43: textos del panel más claros (pedido del dueño):
+  «aparato» pasa a «dispositivo» en todo lo visible (Dispositivos (N/3),
+  Agregar dispositivo, Nombre del dispositivo), sin `/tv` ni «Pared norte»
+  (ayuda: «abre la app Turnetix TV o la página de vinculación»; ejemplo «TV
+  de la entrada»), «Anunciar en voz alta», «Navegador o app», «Versión de la
+  app». Los 400 del Backend con «aparato» se reescriben con el término del
+  panel (`errorDelVinculo`). `verify` en verde.
+
+- 13-dic-2026 — SPEC-43 (SPEC-38 del Backend): el televisor muestra
+  consultorios y tiene hasta 3 aparatos. Contrato: `show` `room|offices|all`
+  con `officeIds` (sin `showAll`/`coverage`), `devices` y `connectedDevices`,
+  `rooms[].offices`, `PUT /rooms/:id/offices`, `POST /screens/:id/pair`
+  agrega, `PATCH|DELETE /screen-devices/:id`, `uncovered-offices`, `roomId`
+  del consultorio. Traducción pura en `salas-del-backend.ts` y
+  `vinculacion.ts` (pruebas al día). Salas: «Consultorios de esta sala» con
+  × y «Agregar consultorios» (`SelectorDeConsultorios`, «Se moverá a esta
+  sala»). Editor: «Qué muestra» en 3 tarjetas; «Vinculación» pasa a
+  «Aparatos (N/3)» (`AparatosDelTelevisor`: nombre en la fila, Con voz,
+  Desvincular, + Agregar aparato con nombre opcional) y «Desvincular todos»
+  en «Más». Tarjeta «2 aparatos · 1 conectado». Aviso de consultorios sin
+  televisor (`AvisoDeConsultoriosSinTelevisor`, se borró el de médicos y
+  `CasillasDeCobertura`). Consultorios: campo «Sala» (no en puestos).
+  `/televisores/vincular`: «Agregar aparato». Muestra sin Backend al día
+  (`VERSION_DE_LOS_DATOS` 3). Visto en `/muestra-televisores`: 3/3 con el
+  botón apagado, 400 de nombre repetido junto al campo, «Elegir
+  consultorios» sin marcar no guarda, mover un consultorio de otra sala.
+  `verify` en verde (1283).
+
+- 13-dic-2026 — SPEC-42 (SPEC-34 del Backend): «Traer la agenda» en
+  Integraciones (pestañas Conexiones / Traer la agenda, `?parte=agenda`)
+  contra `/api/integration-connector` (`GET|PUT|DELETE`, `test`, `sync`).
+  Formulario en 4 bloques (credenciales por tipo con secretos vacíos y
+  «Guardado ✓», petición con marcadores, lectura con una fila por campo y
+  tabla de estados, calendario con Encendido); a la derecha, fija, la tarjeta
+  de estado (por día, errores desplegables) y Probar / Guardar / Sincronizar
+  ahora / Borrar. Revisión local y 400 `{ field }` junto a su campo (baja y
+  enfoca). Relee cada 3 s mientras corre. `connector.changed` →
+  `conector.cambiado` (toast y relectura); franja en el marco del panel para
+  el ADMIN con 3 fallos seguidos o detenida (`AvisoDelConector`, lee cada
+  5 min). Lógica pura `lib/integraciones/conector.ts` (10 pruebas). `pedir`
+  acepta 204. Muestra sin Backend en `/muestra-integraciones`
+  (`?conector=ninguno|fallo|detenido`). Visto ahí. `verify` en verde (1282).
+
+- 13-dic-2026 — SPEC-41: en `/tv` sin vincular el contenido y la tarjeta
+  del código van juntos y centrados (`grid-template-columns: auto auto`,
+  `justify-content: center`, 12u entre ellos): sin el hueco del medio.
+  Visto a 1920×913 y 1920×1080 sin desbordes. `verify` en verde.
+
+- 13-dic-2026 — SPEC-41: `/tv` sin vincular con un solo fondo liso
+  (`#f3f7fd`): sin la onda transparente de arriba, sin la línea divisoria
+  entre columnas y sin la franja del pie. `verify` en verde.
+
+- 13-dic-2026 — SPEC-41: a pantalla completa (1920×1080) la columna
+  izquierda de `/tv` llena su espacio: logo, título (10u), instrucción y
+  pasos más grandes; las tres tarjetas siguen iguales (335×220). Sin
+  desbordes a 1920×1080 ni 1920×913. `verify` en verde.
+
+- 13-dic-2026 — SPEC-41: las tres tarjetas de pasos de `/tv` con ancho fijo
+  (`31u`, 283×175 a 1920×913): iguales y sin crecer con la pantalla. Si se
+  ven distintas, la pestaña tiene el CSS viejo (Ctrl+F5). `verify` en verde.
+
+- 13-dic-2026 — SPEC-41 T-41.4: vinculación de `/tv` con cada texto en
+  una línea (título, instrucción corta, pasos con título y detalle, píldoras
+  y pie); columnas `minmax(0, 1fr) auto auto`. Visto a 1920×1080 y 1920×913
+  sin desbordes. `verify` en verde.
+
+- 13-dic-2026 — SPEC-41: `/tv` sin vincular (también la APK, que abre
+  `/tv`) con el diseño de la imagen del dueño: logo Turnetix y «Turnetix
+  TV», «Vincula este televisor», tres pasos con ícono, tarjeta con «Listo
+  para vincular», QR, «Código temporal» y «Expira en»; pie con el aviso.
+  Medidas con `--u` en `app/tv/vinculacion.module.css`. Al vincular, la
+  cartelera se monta debajo de una carga liviana («Conectado como…», anillo
+  y barra, 2,8 s + 0,5 s de desvanecer; `CargandoLaCartelera`). Visto en
+  `/tv` con respuestas simuladas a 1280×720. `verify` en verde (1272).
+
+- 13-dic-2026 — SPEC-40 (SPEC-37 del Backend): entrar sin el código del
+  negocio. `/tv` ya no pide nada: `POST /api/screens/pairing` da un código
+  de 6 dígitos (`482 193`) con QR a `/televisores/vincular?codigo=` y cuenta
+  atrás; pregunta cada 3 s, pide el siguiente 20 s antes de vencer, 429 con
+  `Retry-After`, tope de 15 s por petición. `proxy.ts` hace el
+  `GET /api/screens/pairing/:id` y con `linked` guarda el token en la cookie
+  del televisor (sin pasarlo a la página). QR con codificador propio
+  (`lib/qr/codificar.ts`; `npm install uqr` no se permitió) que la prueba
+  decodifica. Panel: «Vincular televisor» en cada sala y «Vincular / Cambiar
+  aparato» (6 casillas, pegar `482-193`, 400 junto al campo, «Vinculaste:
+  Chrome en Android TV, IP»); el PIN de 3 dígitos plegado como «Solo para
+  televisores viejos». `/televisores/vincular` (login y vuelta con
+  `volverA`). `/medico` con un campo «Tu PIN» (`JPG-482193`, mayúsculas,
+  guion, teclado de letras y luego números), PIN viejo con el código del
+  hospital, logo y nombre de `business` al entrar. PIN de médicos: sin
+  escribir a mano, «PIN viejo», «Cambiar al PIN nuevo», «Generar los PIN
+  nuevos» e «Imprimir». Se borraron `app/tv/IngresoConPin.tsx` y
+  `app/admin/pines/EscribirPin.tsx`. Visto en `/tv` (respuestas simuladas),
+  `/medico` y `/muestra-televisores`; PIN de médicos sin ver (pide `admin`).
+  `verify` en verde (1272).
+
+- 11-dic-2026 — SPEC-39 (SPEC-36 del Backend): Admisiones sin cita. Roles
+  ADMINISTRADOR / ADMISIONISTA / PORTERO (`'OPERADOR'` renombrado en todo el
+  código; un `OPERATOR` del Backend entra como admisionista). Contrato
+  `lib/contratos/admisiones.ts`, traducción pura `lib/admisiones/backend.ts`
+  y `lib/usuarios/backend.ts` (14 pruebas); `admissions.changed` →
+  `admisiones.cambiadas`. Usuarios contra `/api/users` (sale de
+  `/api/usuarios`, T-03.2) con rol en tarjetas y sala; puestos de admisión
+  en cada sala de Televisores; `/operador/registrar` (portero, Enter-Enter,
+  Deshacer, repetido con [No] enfocado) y `/operador/llamar` (puesto
+  recordado, «Llamar siguiente: {nombre}» con la barra espaciadora,
+  `stale_screen` sin error, orden libre). Televisor: la casilla con
+  `roomId` va con el nombre en grande y «Admisiones · Puesto 1»
+  (`conNombresDePantalla` no la toca). Muestras en `/muestra-admisiones` y
+  `/pantalla/muestra?admision=2`. Visto ahí. `verify` en verde (1253).
+
+- 11-dic-2026 — SPEC-32 T-32.7: la fila de la Ventanilla en dos pestañas,
+  «En espera» (del Backend, con «Sigue» y el tiempo) y «Atendidos» (código,
+  Atendido / No se presentó y la hora). `GET /counter` no trae los cerrados:
+  la lista es lo que este equipo cerró hoy en esa ventanilla, guardada por
+  día (Colombia) y ventanilla en el equipo (`lib/ventanilla/atendidos-del-equipo.ts`,
+  5 pruebas; «Llamar siguiente» cuenta el que cierra como atendido).
+  Indicadores: En espera, Espera máx., Atendidos hoy. Visto en
+  `/muestra-ventanilla`. Si se quiere la lista de todos los equipos, el
+  Backend tendría que darla.
+
+- 11-dic-2026 — SPEC-32 T-32.6: en la Ventanilla real la tarjeta del turno
+  salía en blanco (texto blanco sobre blanco) y la fila debajo: la pestaña
+  tenía la hoja de estilos de antes del cambio, sin las clases nuevas. El
+  fondo azul va ahora en `style` y la cuadrícula usa `lg:grid-cols-5` con
+  `col-span-3/2`, clases que ya existían. `verify` en verde (1234).
+  Después, pedido del dueño: la tarjeta pasa a azul claro (`#eff6ff` →
+  `#dbeafe`, código en `brand-900`), Repetir y No se presentó blancos con
+  borde azul, Atendido verde. Tu pestaña seguía con estilos viejos: el
+  servidor ya los tenía; el CSS va con el mismo nombre y el navegador lo
+  guardaba (Ctrl+F5). Tercera vuelta (siguió desarmado en su equipo: la
+  tarjeta en una columna angosta y «Sigue en la fila» letra por letra): el
+  armado (columnas 3:2, fila de botones, tamaño del código, barra) va en
+  `app/operador/ventanilla/ventanilla.module.css`, que no depende de
+  Tailwind. «Llamar siguiente» va dentro de la tarjeta principal, también
+  con la ventanilla libre (antes, dos tarjetas). `verify` en verde (1234).
+  Cuarta vuelta (aprovechar la pantalla): desde 1024 px las dos columnas
+  llenan el alto bajo el encabezado, el código queda centrado y crece con
+  ancho y alto (`clamp(3rem, min(9vw, 17vh), 11rem)`), la fila se desplaza
+  sola; desde 1536 px la tarjeta toma más ancho. Celular: una columna con
+  los botones apilados. Visto en 375, 1280×720, 1647×870 y 1920×1080.
+  Quinta vuelta (el dueño: «se ve muy grande»): sin llenar el alto; las dos
+  columnas a lo ancho con el alto de lo que llevan, código hasta 6,5 rem,
+  «Ventanilla libre» compacta.
+
+- 11-dic-2026 — SPEC-07 T-07.8: programas y especialidades del servicio.
+  Prueba de usabilidad del paso: dos secciones plegables abiertas una sobre
+  otra (ventana larga, dos campos), descripción repetida, «Se guardan al
+  momento» junto a un «Guardar cambios» que no los guardaba, la burbuja del
+  navegador al validar, sin aviso de repetidos, sin tildes. Ahora:
+  `CatalogosDelServicio.tsx` con pestañas Programas / Especialidades y su
+  cuenta; `CatalogoDelServicio.tsx` con campo «Agregar programa…» (Enter),
+  sugerencias de un clic sin las que ya hay, repetido avisado al escribir
+  (`lib/catalogo-del-medico/nombres.ts`, 5 pruebas), filas con iniciales,
+  «Se ofrece a los médicos», interruptor, renombrar en la fila (Enter / Esc)
+  y desactivados aparte. Pie: «Listo» si no hay datos sin guardar. Tildes en
+  el modal. Muestra en `/muestra-servicios`. Visto ahí. `verify` en verde
+  (1234).
+
+- 11-dic-2026 — SPEC-32 T-32.6: Ventanilla rediseñada
+  (`app/operador/ventanilla/PiezasDeLaVentanilla.tsx`). El turno abierto va
+  en una tarjeta azul grande con «Atendiendo ahora», veces llamado, «Esperó»
+  y «Llamado hace…», y Repetir llamado / Atendido / No se presentó dentro.
+  Barra «Sigue en la fila» con el código siguiente y «Llamar siguiente»
+  (apagado con «Nadie en espera» si no hay a quién llamar). A la derecha: En
+  espera, Espera más larga (roja desde 25 min) y la fila con «Sigue» y el
+  tiempo en verde / ámbar / rojo. Atajos S, R, A, N (no actúan en campos ni
+  con ventanas abiertas). Muestra sin Backend en `/muestra-ventanilla` (solo
+  desarrollo). Visto ahí. `verify` en verde (1229).
+
+- 11-dic-2026 — PIN de médicos, segunda vuelta: columna «Acceso» con
+  «Habilitado» / «Deshabilitado» (sin PIN: «Sin acceso»); PIN «Sin asignar».
+  Sin PIN, un solo botón «Asignar PIN ▾» (Generar automáticamente / Escribir
+  manualmente). Franja «N médicos de esta jornada no tienen PIN» con
+  «Generar los N PIN»: confirma, los genera uno tras otro con barra de
+  avance y muestra la lista con «Copiar lista». Menú del PIN: «Generar un
+  PIN nuevo», «Cambiar manualmente», «Eliminar PIN». Sin ver a la vista
+  (pide `admin`). `verify` en verde.
+
+- 11-dic-2026 — PIN de médicos: los 3 botones por fila (Cambiar PIN,
+  Escribir PIN, papelera) pasan a un menú «Opciones» con una línea de ayuda
+  por opción (Generar PIN nuevo, Escribir el PIN, Quitar PIN en rojo). Sin
+  PIN: «Escribirlo yo» y «Generar PIN». Médico con iniciales; columna
+  «Entrada» con «Puede entrar» / «Bloqueado» junto al interruptor; tildes.
+  Sin ver a la vista (pide `admin`). `verify` en verde.
+
+- 11-dic-2026 — Avisos con listas largas: `components/ui/FranjaDeAviso.tsx`
+  (ícono con número, título, qué pasa si no se arregla, hasta 3 nombres en
+  pastillas con «+N más» y un botón). Consultorios: «N consultorios en uso
+  no tienen número» → «Poner números» y números repetidos → «Revisar y
+  unir»; médicos sin televisor usa la misma franja. Tildes en «Ponles número
+  a los consultorios». Ejemplo en `/muestra-ui`. Revisados los demás avisos
+  amarillos: son frases cortas, sin listas. `verify` en verde.
+
+- 11-dic-2026 — Televisores: barra de arriba reorganizada. Título «Tus
+  salas y televisores» con Actualizar y Nueva sala; resumen en tarjetas con
+  ícono y una línea que explica cada estado (Salas, Televisores, En línea
+  «Funcionando ahora», Sin conexión «Apagados o sin internet», Sin vincular
+  «Falta poner su código en el TV»); los médicos sin televisor en una franja
+  con campanita, número y «Ver cuáles». Visto en `/muestra-televisores`.
+  `verify` en verde.
+
+- 11-dic-2026 — SPEC-38 (SPEC-35 del Backend): pantalla solo de
+  publicidad. `DisenoDelTelevisor` gana `encabezado` (`showHeader`); Turnos
+  se puede apagar (al menos una parte visible); `publicidad` de `adsOnly`.
+  Editor: interruptores por parte y "Mostrar encabezado", aviso morado,
+  plantillas "Con turnos" / "Publicidad", "Qué muestra" y "Columna" apagadas
+  con nota, sugerencia de sonido del video. Lista con etiqueta "Publicidad".
+  `/tv`: sin encabezado usa todo el alto; de publicidad sin Turnos, campana
+  ni voz. La muestra sin Backend rechaza las tres apagadas. Visto en
+  `/muestra-televisores` (el Televisor 1 de la muestra quedó de publicidad).
+  `verify` en verde.
+
+- 11-dic-2026 — SPEC-35: el aviso «Estos médicos no salen en ningún
+  televisor» deja de ser un bloque amarillo con nombres seguidos. Ahora es
+  una campanita con el número que vibra (`animate-campana`, quieta con
+  movimiento reducido) en la barra de Televisores, y abre una ventana
+  (`AvisoDeMedicosSinTelevisor.tsx`): cómo arreglarlo, buscador desde 8,
+  médicos por servicio con iniciales. La muestra sin Backend trae 8 médicos
+  de ejemplo. Visto en `/muestra-televisores`. `verify` en verde.
+
+- 11-dic-2026 — SPEC-37 (SPEC-32 del Backend): Integraciones
+  (`/admin/integraciones`, solo ADMIN, también en Ajustes → Sistema) contra
+  `/api/integrations`: tarjetas con uso y webhook, crear/editar con
+  plantillas, ventana de secretos que no se cierra sola (`Modal sinCerrar`)
+  con copiar y `.env`, rotar con confirmación, borrar escribiendo el nombre,
+  entregas con filtros y Reintentar. `/desarrolladores` pública, armada con
+  `GET /api/v1/integration/spec` (ejemplos curl/JS/Python generados, tema
+  oscuro, anclas). Lógica pura en `lib/integraciones/` (10 pruebas).
+  SPEC-36 retirada: sin «Entrar en modo de prueba» en el login ni su
+  proveedor, cookie, aviso ni cortes en servidor y proxy; queda
+  `backend-de-prueba.ts` para `/muestra-televisores`. `verify` en verde (1222).
+  Ojo: `next dev` abierto antes no ve las clases de Tailwind de archivos
+  nuevos hasta reiniciarlo.
+
+- 11-dic-2026 — SPEC-35 T-35.13: la vista previa del televisor lee las
+  columnas de Ajustes → Cartelera (con solo Paciente y N.º se ve así);
+  ejemplos con nombres reales y botón «Nombres largos». `verify` en verde.
+
+- 11-dic-2026 — SPEC-35 T-35.12: la cartelera elige una o dos columnas según
+  el diseño de la pantalla (antes, siempre dos desde 8): hasta 5 una, desde
+  10 dos si caben, de 6 a 9 la de letra claramente mayor. De fábrica: una
+  hasta 9. `planDeCartelera` acepta un corte fijo (pruebas). `verify` en verde.
+
+- 11-dic-2026 — SPEC-36: modo de prueba sin Backend (solo `next dev`).
+  «Entrar en modo de prueba» en el login; Backend de prueba en el navegador
+  (`components/modo-prueba/`) con 14 consultorios y datos en `localStorage`.
+  SPEC-35 T-35.11 (fotos del dueño): las filas de la cartelera llenan todo el
+  alto (`HOLGURA_DE_FILA` 1,7 → 3), etiquetas «Servicio»/«N.º» más grandes
+  (`ETIQUETA_EM` 0,58 → 0,66; con más se angostaban los nombres), sin
+  «Módulos personalizables», vista previa con 12 y 14 turnos (todos a la
+  vista), editor del televisor sin salirse por la derecha en pantallas
+  angostas. `verify` en verde (1211).
+
+- 11-dic-2026 — SPEC-35 T-35.10: «Ver en pantalla completa» en el editor del
+  televisor (también tocando la miniatura): la misma cartelera de `/tv` con
+  lo que se está editando, sin guardar, y turnos de ejemplo (3/6/10).
+  Turnos de ejemplo comunes en `lib/turnos/casillas-de-ejemplo.ts` (también
+  `/pantalla/muestra`). Para probar sin Backend ni sesión: `npm run dev` y
+  `/muestra-televisores`. `verify` en verde (1211).
+
+- 11-dic-2026 — SPEC-35 segunda vuelta (pedido del dueño: «organízalo
+  más, que se vea profesional»). Editor del televisor con menú lateral fijo
+  (vista previa, estado, código; grupos Pantalla / Turnos / Televisor con
+  resumen de cada parte y marca de cambios o problema) y alto fijo; abre en
+  Diseño. `Modal` gana `size="3xl"` y `cuerpo="lleno"`; las flechas
+  arriba/abajo mueven pestañas verticales (`indiceTrasTecla(..., vertical)`).
+  «Copiar de otro televisor» en la cabecera (Diseño, Videos e imágenes, Qué
+  muestra). Videos e Imágenes en dos pestañas. Columna Servicio con 4
+  opciones y ejemplo. Lista con resumen (salas, televisores, en línea, sin
+  vincular) y tarjetas con borde y «Configurar». Fotos en
+  `docs/diseno/televisores/`. `verify` en verde (1210).
+
+- 10-dic-2026 — SPEC-35: rediseño de la pestaña Televisores. «Código de
+  vinculación» (también en `/tv`), «Sin televisor vinculado»; tarjeta con
+  marco y vista previa clara; editor con un solo «Guardar cambios», pestaña
+  Vinculación, menú «Más»; diseño por arrastre con 8 asas, empuje a la
+  vecina y sin campos X/Y; Contenido con «todas/específicas», subir desde el
+  televisor, reutilizar de otro televisor. Fondo de la sala ya no sube ni
+  borra. Muestra en `/muestra-televisores` (solo desarrollo, Backend
+  simulado). Lint, typecheck y 1209 pruebas en verde; build sin correr.
+
+- 10-dic-2026 — SPEC-34 (SPEC-30/31 del Backend): salas con sus
+  televisores. Se borraron los grupos y el PIN general (componentes,
+  `grupos-del-backend.ts`, su contrato y 2 archivos de pruebas). Contratos
+  `lib/contratos/salas.ts` y `cobertura-de-televisor.ts`; traducción pura
+  `lib/pantallas/salas-del-backend.ts` y `diseno-del-televisor.ts`
+  (cuadrícula 12×12, plantillas, mismos textos de error que el servidor;
+  16 pruebas). `/tv`: el vínculo dice "Conectado como {nombre}" y la sala;
+  `GET /screens/board` trae `screen` y la cartelera se arma en la
+  cuadrícula (Turnos, Video en lista con volumen bajo mientras suena un
+  llamado, Imágenes en pase); sin `screen` se ve como antes. `screen.changed`
+  → `televisor.cambiado` (relee la foto en `/tv` y las salas en el panel).
+  Panel Televisores: salas por piso, televisor dibujado con su mini
+  diseño, estado del aparato, PIN con ojo y copiar, crear sala y
+  televisor, arrastrar salas y televisores (HTML5, sin librerías: D-1),
+  "Aplicar diseño a toda la sala", relectura cada 30 s con la pestaña a la
+  vista. Editor por pestañas (General, Qué muestra, Columna Servicio,
+  Diseño con arrastre y bordes, Contenido de la galería, PIN y aparato con
+  Desconectar = `POST unlink` y Borrar = `DELETE`), aviso si otro lo
+  cambió. Sin probar a la vista (pide `admin.prueba`). `verify` en verde
+  (1198).
+
+- 10-dic-2026 — Ajustes → Televisores (pedido del dueño): "Grupos de
+  televisores" va primero y se quitó la tarjeta "PIN de los televisores"
+  (PIN general, código del negocio, Cambiar PIN). El PIN general se sigue
+  leyendo para ofrecer pasarlo a un grupo. `codigoDelNegocio` ya no baja a
+  Ajustes. `verify` en verde.
+
+- 10-dic-2026 — SPEC-33 (SPEC-29 del Backend): Estadísticas vuelve al menú
+  (`/admin/estadisticas`, llave `statistics`, sale en Usuarios). Contrato
+  `lib/contratos/estadisticas.ts`, traducción pura
+  `lib/estadisticas/backend.ts` (7 pruebas): `null` → "—", horas rellenas
+  entre la primera y la última, "muestra pequeña" con menos de 5. Pantalla
+  reescrita (la del monolito pedía `/api/turnos/estadisticas`): periodo,
+  servicio y profesional; tarjetas Turnos, Atendidos, Ausentes,
+  Inasistencia; Espera y Atención con mediana, "9 de cada 10" y un "?";
+  aviso de atenciones sin confirmar; gráficas en SVG propio (turnos y
+  atendidos por día con la espera en una gráfica aparte debajo, no en un
+  segundo eje; llegadas por hora con la espera encima); tablas por servicio,
+  por profesional y Ventanilla (solo con filas). "Hoy" relee cada 60 s con
+  la pestaña a la vista; 429 espera `Retry-After` y reintenta una vez; el
+  error se muestra con el `message` del servidor. Sin probar a la vista
+  (pide `admin`). `verify` en verde (1202).
+
+- 10-dic-2026 — SPEC-32 (SPEC-28 del Backend): filas por orden de llegada.
+  Contrato `lib/contratos/ventanilla.ts`, traducción pura
+  `lib/ventanilla/backend.ts` (6 pruebas). "Entregar turno"
+  (`/operador/entregar-turno`, llave `walk-in`): botón grande por servicio
+  con cuántos esperan, todos apagados con un `POST` en vuelo, comprobante
+  (`VentanaDelComprobante`, ahora exportada: sin médico ni hora muestra el
+  servicio) e impresión en tirilla de 80 mm por un `iframe` escondido
+  (`components/ventanilla/imprimir-comprobante.ts`), "Entregados hace poco"
+  con Reimprimir (`/tickets/:id/receipt`). "Ventanilla"
+  (`/operador/ventanilla`, llave `counter`): servicio y ventanilla de
+  `/counter/options`, guardados en `localStorage`
+  (`turnos-ventanilla-del-equipo`), "Cambiar ventanilla"; "Atendiendo" en
+  grande, fila anónima, Llamar siguiente / Repetir (`timesCalledSeen`) /
+  Atendido / No se presentó siempre con `openTicketId`; 404 suave, 409
+  `stale_screen` pone `openTicket`, otro 409 al llamar ofrece cambiar de
+  ventanilla. En vivo con el canal del personal (`interesaALaVentanilla`).
+  Las dos secciones son de rol ADMINISTRADOR en el catálogo (el admin las
+  tiene siempre; a un operador hay que marcárselas) y salen en Usuarios.
+  Sin probar a la vista (pide `admin`). `verify` en verde (1195).
 
 - 9-dic-2026 — SPEC-31 (SPEC-27 del Backend): Historial contra
   `/api/history` y Reportes contra `/api/reports/tickets` (traducción pura

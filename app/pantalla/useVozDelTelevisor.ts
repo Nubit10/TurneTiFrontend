@@ -29,6 +29,7 @@ import { diaColombia } from '@/lib/turnos/tiempo'
 import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
 import { portavozSegunElSonido } from '@/lib/turnos/portavoz'
 import { portavozDeEsteNavegador } from './portavoz-del-navegador'
+import { mientrasSuena } from './llamado-sonando'
 import { MS_VIGENCIA_DE_LA_VOZ, type VozDelServidor } from '@/lib/voz/backend'
 import { callarTodasLasVoces, escucharLasVoces, limiteDe, motoresDelTelevisor, precargarDelServidor, type PedidoDeVoz } from './motores-de-voz'
 
@@ -149,7 +150,7 @@ function useColaDeVoz(quienDice: QuienDice) {
   const [cola] = useState(
     () =>
       new ColaDeVoz<LocucionDelTelevisor>({
-        reproducir: (locucion, senal) => decir(quienDice, locucion, senal),
+        reproducir: (locucion, senal) => mientrasSuena(() => decir(quienDice, locucion, senal)),
         msTope: (locucion) => msTopeDeLaLocucion(limiteDe(locucion)),
         detener: callarTodasLasVoces,
         sigueEnPantalla: (locucion) => sigueEnPantalla(casillasActuales(), locucion),

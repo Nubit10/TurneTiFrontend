@@ -3,19 +3,21 @@
  * "PIN de medicos". TypeScript puro: sin red ni React.
  *
  *   GET    /api/professional-pins                -> lista de medicos con su PIN
- *   POST   /api/professionals/:id/pin            -> sortea uno nuevo { pin }
- *   PUT    /api/professionals/:id/pin { pin }    -> lo escribe a mano
+ *   POST   /api/professionals/:id/pin            -> sortea uno nuevo { pin: "JPG-482193", format: 'v2' }
+ *   PUT    /api/professionals/:id/pin            -> 410 (los PIN los genera el sistema, SPEC-40)
+ *   POST   /api/professional-pins/upgrade        -> { upgraded } (pasa los `v1` al PIN nuevo)
  *   PATCH  /api/professionals/:id/pin { isActive }
  *   DELETE /api/professionals/:id/pin            -> 204
  *
  * EL SWAGGER NO DESCRIBE LA RESPUESTA DEL GET: se aceptan los nombres mas
  * probables (en ingles o en español). Un medico mal formado se salta.
  */
-import type { PinDelPanel } from '@/lib/consultorio/pin-del-panel'
+import type { FormatoDelPin, PinDelPanel } from '@/lib/consultorio/pin-del-panel'
 import { listaDeLaRespuesta } from '@/lib/catalogo-del-medico/backend'
 import type { Jornada, ModoAccesoProfesional } from '@/lib/turnos/types'
 
 export const RUTA_PINES_DE_MEDICOS = '/api/professional-pins'
+export const RUTA_PASAR_AL_PIN_NUEVO = '/api/professional-pins/upgrade'
 export const rutaPinDelMedico = (profesionalId: string) => `/api/professionals/${encodeURIComponent(profesionalId)}/pin`
 
 export interface MedicoConPin {
@@ -72,14 +74,24 @@ function nombreDelConsultorio(o: Objeto): string | null {
   return texto(o, ['officeName'])
 }
 
+/** `format` del Backend; si no vino, se deduce del valor (`AAA-999999` = v2, 6 digitos = v1). */
+export function formatoDelPin(formato: unknown, valor: string | null): FormatoDelPin | null {
+  if (formato === 'v1' || formato === 'v2') return formato
+  if (valor && /^[A-Za-z]{3}-?\d{6}$/.test(valor)) return 'v2'
+  if (valor && /^\d{6}$/.test(valor)) return 'v1'
+  return null
+}
+
 function pinDesdeBackend(o: Objeto, profesionalId: string): PinDelPanel | null {
   const anidado = o.pin
   if (esObjeto(anidado)) {
+    const valor = texto(anidado, ['value', 'pin', 'code'])
     return {
       profesionalId,
       activo: booleano(anidado, ['isActive', 'active', 'activo'], true),
       actualizadoEn: texto(anidado, ['updatedAt', 'actualizadoEn']) ?? '',
-      pin: texto(anidado, ['pin', 'value', 'code']),
+      pin: valor,
+      formato: formatoDelPin(anidado.format, valor),
     }
   }
   const plano = typeof anidado === 'string' ? anidado : null
@@ -89,6 +101,7 @@ function pinDesdeBackend(o: Objeto, profesionalId: string): PinDelPanel | null {
     activo: booleano(o, ['pinActive', 'pinIsActive'], true),
     actualizadoEn: texto(o, ['pinUpdatedAt']) ?? '',
     pin: plano,
+    formato: formatoDelPin(o.pinFormat, plano),
   }
 }
 
@@ -126,4 +139,9 @@ export function pinSorteadoDesdeBackend(cuerpo: unknown): string | null {
   if (!esObjeto(cuerpo)) return null
   if (esObjeto(cuerpo.pin)) return texto(cuerpo.pin, ['pin', 'value', 'code'])
   return texto(cuerpo, ['pin', 'value', 'code'])
+}
+
+/** `POST /professional-pins/upgrade` -> cuantos pasaron al PIN nuevo. */
+export function pinesPasadosDesdeBackend(cuerpo: unknown): number {
+  return esObjeto(cuerpo) && typeof cuerpo.upgraded === 'number' ? cuerpo.upgraded : 0
 }

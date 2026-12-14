@@ -3,35 +3,9 @@
 import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
 import type { ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
 import { SIN_RESALTES, type Resaltes } from '@/lib/turnos/pantalla-tv'
-import type { CasillaPantalla } from '@/lib/turnos/types'
+import { casillasDeEjemplo } from '@/lib/turnos/casillas-de-ejemplo'
 import Cartelera from '../Cartelera'
 import ControlesPantalla from '../ControlesPantalla'
-
-const MEDICO_LARGO = 'CARLOS RAMON DE LEON CASTILLO'
-/** El nombre largo con el que se comprueba que el paciente pasa a dos lineas sin cortarse. */
-const PACIENTE_LARGO = 'MARIA CAMILA RODRIGUEZ MONTERROSA'
-
-/** Casillas inventadas: casi todas de consulta externa y algunas de odontologia, como en el hospital. */
-function casillasSimuladas(cantidad: number, nombresLargos: boolean): CasillaPantalla[] {
-  const base = Date.UTC(2026, 8, 22, 14, 0)
-  return Array.from({ length: cantidad }, (_, i) => {
-    const odontologia = i >= Math.ceil(cantidad * 0.8)
-    const largo = nombresLargos && i % 2 === 0
-    const libre = i % 5 === 4
-    return {
-      moduloId: `muestra-${i}`,
-      moduloNombre: `CONS ${String(i + 1).padStart(2, '0')} - ${odontologia ? 'ODONTOLOGIA' : 'CONSULTA EXTERNA'}`,
-      servicioId: odontologia ? 'odontologia' : 'consulta',
-      servicioNombre: odontologia ? 'Odontologia' : 'Consulta externa',
-      profesionalNombre: largo ? MEDICO_LARGO : `DRA. ANA RUIZ ${i + 1}`,
-      nombrePaciente: largo ? PACIENTE_LARGO : `JUAN PEREZ GOMEZ ${i + 1}`,
-      documentoParcial: String(4100 + i * 37).slice(-4),
-      codigo: libre ? null : `${odontologia ? 'O' : 'C'}-${String(10 + i).padStart(3, '0')}`,
-      horaLlamado: libre ? null : new Date(base + i * 60_000).toISOString(),
-      vecesLlamado: 1,
-    }
-  })
-}
 
 type MuestraProps = {
   cantidad: number
@@ -39,10 +13,28 @@ type MuestraProps = {
   /** Resalta el ultimo llamado, como si acabara de sonar. */
   resaltar: boolean
   columnas: ColumnaCartelera[]
+  /** Puestos de admision de ejemplo (SPEC-39) al final de la cartelera. */
+  puestosDeAdmision?: number
 }
 
-export default function MuestraCliente({ cantidad, nombresLargos, resaltar, columnas }: MuestraProps) {
-  const casillas = casillasSimuladas(cantidad, nombresLargos)
+const NOMBRES_DE_ADMISION = ['Juan Pérez', 'María Gómez', 'Luis Fernando Arrieta', 'Ana Ruiz', 'Carlos Díaz', 'Sofía Martínez']
+
+export default function MuestraCliente({ cantidad, nombresLargos, resaltar, columnas, puestosDeAdmision = 0 }: MuestraProps) {
+  const casillas = [
+    ...casillasDeEjemplo(cantidad, nombresLargos),
+    ...NOMBRES_DE_ADMISION.slice(0, puestosDeAdmision).map((nombre, i) => ({
+      moduloId: `puesto-${i + 1}`,
+      moduloNombre: `Puesto ${i + 1}`,
+      servicioId: 'adm',
+      servicioNombre: 'Admisiones',
+      codigo: `ADM-00${i + 1}`,
+      nombrePaciente: nombre,
+      horaLlamado: new Date().toISOString(),
+      vecesLlamado: 1,
+      esAdmision: true,
+      salaId: 'sala-1',
+    })),
+  ]
   // Como si acabaran de llamar los dos ultimos: los dos resaltados y "NUEVO".
   const llamados = casillas.filter((casilla) => casilla.codigo).slice(-2).map((casilla) => casilla.moduloId)
   const resaltes: Resaltes = resaltar

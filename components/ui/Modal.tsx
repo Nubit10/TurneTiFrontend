@@ -16,7 +16,11 @@ type ModalProps = {
   headerAction?: React.ReactNode
   children: React.ReactNode
   footer?: React.ReactNode
-  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+  /** 'lleno': el cuerpo no pone margen ni scroll en escritorio; el contenido arma su propio diseño (p. ej. un menú lateral). */
+  cuerpo?: 'normal' | 'lleno'
+  /** Sin X, sin Escape y sin cerrar al tocar el fondo: se sale solo con los botones del pie (secretos que no se vuelven a ver). */
+  sinCerrar?: boolean
 }
 
 const sizes = {
@@ -25,6 +29,7 @@ const sizes = {
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
   '2xl': 'max-w-5xl',
+  '3xl': 'max-w-6xl',
 }
 
 const focusableSelector = [
@@ -48,15 +53,17 @@ function esLaDeArriba(ventana: symbol) {
   return ventanasAbiertas[ventanasAbiertas.length - 1] === ventana
 }
 
-export default function Modal({ open, onClose, title, description, headerIcon, headerAction, children, footer, size = 'md' }: ModalProps) {
+export default function Modal({ open, onClose, title, description, headerIcon, headerAction, children, footer, size = 'md', cuerpo = 'normal', sinCerrar = false }: ModalProps) {
   const dialogRef = useRef<HTMLElement>(null)
   const onCloseRef = useRef(onClose)
+  const sinCerrarRef = useRef(sinCerrar)
   const titleId = useId()
   const descriptionId = useId()
 
   useEffect(() => {
     onCloseRef.current = onClose
-  }, [onClose])
+    sinCerrarRef.current = sinCerrar
+  }, [onClose, sinCerrar])
 
   useEffect(() => {
     if (!open) return
@@ -71,7 +78,7 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
         // Un control de dentro ya uso el Escape (cerrar su lista): la ventana
         // sigue abierta. `stopPropagation` no basta: React y esta escucha
         // pueden estar en el mismo nodo (`document`).
-        if (!event.defaultPrevented) onCloseRef.current()
+        if (!event.defaultPrevented && !sinCerrarRef.current) onCloseRef.current()
         return
       }
 
@@ -127,7 +134,7 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
         // encima— pero ya no se puede leer, asi que la atencion cae sola en
         // la ventana. Es la diferencia entre tapar y enfocar.
         className="absolute inset-0 cursor-default bg-slate-950/50 backdrop-blur-sm animate-funde"
-        onClick={onClose}
+        onClick={sinCerrar ? undefined : onClose}
       />
       <section
         ref={dialogRef}
@@ -160,9 +167,9 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {headerAction}
-              <button onClick={onClose} className="-mr-2 -mt-2 grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 active:scale-[.96]" aria-label="Cerrar">
+              {sinCerrar ? null : <button onClick={onClose} className="-mr-2 -mt-2 grid h-11 w-11 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 active:scale-[.96]" aria-label="Cerrar">
                 <X size={20} />
-              </button>
+              </button>}
             </div>
           </header>
         ) : null}
@@ -170,7 +177,14 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
             footers stay visible without relying on a hard-coded header height. */}
         {/* Sin contenido (una confirmacion de una sola linea) no queda un hueco vacio entre cabecera y pie. */}
         {children ? (
-          <div className="custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-6 py-5">{children}</div>
+          <div
+            className={cn(
+              'custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden',
+              cuerpo === 'lleno' ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'px-6 py-5',
+            )}
+          >
+            {children}
+          </div>
         ) : null}
         {footer ? (
           <footer className={cn('flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 bg-white px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 md:pb-4', BOTONES_DEL_PIE)}>

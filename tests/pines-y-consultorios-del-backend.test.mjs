@@ -34,7 +34,7 @@ test('PIN: lista con el PIN anidado, jornada y consultorio', () => {
     activo: true,
     jornada: 'TARDE',
     consultorio: 'CONS 03',
-    pin: { profesionalId: 'p-1', activo: false, actualizadoEn: '2026-12-09T10:00:00Z', pin: '123' },
+    pin: { profesionalId: 'p-1', activo: false, actualizadoEn: '2026-12-09T10:00:00Z', pin: '123', formato: null },
   })
   assert.equal(medicos[1].pin, null)
   assert.equal(medicos[1].jornada, 'MANANA')

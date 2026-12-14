@@ -53,3 +53,4 @@ Copiar `SPEC-00-plantilla.md`.
 | [SPEC-14](SPEC-14-parrilla-y-consultorios.md) | Parrilla de citas y cambio de consultorio contra el Backend | en progreso (7-dic-2026) |
 | [SPEC-15](SPEC-15-carga-de-agenda-y-purga.md) | Carga de la agenda, recalcular jornadas y purga contra el Backend | en progreso (8-dic-2026) |
 | [SPEC-16](SPEC-16-citas-por-tarjetas.md) | Citas: un buscador, carga por jornada y tarjetas con scroll infinito | en progreso (8-dic-2026) |
+| [SPEC-42](SPEC-42-conector-de-agenda.md) | Traer la agenda del sistema del negocio (conector) | en progreso (13-dic-2026) |

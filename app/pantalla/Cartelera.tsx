@@ -11,9 +11,10 @@
  * y las abreviaturas de las especialidades. Aqui no hay ninguna columna
  * escrita a mano: la tabla se arma con `configuracion.columnasCartelera`.
  *
- * LA TABLA CRECE CON LOS LLAMADOS: hasta 7 pacientes, un bloque centrado; desde
- * 8, aparece el segundo a su derecha, con las mismas columnas y las filas
- * repartidas por mitades (8 = 4 + 4, 12 = 6 + 6) (ver `planDeCartelera`). Se muestran TODOS los pacientes en atencion; con
+ * LA TABLA CRECE CON LOS LLAMADOS: pocos pacientes, un bloque centrado; con
+ * mas, aparece el segundo a su derecha, con las mismas columnas y las filas
+ * repartidas por mitades (10 = 5 + 5, 14 = 7 + 7). Donde se parte depende del
+ * diseño de la pantalla (ver `planDeCartelera`). Se muestran TODOS los pacientes en atencion; con
  * muchos, las filas se aprietan y, como ultimo recurso, rotan en paginas.
  *
  * No consulta nada ni calcula turnos: solo acomoda las casillas.
@@ -33,8 +34,17 @@ import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
 import type { EstadoConexionEnVivo } from '@/lib/hooks'
 import { CabeceraCartelera, FondoDeLaSala, PanelInstitucional, TarjetaDeTurnos } from './MarcoCartelera'
 import { adornoDeColumna, FilaCartelera } from './FilaCartelera'
+import { SeccionDeImagenes, SeccionDeVideo } from './SeccionesDelTelevisor'
+import { areaDeLaCuadricula } from '@/lib/pantallas/diseno-del-televisor'
+import type { PantallaDelTelevisor } from '@/lib/pantallas/salas-del-backend'
 
 type CarteleraProps = {
+  /**
+   * Solo `/tv` (SPEC-34): el diseño de ESTE televisor. Con el, debajo de la
+   * cabecera va una cuadricula de 12 × 12 con Turnos, Video e Imagenes; sin
+   * el, la tarjeta y el panel institucional de siempre.
+   */
+  pantallaDelTelevisor?: PantallaDelTelevisor | null
   casillas: CasillaPantalla[]
   configuracion: ConfiguracionSistema
   /** Modulo cuyo turno se acaba de llamar; se resalta unos segundos. */
@@ -48,7 +58,7 @@ type CarteleraProps = {
   mensajeSinLlamados: string
 }
 
-export default function Cartelera({ casillas: recibidas, configuracion, resaltes, hora, conexion, controles, mensajeSinLlamados }: CarteleraProps) {
+export default function Cartelera({ pantallaDelTelevisor, casillas: recibidas, configuracion, resaltes, hora, conexion, controles, mensajeSinLlamados }: CarteleraProps) {
   // El consultorio partido en lugar y numero: solo lo que se pinta.
   const casillas = useMemo(() => conNombresDePantalla(recibidas, 'cartelera'), [recibidas])
   /*
@@ -74,15 +84,24 @@ export default function Cartelera({ casillas: recibidas, configuracion, resaltes
     <Pantalla>
       {(pantalla) => (
         <>
-          <CabeceraCartelera
-            hora={hora}
-            conectada={conexion === 'en-vivo'}
-            // Solo se ve si se cae: conectada, basta el punto verde junto a la hora.
-            conexion={conexion === 'en-vivo' ? null : <IndicadorConexion estado={conexion} enLaSala />}
-            controles={controles}
-          />
-          <div className="relative z-10 flex min-h-0 flex-1 gap-[2vmin] px-[1.8vmin] pb-[2vmin] pt-[1vmin]">
-            <TarjetaDeTurnos>
+          {pantallaDelTelevisor && !pantallaDelTelevisor.diseno.encabezado ? (
+            // Sin encabezado (SPEC-38): la cuadricula usa todo el alto; los mandos
+            // y el aviso de conexion flotan en la esquina.
+            <div className="absolute right-[1.8vmin] top-[1.8vmin] z-20 flex items-center gap-[1vmin]">
+              {conexion === 'en-vivo' ? null : <IndicadorConexion estado={conexion} enLaSala />}
+              {controles}
+            </div>
+          ) : (
+            <CabeceraCartelera
+              hora={hora}
+              conectada={conexion === 'en-vivo'}
+              // Solo se ve si se cae: conectada, basta el punto verde junto a la hora.
+              conexion={conexion === 'en-vivo' ? null : <IndicadorConexion estado={conexion} enLaSala />}
+              controles={controles}
+            />
+          )}
+          {pantallaDelTelevisor ? (
+            <CuadriculaDelTelevisor pantalla={pantallaDelTelevisor} fondo={configuracion.fondoPantalla}>
               <Tabla
                 filas={filas}
                 referencia={referencia}
@@ -92,12 +111,67 @@ export default function Cartelera({ casillas: recibidas, configuracion, resaltes
                 resaltes={resaltes}
                 mensajeSinLlamados={mensajeSinLlamados}
               />
-            </TarjetaDeTurnos>
-            <PanelInstitucional ruta={configuracion.fondoPantalla} />
-          </div>
+            </CuadriculaDelTelevisor>
+          ) : (
+            <div className="relative z-10 flex min-h-0 flex-1 gap-[2vmin] px-[1.8vmin] pb-[2vmin] pt-[1vmin]">
+              <TarjetaDeTurnos>
+                <Tabla
+                  filas={filas}
+                  referencia={referencia}
+                  columnas={columnas}
+                  abreviaturas={abreviaturas}
+                  pantalla={pantalla}
+                  resaltes={resaltes}
+                  mensajeSinLlamados={mensajeSinLlamados}
+                />
+              </TarjetaDeTurnos>
+              <PanelInstitucional ruta={configuracion.fondoPantalla} />
+            </div>
+          )}
         </>
       )}
     </Pantalla>
+  )
+}
+
+/**
+ * La pantalla del televisor por secciones (SPEC-34): una cuadricula de 12 × 12
+ * con las secciones VISIBLES; los huecos dejan ver el fondo de la sala. Sin
+ * videos, la seccion Video muestra el panel institucional de siempre: con el
+ * diseño de fabrica (Turnos 8 × 12, Video 4 × 12) la sala se ve como antes.
+ */
+function CuadriculaDelTelevisor({ pantalla, fondo, children }: { pantalla: PantallaDelTelevisor; fondo: string; children: ReactNode }) {
+  const { diseno } = pantalla
+  // De publicidad (SPEC-38): nunca Turnos, aunque llegara visible.
+  const conTurnos = diseno.turnos.visible && !pantalla.publicidad
+  return (
+    <div
+      className={cn(
+        'relative z-10 grid min-h-0 flex-1 gap-[1.6vmin] px-[1.8vmin] pb-[2vmin]',
+        diseno.encabezado ? 'pt-[1vmin]' : 'pt-[2vmin]',
+      )}
+      style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))', gridTemplateRows: 'repeat(12, minmax(0, 1fr))' }}
+    >
+      {conTurnos ? (
+        <div className="flex min-h-0 min-w-0" style={areaDeLaCuadricula(diseno.turnos)}>
+          <TarjetaDeTurnos className="h-full w-full">{children}</TarjetaDeTurnos>
+        </div>
+      ) : null}
+      {diseno.video.visible ? (
+        <div className="flex min-h-0 min-w-0" style={areaDeLaCuadricula(diseno.video)}>
+          {pantalla.videos.length ? (
+            <SeccionDeVideo videos={pantalla.videos} sinSonido={pantalla.videoSinSonido} />
+          ) : (
+            <PanelInstitucional ruta={fondo} className="h-full w-full" />
+          )}
+        </div>
+      ) : null}
+      {diseno.imagenes.visible ? (
+        <div className="flex min-h-0 min-w-0" style={areaDeLaCuadricula(diseno.imagenes)}>
+          <SeccionDeImagenes imagenes={pantalla.imagenes} segundos={pantalla.segundosPorImagen} />
+        </div>
+      ) : null}
+    </div>
   )
 }
 

@@ -143,9 +143,11 @@ export function leerLugarYNumero(moduloNombre: string): PartesDeConsultorio {
 
 /** Las casillas con el consultorio como se lee en el televisor, segun el diseño. */
 export function conNombresDePantalla<
-  T extends { moduloNombre: string; servicioNombre: string; moduloNumero?: number | null; esVentanilla?: boolean },
+  T extends { moduloNombre: string; servicioNombre: string; moduloNumero?: number | null; esVentanilla?: boolean; esAdmision?: boolean },
 >(casillas: T[], diseno: 'cartelera' | 'cuadricula'): T[] {
   return casillas.map((c) => {
+    // Un puesto de admision (SPEC-39) se lee tal cual: "Puesto 1".
+    if (c.esAdmision) return c
     if (diseno === 'cuadricula') {
       const enPantalla = { nombre: c.moduloNombre, servicio: c.servicioNombre, numero: c.moduloNumero, esVentanilla: c.esVentanilla }
       return { ...c, moduloNombre: nombreDeConsultorioEnPantalla(enPantalla) }

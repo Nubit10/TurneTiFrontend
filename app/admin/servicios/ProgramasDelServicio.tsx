@@ -10,15 +10,18 @@
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import { RUTA_PROGRAMAS } from '@/lib/contratos/catalogo-de-servicios'
 import type { Servicio } from '@/lib/turnos/types'
+import { SUGERENCIAS_DE_PROGRAMAS } from '@/lib/catalogo-del-medico/nombres'
 import CatalogoDelServicio, { type TextosDelCatalogo } from './CatalogoDelServicio'
 
 const TEXTOS: TextosDelCatalogo = {
   ruta: RUTA_PROGRAMAS,
   titulo: 'Programas',
-  descripcion: 'Por ejemplo PYM, Cronicos o Ruta materna. Se asignan a cada medico en Profesionales; el medico sin programa atiende consulta general.',
-  nuevo: 'Nuevo programa',
+  singular: 'programa',
+  descripcion: 'Grupos de pacientes que un médico atiende aparte, como PYM o Crónicos. El médico sin programa atiende consulta general.',
   ejemplo: 'PYM',
-  vacio: 'Este servicio aun no tiene programas.',
+  sugerencias: SUGERENCIAS_DE_PROGRAMAS,
+  tono: 'azul',
+  vacio: 'Este servicio aún no tiene programas',
   creado: 'Programa creado',
   noCreado: 'No se pudo crear el programa',
   eliminado: 'Programa eliminado',
@@ -27,7 +30,7 @@ const TEXTOS: TextosDelCatalogo = {
   activado: 'Programa activado',
   desactivado: 'Programa desactivado',
   noGuardado: 'No se pudo guardar el programa',
-  avisoDeBorrado: 'Se borra del catalogo. Si el servidor no lo deja borrar, te dira por que y podras desactivarlo en su lugar.',
+  avisoDeBorrado: 'Se borra del catálogo. Si algún médico o televisor lo usa, el servidor no lo deja borrar: te dirá por qué y podrás desactivarlo en su lugar.',
 }
 
 interface Props {

@@ -1,7 +1,7 @@
 /**
- * Los televisores contra el Backend (SPEC-23): la lista del panel, la
- * identidad del equipo en la pantalla del PIN y como saber que un televisor
- * quedo desvinculado.
+ * Los televisores contra el Backend (SPEC-23): la identidad del equipo en la
+ * pantalla del PIN y sus esperas. El panel (salas y televisores) esta en
+ * `salas-del-backend.ts` (SPEC-34).
  *
  * TypeScript puro: sin red ni React. Pruebas en `tests/televisores-del-backend.test.mjs`.
  */
@@ -11,75 +11,6 @@ const texto = (valor: unknown): string | null => (typeof valor === 'string' && v
 const fecha = (valor: unknown): string | null => {
   const t = texto(valor)
   return t && !Number.isNaN(Date.parse(t)) ? t : null
-}
-
-// --- El panel -------------------------------------------------------------------------
-
-export interface Televisor {
-  id: string
-  nombre: string
-  creadoEn: string | null
-  ultimaConexion: string | null
-  versionApp: string | null
-  conectado: boolean
-  /** El grupo de televisores (SPEC-25); null = sin grupo, muestra todo. */
-  grupoId: string | null
-}
-
-export interface PinDeTelevisores {
-  pin: string
-  creadoEn: string | null
-  /** El grupo al que paso este PIN general (SPEC-25), o null si sigue mostrando todo. */
-  cedidoAGrupo: string | null
-  /** Si ese grupo todavia lo usa. */
-  cedidoEnUso: boolean
-}
-
-export interface ListaDeTelevisores {
-  televisores: Televisor[]
-  pin: PinDeTelevisores | null
-}
-
-/** Un televisor del Backend; sin `id` no se puede renombrar ni desvincular: se descarta. */
-export function televisorDesdeElBackend(valor: unknown): Televisor | null {
-  if (!esObjeto(valor)) return null
-  const id = texto(valor.id)
-  if (!id) return null
-  return {
-    id,
-    nombre: texto(valor.name) ?? 'Televisor sin nombre',
-    creadoEn: fecha(valor.createdAt),
-    ultimaConexion: fecha(valor.lastConnectionAt),
-    versionApp: texto(valor.appVersion),
-    conectado: valor.connected === true,
-    grupoId: texto(valor.groupId),
-  }
-}
-
-export function pinDesdeElBackend(valor: unknown): PinDeTelevisores | null {
-  if (!esObjeto(valor)) return null
-  const pin = texto(valor.pin)
-  if (!pin) return null
-  return { pin, creadoEn: fecha(valor.createdAt), cedidoAGrupo: texto(valor.cededTo), cedidoEnUso: valor.cededInUse === true }
-}
-
-/** `GET /screens`, en el orden en que llega (del mas nuevo al mas viejo). */
-export function listaDesdeElBackend(respuesta: unknown): ListaDeTelevisores {
-  if (!esObjeto(respuesta)) return { televisores: [], pin: null }
-  const televisores = Array.isArray(respuesta.screens)
-    ? respuesta.screens.map(televisorDesdeElBackend).filter((t): t is Televisor => t !== null)
-    : []
-  return { televisores, pin: pinDesdeElBackend(respuesta.pin) }
-}
-
-/** El nombre como lo acepta el Backend: de 1 a 60 letras. */
-export const MAXIMO_NOMBRE_DEL_TELEVISOR = 60
-
-export function errorDelNombre(nombre: string): string | null {
-  const limpio = nombre.trim()
-  if (!limpio) return 'Escribe un nombre para el televisor.'
-  if (limpio.length > MAXIMO_NOMBRE_DEL_TELEVISOR) return `El nombre puede tener hasta ${MAXIMO_NOMBRE_DEL_TELEVISOR} letras.`
-  return null
 }
 
 // --- El equipo ------------------------------------------------------------------------
@@ -96,11 +27,6 @@ export function generarIdDelEquipo(llenar: (bytes: Uint8Array) => Uint8Array): s
 }
 
 // --- La vinculacion -------------------------------------------------------------------
-
-/** El nombre que trae el 201 de `POST /screens/link` ("Televisor 3"). */
-export function nombreDelVinculo(cuerpo: unknown): string | null {
-  return esObjeto(cuerpo) ? texto(cuerpo.name) : null
-}
 
 /**
  * `GET /screens/link`: la espera del equipo en la forma de

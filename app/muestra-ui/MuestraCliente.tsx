@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarCheck, CheckCircle, Clock, MagnifyingGlass, Plus, Trash, UserCircle, Users } from '@phosphor-icons/react'
+import { CalendarCheck, CheckCircle, Clock, Hash, MagnifyingGlass, Plus, Trash, UserCircle, Users } from '@phosphor-icons/react'
+import FranjaDeAviso from '@/components/ui/FranjaDeAviso'
 import { Campo, Entrada, Interruptor, Seleccion, Tabla } from '@/components/admin/Campos'
 import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
 import { Badge } from '@/components/ui/Badge'
@@ -43,6 +44,17 @@ export default function MuestraCliente({ abrir }: { abrir: string }) {
         <h1 className="text-xl font-semibold tracking-[-0.02em] text-slate-900">Muestra de la interfaz</h1>
         <p className="mt-1 text-sm text-slate-500">Solo en desarrollo. Los datos son inventados.</p>
       </header>
+
+      <section className="space-y-3" aria-label="Franjas de aviso">
+        <FranjaDeAviso
+          icono={Hash}
+          cuenta={5}
+          titulo="5 consultorios en uso no tienen número"
+          descripcion="El televisor no puede decirle al paciente a qué puerta ir. Ponle a cada uno el número que tiene en la puerta."
+          elementos={['CONSULTORIO ECOGRAFIA', 'Ventanilla 9T6X 1', 'Ventanilla 9T6X 2', 'Ventanilla 9T6X F', 'Ventanilla PMEK F']}
+          accion={{ texto: 'Poner números', onClick: () => undefined }}
+        />
+      </section>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <TarjetaIndicador icono={Users} etiqueta="En espera" valor={12} detalle="3 llegaron tarde" tono={TONOS_INDICADOR.acento} />

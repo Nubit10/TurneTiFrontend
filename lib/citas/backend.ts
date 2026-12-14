@@ -431,7 +431,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
       const id = texto(o, ['id'])
       const nombre = texto(o, ['name'])
       if (!id || !nombre) return []
-      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']) }]
+      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), salaId: texto(o, ['roomId']) }]
     })
 }
 
@@ -440,13 +440,14 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
  * el Backend no recibe `number`: se manda despues con un PATCH.
  */
 export function cuerpoDeConsultorio(
-  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; activo?: boolean },
+  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; activo?: boolean; salaId?: string | null },
   nuevo: boolean,
 ): Objeto {
   const cuerpo: Objeto = {}
   if (datos.nombre !== undefined) cuerpo.name = datos.nombre
   if (datos.servicioId !== undefined) cuerpo.serviceId = datos.servicioId
   if (datos.activo !== undefined) cuerpo.isActive = datos.activo
+  if (!nuevo && datos.salaId !== undefined) cuerpo.roomId = datos.salaId
   if (!nuevo && datos.numero !== undefined) cuerpo.number = datos.numero
   return cuerpo
 }

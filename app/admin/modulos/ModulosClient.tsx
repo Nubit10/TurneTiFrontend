@@ -12,7 +12,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { DoorOpen, Gear, MagnifyingGlass, Plus } from '@phosphor-icons/react/dist/ssr'
+import { Copy, DoorOpen, Gear, Hash, MagnifyingGlass, Plus } from '@phosphor-icons/react/dist/ssr'
+import FranjaDeAviso from '@/components/ui/FranjaDeAviso'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -34,6 +35,8 @@ import { RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
 import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeConsultorio, idDelConsultorioCreado, modulosDesdeBackend } from '@/lib/citas/backend'
 import { serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
+import { RUTA_SALAS } from '@/lib/contratos/salas'
+import { idsDePuestos, salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { consultoriosSinNumero, numeroDelFormulario, numeroDelNombre, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
 import { UnificarConsultorios } from '@/components/admin/UnificarConsultorios'
@@ -49,13 +52,17 @@ const COLUMNAS = ['Consultorio', 'Servicio', 'Médico en la jornada', 'Hoy', 'Es
 
 const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consultorios ocupados' }
 
-type Formulario = { nombre: string; servicioId: string; numero: string }
+/** `salaId` '' = sin sala (SPEC-43). */
+type Formulario = { nombre: string; servicioId: string; numero: string; salaId: string }
 
-const FORMULARIO_VACIO: Formulario = { nombre: '', servicioId: '', numero: '' }
+const FORMULARIO_VACIO: Formulario = { nombre: '', servicioId: '', numero: '', salaId: '' }
 
 export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
   const [modulos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
+  // Las salas (SPEC-43), para el campo «Sala»; sin ellas el campo no sale.
+  const [salas, setSalas] = useState<Sala[]>([])
+  const puestos = useMemo(() => idsDePuestos(salas), [salas])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
   const [editando, setEditando] = useState<Modulo | null>(null)
@@ -135,10 +142,12 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   const cargar = useCallback(async () => {
     try {
       // `all=true`: tambien los inactivos, que es la unica forma de volver a activarlos.
-      const [m, s] = await Promise.all([
+      const [m, s, r] = await Promise.all([
         pedir<unknown>(`${RUTA_CONSULTORIOS}?all=true`),
         pedir<unknown>(`${RUTA_SERVICIOS}?all=true`),
+        pedir<unknown>(RUTA_SALAS).catch(() => null),
       ])
+      setSalas(r === null ? [] : salasDesdeElBackend(r))
       const lista = serviciosDesdeBackend(s)
       setModulos(ordenarModulos(modulosDesdeBackend(m), lista))
       setServicios(lista)
@@ -153,6 +162,9 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
     cargar()
   }, [cargar])
 
+  /** El campo «Sala»: hay salas y no es un puesto de admision. */
+  const conSala = salas.length > 0 && !(editando && puestos.has(editando.id))
+
   function abrirNuevo() {
     setEditando(null)
     setFormulario(FORMULARIO_VACIO)
@@ -163,7 +175,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
     setEditando(modulo)
     // Solo el puesto a mano: el leido del nombre va de pista. Asi renombrar
     // CONS 01 -> CONS 02 sin tocar el campo no deja fijo el 1.
-    setFormulario({ nombre: modulo.nombre, servicioId: modulo.servicioId ?? '', numero: modulo.numero ? String(modulo.numero) : '' })
+    setFormulario({ nombre: modulo.nombre, servicioId: modulo.servicioId ?? '', numero: modulo.numero ? String(modulo.numero) : '', salaId: modulo.salaId ?? '' })
     setAbierto(true)
   }
 
@@ -178,10 +190,16 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
       return
     }
     const datos = { nombre: formulario.nombre, servicioId: formulario.servicioId || null, numero: leido.numero }
+    // La sala va en el PATCH, y solo si cambio (un puesto de admision no la lleva: 400).
+    const sala = conSala ? formulario.salaId || null : undefined
 
     try {
       if (editando) {
-        await pedir(`${RUTA_CONSULTORIOS}/${editando.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio(datos, false)) })
+        const cambioSala = sala !== undefined && sala !== (editando.salaId ?? null)
+        await pedir(`${RUTA_CONSULTORIOS}/${editando.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, ...(cambioSala ? { salaId: sala } : {}) }, false)),
+        })
         toast.success('Consultorio actualizado', formulario.nombre)
       } else {
         const creado = await pedir<unknown>(RUTA_CONSULTORIOS, {
@@ -190,8 +208,11 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         })
         // El alta no recibe el numero: va aparte, con el id que devolvio.
         const id = idDelConsultorioCreado(creado)
-        if (datos.numero !== null && id) {
-          await pedir(`${RUTA_CONSULTORIOS}/${id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio({ numero: datos.numero }, false)) })
+        if ((datos.numero !== null || sala) && id) {
+          await pedir(`${RUTA_CONSULTORIOS}/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(cuerpoDeConsultorio({ ...(datos.numero !== null ? { numero: datos.numero } : {}), ...(sala ? { salaId: sala } : {}) }, false)),
+          })
         }
         toast.success('Consultorio creado', formulario.nombre)
       }
@@ -276,29 +297,30 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         />
       </Card>
 
-      {sinNumero.length > 0 ? (
-        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50">
-          <p className="text-sm text-amber-900">
-            {sinNumero.length === 1 ? '1 consultorio en uso no tiene' : `${sinNumero.length} consultorios en uso no tienen`} numero
-            para el televisor: {sinNumero.map((m) => m.nombre).join(', ')}.
-          </p>
-          <Button size="sm" variant="secondary" onClick={() => setAsignandoNumeros(true)}>
-            Asignar numeros
-          </Button>
-        </Card>
-      ) : null}
-
-      {repetidos.length > 0 ? (
-        <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 border-amber-200 bg-amber-50">
-          <p className="text-sm text-amber-900">
-            Numeros repetidos en un mismo servicio:{' '}
-            {repetidos.map((r) => `${r.numero} (${r.nombres.join(', ')})`).join('; ')}. En el televisor se verian
-            dos puertas con el mismo numero.
-          </p>
-          <Button size="sm" variant="secondary" onClick={() => setUnificando(true)}>
-            Unificar consultorios
-          </Button>
-        </Card>
+      {sinNumero.length > 0 || repetidos.length > 0 ? (
+        <div className="mb-5 space-y-3">
+          {sinNumero.length > 0 ? (
+            <FranjaDeAviso
+              icono={Hash}
+              cuenta={sinNumero.length}
+              titulo={sinNumero.length === 1 ? '1 consultorio en uso no tiene número' : `${sinNumero.length} consultorios en uso no tienen número`}
+              descripcion="El televisor no puede decirle al paciente a qué puerta ir. Ponle a cada uno el número que tiene en la puerta."
+              elementos={sinNumero.map((m) => m.nombre)}
+              accion={{ texto: 'Poner números', onClick: () => setAsignandoNumeros(true) }}
+            />
+          ) : null}
+          {repetidos.length > 0 ? (
+            <FranjaDeAviso
+              icono={Copy}
+              cuenta={repetidos.length}
+              titulo={repetidos.length === 1 ? 'Hay un número repetido en el mismo servicio' : `Hay ${repetidos.length} números repetidos en el mismo servicio`}
+              descripcion="En el televisor se verían dos puertas con el mismo número. Si son la misma puerta escrita de dos formas, únelas."
+              elementos={repetidos.map((r) => `N.º ${r.numero}: ${r.nombres.join(' y ')}`)}
+              maxElementos={2}
+              accion={{ texto: 'Revisar y unir', onClick: () => setUnificando(true) }}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       <NumerosQueFaltan
@@ -483,6 +505,19 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                 ))}
             </Seleccion>
           </Campo>
+
+          {conSala ? (
+            <Campo etiqueta="Sala" ayuda="Los televisores que muestran «Los consultorios de su sala» muestran este consultorio.">
+              <Seleccion value={formulario.salaId} onChange={(e) => setFormulario((f) => ({ ...f, salaId: e.target.value }))}>
+                <option value="">Sin sala</option>
+                {salas.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.piso ? `${s.piso} · ${s.nombre}` : s.nombre}
+                  </option>
+                ))}
+              </Seleccion>
+            </Campo>
+          ) : null}
 
           <PieDeVentana>
             <Button type="button" variant="secondary" onClick={() => setAbierto(false)}>

@@ -26,12 +26,13 @@
  */
 
 import type { ReactNode } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowSquareOut,
   Clock,
   ClockCountdown,
   MonitorPlay,
+  PlugsConnected,
   SpeakerHigh,
   SpeakerSlash,
   Television,
@@ -58,7 +59,7 @@ import { CabeceraDeSeccion, GrupoDelIndice, OpcionDelIndice } from './piezas'
 
 type AjustesProps = {
   esDemostracion: boolean
-  /** `TURNOS_CODIGO_DEL_NEGOCIO`: se dicta al televisor junto con el PIN. */
+  /** `TURNOS_CODIGO_DEL_NEGOCIO`: se dicta al televisor junto con su PIN (SPEC-34). */
   codigoDelNegocio: string
 }
 
@@ -164,6 +165,7 @@ type IndiceProps = {
 }
 
 function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
+  const router = useRouter()
   const soloDelHospital = (seccion: SeccionDeAjustes, que: string) => () =>
     esDemostracion ? toast.info('No disponible en la demostracion', `${que} solo lo cambia el administrador del hospital.`) : ir(seccion)
 
@@ -234,6 +236,12 @@ function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera
               detalle={esDemostracion ? 'No disponible en la cuenta de demostracion' : 'La IP pública del hospital, para los bloqueos de PIN'}
               apagado={esDemostracion}
               onClick={soloDelHospital('red', 'La red del hospital')}
+            />
+            <OpcionDelIndice
+              icono={<PlugsConnected size={19} />}
+              titulo="Integraciones"
+              detalle="Conexiones con el sistema del negocio (Salud Plus u otro): llaves, permisos y webhooks"
+              onClick={() => router.push('/admin/integraciones')}
             />
           </GrupoDelIndice>
         </div>

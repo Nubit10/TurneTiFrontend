@@ -71,6 +71,14 @@ export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   // SPEC-31: "Informes y registros".
   history: '/admin/historial',
   reports: '/admin/reportes',
+  // SPEC-33.
+  statistics: '/admin/estadisticas',
+  // SPEC-32: filas por orden de llegada.
+  'walk-in': '/operador/entregar-turno',
+  counter: '/operador/ventanilla',
+  // SPEC-39 (SPEC-36 del Backend): admisiones sin cita.
+  'admission-register': '/operador/registrar',
+  admissions: '/operador/llamar',
 }
 
 const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(

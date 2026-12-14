@@ -47,6 +47,19 @@ function eventoDesdeBackend(m: Objeto): EventoTurno | null {
       return { tipo: 'configuracion.cambiada' }
     case 'day.changed':
       return { tipo: 'dia.cambiado' }
+    case 'screen.changed':
+      return { tipo: 'televisor.cambiado', televisorIds: Array.isArray(m.screenIds) ? m.screenIds.filter(esTexto) : [] }
+    case 'admissions.changed':
+      return { tipo: 'admisiones.cambiadas', salaIds: Array.isArray(m.roomIds) ? m.roomIds.filter(esTexto) : [], cambio: esTexto(m.change) ? m.change : esTexto(m.kind) ? m.kind : null }
+    case 'connector.changed':
+      return m.status === 'ok' || m.status === 'failed' || m.status === 'stopped'
+        ? {
+            tipo: 'conector.cambiado',
+            status: m.status,
+            failures: typeof m.failures === 'number' ? m.failures : 0,
+            message: esTexto(m.message) ? m.message : null,
+          }
+        : null
     case 'brand.changed':
       return { tipo: 'marca.cambiada', logo: logoDelAviso(m.logo) }
     default:

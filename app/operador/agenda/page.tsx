@@ -14,7 +14,7 @@ export default async function AgendaPage() {
   const puedePurgar = session?.user?.rol === 'ADMINISTRADOR'
   return (
     <RoleShell
-      rol="OPERADOR"
+      rol="ADMISIONISTA"
       seccion="/operador/agenda"
       title="Agenda de citas"
       description="Registra al paciente y asignale un profesional. La cita se convierte en turno cuando el paciente llega."

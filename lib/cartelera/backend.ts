@@ -103,6 +103,11 @@ export function casillaDesdeSlot(slot: unknown, codigoObligatorio = false): Casi
   }
   if (esTexto(slot.voiceId) && slot.voiceId) casilla.vozId = slot.voiceId
   if ('patientName' in slot) casilla.nombrePaciente = textoONulo(slot.patientName)
+  // Puesto de admision (SPEC-39): trae su sala y, con alguien llamado, el nombre siempre.
+  if (esTexto(slot.roomId) && slot.roomId) {
+    casilla.salaId = slot.roomId
+    casilla.esAdmision = true
+  }
   if ('documentLast4' in slot) casilla.documentoParcial = textoONulo(slot.documentLast4)
   if ('program' in slot) casilla.programa = textoONulo(slot.program)
   if ('specialty' in slot) casilla.especialidad = textoONulo(slot.specialty)

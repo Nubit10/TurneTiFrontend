@@ -1,205 +1,412 @@
-'use client'
+"use client";
 
-/** Indicadores de atencion (requerimiento seccion 19). */
+/**
+ * Estadisticas (SPEC-33): "¿como esta funcionando la atencion?". Solo
+ * consulta, contra `GET /api/statistics` (SPEC-29 del Backend): cuanto espera
+ * la gente, cuanto dura la consulta, cuantos citados no llegan, que servicio o
+ * medico se atrasa y a que horas se llena la sala.
+ *
+ * Sin canal en vivo: recarga al cambiar un filtro (con retraso) y, con "Hoy",
+ * cada 60 s mientras la pestaña esta a la vista. El Backend frena a 60
+ * consultas por minuto: un 429 espera su `Retry-After` y reintenta UNA vez.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CalendarBlank,
+  ChartBar,
+  WarningCircle,
+  CheckCircle,
+  Ticket,
+  UserMinus,
+  UsersThree,
+} from "@phosphor-icons/react/dist/ssr";
+import { Card } from "@/components/ui/Card";
+import EmptyState from "@/components/ui/EmptyState";
+import {
+  TarjetaIndicador,
+  TONOS_INDICADOR,
+} from "@/components/ui/TarjetaIndicador";
+import { Campo, Entrada, Seleccion } from "@/components/admin/Campos";
+import { SeleccionConBuscador } from "@/components/admin/SeleccionConBuscador";
+import { SelectorDePeriodo } from "@/components/admin/SelectorDePeriodo";
+import { opcionesDelSelector } from "@/lib/opciones-con-buscador";
+import {
+  profesionalesDelFiltro,
+  profesionalSigueEnLaLista,
+} from "@/lib/reportes/por-profesional";
+import {
+  periodoEnPalabras,
+  rangoDePeriodo,
+  type Periodo,
+} from "@/lib/reportes/resumen";
+import {
+  ErrorApi,
+  esCancelacion,
+  hoyEnColombia,
+  mensajeDeError,
+  pedir,
+} from "@/lib/api/cliente";
+import {
+  useCatalogosDeTurnos,
+  useUltimaPeticion,
+  useValorConRetraso,
+} from "@/lib/hooks";
+import { esFechaValida } from "@/lib/turnos/tiempo";
+import {
+  consultaDeEstadisticas,
+  estadisticasDesdeElBackend,
+  textoDePorcentaje,
+  type Estadisticas,
+} from "@/lib/estadisticas/backend";
+import { cn } from "@/lib/ui";
+import { GraficaPorDia, GraficaPorHora } from "./Graficas";
+import {
+  AvisoSuave,
+  QUE_MIDE,
+  TablaDeIndicadores,
+  TablaDeVentanilla,
+  TarjetaDeTiempo,
+} from "./PiezasDeEstadisticas";
 
-import { useCargaConReintento, useFechaQueSigueAHoy, useUltimaPeticion } from '@/lib/hooks'
-import { useCallback, useEffect, useState } from 'react'
-import { ChartBar, WifiSlash } from '@phosphor-icons/react/dist/ssr'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
-import EmptyState from '@/components/ui/EmptyState'
-import { Campo, Entrada, Tabla, TablaSkeleton } from '@/components/admin/Campos'
-import { Skeleton } from '@/components/ui/Loader'
-import { hoyEnColombia, pedir } from '@/lib/api/cliente'
-import type { ResultadoDeCarga } from '@/lib/api/reintento'
-import type { EstadisticasDia, EstadisticasServicio } from '@/lib/turnos/types'
+type Filtros = {
+  desde: string;
+  hasta: string;
+  servicioId: string;
+  profesionalId: string;
+};
 
-const COLUMNAS_SERVICIO = ['Servicio', 'Generados', 'Atendidos', 'Ausentes', 'Pendientes', 'Espera', 'Atencion']
+/** "Hoy" se relee sola cada tanto (como mucho cada 30-60 s, pide el Backend). */
+const MS_RELECTURA_DE_HOY = 60_000;
+/** Tope de espera tras un 429 sin `Retry-After` legible. */
+const MS_ESPERA_429 = 10_000;
 
-function minutos(valor: number | null) {
-  return valor === null ? '—' : `${valor} min`
-}
-
-/** Un indicador mientras se calcula: mismo alto, para que nada salte al llegar. */
-function IndicadorSkeleton() {
-  return (
-    <Card className="text-center">
-      <Skeleton className="mx-auto h-3 w-24" />
-      <Skeleton className="mx-auto mt-2 h-8 w-16" />
-    </Card>
-  )
-}
-
-function EstadisticasSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true" aria-label="Calculando indicadores">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <IndicadorSkeleton key={i} />
-        ))}
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <IndicadorSkeleton key={i} />
-        ))}
-      </div>
-      <Card padded={false}>
-        <CardHeader>
-          <CardTitle>Por servicio</CardTitle>
-        </CardHeader>
-        <CardContent padded={false}>
-          <TablaSkeleton columnas={COLUMNAS_SERVICIO} filas={4} />
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function Indicador({ titulo, valor, tono = 'text-brand-800' }: { titulo: string; valor: string; tono?: string }) {
-  return (
-    <Card className="text-center">
-      <p className="text-[13px] font-medium text-slate-500">{titulo}</p>
-      <p className={`mt-1 text-3xl font-semibold tracking-[-0.03em] ${tono}`}>{valor}</p>
-    </Card>
-  )
-}
-
-/** Porcentaje de asistencia: cuantos de los llamados si se presentaron. */
-function porcentajeAsistencia(resumen: EstadisticasServicio) {
-  const cerrados = resumen.atendidos + resumen.ausentes
-  if (cerrados === 0) return '—'
-  return `${Math.round((resumen.atendidos / cerrados) * 100)}%`
-}
+const esperar = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolver, rechazar) => {
+    const t = setTimeout(resolver, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(t);
+      rechazar(new DOMException("cancelada", "AbortError"));
+    });
+  });
 
 export default function EstadisticasClient() {
-  const [fecha, setFecha] = useState(hoyEnColombia())
-  // Si se estaba mirando hoy, pasa solo al dia siguiente a medianoche.
-  useFechaQueSigueAHoy(setFecha)
-  const [datos, setDatos] = useState<EstadisticasDia | null>(null)
-  const [cargando, setCargando] = useState(true)
+  const [periodo, setPeriodo] = useState<Periodo>("hoy");
+  const [filtros, setFiltros] = useState<Filtros>(() => {
+    const hoy = hoyEnColombia();
+    return { desde: hoy, hasta: hoy, servicioId: "", profesionalId: "" };
+  });
+  const [datos, setDatos] = useState<Estadisticas | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [buscando, setBuscando] = useState(true);
+  const {
+    servicios,
+    profesionales,
+    fallo: falloCatalogos,
+  } = useCatalogosDeTurnos();
+  const consultas = useUltimaPeticion();
 
-  // Si la ultima consulta fallo. Las cifras se vacian: las del dia anterior
-  // bajo la fecha nueva se leian como las de esa fecha, y en un tablero de
-  // cifras eso no se nota a simple vista.
-  const [fallo, setFallo] = useState(false)
-  // La ultima consulta gana: mover el selector rapido no puede dejar en
-  // pantalla los indicadores de un dia distinto al que marca el campo.
-  const consultas = useUltimaPeticion()
+  const opcionesDeProfesional = useMemo(
+    () =>
+      opcionesDelSelector(
+        profesionalesDelFiltro(profesionales, servicios, filtros.servicioId),
+      ),
+    [profesionales, servicios, filtros.servicioId],
+  );
 
-  const cargar = useCallback(async (): Promise<ResultadoDeCarga> => {
-    const consulta = consultas.iniciar()
-    setCargando(true)
-    try {
-      const { estadisticas } = await pedir<{ estadisticas: EstadisticasDia }>(
-        `/api/turnos/estadisticas?fecha=${fecha}`,
-        { signal: consulta.signal },
-      )
-      if (!consulta.esVigente()) return 'reemplazada'
-      setDatos(estadisticas)
-      setFallo(false)
-    } catch (error) {
-      if (!consulta.esVigente()) return 'reemplazada'
-      setDatos(null)
-      setFallo(true)
-      // Se relanza para que `useCargaConReintento` lo reintente solo.
-      throw error
-    } finally {
-      if (consulta.esVigente()) setCargando(false)
-    }
-  }, [consultas, fecha])
+  const buscar = useCallback(
+    async (activos: Filtros, enSilencio = false) => {
+      const consulta = consultas.iniciar();
+      if (!enSilencio) setBuscando(true);
+      const url = consultaDeEstadisticas(activos);
+      try {
+        let respuesta: unknown;
+        try {
+          respuesta = await pedir<unknown>(url, { signal: consulta.signal });
+        } catch (e) {
+          if (!(e instanceof ErrorApi) || e.status !== 429) throw e;
+          // Demasiadas consultas: espera lo que pide el servidor y prueba una vez mas.
+          await esperar(
+            (e.reintentarEnSegundos ?? MS_ESPERA_429 / 1000) * 1000,
+            consulta.signal,
+          );
+          respuesta = await pedir<unknown>(url, { signal: consulta.signal });
+        }
+        if (!consulta.esVigente()) return;
+        setDatos(estadisticasDesdeElBackend(respuesta));
+        setError(null);
+      } catch (e) {
+        if (!consulta.esVigente() || esCancelacion(e)) return;
+        // Una relectura de fondo que falla no borra lo que ya se ve.
+        if (enSilencio) return;
+        setDatos(null);
+        setError(
+          mensajeDeError(e) ?? "No se pudieron cargar las estadísticas.",
+        );
+      } finally {
+        if (consulta.esVigente()) setBuscando(false);
+      }
+    },
+    [consultas],
+  );
 
-  const recargar = useCargaConReintento(cargar)
-
+  const filtrosDiferidos = useValorConRetraso(filtros);
   useEffect(() => {
-    void recargar()
-  }, [cargar, recargar])
+    if (filtrosDiferidos.desde > filtrosDiferidos.hasta) return;
+    void buscar(filtrosDiferidos);
+  }, [buscar, filtrosDiferidos]);
 
-  const conMovimiento = datos?.porServicio.filter((s) => s.generados > 0) ?? []
+  // "Hoy" se mueve mientras se mira: se relee en silencio, solo con la pestaña a la vista.
+  const esHoy =
+    filtrosDiferidos.desde === filtrosDiferidos.hasta &&
+    filtrosDiferidos.hasta === hoyEnColombia();
+  useEffect(() => {
+    if (!esHoy) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible")
+        void buscar(filtrosDiferidos, true);
+    }, MS_RELECTURA_DE_HOY);
+    return () => clearInterval(id);
+  }, [esHoy, buscar, filtrosDiferidos]);
+
+  function elegirPeriodo(valor: Periodo) {
+    setPeriodo(valor);
+    if (valor === "personalizado") return;
+    const { desde, hasta } = rangoDePeriodo(valor, hoyEnColombia());
+    setFiltros((f) => ({ ...f, desde, hasta }));
+  }
+
+  function cambiarFecha(campo: "desde" | "hasta", valor: string) {
+    if (esFechaValida(valor)) setFiltros((f) => ({ ...f, [campo]: valor }));
+  }
+
+  function elegirServicio(servicioId: string) {
+    const lista = profesionalesDelFiltro(profesionales, servicios, servicioId);
+    setFiltros((f) => ({
+      ...f,
+      servicioId,
+      profesionalId: profesionalSigueEnLaLista(f.profesionalId, lista)
+        ? f.profesionalId
+        : "",
+    }));
+  }
+
+  const rangoValido = filtros.desde <= filtros.hasta;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {falloCatalogos ? (
+        <AvisoSuave>
+          No se pudieron cargar los servicios y profesionales para los filtros.
+          Se sigue intentando solo.
+        </AvisoSuave>
+      ) : null}
+
       <Card>
-        <Campo etiqueta="Fecha" className="max-w-xs">
-          <Entrada type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} max={hoyEnColombia()} />
-        </Campo>
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+          <div className="min-w-0 space-y-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <CalendarBlank size={16} className="text-slate-400" />
+              Periodo
+            </p>
+            <SelectorDePeriodo
+              valor={periodo}
+              alElegir={elegirPeriodo}
+              etiqueta="Periodo de las estadísticas"
+            />
+            {periodo === "personalizado" ? (
+              <div className="grid max-w-md grid-cols-2 gap-3 pt-1">
+                <Campo etiqueta="Desde">
+                  <Entrada
+                    type="date"
+                    value={filtros.desde}
+                    max={filtros.hasta}
+                    onChange={(e) => cambiarFecha("desde", e.target.value)}
+                  />
+                </Campo>
+                <Campo etiqueta="Hasta">
+                  <Entrada
+                    type="date"
+                    value={filtros.hasta}
+                    min={filtros.desde}
+                    onChange={(e) => cambiarFecha("hasta", e.target.value)}
+                  />
+                </Campo>
+              </div>
+            ) : null}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:w-[32rem]">
+            <Campo etiqueta="Servicio">
+              <Seleccion
+                value={filtros.servicioId}
+                onChange={(e) => elegirServicio(e.target.value)}
+              >
+                <option value="">Todos los servicios</option>
+                {servicios.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.nombre}
+                  </option>
+                ))}
+              </Seleccion>
+            </Campo>
+            <SeleccionConBuscador
+              etiqueta="Profesional"
+              valor={filtros.profesionalId}
+              opciones={opcionesDeProfesional}
+              textoTodos="Todos los profesionales"
+              textoDeBusqueda="Escribe el nombre del médico…"
+              alElegir={(profesionalId) =>
+                setFiltros((f) => ({ ...f, profesionalId }))
+              }
+            />
+          </div>
+        </div>
+        {rangoValido ? (
+          <p className="mt-4 text-sm font-medium text-slate-500">
+            {periodoEnPalabras(filtros.desde, filtros.hasta)}
+          </p>
+        ) : (
+          <p className="mt-4 text-sm font-semibold text-rose-600">
+            La fecha inicial no puede ser posterior a la final.
+          </p>
+        )}
       </Card>
 
-      {cargando ? (
-        <EstadisticasSkeleton />
-      ) : fallo ? (
-        <EmptyState
-          icon={WifiSlash}
-          title="No se pudieron cargar las estadisticas"
-          description="Se sigue intentando solo. En cuanto el servidor responda, las cifras de este dia apareceran aqui."
-        />
-      ) : !datos || datos.total.generados === 0 ? (
-        <EmptyState
-          icon={ChartBar}
-          title="Sin turnos ese dia"
-          description="No se generaron turnos en la fecha seleccionada."
-        />
+      {error ? (
+        <Card>
+          <div role="alert">
+            <EmptyState
+              icon={WarningCircle}
+              title="No se pudieron cargar las estadísticas"
+              description={error}
+            />
+          </div>
+        </Card>
+      ) : !datos ? (
+        <Card>
+          <p className="text-sm text-slate-500">Cargando estadísticas…</p>
+        </Card>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Indicador titulo="Turnos generados" valor={String(datos.total.generados)} />
-            <Indicador titulo="Atendidos" valor={String(datos.total.atendidos)} tono="text-emerald-600" />
-            <Indicador titulo="Ausentes" valor={String(datos.total.ausentes)} tono="text-amber-600" />
-            <Indicador titulo="Pendientes" valor={String(datos.total.pendientes)} tono="text-slate-700" />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Indicador titulo="Espera promedio" valor={minutos(datos.total.minutosEsperaPromedio)} />
-            <Indicador titulo="Atencion promedio" valor={minutos(datos.total.minutosAtencionPromedio)} />
-            <Indicador titulo="Asistencia" valor={porcentajeAsistencia(datos.total)} />
-          </div>
-
-          <Card padded={false}>
-            <CardHeader>
-              <CardTitle>Por servicio</CardTitle>
-            </CardHeader>
-            <CardContent padded={false}>
-              <Tabla columnas={COLUMNAS_SERVICIO}>
-                {conMovimiento.map((servicio) => (
-                  <tr key={servicio.servicioId} className="hover:bg-slate-50">
-                    <td className="px-4 py-3 font-semibold text-slate-900">{servicio.servicioNombre}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-700">{servicio.generados}</td>
-                    <td className="px-4 py-3 tabular-nums text-emerald-700">{servicio.atendidos}</td>
-                    <td className="px-4 py-3 tabular-nums text-amber-700">{servicio.ausentes}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-600">{servicio.pendientes}</td>
-                    <td className="px-4 py-3 tabular-nums text-slate-600">
-                      {minutos(servicio.minutosEsperaPromedio)}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums text-slate-600">
-                      {minutos(servicio.minutosAtencionPromedio)}
-                    </td>
-                  </tr>
-                ))}
-              </Tabla>
-            </CardContent>
-          </Card>
-
-          <Card padded={false}>
-            <CardHeader>
-              <CardTitle>Turnos atendidos por funcionario</CardTitle>
-            </CardHeader>
-            <CardContent padded={false}>
-              {datos.porFuncionario.length === 0 ? (
-                <p className="px-5 py-8 text-center text-sm text-slate-500">
-                  Todavia no hay atenciones cerradas ese dia.
-                </p>
-              ) : (
-                <Tabla columnas={['Funcionario', 'Atendidos']}>
-                  {datos.porFuncionario.map((fila) => (
-                    <tr key={fila.funcionarioId} className="hover:bg-slate-50">
-                      <td className="px-4 py-3 font-semibold text-slate-700">{fila.funcionarioId}</td>
-                      <td className="px-4 py-3 tabular-nums font-semibold text-brand-800">{fila.atendidos}</td>
-                    </tr>
-                  ))}
-                </Tabla>
-              )}
-            </CardContent>
-          </Card>
+          <ResumenDelPeriodo datos={datos} buscando={buscando} />
         </>
       )}
     </div>
-  )
+  );
+}
+
+function ResumenDelPeriodo({
+  datos,
+  buscando,
+}: {
+  datos: Estadisticas;
+  buscando: boolean;
+}) {
+  const { total } = datos;
+  return (
+    <>
+      <section
+        aria-label="Indicadores del periodo"
+        className={cn(
+          "grid gap-4 sm:grid-cols-2 xl:grid-cols-4",
+          buscando && "opacity-60",
+        )}
+      >
+        <TarjetaIndicador
+          icono={Ticket}
+          etiqueta="Turnos"
+          valor={total.turnos}
+          detalle={
+            total.pendientes > 0
+              ? `${total.pendientes} aún en la sala`
+              : "Sin contar los cancelados"
+          }
+          tono={TONOS_INDICADOR.acento}
+        />
+        <TarjetaIndicador
+          icono={CheckCircle}
+          etiqueta="Atendidos"
+          valor={total.atendidos}
+          detalle={`${textoDePorcentaje(total.atendidosPct)} de los que se llamaron`}
+          tono={TONOS_INDICADOR.verde}
+        />
+        <TarjetaIndicador
+          icono={UserMinus}
+          etiqueta="Ausentes"
+          valor={total.ausentes}
+          detalle="Llegaron y no respondieron al llamado"
+          tono={TONOS_INDICADOR.ambar}
+        />
+        <TarjetaIndicador
+          icono={UsersThree}
+          etiqueta="Inasistencia"
+          valor={textoDePorcentaje(total.inasistenciaPct)}
+          detalle={`${total.inasistencias} de ${total.citas} citados no llegaron`}
+          tono={TONOS_INDICADOR.rojo}
+        />
+      </section>
+
+      <section
+        aria-label="Tiempos"
+        className={cn("grid gap-4 sm:grid-cols-2", buscando && "opacity-60")}
+      >
+        <TarjetaDeTiempo
+          titulo="Espera"
+          tiempo={total.espera}
+          ayuda={QUE_MIDE.espera}
+          verbo="esperaron"
+        />
+        <TarjetaDeTiempo
+          titulo="Atención"
+          tiempo={total.atencion}
+          ayuda={QUE_MIDE.atencion}
+          verbo="se atendieron en"
+        />
+      </section>
+
+      {total.sinConfirmar > 0 ? (
+        <AvisoSuave>
+          {total.sinConfirmar === 1
+            ? "1 atención no se confirmó: el tiempo de atención no la incluye."
+            : `${total.sinConfirmar} atenciones no se confirmaron: el tiempo de atención no las incluye.`}
+        </AvisoSuave>
+      ) : null}
+
+      {datos.porDia.length > 1 ? (
+        <GraficaPorDia dias={datos.porDia} cargando={buscando} />
+      ) : null}
+      {datos.porHora.length > 0 ? (
+        <GraficaPorHora horas={datos.porHora} cargando={buscando} />
+      ) : null}
+
+      {total.turnos === 0 && total.citas === 0 ? (
+        <Card>
+          <EmptyState
+            icon={ChartBar}
+            title="Sin movimiento"
+            description="No hay turnos ni citas en el periodo y los filtros elegidos."
+          />
+        </Card>
+      ) : null}
+
+      {datos.porServicio.length > 0 ? (
+        <TablaDeIndicadores
+          titulo="Por servicio"
+          primera="Servicio"
+          filas={datos.porServicio}
+          cargando={buscando}
+        />
+      ) : null}
+      {datos.porProfesional.length > 0 ? (
+        <TablaDeIndicadores
+          titulo="Por profesional"
+          primera="Profesional"
+          filas={datos.porProfesional}
+          cargando={buscando}
+        />
+      ) : null}
+      {datos.porVentanilla.length > 0 ? (
+        <TablaDeVentanilla filas={datos.porVentanilla} cargando={buscando} />
+      ) : null}
+    </>
+  );
 }

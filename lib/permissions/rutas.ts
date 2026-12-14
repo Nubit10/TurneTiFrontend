@@ -88,6 +88,15 @@ export const ACCION_CAMBIAR_PROFESIONAL = '/acciones/cambiar-profesional'
 /** Llave de accion: escribir, eliminar, sortear y desactivar el PIN de un medico. */
 export const ACCION_GESTIONAR_PINES = '/acciones/gestionar-pines'
 
+/** Llave de accion: llamar a cualquier persona de la fila de admisiones, no solo a la primera (SPEC-39). */
+export const ACCION_ADMISIONES_EN_CUALQUIER_ORDEN = '/acciones/admisiones-en-cualquier-orden'
+
+/** Registrar a alguien que llega sin cita (portero, o admisionista que tambien registra). */
+export const SECCION_REGISTRAR_PERSONA = '/operador/registrar'
+
+/** Llamar desde un puesto de admision (admisionista). */
+export const SECCION_ADMISIONES = '/operador/llamar'
+
 export const secciones: SeccionSistema[] = [
   // --- Administrador ---
   // El orden del catalogo es el del menu (pedido del hospital, nov. 2026). La
@@ -112,15 +121,21 @@ export const secciones: SeccionSistema[] = [
     soloAdministrador: true,
   },
   // Reportes vuelve al menu (pedido del hospital, sep. 2026): el PDF de turnos
-  // por periodo, con su resumen. Historico y estadisticas siguen retirados.
+  // por periodo, con su resumen. Historico sigue retirado.
   { href: '/admin/reportes', label: 'Reportes', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
   // Lo de dias anteriores en un solo lugar, de solo consulta: las citas con su
   // llegada y su llamado, y lo que trabajo cada medico cada dia (nov. 2026).
   // Sin `soloAdministrador`: se le puede activar a un operador desde Usuarios.
   { href: '/admin/historial', label: 'Historial de turnos', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
+  // Estadisticas de la atencion (SPEC-33, llave `statistics` del Backend): solo
+  // cifras, sin pacientes. Se le puede activar a un operador desde Usuarios.
+  { href: '/admin/estadisticas', label: 'Estadísticas', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
   // La configuracion general: logo, columnas, abreviaturas, sonido, horarios y
   // la ventana de pantallas. Solo del administrador.
   { href: '/admin/ajustes', label: 'Ajustes', grupo: 'Sistema', rol: 'ADMINISTRADOR', soloAdministrador: true },
+  // Conexiones con el sistema del negocio (Salud Plus u otro), SPEC-37: llave,
+  // permisos y webhook. Solo el ADMIN (seccion `integrations`, `adminOnly`).
+  { href: '/admin/integraciones', label: 'Integraciones', grupo: 'Sistema', rol: 'ADMINISTRADOR', soloAdministrador: true },
   // La pantalla de la sala y el volumen. Se configura en Ajustes > Sala de
   // espera > Sonido y voz (SPEC-27); se sigue repartiendo
   // desde Usuarios porque un operador puede tener el volumen sin tener Ajustes.
@@ -146,13 +161,48 @@ export const secciones: SeccionSistema[] = [
   { href: '/admin/pruebas', label: 'Simulación de carga', grupo: 'Pruebas', rol: 'ADMINISTRADOR', soloDemostracion: true },
 
   // --- Operador ---
-  { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'OPERADOR' },
-  { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'OPERADOR' },
+  // Admisiones sin cita (SPEC-39, SPEC-36 del Backend). Llamar es de la
+  // admisionista; registrar es del portero, y a la admisionista se le da con
+  // "Tambien registra personas" en Usuarios.
+  {
+    href: SECCION_ADMISIONES,
+    label: 'Admisiones',
+    grupo: 'Atención',
+    rol: 'ADMISIONISTA',
+    descripcion: 'Llama desde un puesto de admisión a las personas que llegan sin cita.',
+  },
+  {
+    href: SECCION_REGISTRAR_PERSONA,
+    label: 'Registrar persona',
+    grupo: 'Atención',
+    rol: 'PORTERO',
+    descripcion: 'Registra con nombre y apellido a quien llega sin cita y lo manda a su sala.',
+  },
+  { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA' },
+  { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA' },
   // Solo poner en marcha el televisor: quien abre la sala en la mañana lo
   // enciende. La configuracion de la pantalla y de la agenda vive aparte, en
   // '/admin/pantalla', que es de administracion porque ahi se cambian
   // parametros que le mueven la agenda a todo el hospital.
-  { href: '/operador/pantalla', label: 'Abrir pantalla', grupo: 'Atención', rol: 'OPERADOR' },
+  { href: '/operador/pantalla', label: 'Abrir pantalla', grupo: 'Atención', rol: 'ADMISIONISTA' },
+  // Filas por orden de llegada (caja, facturacion, SIAU: servicios con
+  // `queueMode: "SHARED"`, SPEC-32). Rol ADMINISTRADOR: el administrador las
+  // tiene siempre y a un operador hay que marcarselas en Usuarios (llaves del
+  // Backend `walk-in` y `counter`), no le llegan por defecto.
+  {
+    href: '/operador/entregar-turno',
+    label: 'Entregar turno',
+    grupo: 'Atención',
+    rol: 'ADMINISTRADOR',
+    descripcion: 'Entrega e imprime turnos sin cita para caja, facturación y demás ventanillas.',
+  },
+  {
+    href: '/operador/ventanilla',
+    label: 'Ventanilla',
+    grupo: 'Atención',
+    rol: 'ADMINISTRADOR',
+    descripcion: 'Atiende una ventanilla: llama, repite y cierra los turnos de su fila.',
+  },
 
   // --- Llaves de accion ---
   // Pasar una cita (y su turno, si espera) a otro medico. El administrador
@@ -161,6 +211,16 @@ export const secciones: SeccionSistema[] = [
     href: ACCION_CAMBIAR_PROFESIONAL,
     label: 'Cambiar paciente de profesional',
     descripcion: 'Puede pasar un paciente a otro profesional desde Citas.',
+    grupo: 'Permisos especiales',
+    rol: 'ADMINISTRADOR',
+    esAccion: true,
+  },
+  // Llamar a cualquier persona de la fila de admisiones (SPEC-39). Apagada,
+  // la admisionista llama siempre por orden de llegada.
+  {
+    href: ACCION_ADMISIONES_EN_CUALQUIER_ORDEN,
+    label: 'Llamar en cualquier orden',
+    descripcion: 'En Admisiones puede llamar a cualquier persona de la fila, no solo a la primera.',
     grupo: 'Permisos especiales',
     rol: 'ADMINISTRADOR',
     esAccion: true,
@@ -183,12 +243,11 @@ export const secciones: SeccionSistema[] = [
   // redirige y las APIs que las exigen responden 403. Para devolver cualquiera,
   // basta con volver a listarla aqui.
   //
-  // Historico y estadisticas: fuera mientras se define de donde van a venir
-  // esos datos. Su codigo sigue en `app/admin/historico`,
-  // `app/admin/estadisticas` y `app/operador/historico`.
+  // Historico: fuera mientras se define de donde van a venir esos datos. Su
+  // codigo sigue en `app/admin/historico` y `app/operador/historico`.
+  // (Estadisticas volvio con SPEC-33, contra `/api/statistics`.)
   //   { href: '/admin/historico', label: 'Historico', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
-  //   { href: '/admin/estadisticas', label: 'Estadisticas', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
-  //   { href: '/operador/historico', label: 'Historico', grupo: 'Atención', rol: 'OPERADOR' },
+  //   { href: '/operador/historico', label: 'Historico', grupo: 'Atención', rol: 'ADMISIONISTA' },
   //
   // Llamado de turnos: EL OPERADOR NO PASA TURNOS. Cada medico llama a sus
   // propios pacientes desde el enlace de su consultorio, y el operador solo
@@ -197,7 +256,7 @@ export const secciones: SeccionSistema[] = [
   // `app/operador/page.tsx`, y las APIs de pasar turno exigen esta seccion
   // (ver los `requireSeccion('/operador')`), asi que hoy no las puede usar
   // nadie. Si algun dia se abre una ventanilla, se descomenta y todo vuelve.
-  //   { href: '/operador', label: 'Llamado de turnos', grupo: 'Atención', rol: 'OPERADOR' },
+  //   { href: '/operador', label: 'Llamado de turnos', grupo: 'Atención', rol: 'ADMISIONISTA' },
 ]
 
 /**
@@ -267,6 +326,7 @@ export function puedeHacerAccion(
 const LLAVE_DEL_BACKEND: Readonly<Record<string, string>> = {
   '/acciones/cambiar-profesional': 'action:change-professional',
   '/admin/profesionales': 'professionals',
+  '/acciones/admisiones-en-cualquier-orden': 'action:admissions-free-order',
 }
 
 function tieneLlaveDelBackend(seccionesDelUsuario: string[] | null | undefined, href: string): boolean {

@@ -9,15 +9,18 @@
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import { RUTA_ESPECIALIDADES } from '@/lib/contratos/catalogo-de-servicios'
 import type { Servicio } from '@/lib/turnos/types'
+import { SUGERENCIAS_DE_ESPECIALIDADES } from '@/lib/catalogo-del-medico/nombres'
 import CatalogoDelServicio, { type TextosDelCatalogo } from './CatalogoDelServicio'
 
 const TEXTOS: TextosDelCatalogo = {
   ruta: RUTA_ESPECIALIDADES,
   titulo: 'Especialidades',
-  descripcion: 'Por ejemplo Pediatria o Ginecologia. Se asignan a cada medico en Profesionales; un medico puede tener especialidades, programas, ambos o ninguno.',
-  nuevo: 'Nueva especialidad',
-  ejemplo: 'Pediatria',
-  vacio: 'Este servicio aun no tiene especialidades.',
+  singular: 'especialidad',
+  descripcion: 'La rama de la medicina del médico, como Pediatría o Ginecología. Un médico puede tener especialidades, programas, ambos o ninguno.',
+  ejemplo: 'Pediatría',
+  sugerencias: SUGERENCIAS_DE_ESPECIALIDADES,
+  tono: 'violeta',
+  vacio: 'Este servicio aún no tiene especialidades',
   creado: 'Especialidad creada',
   noCreado: 'No se pudo crear la especialidad',
   eliminado: 'Especialidad eliminada',
@@ -26,7 +29,7 @@ const TEXTOS: TextosDelCatalogo = {
   activado: 'Especialidad activada',
   desactivado: 'Especialidad desactivada',
   noGuardado: 'No se pudo guardar la especialidad',
-  avisoDeBorrado: 'Se borra del catalogo. Si el servidor no lo deja borrar, te dira por que y podras desactivarlo en su lugar.',
+  avisoDeBorrado: 'Se borra del catálogo. Si algún médico o televisor lo usa, el servidor no lo deja borrar: te dirá por qué y podrás desactivarlo en su lugar.',
 }
 
 interface Props {

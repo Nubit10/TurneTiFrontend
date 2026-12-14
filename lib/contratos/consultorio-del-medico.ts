@@ -3,10 +3,11 @@
  * (SPEC-14 del Backend y su pantalla del consultorio; SPEC-19 del Frontend).
  * NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
- *   POST   /api/doctor/session            { businessCode, pin } -> 201 { token, ... }
+ *   POST   /api/doctor/session            { pin: "JPG-482193" } -> 201 { token, professional, business: { id, name, code, logoUrl } }
+ *          (SPEC-40; PIN viejo de 6 digitos con `businessCode` hasta el 2026-12-28)
  *   GET    /api/doctor/session            -> 200 la sesion
  *   DELETE /api/doctor/session            -> 204
- *   GET    /api/doctor/session/lock       ?businessCode= -> 200 { blockedUntil }
+ *   GET    /api/doctor/session/lock       -> 200 { blockedUntil } (sin `businessCode`, SPEC-40)
  *   POST   /api/doctor/activity           -> 204
  *   GET    /api/doctor/desk               [?date=AAAA-MM-DD] -> 200 EscritorioDelBackend
  *   POST   /api/doctor/tickets/next       { openTicketId, confirmedFor?, pendingCloses? } -> 200 { ticket }
@@ -85,8 +86,7 @@ export interface ConfirmacionDeLlamado {
 export const RUTA_SESION_DEL_MEDICO = '/api/doctor/session'
 export const RUTA_ACTIVIDAD_DEL_MEDICO = '/api/doctor/activity'
 export const RUTA_ESCRITORIO = '/api/doctor/desk'
-export const rutaDelBloqueoDelPin = (codigoDelNegocio: string) =>
-  `/api/doctor/session/lock?businessCode=${encodeURIComponent(codigoDelNegocio)}`
+export const RUTA_BLOQUEO_DEL_PIN = '/api/doctor/session/lock'
 export const rutaDelTicket = (id: string, accion: 'call' | 'repeat' | 'attended' | 'absent' | 'confirm-close' | 'recall') =>
   `/api/doctor/tickets/${encodeURIComponent(id)}/${accion}`
 export const RUTA_LLAMAR_SIGUIENTE = '/api/doctor/tickets/next'

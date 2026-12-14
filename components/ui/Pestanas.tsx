@@ -36,11 +36,11 @@ export const idDePanel = (idBase: string, id: string) => `${idBase}-panel-${id}`
  * Flechas, Home y End sobre una fila de pestañas: eligen la nueva y le pasan
  * el foco. Lo comparten `Pestanas` y `PestanasDeJornada`.
  */
-export function useTecladoDePestanas<T extends string>(ids: readonly T[], alCambiar: (id: T) => void) {
+export function useTecladoDePestanas<T extends string>(ids: readonly T[], alCambiar: (id: T) => void, vertical = false) {
   const botones = useRef<Array<HTMLButtonElement | null>>([])
 
   function alTeclear(evento: React.KeyboardEvent, actual: number) {
-    const siguiente = indiceTrasTecla(evento.key, actual, ids.length)
+    const siguiente = indiceTrasTecla(evento.key, actual, ids.length, vertical)
     if (siguiente === null) return
     evento.preventDefault()
     alCambiar(ids[siguiente])

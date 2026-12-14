@@ -49,8 +49,14 @@ const ROLES: Record<string, RolUsuario> = {
   ADMINISTRADOR: 'ADMINISTRADOR',
   SUPER_ADMIN: 'ADMINISTRADOR',
   SUPERADMIN: 'ADMINISTRADOR',
-  OPERATOR: 'OPERADOR',
-  OPERADOR: 'OPERADOR',
+  // SPEC-36 del Backend: los Operadores pasaron a Admisionistas. OPERATOR se
+  // sigue leyendo por si llega una sesion vieja.
+  ADMISSIONS: 'ADMISIONISTA',
+  ADMISIONISTA: 'ADMISIONISTA',
+  OPERATOR: 'ADMISIONISTA',
+  OPERADOR: 'ADMISIONISTA',
+  PORTER: 'PORTERO',
+  PORTERO: 'PORTERO',
 }
 
 export function rolDelBackend(valor: unknown): RolUsuario | null {
@@ -85,15 +91,16 @@ function vencimiento(cuerpo: Objeto, token: string, ahora: number): number | nul
  * operador con permisos no tenia ninguna pantalla permitida y el login lo
  * devolvia a la misma pagina. Las llaves que aun no se conocen pasan tal cual.
  */
-const RUTA_DE_LA_ACCION: Readonly<Record<string, string>> = {
+export const RUTA_DE_LA_ACCION: Readonly<Record<string, string>> = {
   'action:change-professional': '/acciones/cambiar-profesional',
+  'action:admissions-free-order': '/acciones/admisiones-en-cualquier-orden',
 }
 
 function rutaDeLaLlave(llave: string): string {
   return RUTA_DE_LA_LLAVE[llave] ?? RUTA_DE_LA_ACCION[llave] ?? llave
 }
 
-function secciones(valor: unknown): string[] | null {
+export function secciones(valor: unknown): string[] | null {
   if (!Array.isArray(valor) || !valor.every((s) => typeof s === 'string')) return null
   return [...new Set(valor.map(rutaDeLaLlave))]
 }
@@ -125,6 +132,8 @@ export function leerRespuestaDeIngreso(cuerpo: unknown, ahora = Date.now()): Res
     area: typeof area === 'string' && area.trim() ? area : null,
     secciones: secciones(datos.sections ?? datos.secciones),
     esDemostracion: datos.isDemo === true || datos.esDemostracion === true,
+    entraCon: datos.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
+    usuarioExterno: primerTexto(datos, ['externalUsername']),
   }
   return { token, expiraEn, usuario: sesion }
 }

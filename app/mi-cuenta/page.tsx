@@ -33,7 +33,7 @@ export default async function MiCuentaPage() {
       title="Mi cuenta"
       description="Cambia tu usuario o tu contrasena. Se te pide la contrasena actual para confirmar que eres tu."
     >
-      <MiCuentaClient usuario={session.user.usuario} rol={session.user.rol} />
+      <MiCuentaClient usuario={session.user.usuario} rol={session.user.rol} entraCon={session.user.entraCon} />
     </AppShell>
   )
 }

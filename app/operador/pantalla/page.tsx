@@ -15,7 +15,7 @@ export const metadata = { title: 'Abrir pantalla' }
 export default function AbrirPantallaPage() {
   return (
     <RoleShell
-      rol="OPERADOR"
+      rol="ADMISIONISTA"
       seccion="/operador/pantalla"
       title="Abrir pantalla"
       description="Pon en marcha el televisor de la sala de espera."

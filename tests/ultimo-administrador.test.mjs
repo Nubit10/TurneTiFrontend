@@ -11,7 +11,7 @@ function cuenta(id, rol, activo = true) {
 
 const unico = cuenta('admin-1', 'ADMINISTRADOR')
 const otroInactivo = cuenta('admin-2', 'ADMINISTRADOR', false)
-const operador = cuenta('op-1', 'OPERADOR')
+const operador = cuenta('op-1', 'ADMISIONISTA')
 
 test('no se puede desactivar al ultimo administrador activo', () => {
   const rechazo = revisarQueQuedeUnAdministrador(unico, { activo: false }, [unico, otroInactivo, operador])
@@ -19,7 +19,7 @@ test('no se puede desactivar al ultimo administrador activo', () => {
 })
 
 test('no se puede degradar al ultimo administrador activo', () => {
-  assert.ok(revisarQueQuedeUnAdministrador(unico, { rol: 'OPERADOR' }, [unico, operador]))
+  assert.ok(revisarQueQuedeUnAdministrador(unico, { rol: 'ADMISIONISTA' }, [unico, operador]))
 })
 
 test('con otro administrador activo si se puede', () => {

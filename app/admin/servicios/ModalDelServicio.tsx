@@ -11,21 +11,19 @@
 
 import { useId, useState } from 'react'
 import Modal from '@/components/ui/Modal'
-import SeccionPlegable from '@/components/ui/SeccionPlegable'
 import { PasosDeVentana, SeccionDeVentana } from '@/components/ui/PasosDeVentana'
 import { CaretLeft, CaretRight } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { contarDelServicio, tituloConContador } from '@/lib/ui/resumen-plegable'
+import { contarDelServicio } from '@/lib/ui/resumen-plegable'
 import { cambiosDelServicio } from '@/lib/turnos/cambios-del-servicio'
 import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeServicio } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import type { Servicio } from '@/lib/turnos/types'
-import EspecialidadesDelServicio from './EspecialidadesDelServicio'
+import CatalogosDelServicio from './CatalogosDelServicio'
 import FormularioDelServicio, { DATOS_VACIOS, type DatosDelServicio } from './FormularioDelServicio'
-import ProgramasDelServicio from './ProgramasDelServicio'
 import ZonaDePeligroDelServicio from './ZonaDePeligroDelServicio'
 
 interface Props {
@@ -62,6 +60,12 @@ export default function ModalDelServicio({ servicio, programas, especialidades, 
   /** Al editar, la ficha va en pasos: 1 datos, 2 programas y especialidades, 3 zona de peligro. */
   const [paso, setPaso] = useState(1)
   const pasos = !servicio ? PASOS_DEL_SERVICIO.slice(0, 1) : puedeEditar ? PASOS_DEL_SERVICIO : PASOS_DEL_SERVICIO.slice(0, 2)
+  /**
+   * Fuera de "Datos" lo de cada paso se guarda solo: "Guardar cambios" solo
+   * sale si quedaron datos sin guardar; si no, "Listo" cierra (T-07.8).
+   */
+  const datosSinGuardar = !servicio || Object.keys(cambiosDelServicio(servicio, datos)).length > 0
+  const mostrarListo = Boolean(servicio) && paso > 1 && !datosSinGuardar
 
   async function guardar() {
     setGuardando(true)
@@ -85,13 +89,13 @@ export default function ModalDelServicio({ servicio, programas, especialidades, 
       }}
       size={servicio ? 'xl' : 'lg'}
       title={servicio ? servicio.nombre : 'Nuevo servicio'}
-      description="El prefijo forma el codigo del turno, por ejemplo A-025 para Admisiones."
+      description="El prefijo forma el código del turno, por ejemplo A-025 para Admisiones."
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
           {paso > 1 ? (
             <Button type="button" variant="secondary" onClick={() => setPaso((actual) => actual - 1)} disabled={guardando}>
               <CaretLeft size={16} weight="bold" aria-hidden="true" />
-              Atras
+              Atrás
             </Button>
           ) : (
             <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
@@ -105,11 +109,15 @@ export default function ModalDelServicio({ servicio, programas, especialidades, 
                 <CaretRight size={16} weight="bold" aria-hidden="true" />
               </Button>
             ) : null}
-            {puedeEditar ? (
+            {mostrarListo || !puedeEditar ? (
+              <Button type="button" variant={puedeEditar ? 'primary' : 'secondary'} onClick={onClose}>
+                Listo
+              </Button>
+            ) : (
               <Button type="submit" form={idFormulario} loading={guardando}>
                 {servicio ? 'Guardar cambios' : 'Crear servicio'}
               </Button>
-            ) : null}
+            )}
           </div>
         </div>
       }
@@ -150,15 +158,8 @@ function CatalogosYPeligro({ paso, servicio, programas, especialidades, puedeEdi
 
   return (
     <>
-      <SeccionDeVentana className={paso === 2 ? 'border-t-0 pt-0' : 'hidden'} titulo="Programas y especialidades" descripcion="Lo que se atiende dentro de este servicio. Se guardan al momento.">
-      <div className="space-y-3">
-        <SeccionPlegable titulo={tituloConContador('Programas', usos.programas)} detalle="PYM, Cronicos, Ruta materna...">
-          <ProgramasDelServicio servicio={servicio} programas={programas} puedeEditar={puedeEditar} alCambiar={recargar.programas} />
-        </SeccionPlegable>
-        <SeccionPlegable titulo={tituloConContador('Especialidades', usos.especialidades)} detalle="Pediatria, Ginecologia...">
-          <EspecialidadesDelServicio servicio={servicio} especialidades={especialidades} puedeEditar={puedeEditar} alCambiar={recargar.especialidades} />
-        </SeccionPlegable>
-      </div>
+      <SeccionDeVentana className={paso === 2 ? 'border-t-0 pt-0' : 'hidden'} titulo="Programas y especialidades" descripcion="Lo que se atiende dentro de este servicio. Luego se asignan a cada médico.">
+        <CatalogosDelServicio servicio={servicio} programas={programas} especialidades={especialidades} puedeEditar={puedeEditar} recargar={recargar} />
       </SeccionDeVentana>
       {puedeEditar ? (
         <SeccionDeVentana className={paso === 3 ? 'border-t-0 pt-0' : 'hidden'} titulo="Zona de peligro" descripcion="Eliminar el servicio no se puede deshacer.">

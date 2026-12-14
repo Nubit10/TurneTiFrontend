@@ -63,8 +63,8 @@ export const CAJITA_ALTO_EM = 1.6
  * hay fila de titulos arriba de la tabla. Su letra, en em de la letra base, y
  * lo que suma al alto de la fila.
  */
-export const ETIQUETA_EM = 0.58
-export const ALTO_ETIQUETA_EM = 0.82
+export const ETIQUETA_EM = 0.66
+export const ALTO_ETIQUETA_EM = 0.92
 /** Ancho minimo de la cajita, en em de la letra base: dos cifras holgadas. */
 const MINIMO_CAJITA_EM = 2.9
 /** Relleno a lo ancho de la cajita, en em de su letra. */
@@ -123,10 +123,12 @@ const TOPE_TITULO_EM = 12
 const AIRE_TITULO_EM = 1
 
 /**
- * Cuanto puede crecer la fila por encima de lo que pide su letra: nada de
- * filas delgadas en una tabla vacia, sin estirarlas tanto que el texto flote.
+ * Cuanto puede crecer la fila por encima de lo que pide su letra. LAS FILAS
+ * LLENAN TODO EL ALTO (pedido del dueño, 11-dic-2026): sin franja blanca bajo
+ * la ultima fila. Antes el tope era 1,7 y con 9 o 10 turnos sobraba un cuarto
+ * de la tarjeta. El tope solo evita que 1 o 2 turnos salgan como un cartel.
  */
-const HOLGURA_DE_FILA = 1.7
+const HOLGURA_DE_FILA = 3
 
 export interface PlanDeCartelera {
   /** Columnas de tabla A LA VISTA con estos pacientes: 1 hasta 5, 2 desde 6. */
@@ -432,8 +434,8 @@ function caben2Columnas(medidas: Medida[], pantalla: Espacio, anchoMitad: number
  * no se baja del 85 % del minimo (ver `paginado`). Dos columnas que en medio
  * ancho no llegan a esa letra paginarian con letra chica: una sola, entonces.
  */
-function partirEnDos(medidas: Medida[], filas: number, mitad: { ancho: number; lado: number }): boolean {
-  if (filas <= MAXIMO_POR_COLUMNA) return false
+function partirEnDos(medidas: Medida[], filas: number, mitad: { ancho: number; lado: number }, maximoPorColumna: number): boolean {
+  if (filas <= maximoPorColumna) return false
   if (filas <= MAXIMO_EN_UNA_PANTALLA) return true
   return filaCon(medidas, RANGO_DE_LETRA[0] * APRETAR[1] * mitad.lado, mitad.ancho, mitad.lado).cabeAncho
 }
@@ -495,6 +497,52 @@ export function planDeCartelera(
   columnas: readonly ColumnaAMedir[],
   cantidad: number,
   pantalla: Espacio,
+  /** Solo para medir un corte fijo (pruebas): cuantos van en una columna antes de partir. */
+  maximoPorColumna?: number,
+): PlanDeCartelera {
+  if (maximoPorColumna !== undefined) return planConCorte(espacio, columnas, cantidad, pantalla, maximoPorColumna)
+  /*
+   * EL CORTE DEPENDE DEL DISEÑO DE LA PANTALLA (pedido del dueño, 11-dic-2026).
+   * Se arman las dos tablas, en una y en dos columnas, y gana la de letra mas
+   * grande, con ventaja para una sola columna (se lee de arriba a abajo):
+   *   - Hasta 5: una columna. Desde 10: dos, si el diseño las admite.
+   *   - De 6 a 9, dos solo si dan letra claramente mas grande:
+   *     de fabrica (turnos en 2/3 del ancho), una hasta 9;
+   *     solo turnos (todo el ancho), dos desde 8;
+   *     turnos con video abajo (ancha y baja), dos desde 6.
+   *   - Mitad y mitad: no caben dos columnas; una sola (con 12 o mas, paginas).
+   * Medido en 1920x1080 y 1366x768 (SPEC-35 T-35.12).
+   */
+  // Con mas de los que caben en una pantalla se pagina: ahi manda el corte de siempre (ver `partirEnDos`).
+  if (cantidad > MAXIMO_EN_UNA_PANTALLA) return planConCorte(espacio, columnas, cantidad, pantalla, MAXIMO_POR_COLUMNA)
+  const una = planConCorte(espacio, columnas, cantidad, pantalla, Number.POSITIVE_INFINITY)
+  if (cantidad < MINIMO_PARA_PARTIR) return una
+  const dos = planConCorte(espacio, columnas, cantidad, pantalla, 0)
+  if (dos.bloques < 2) return una
+  if (dos.paginas < una.paginas) return dos
+  if (dos.paginas > una.paginas) return una
+  // Desde 10, dos columnas siempre que quepan: una sola fila de 10 o mas se ve apretada.
+  if (cantidad >= SIEMPRE_EN_DOS) return dos
+  const ventaja = dos.letra / una.letra
+  const umbral = cantidad > MAXIMO_POR_COLUMNA ? VENTAJA_PARA_PARTIR : VENTAJA_PARA_PARTIR_POCOS
+  return ventaja >= umbral ? dos : una
+}
+
+/** Con menos turnos que esto, siempre una columna. */
+const MINIMO_PARA_PARTIR = 6
+/** Desde esta cantidad, dos columnas siempre que el diseño las admita (pedido del dueño). */
+const SIEMPRE_EN_DOS = 10
+/** Desde 8 turnos se parte si dos columnas dan al menos un 8 % mas de letra. */
+const VENTAJA_PARA_PARTIR = 1.08
+/** Con 6 o 7, solo si la ganancia es clara (una pantalla ancha y baja): un 20 %. */
+const VENTAJA_PARA_PARTIR_POCOS = 1.2
+
+function planConCorte(
+  espacio: Espacio,
+  columnas: readonly ColumnaAMedir[],
+  cantidad: number,
+  pantalla: Espacio,
+  maximoPorColumna: number,
 ): PlanDeCartelera {
   const util = espacioUtil(espacio)
   const lado = ladoCorto(pantalla)
@@ -508,7 +556,7 @@ export function planDeCartelera(
   const anchoUnico = dosPosibles ? Math.floor(util.ancho * ANCHO_DE_COLUMNA_UNICA) : util.ancho
 
   const filas = Math.max(1, cantidad)
-  const bloquesPedidos = dosPosibles && partirEnDos(medidas, filas, { ancho: anchoMitad, lado }) ? 2 : 1
+  const bloquesPedidos = dosPosibles && partirEnDos(medidas, filas, { ancho: anchoMitad, lado }, maximoPorColumna) ? 2 : 1
   const ctx: Contexto = { util, lado, medidas, anchoBloque: bloquesPedidos === 2 ? anchoMitad : anchoUnico, separacionFilas }
 
   // Equilibradas: la columna mas larga lleva la mitad redondeada hacia arriba.
@@ -517,7 +565,7 @@ export function planDeCartelera(
   // Mientras las columnas no pasen de una fila por encima de su tope, todos a
   // la vista: se aprieta antes que paginar. Con mas, se pagina sin bajar de la
   // letra con la que se decidio partir la tabla.
-  const aprietes = pedidas <= Math.max(MAXIMO_POR_COLUMNA + 1, MAXIMO_EN_UNA_PANTALLA / bloquesPedidos) ? APRETAR : APRETAR.slice(0, 2)
+  const aprietes = pedidas <= Math.max(maximoPorColumna + 1, MAXIMO_EN_UNA_PANTALLA / bloquesPedidos) ? APRETAR : APRETAR.slice(0, 2)
   const [minimo, maximo] = RANGO_DE_LETRA
   let eleccion: { filasPorBloque: number; letra: number } | null = null
   for (const apretar of aprietes) {

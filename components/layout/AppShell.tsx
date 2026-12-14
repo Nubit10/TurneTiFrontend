@@ -16,6 +16,7 @@ import { navDelUsuario, rolLabels, type NavSection } from './navigation'
 import { cn } from '@/lib/ui'
 import VigiaDeInactividad from './VigiaDeInactividad'
 import AvisoBloqueosDePin, { veBloqueosDePin } from './AvisoBloqueosDePin'
+import AvisoDelConector from './AvisoDelConector'
 
 type AppShellProps = {
   rol: RolUsuario
@@ -499,6 +500,7 @@ export default function AppShell({
 
         <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">
           {veBloqueosDePin(rol, demostracion) ? <AvisoBloqueosDePin /> : null}
+          {veBloqueosDePin(rol, demostracion) ? <AvisoDelConector /> : null}
           {children}
         </div>
       </section>

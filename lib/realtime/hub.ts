@@ -88,6 +88,12 @@ export type EventoTurno =
    * paciente) y como sonarlo: cada televisor lo pide y lo reproduce una vez.
    */
   | { tipo: 'voz.prueba'; id: string; volumen: number; campanaAntes: boolean; genero?: GeneroVoz }
+  /** SPEC-34: cambio algo de esos televisores (`screen.changed` del Backend). */
+  | { tipo: 'televisor.cambiado'; televisorIds: string[] }
+  /** SPEC-39: cambio algo de admisiones en esas salas (`admissions.changed`). */
+  | { tipo: 'admisiones.cambiadas'; salaIds: string[]; cambio: string | null }
+  /** SPEC-42: el conector de la agenda fallo, se detuvo o volvio (`connector.changed`). */
+  | { tipo: 'conector.cambiado'; status: 'ok' | 'failed' | 'stopped'; failures: number; message: string | null }
 
 const EVENTO = 'turno'
 

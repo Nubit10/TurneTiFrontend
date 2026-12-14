@@ -8,8 +8,18 @@
  * El sistema NO almacena datos del paciente: solo funcionarios (seccion 17).
  */
 
-/** Roles iniciales del sistema (requerimiento seccion 16). */
-export type RolUsuario = 'ADMINISTRADOR' | 'OPERADOR'
+/**
+ * Roles del negocio (SPEC-39, SPEC-36 del Backend): `ADMIN`, `ADMISSIONS`
+ * (Admisionista, antes Operador) y `PORTER` (Portero, solo registra personas).
+ */
+export type RolUsuario = 'ADMINISTRADOR' | 'ADMISIONISTA' | 'PORTERO'
+
+/** La sala donde opera una admisionista o un portero (`room` de `GET /users`). */
+export interface SalaDelUsuario {
+  id: string
+  nombre: string
+  piso: string | null
+}
 
 /** Usuario interno tal como lo consume la aplicacion (sin credenciales). */
 export interface Usuario {
@@ -23,6 +33,12 @@ export interface Usuario {
   area: string | null
   activo: boolean
   fechaCreacion: string
+  /** Sala fija (admisionista y portero); `null` = sin sala fija. */
+  sala?: SalaDelUsuario | null
+  /** SPEC-44: `EXTERNAL` = entra con el usuario del sistema del negocio. */
+  entraCon?: 'LOCAL' | 'EXTERNAL'
+  /** SPEC-44: su usuario en el sistema del negocio, si no es el mismo. */
+  usuarioExterno?: string | null
   /**
    * Secciones del menu (hrefs) a las que puede entrar un OPERADOR. `null` o
    * `undefined` significa acceso a todas las secciones de su rol. Se ignora

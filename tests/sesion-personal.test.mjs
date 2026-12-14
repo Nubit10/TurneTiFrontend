@@ -62,7 +62,7 @@ test('vigenteHasta es lo primero que llegue: inactividad o tope', () => {
 
 test('la inactividad depende del rol: 6 h el administrador, 3 h el resto y lo desconocido', () => {
   assert.equal(inactividadDelRol('ADMINISTRADOR'), 6 * 60 * MINUTO)
-  assert.equal(inactividadDelRol('OPERADOR'), 3 * 60 * MINUTO)
+  assert.equal(inactividadDelRol('ADMISIONISTA'), 3 * 60 * MINUTO)
   assert.equal(inactividadDelRol(undefined), 3 * 60 * MINUTO)
   assert.equal(inactividadDelRol('otro'), 3 * 60 * MINUTO)
 })
@@ -71,7 +71,7 @@ test('un operador quieto 3 h y 1 min queda fuera; un administrador igual de quie
   const marcas = marcasDeInicio(inicio)
   const ahora = inicio + 3 * 60 * MINUTO + MINUTO
   const revisar = (rol) => renovarMarcas(marcas, { ...reglas(ahora), inactividadMs: inactividadDelRol(rol), esActividad: false })
-  assert.equal(revisar('OPERADOR'), null)
+  assert.equal(revisar('ADMISIONISTA'), null)
   assert.notEqual(revisar('ADMINISTRADOR'), null)
 })
 

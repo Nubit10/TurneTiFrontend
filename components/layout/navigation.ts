@@ -11,17 +11,22 @@ import {
   Headset,
   Key,
   LockKey,
+  Printer,
   Pulse,
   ShieldCheck,
   SlidersHorizontal,
   Megaphone,
   MonitorPlay,
+  PlugsConnected,
   Stack,
   Stethoscope,
+  Storefront,
   Television,
   Ticket,
   User,
   UserFocus,
+  UserPlus,
+  Microphone,
   Users,
 } from '@phosphor-icons/react'
 import { agruparSecciones, seccionesDelMenu, type GrupoDeSeccion, type SeccionSistema } from '@/lib/permissions/rutas'
@@ -40,7 +45,8 @@ export type NavSection = {
 
 export const rolLabels: Record<RolUsuario, string> = {
   ADMINISTRADOR: 'Administrador',
-  OPERADOR: 'Operador',
+  ADMISIONISTA: 'Admisionista',
+  PORTERO: 'Portero',
 }
 
 /**
@@ -62,12 +68,17 @@ const iconos: Record<string, Icon> = {
   '/admin/usuarios': Users,
   '/admin/pantalla': MonitorPlay,
   '/admin/ajustes': GearSix,
+  '/admin/integraciones': PlugsConnected,
   '/admin/pantallas': Television,
   '/admin/pruebas': Flask,
   '/operador/agenda': CalendarPlus,
   '/operador/admisiones': UserFocus,
   '/operador/pantalla': MonitorPlay,
   '/operador': Megaphone,
+  '/operador/entregar-turno': Printer,
+  '/operador/ventanilla': Storefront,
+  '/operador/llamar': Microphone,
+  '/operador/registrar': UserPlus,
 }
 
 /** Icono de cada grupo del menu: acompana al rotulo, del mismo color. */

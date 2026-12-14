@@ -75,7 +75,7 @@ export interface Rechazo {
  * Si el actor puede CREAR esa cuenta. Devuelve el rechazo, o null si puede.
  */
 export function revisarAlta(actor: Actor, cambio: CambioPedido): Rechazo | null {
-  const rol = cambio.rol ?? 'OPERADOR'
+  const rol = cambio.rol ?? 'ADMISIONISTA'
 
   const sinSecciones = revisarQueTengaDondeEntrar(rol, cambio.secciones)
   if (sinSecciones) return sinSecciones
@@ -111,7 +111,7 @@ export function revisarCambio(actor: Actor, objetivo: Usuario, cambio: CambioPed
 
   // Nadie se quita a si mismo el acceso: dejaria al sistema sin administrador
   // si es el unico que queda.
-  if (esYo && (cambio.activo === false || cambio.rol === 'OPERADOR')) {
+  if (esYo && (cambio.activo === false || (cambio.rol !== undefined && cambio.rol !== 'ADMINISTRADOR'))) {
     return { motivo: 'No puedes quitarte a ti mismo el acceso de administrador.', estado: 400 }
   }
 
@@ -125,7 +125,7 @@ export function revisarCambio(actor: Actor, objetivo: Usuario, cambio: CambioPed
   const seccionesResultantes = cambio.secciones !== undefined ? cambio.secciones : objetivo.secciones
 
   // Se valida contra el rol RESULTANTE y no contra el campo `rol` de la
-  // peticion: antes la regla era `cambio.rol === 'OPERADOR' && ...`, asi que
+  // peticion: antes la regla era `cambio.rol === 'ADMISIONISTA' && ...`, asi que
   // un PATCH que mandara `secciones: []` sin mandar `rol` se la saltaba entera
   // y dejaba la cuenta en un estado que las dos implementaciones del
   // repositorio interpretaban al reves (una, sin ninguna pantalla; la otra,
@@ -221,7 +221,7 @@ function esAdministradorActivo(usuario: Usuario): boolean {
 }
 
 function leQuitaLaAdministracion(cambio: CambioPedido): boolean {
-  return cambio.activo === false || cambio.rol === 'OPERADOR'
+  return cambio.activo === false || cambio.rol === 'ADMISIONISTA'
 }
 
 /**

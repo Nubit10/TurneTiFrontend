@@ -7,7 +7,8 @@
  *            el Backend real responde en ingles y con roles ADMIN/OPERATOR)
  *     401 -> usuario o contrasena incorrectos
  *     429 -> demasiados intentos fallidos: esperar hasta 15 minutos
- *     503 -> la fuente de usuarios no responde
+ *     503 -> la fuente de usuarios no responde, o el sistema del negocio
+ *            (SPEC-44) no valido al usuario: `message` se muestra tal cual
  *
  *   GET  /api/auth/check-status (Bearer) -> la misma respuesta con un token
  *     nuevo. El token dura 2 h; se renueva hasta 12 h desde el login.
@@ -22,6 +23,7 @@
  * cuenta se desactivo: el Frontend lo trata como "sesion caida".
  */
 import type { RolUsuario } from '@/lib/usuarios/types'
+import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
 
 export interface UsuarioDeLaSesion {
   id: string
@@ -32,6 +34,10 @@ export interface UsuarioDeLaSesion {
   /** Secciones del menu permitidas para OPERADOR; `null` = todas. */
   secciones: string[] | null
   esDemostracion: boolean
+  /** SPEC-44: `EXTERNAL` = entra con el usuario del sistema del negocio (sin contrasena de DigiTurno). */
+  entraCon: FuenteDeIngreso
+  /** El usuario en el sistema del negocio, si no es el mismo. */
+  usuarioExterno: string | null
 }
 
 export interface RespuestaDeIngreso {

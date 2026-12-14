@@ -72,8 +72,8 @@ test('el cuerpo de un servicio solo lleva lo que cambia, en ingles', () => {
 
 test('editar pide la seccion services; el administrador sin lista propia puede', () => {
   assert.equal(puedeEditarServicios({ rol: 'ADMINISTRADOR', secciones: null }), true)
-  assert.equal(puedeEditarServicios({ rol: 'OPERADOR', secciones: null }), false)
-  assert.equal(puedeEditarServicios({ rol: 'OPERADOR', secciones: ['professionals'] }), false)
-  assert.equal(puedeEditarServicios({ rol: 'OPERADOR', secciones: ['services'] }), true)
+  assert.equal(puedeEditarServicios({ rol: 'ADMISIONISTA', secciones: null }), false)
+  assert.equal(puedeEditarServicios({ rol: 'ADMISIONISTA', secciones: ['professionals'] }), false)
+  assert.equal(puedeEditarServicios({ rol: 'ADMISIONISTA', secciones: ['services'] }), true)
   assert.equal(puedeEditarServicios({ rol: 'ADMINISTRADOR', secciones: ['offices'] }), false)
 })

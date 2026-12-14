@@ -19,7 +19,8 @@ export function rutaInicialPorRol(
   secciones?: string[] | null,
 ): RutaInicialRol | '/auth/login' {
   if (rol === 'ADMINISTRADOR') return primeraRutaPermitida('ADMINISTRADOR', secciones) as RutaInicialRol
-  if (rol === 'OPERADOR') return primeraRutaPermitida('OPERADOR', secciones) as RutaInicialRol
+  if (rol === 'ADMISIONISTA') return primeraRutaPermitida('ADMISIONISTA', secciones) as RutaInicialRol
+  if (rol === 'PORTERO') return primeraRutaPermitida('PORTERO', secciones) as RutaInicialRol
   return '/auth/login'
 }
 

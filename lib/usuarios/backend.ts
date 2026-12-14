@@ -1,0 +1,150 @@
+/**
+ * Usuarios contra `/api/users` del Backend (SPEC-39; antes `/api/usuarios`
+ * del monolito, T-03.2). TypeScript puro.
+ *
+ * El Backend habla en llaves de seccion (`admissions`, `action:...`) y el
+ * Frontend en rutas del menu: aqui se traduce en los dos sentidos. Con
+ * SPEC-44 cada cuenta dice como entra (`authSource`). Lo que no
+ * se conoce pasa tal cual, para no perder secciones al guardar.
+ */
+import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
+import { RUTA_DE_LA_ACCION, rolDelBackend, secciones as seccionesDesdeLlaves } from '@/lib/backend/adaptador-ingreso'
+import type { RolDelNegocio } from '@/lib/contratos/admisiones'
+import type { RolUsuario, Usuario } from './types'
+
+type Objeto = Record<string, unknown>
+const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v)
+const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
+
+const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(
+  [...Object.entries(RUTA_DE_LA_LLAVE), ...Object.entries(RUTA_DE_LA_ACCION)].map(([llave, ruta]) => [ruta, llave]),
+)
+
+/** La ruta del menu como llave del Backend (la desconocida, igual). */
+export const llaveDeLaSeccion = (ruta: string) => LLAVE_DE_LA_RUTA[ruta] ?? ruta
+
+export const ROL_PARA_EL_BACKEND: Readonly<Record<RolUsuario, RolDelNegocio>> = {
+  ADMINISTRADOR: 'ADMIN',
+  ADMISIONISTA: 'ADMISSIONS',
+  PORTERO: 'PORTER',
+}
+
+/** Un usuario de `GET /api/users`; sin id, usuario o rol conocido se descarta. */
+export function usuarioDesdeBackend(v: unknown): Usuario | null {
+  if (!esObjeto(v)) return null
+  const id = texto(v.id)
+  const usuario = texto(v.username) ?? texto(v.usuario)
+  const rol = rolDelBackend(v.role ?? v.rol)
+  if (!id || !usuario || !rol) return null
+  const sala = esObjeto(v.room) && texto(v.room.id) && texto(v.room.name)
+    ? { id: v.room.id as string, nombre: v.room.name as string, piso: texto(v.room.floor) }
+    : null
+  return {
+    id,
+    usuario,
+    nombre: texto(v.fullName) ?? texto(v.nombre) ?? texto(v.name) ?? usuario,
+    rol,
+    area: texto(v.area),
+    activo: v.isActive !== false && v.activo !== false,
+    fechaCreacion: texto(v.createdAt) ?? texto(v.fechaCreacion) ?? '',
+    secciones: seccionesDesdeLlaves(v.sections ?? v.secciones),
+    sala: rol === 'ADMINISTRADOR' ? null : sala,
+    entraCon: v.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
+    usuarioExterno: texto(v.externalUsername),
+  }
+}
+
+/** `GET /api/users`: un arreglo, o envuelto en `{ users }` / `{ usuarios }`. */
+export function usuariosDesdeBackend(v: unknown): Usuario[] {
+  const arreglo = Array.isArray(v) ? v : esObjeto(v) ? (Array.isArray(v.users) ? v.users : Array.isArray(v.usuarios) ? v.usuarios : []) : []
+  return arreglo.map(usuarioDesdeBackend).filter((u): u is Usuario => u !== null)
+}
+
+/** Una tarjeta de rol (`GET /api/users/roles`). */
+export interface RolDisponible {
+  rol: RolUsuario
+  etiqueta: string
+  descripcion: string
+  usaSala: boolean
+  /** En rutas del menu. */
+  seccionesPorDefecto: string[]
+}
+
+/** Si el Backend no las da, las tres de siempre con textos propios. */
+export const ROLES_DE_RESPALDO: readonly RolDisponible[] = [
+  { rol: 'ADMINISTRADOR', etiqueta: 'Administrador', descripcion: 'Configura el negocio y ve todo el sistema.', usaSala: false, seccionesPorDefecto: [] },
+  { rol: 'ADMISIONISTA', etiqueta: 'Admisionista', descripcion: 'Llama desde un puesto de admisión a quien llega sin cita.', usaSala: true, seccionesPorDefecto: [] },
+  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y lo manda a su sala.', usaSala: true, seccionesPorDefecto: ['/operador/registrar'] },
+]
+
+export function rolesDesdeBackend(v: unknown): RolDisponible[] {
+  const arreglo = Array.isArray(v) ? v : esObjeto(v) && Array.isArray(v.roles) ? v.roles : []
+  const leidos = arreglo
+    .map((r): RolDisponible | null => {
+      if (!esObjeto(r)) return null
+      const rol = rolDelBackend(r.role)
+      if (!rol) return null
+      const respaldo = ROLES_DE_RESPALDO.find((x) => x.rol === rol)!
+      return {
+        rol,
+        etiqueta: texto(r.label) ?? respaldo.etiqueta,
+        descripcion: texto(r.description) ?? respaldo.descripcion,
+        usaSala: typeof r.usesRoom === 'boolean' ? r.usesRoom : respaldo.usaSala,
+        seccionesPorDefecto: seccionesDesdeLlaves(r.defaultSections) ?? respaldo.seccionesPorDefecto,
+      }
+    })
+    .filter((r): r is RolDisponible => r !== null)
+  // Sin repetidos y en el orden de siempre.
+  return ROLES_DE_RESPALDO.map((base) => leidos.find((r) => r.rol === base.rol)).filter((r): r is RolDisponible => r !== undefined)
+}
+
+export interface DatosDelFormulario {
+  nombre: string
+  usuario: string
+  rol: RolUsuario
+  area: string
+  password: string
+  /** Rutas del menu; `null` = las de su rol. */
+  secciones: string[] | null
+  /** `null` = sin sala fija. */
+  salaId: string | null
+  /** SPEC-44: de fabrica `LOCAL`. */
+  entraCon?: 'LOCAL' | 'EXTERNAL'
+  /** Solo con `EXTERNAL`; vacio = el mismo usuario de DigiTurno. */
+  usuarioExterno?: string
+}
+
+/**
+ * El cuerpo de `POST|PATCH /api/users`. El portero va sin secciones (el
+ * Backend rechaza cualquier otra que no sea registrar); el administrador, sin
+ * sala ni secciones.
+ */
+export function cuerpoDeUsuario(datos: DatosDelFormulario, alCrear: boolean): Record<string, unknown> {
+  const cuerpo: Record<string, unknown> = {
+    fullName: datos.nombre.trim(),
+    username: datos.usuario.trim(),
+    role: ROL_PARA_EL_BACKEND[datos.rol],
+    area: datos.area.trim() || null,
+    roomId: datos.rol === 'ADMINISTRADOR' ? null : datos.salaId,
+  }
+  if (datos.rol === 'ADMISIONISTA') cuerpo.sections = datos.secciones ? datos.secciones.map(llaveDeLaSeccion) : null
+  else if (!alCrear) cuerpo.sections = datos.rol === 'PORTERO' ? [] : null
+  // SPEC-44: la cuenta EXTERNAL no lleva contrasena de DigiTurno; la LOCAL no
+  // lleva `externalUsername` (el Backend lo rechaza).
+  const entraCon = datos.entraCon ?? 'LOCAL'
+  cuerpo.authSource = entraCon
+  if (entraCon === 'EXTERNAL') cuerpo.externalUsername = datos.usuarioExterno?.trim() || null
+  else if (datos.password) cuerpo.password = datos.password
+  return cuerpo
+}
+
+/** Cuantos porteros activos hay: decide si "Tambien registra personas" nace encendido. */
+export function porterosActivos(usuarios: readonly Usuario[]): number {
+  return usuarios.filter((u) => u.rol === 'PORTERO' && u.activo).length
+}
+
+/** "Hay 2 porteros registrando: ella solo llamará." */
+export function motivoDeRegistrar(porteros: number): string {
+  if (porteros === 0) return 'No hay porteros activos: ella misma registra a quien llega.'
+  return porteros === 1 ? 'Hay 1 portero registrando: ella solo llamará.' : `Hay ${porteros} porteros registrando: ella solo llamará.`
+}

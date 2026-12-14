@@ -25,7 +25,8 @@ export const permisosPorRol: Record<RolUsuario, ModulePermission[]> = {
     'estadisticas:consultar',
     'configuracion:gestionar',
   ],
-  OPERADOR: ['turnos:llamar', 'historico:consultar'],
+  ADMISIONISTA: ['turnos:llamar', 'historico:consultar'],
+  PORTERO: [],
 }
 
 export function puede(rol: RolUsuario, permiso: ModulePermission) {

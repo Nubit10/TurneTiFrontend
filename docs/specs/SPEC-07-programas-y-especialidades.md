@@ -90,6 +90,13 @@ Adaptador puro `lib/ajustes-del-negocio/backend.ts` (pruebas en
   menú contra `/api/settings*`.
 - [ ] T-07.7 Prueba de Ajustes por el túnel con `admin` (pasos 1-6 de la
   guía: version N/N+1, 409, tope 12:35, `offices: "Salas"`, restaurar).
+- [x] T-07.8 Programas y especialidades del servicio tras una prueba de
+  usabilidad: pestañas con su cuenta en vez de dos secciones plegables,
+  agregar con Enter o con sugerencias de un clic, repetido avisado al escribir
+  (sin tildes ni mayúsculas, `lib/catalogo-del-medico/nombres.ts`),
+  desactivados aparte, renombrar en la fila (Esc cancela), «Listo» en vez de
+  «Guardar cambios» cuando no hay datos sin guardar. Muestra en
+  `/muestra-servicios` (solo desarrollo).
 
 ## Criterios de aceptación
 

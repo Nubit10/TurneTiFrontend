@@ -1,6 +1,6 @@
 # SPEC-25 — Grupos de televisores contra el Backend
 
-Estado: en progreso (9-dic-2026). Corresponde a la SPEC-21 del Backend.
+Estado: reemplazada por SPEC-34 (10-dic-2026): el Backend quitó los grupos y el PIN general. Corresponde a la SPEC-21 del Backend.
 Alcance: `lib/contratos/grupos-de-televisores.ts`,
 `lib/pantallas/grupos-del-backend.ts` (nueva, pura),
 `lib/pantallas/televisores-del-backend.ts` (`groupId`, `cededTo`,

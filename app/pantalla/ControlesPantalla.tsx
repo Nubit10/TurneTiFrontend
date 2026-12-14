@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { CornersIn, CornersOut, SpeakerHigh, SpeakerX, WifiSlash } from '@phosphor-icons/react/dist/ssr'
+import { CornersOut, SpeakerX, WifiSlash, X } from '@phosphor-icons/react/dist/ssr'
 import type { EstadoConexionEnVivo } from '@/lib/hooks'
 import type { AvisoDeSonido } from '@/lib/turnos/pantalla-tv'
 
@@ -73,12 +73,12 @@ export default function ControlesPantalla({
    */
   const boton =
     tono === 'oscuro'
-      ? 'bg-white/70 text-slate-600 hover:bg-white'
+      ? 'bg-white/80 text-slate-500 ring-1 ring-slate-200/80 shadow-sm hover:bg-white hover:text-[#0B3B7A]'
       : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
   const sinConexionProlongada = useSinConexionProlongada(conexion)
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+    <div className="flex shrink-0 items-center justify-end gap-3">
       {sinConexionProlongada ? (
         /*
           Una franja arriba, de lado a lado: el semaforo pequeño no basta cuando
@@ -95,15 +95,19 @@ export default function ControlesPantalla({
       {!sonidoActivo ? (
         /*
           El mudo del televisor queda recordado para siempre: sin esta marca,
-          una sala silenciada se veia igual que una que suena.
+          una sala silenciada se veia igual que una que suena. Es tambien el
+          boton para volver a activarlo; con el sonido activo no hay boton
+          (pedido del dueño: que no estorbe en la cabecera).
         */
-        <span
-          role="status"
-          className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-amber-100 px-4 text-sm font-bold text-amber-900"
+        <button
+          onClick={alternarSonido}
+          aria-label="Sala en silencio: toca para activar el sonido"
+          title="Activar sonido"
+          className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-amber-100 px-4 text-sm font-bold text-amber-900 transition-colors duration-[var(--suave)] hover:bg-amber-200"
         >
           <SpeakerX size="1.25rem" weight="bold" aria-hidden="true" />
-          SALA EN SILENCIO
-        </span>
+          Sala en silencio
+        </button>
       ) : null}
       {avisoSonido ? (
         /*
@@ -114,32 +118,37 @@ export default function ControlesPantalla({
         <button
           onClick={activarSonido}
           aria-label="Sonido desactivado: toca para activar"
-          className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-amber-100 px-4 text-sm font-bold text-amber-900 transition-colors duration-[var(--suave)] hover:bg-amber-200"
+          className="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-amber-100 px-4 text-sm font-bold text-amber-900 transition-colors duration-[var(--suave)] hover:bg-amber-200"
         >
           <SpeakerX size="1.25rem" weight="bold" />
           {/* Corto siempre: en la cabecera de SPEC-24 el texto largo cortaba el nombre del hospital. */}
           Activar sonido
         </button>
       ) : null}
-      {/* Discretos (SPEC-24): se ven al pasar el mouse o con el foco del control remoto. El estado de la conexion va en la cabecera. */}
-      <div className="flex items-center gap-3 opacity-0 transition-opacity duration-300 focus-within:opacity-100 hover:opacity-100">
-      <button
-        onClick={alternarSonido}
-        className={`grid h-11 w-11 place-items-center rounded-xl transition-colors duration-[var(--suave)] ${boton}`}
-        aria-label={sonidoActivo ? 'Desactivar sonido' : 'Activar sonido'}
-        title={sonidoActivo ? 'Desactivar sonido' : 'Activar sonido'}
-      >
-        {sonidoActivo ? <SpeakerHigh size="1.4rem" weight="bold" /> : <SpeakerX size="1.4rem" weight="bold" />}
-      </button>
-      <button
-        onClick={alternarPantallaCompleta}
-        className={`grid h-11 w-11 place-items-center rounded-xl transition-colors duration-[var(--suave)] ${boton}`}
-        aria-label={pantallaCompleta ? 'Salir de pantalla completa' : 'Ver en pantalla completa'}
-        title={pantallaCompleta ? 'Salir de pantalla completa' : 'Ver en pantalla completa'}
-      >
-        {pantallaCompleta ? <CornersIn size="1.4rem" weight="bold" /> : <CornersOut size="1.4rem" weight="bold" />}
-      </button>
-      </div>
+      {/*
+        Pantalla completa: el boton se va al entrar y queda solo una X discreta
+        para volver a como estaba (tambien sirve Escape). Se ve tenue y se
+        aclara al pasar el mouse o con el foco del control remoto.
+      */}
+      {pantallaCompleta ? (
+        <button
+          onClick={alternarPantallaCompleta}
+          className={`grid h-11 w-11 place-items-center rounded-full opacity-50 transition duration-[var(--suave)] hover:opacity-100 focus-visible:opacity-100 ${boton}`}
+          aria-label="Salir de pantalla completa"
+          title="Salir de pantalla completa"
+        >
+          <X size="1.3rem" weight="bold" />
+        </button>
+      ) : (
+        <button
+          onClick={alternarPantallaCompleta}
+          className={`grid h-11 w-11 place-items-center rounded-full transition-colors duration-[var(--suave)] ${boton}`}
+          aria-label="Ver en pantalla completa"
+          title="Ver en pantalla completa"
+        >
+          <CornersOut size="1.3rem" weight="bold" />
+        </button>
+      )}
     </div>
   )
 }

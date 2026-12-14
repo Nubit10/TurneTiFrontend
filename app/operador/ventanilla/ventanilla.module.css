@@ -1,0 +1,157 @@
+/*
+ * Armado de la Ventanilla (SPEC-32, T-32.6). Va aqui y no en clases de
+ * Tailwind: en el equipo del dueño la hoja de Tailwind llegaba sin las clases
+ * nuevas (columnas, fila de botones, tamaño del codigo) y la pantalla se
+ * desarmaba. Un modulo CSS lo compila Next con el componente, siempre.
+ */
+
+.escritorio {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+/*
+ * Se adapta a la pantalla:
+ * - Celular y tableta: una columna (tarjeta arriba, fila abajo).
+ * - Desde 1024 px: dos columnas a lo ancho, con el alto de lo que llevan
+ *   (llenar todo el alto se veia demasiado grande para llamar, dueño).
+ * - Desde 1536 px (monitores grandes): la tarjeta toma mas ancho.
+ */
+@media (min-width: 1024px) {
+  .escritorio {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+@media (min-width: 1536px) {
+  .escritorio {
+    grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
+  }
+}
+
+.celda {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+
+/* El codigo (o "Ventanilla libre") en el centro del espacio que sobra. */
+.centro {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 0.5rem;
+}
+
+.columnaFila {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+}
+
+.panelFila {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lista {
+  max-height: 30rem;
+  overflow-y: auto;
+}
+
+
+.tarjeta {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  color: #1e3a8a;
+  padding: 1.25rem;
+  box-shadow: 0 12px 32px -18px rgb(37 99 235 / 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .tarjeta {
+    padding: 2rem;
+  }
+}
+
+
+
+.tarjetaLibre {
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+.codigo {
+  /* Crece con el ancho y con el alto: se lee de lejos en un monitor grande sin desbordar uno chico. */
+  font-size: clamp(3rem, min(6.5vw, 12vh), 6.5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #1e3a8a;
+  overflow-wrap: anywhere;
+}
+
+.acciones {
+  display: grid;
+  gap: 0.625rem;
+}
+
+@media (min-width: 640px) {
+  .acciones {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.siguiente {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  border-top: 1px solid rgb(191 219 254 / 0.9);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+}
+
+.tarjetaLibre .siguiente {
+  border-top-color: #f1f5f9;
+}
+
+@media (min-width: 640px) {
+  .siguiente {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.siguienteTexto {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.llamar {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}

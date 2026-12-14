@@ -11,11 +11,12 @@
  * crece igual que los turnos.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Clock, GearSix, UsersThree, Video } from '@phosphor-icons/react/dist/ssr'
+import { Clock, UsersThree, Video } from '@phosphor-icons/react/dist/ssr'
 import { useLogoDelNegocio } from '@/components/brand/useLogoDelNegocio'
 import { LEMA_INSTITUCION, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
-import { encuadreDelFondo, rutaDelFondo, SIN_FONDO, videoDelFondo, type Encuadre } from '@/lib/turnos/fondo-pantalla'
+import { rutaDelFondo, SIN_FONDO, videoDelFondo, type Encuadre } from '@/lib/turnos/fondo-pantalla'
 import { AZUL_PROFUNDO, FONDO_DE_LA_SALA } from './colores-cartelera'
+import { ESTILO_DEL_MEDIO, MedioCompleto } from './MedioCompleto'
 
 /** La foto de fabrica del panel: ya trae su boton y su rotulo. */
 const CONTENIDO_DE_FABRICA = '/img/pantalla/contenido-institucional.webp'
@@ -65,7 +66,10 @@ function CruzDeLaSala() {
           <stop offset="1" stopColor="#1557C0" />
         </linearGradient>
       </defs>
-      <path d="M8.6 1.5h6.8a1.6 1.6 0 0 1 1.6 1.6V7h3.9a1.6 1.6 0 0 1 1.6 1.6v6.8a1.6 1.6 0 0 1-1.6 1.6H17v3.9a1.6 1.6 0 0 1-1.6 1.6H8.6A1.6 1.6 0 0 1 7 20.9V17H3.1a1.6 1.6 0 0 1-1.6-1.6V8.6A1.6 1.6 0 0 1 3.1 7H7V3.1a1.6 1.6 0 0 1 1.6-1.6Z" fill="url(#cruz-sala-a)" />
+      <path
+        d="M8.6 1.5h6.8a1.6 1.6 0 0 1 1.6 1.6V7h3.9a1.6 1.6 0 0 1 1.6 1.6v6.8a1.6 1.6 0 0 1-1.6 1.6H17v3.9a1.6 1.6 0 0 1-1.6 1.6H8.6A1.6 1.6 0 0 1 7 20.9V17H3.1a1.6 1.6 0 0 1-1.6-1.6V8.6A1.6 1.6 0 0 1 3.1 7H7V3.1a1.6 1.6 0 0 1 1.6-1.6Z"
+        fill="url(#cruz-sala-a)"
+      />
       <rect x="7" y="7" width="10" height="10" rx="1.2" fill="#5FB4FF" opacity="0.55" />
     </svg>
   )
@@ -76,7 +80,7 @@ function CruzDeLaSala() {
  * (`useLogoDelNegocio`: el personal en `/pantalla`, el televisor en `/tv`).
  * Sin logo subido o si no carga, la cruz: la cabecera nunca queda con un hueco.
  */
-function LogoDelHospital() {
+export function LogoDelHospital({ tamano = '8.4vmin' }: { tamano?: string }) {
   const delNegocio = useLogoDelNegocio()
   const [fallida, setFallida] = useState<string | null>(null)
   const imagen = useRef<HTMLImageElement>(null)
@@ -87,7 +91,7 @@ function LogoDelHospital() {
   }, [delNegocio])
   const sinLogo = !delNegocio || delNegocio === fallida
   return (
-    <span aria-hidden className="grid shrink-0 place-items-center" style={{ width: '8.4vmin', height: '8.4vmin' }}>
+    <span aria-hidden className="grid shrink-0 place-items-center" style={{ width: tamano, height: tamano }}>
       {delNegocio === undefined ? null : sinLogo ? (
         <CruzDeLaSala />
       ) : (
@@ -108,25 +112,17 @@ function Separador({ alto }: { alto: string }) {
  * el logo y el nombre del hospital a la izquierda; a la derecha la marca
  * Turnetix y la hora en su pastilla. La conexion solo se nota cuando se cae
  * (`conexion`, el aviso rojo): conectada, un punto verde junto a la hora. Los
- * mandos (sonido, pantalla completa) van en `controles`: discretos, ver
+ * mandos (sonido, pantalla completa) van al final en `controles`: ver
  * `ControlesPantalla`.
  */
-export function CabeceraCartelera({
-  hora,
-  conectada,
-  conexion,
-  controles,
-}: {
-  hora: string | null
-  conectada: boolean
-  conexion: ReactNode
-  controles: ReactNode
-}) {
+export function CabeceraCartelera({ hora, conectada, conexion, controles }: { hora: string | null; conectada: boolean; conexion: ReactNode; controles: ReactNode }) {
   return (
     <header className="relative z-10 shrink-0 px-[1.8vmin] pt-[1.6vmin]">
       <div
         className="relative flex items-center justify-between gap-[2.4vmin] overflow-hidden rounded-[2.2vmin] px-[2.6vmin] py-[1.3vmin] shadow-[0_2px_6px_rgba(11,59,122,.05),0_10px_28px_rgba(11,59,122,.10)]"
-        style={{ background: 'linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 45%, #F2F7FE 62%, #E6F0FC 100%)' }}
+        style={{
+          background: 'linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 45%, #F2F7FE 62%, #E6F0FC 100%)',
+        }}
       >
         {/* El brillo en diagonal de la pieza. */}
         <span aria-hidden className="pointer-events-none absolute inset-y-0 left-[46%] w-[22%] -skew-x-[24deg] bg-gradient-to-r from-transparent via-[#DCEAFB]/70 to-transparent" />
@@ -142,7 +138,6 @@ export function CabeceraCartelera({
         </div>
 
         <div className="relative flex shrink-0 items-center gap-[2.4vmin]">
-          {controles}
           {conexion}
           <span className="flex items-start">
             {/* eslint-disable-next-line @next/next/no-img-element -- marca fija, sin optimizar */}
@@ -165,6 +160,9 @@ export function CabeceraCartelera({
               ) : null}
             </span>
           ) : null}
+          {/* Los mandos al final, a la derecha (pedido del dueño): no se mezclan con la marca. */}
+          <Separador alto="5.6vmin" />
+          {controles}
         </div>
       </div>
     </header>
@@ -172,19 +170,17 @@ export function CabeceraCartelera({
 }
 
 /** La tarjeta blanca de los turnos: barra azul con el titulo y, debajo, la tabla. */
-export function TarjetaDeTurnos({ children }: { children: ReactNode }) {
+export function TarjetaDeTurnos({ children, className = 'flex-[2.3]' }: { children: ReactNode; /** En la cuadricula del televisor (SPEC-34): `h-full`. */ className?: string }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-[2.3] flex-col overflow-hidden rounded-[1.6vmin] bg-white shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]">
+    <section className={`${className} flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.6vmin] bg-white shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]`}>
       <div
         className="flex shrink-0 items-center gap-[2vmin] px-[2.6vmin] py-[1.1vmin] text-white"
-        style={{ background: `linear-gradient(90deg, ${AZUL_PROFUNDO} 0%, #12509F 100%)` }}
+        style={{
+          background: `linear-gradient(90deg, ${AZUL_PROFUNDO} 0%, #12509F 100%)`,
+        }}
       >
         <UsersThree weight="fill" className="shrink-0" style={{ width: '4.8vmin', height: '4.8vmin' }} aria-hidden />
         <h2 className="min-w-0 flex-1 truncate text-[clamp(1.2rem,3.6vmin,2.7rem)] font-extrabold leading-none tracking-[-0.02em]">Turnos en atención</h2>
-        <span className="flex shrink-0 items-center gap-[0.8vmin] rounded-full bg-white px-[1.8vmin] py-[0.9vmin] text-[clamp(0.75rem,1.9vmin,1.35rem)] font-bold" style={{ color: AZUL_PROFUNDO }}>
-          <GearSix weight="bold" style={{ width: '2.4vmin', height: '2.4vmin' }} aria-hidden />
-          Módulos personalizables
-        </span>
       </div>
       <div className="relative min-h-0 flex-1">{children}</div>
     </section>
@@ -197,51 +193,67 @@ export function TarjetaDeTurnos({ children }: { children: ReactNode }) {
  * aprobada, que ya trae su boton y su rotulo. Con "sin fondo" no hay panel.
  * Un VIDEO de la galeria (SPEC-30) se reproduce sin sonido y en bucle.
  */
-export function PanelInstitucional({ ruta }: { ruta: string }) {
+export function PanelInstitucional({ ruta, className = 'flex-1' }: { ruta: string; /** En la cuadricula del televisor (SPEC-34): `h-full`. */ className?: string }) {
   if (ruta.trim() === SIN_FONDO) return null
   const propia = rutaDelFondo(ruta)
   const video = videoDelFondo(ruta)
   const deFabrica = !ruta.trim() || !propia || propia === rutaDelFondo('')
   const imagen = deFabrica ? CONTENIDO_DE_FABRICA : propia
   return (
-    <aside aria-label="Contenido institucional" className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[1.6vmin] bg-[#DCE9F8] shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]">
+    <aside
+      aria-label="Contenido institucional"
+      className={`${className} relative min-h-0 min-w-0 overflow-hidden rounded-[1.6vmin] bg-[#DCE9F8] shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]`}
+    >
       {video && propia ? (
         <VideoDelPanel key={video} url={video} poster={propia} />
+      ) : deFabrica ? (
+        // eslint-disable-next-line @next/next/no-img-element -- foto de fabrica del panel
+        <img
+          src={imagen}
+          alt=""
+          className="h-[120%] w-full object-cover"
+          // De fabrica, 20 % mas alta y pegada arriba: su propio rotulo (el 15 % de abajo) queda fuera del panel;
+          // y la doctora y la paciente al centro, porque el panel suele ser mas angosto que la foto.
+          // Es la unica que se recorta: es nuestra, no contenido del negocio.
+          style={{ objectPosition: '38% top' }}
+        />
       ) : (
-        <>
+        // La del negocio llena el panel, centrada (sin el encuadre manual de antes).
+        <MedioCompleto key={imagen}>
           {/* eslint-disable-next-line @next/next/no-img-element -- ruta configurable por el administrador */}
-          <img
-            key={imagen}
-            src={imagen}
-            alt=""
-            className={deFabrica ? 'h-[120%] w-full object-cover' : 'h-full w-full object-cover'}
-            // De fabrica, 20 % mas alta y pegada arriba: su propio rotulo (el 15 % de abajo) queda fuera del panel;
-            // y la doctora y la paciente al centro, porque el panel suele ser mas angosto que la foto.
-            style={deFabrica ? { objectPosition: '38% top' } : estiloDeEncuadre(encuadreDelFondo(ruta))}
-          />
-        </>
+          <img src={imagen} alt="" style={ESTILO_DEL_MEDIO} />
+        </MedioCompleto>
       )}
       {/*
         El rotulo lo pinta la pantalla, sobre una franja azul que tapa el que trae
         la foto de fabrica: con la tabla mas ancha (14 turnos a la vista) el panel
-        se angosta y el rotulo de la foto se cortaba.
+        se angosta y el rotulo de la foto se cortaba. Solo con la foto de
+        fabrica: sobre la imagen o el video del negocio taparia parte de lo que
+        tiene que verse.
       */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[42%]"
-        style={{ background: 'linear-gradient(to top, #1A63CC 0%, #1A63CC 20%, rgba(31,111,214,.55) 30%, rgba(31,111,214,0) 100%)' }}
-      />
-      <div className="absolute bottom-[5%] left-[6%] right-[4%] flex items-center gap-[1.8vmin] text-white">
-        <Video weight="regular" className="shrink-0" style={{ width: '4.6vmin', height: '4.6vmin' }} aria-hidden />
-        <span aria-hidden className="h-[4.2vmin] w-[0.25vmin] min-w-px shrink-0 bg-white/70" />
-        <span className="truncate text-[clamp(1rem,3vmin,2.2rem)] font-semibold tracking-[-0.01em]">Contenido institucional</span>
-      </div>
+      {deFabrica && !video ? (
+        <>
+          <div
+            aria-hidden
+            className="absolute inset-x-0 bottom-0 h-[42%]"
+            style={{
+              background: 'linear-gradient(to top, #1A63CC 0%, #1A63CC 20%, rgba(31,111,214,.55) 30%, rgba(31,111,214,0) 100%)',
+            }}
+          />
+          <div className="absolute bottom-[5%] left-[6%] right-[4%] flex items-center gap-[1.8vmin] text-white">
+            <Video weight="regular" className="shrink-0" style={{ width: '4.6vmin', height: '4.6vmin' }} aria-hidden />
+            <span aria-hidden className="h-[4.2vmin] w-[0.25vmin] min-w-px shrink-0 bg-white/70" />
+            <span className="truncate text-[clamp(1rem,3vmin,2.2rem)] font-semibold tracking-[-0.01em]">Contenido institucional</span>
+          </div>
+        </>
+      ) : null}
     </aside>
   )
 }
 
 /**
- * El video de fondo (SPEC-30): sin sonido, en bucle, cubriendo el panel. Si no
+ * El video de fondo (SPEC-30): sin sonido, en bucle, llenando el panel
+ * (`MedioCompleto`, centrado). Si no
  * carga o se corta por un error, queda su primer cuadro; si tampoco, el panel
  * liso. Nunca un recuadro negro ni un icono roto. `key` = la URL: un video
  * nuevo empieza de cero.
@@ -257,22 +269,16 @@ function VideoDelPanel({ url, poster }: { url: string; poster: string }) {
 
   if (estado === 'liso') return null
   if (estado === 'cuadro') {
-    // eslint-disable-next-line @next/next/no-img-element -- primer cuadro del video, de Cloudinary
-    return <img src={poster} alt="" className="h-full w-full object-cover" onError={() => setEstado('liso')} />
+    return (
+      <MedioCompleto>
+        {/* eslint-disable-next-line @next/next/no-img-element -- primer cuadro del video, de Cloudinary */}
+        <img src={poster} alt="" style={ESTILO_DEL_MEDIO} onError={() => setEstado('liso')} />
+      </MedioCompleto>
+    )
   }
   return (
-    <video
-      ref={elemento}
-      src={url}
-      poster={poster}
-      autoPlay
-      muted
-      loop
-      playsInline
-      preload="auto"
-      aria-hidden
-      className="h-full w-full object-cover"
-      onError={() => setEstado('cuadro')}
-    />
+    <MedioCompleto>
+      <video ref={elemento} src={url} poster={poster} autoPlay muted loop playsInline preload="auto" aria-hidden style={ESTILO_DEL_MEDIO} onError={() => setEstado('cuadro')} />
+    </MedioCompleto>
   )
 }

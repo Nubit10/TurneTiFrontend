@@ -5,7 +5,7 @@
  *
  * - `GET /doctor/desk` al abrir, despues de cada accion y cuando el canal en
  *   vivo del medico (`/doctor/stream`, SPEC-21) avisa algo de SU consultorio o
- *   SU fila. Sin canal, cada 15 s. Con `fecha` se mira la agenda de otro dia.
+ *   SU fila. Sin canal, cada 15 s. Siempre la agenda de hoy (SPEC-45).
  * - `session.closed` o 401 del canal: a la entrada con PIN.
  * - Cada accion se envia una vez; las respuestas especiales las traduce
  *   `interpretarFallo` (`lib/consultorio/escritorio.ts`).
@@ -59,13 +59,12 @@ export interface PreguntaDeLlamado {
   peticion: PeticionDelMedico
 }
 
-function useLecturaDelEscritorio(fecha: string | null) {
+function useLecturaDelEscritorio() {
   const [escritorio, setEscritorio] = useState<EscritorioDelBackend | null>(null)
   const [error, setError] = useState<string | null>(null)
   const enCurso = useRef(false)
   // Pedida con otra lectura en curso (p. ej. justo tras una accion): se hace al terminar esa.
   const pendiente = useRef(false)
-  const fechaRef = useRef(fecha)
   const otraLectura = useRef<() => void>(() => {})
 
   const recargar = useCallback(async (): Promise<void> => {
@@ -75,11 +74,8 @@ function useLecturaDelEscritorio(fecha: string | null) {
     }
     enCurso.current = true
     pendiente.current = false
-    const pedida = fechaRef.current
     try {
-      const url = pedida ? `${RUTA_ESCRITORIO}?date=${encodeURIComponent(pedida)}` : RUTA_ESCRITORIO
-      const leido = escritorioDesdeBackend(await pedir<unknown>(url, SIN_LOGIN))
-      if (pedida !== fechaRef.current) return
+      const leido = escritorioDesdeBackend(await pedir<unknown>(RUTA_ESCRITORIO, SIN_LOGIN))
       if (!leido) throw new Error('El servidor respondió algo que no es la pantalla del consultorio. Vuelve a intentarlo.')
       setEscritorio(leido)
       setError(null)
@@ -97,20 +93,19 @@ function useLecturaDelEscritorio(fecha: string | null) {
   }, [recargar])
 
   useEffect(() => {
-    fechaRef.current = fecha
     void recargar()
-  }, [fecha, recargar])
+  }, [recargar])
 
   const consultorioId = escritorio?.office?.id ?? null
   const profesionalId = escritorio?.professional.id ?? null
-  useRecargaEnVivo(() => void recargar(), {
+  const conexion = useRecargaEnVivo(() => void recargar(), {
     ruta: RUTA_CANAL_DEL_MEDICO,
     interesa: (evento) => interesaAlMedico(evento, { consultorioId, profesionalId }),
     alSesionCerrada: volverAlPin,
     alNoAutorizado: volverAlPin,
   })
 
-  return { escritorio, error, recargar }
+  return { escritorio, error, recargar, conexion }
 }
 
 /** El Backend cierra la sesion por inactividad: un toque o una tecla cuentan como uso. */
@@ -134,17 +129,18 @@ function useAvisoDeActividad() {
   }, [])
 }
 
-export function useEscritorio(fecha: string | null) {
-  const { escritorio, error, recargar } = useLecturaDelEscritorio(fecha)
+export function useEscritorio() {
+  const { escritorio, error, recargar, conexion } = useLecturaDelEscritorio()
   const [ocupado, setOcupado] = useState(false)
   const ocupadoRef = useRef(false)
   const [pregunta, setPregunta] = useState<PreguntaDeLlamado | null>(null)
   useAvisoDeActividad()
   const { pendientes: cierresPendientes, encolar, pendingCloses: cierresPorReportar } = useColaSinRed(escritorio?.professional.id ?? null, () => void recargar(), volverAlPin)
 
+  /** Envia una accion. `true` si el Backend la hizo (para encadenar "terminar y llamar al siguiente"). */
   const enviar = useCallback(
-    async (peticion: PeticionDelMedico) => {
-      if (ocupadoRef.current) return
+    async (peticion: PeticionDelMedico): Promise<boolean> => {
+      if (ocupadoRef.current) return false
       ocupadoRef.current = true
       setOcupado(true)
       const pendingCloses = peticion.esSiguiente ? cierresPorReportar() : undefined
@@ -153,25 +149,30 @@ export function useEscritorio(fecha: string | null) {
         await pedir<unknown>(peticion.url, { method: 'POST', body: JSON.stringify(cuerpo), ...SIN_LOGIN })
         // `alreadyApplied: true` tambien es exito: ya estaba hecho.
         toast.success(peticion.exito)
+        return true
       } catch (falla) {
         if (peticion.cierre && seGuardaSinRed(falla) && encolar(peticion.cierre)) {
           toast.warning(
             `${NOMBRE_DEL_CIERRE[peticion.cierre.tipo]} de ${peticion.cierre.codigo} quedó guardado`,
             'No hubo conexión. Se enviará solo cuando vuelva la red.',
           )
-          return
+          return false
         }
         if (!(falla instanceof ErrorApi)) {
           toast.error('No se pudo hacer', mensajeDeError(falla) ?? undefined)
-          return
+          return false
         }
         const fallo = interpretarFallo(falla.status, falla.cuerpo, { esSiguiente: peticion.esSiguiente })
-        if (fallo.tipo === 'volver-al-pin') return volverAlPin()
+        if (fallo.tipo === 'volver-al-pin') {
+          volverAlPin()
+          return false
+        }
         if (fallo.tipo === 'confirmar') setPregunta({ mensaje: fallo.mensaje, confirmacion: fallo.confirmacion, peticion })
         else if (fallo.tipo === 'sin-pacientes') toast.info(fallo.mensaje)
         else if (fallo.tipo === 'desactualizada') toast.warning('La pantalla no estaba al día', fallo.mensaje)
         else if (fallo.tipo === 'ocupado') toast.warning(fallo.mensaje)
         else toast.error('No se pudo hacer', fallo.mensaje)
+        return false
       } finally {
         ocupadoRef.current = false
         setOcupado(false)
@@ -199,5 +200,6 @@ export function useEscritorio(fecha: string | null) {
     confirmar,
     cancelarPregunta: () => setPregunta(null),
     cierresPendientes,
+    conexion,
   }
 }

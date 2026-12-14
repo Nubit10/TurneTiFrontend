@@ -7,8 +7,9 @@ export const metadata = { title: 'Entrada de medicos' }
 export const dynamic = 'force-dynamic'
 
 /**
- * La entrada de los medicos con el codigo del hospital y su PIN (SPEC-19).
- * `TURNOS_CODIGO_DEL_NEGOCIO` llena el codigo por defecto.
+ * La entrada de los medicos solo con su PIN `AAA-999999` (SPEC-40).
+ * `TURNOS_CODIGO_DEL_NEGOCIO` llena el codigo del hospital que se pide solo
+ * con un PIN viejo de 6 digitos (hasta el 2026-12-28).
  *
  * Publica, como la del consultorio: el medico no tiene usuario del sistema.
  * Se abre desde el boton "¿Eres medico?" del inicio de sesion. Si ningun

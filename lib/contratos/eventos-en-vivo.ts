@@ -13,6 +13,7 @@ import type { CasillaPantalla } from '@/lib/turnos/types'
 import type { GeneroVoz } from '@/lib/turnos/voz-del-llamado'
 import type { VozDelServidor } from '@/lib/voz/backend'
 import type { LogoDelNegocio } from '@/lib/marca/backend'
+import type { AvisoDelConector } from '@/lib/contratos/conector-de-agenda'
 
 export type EventoTurno =
   /** Se llamo (o se repitio) un turno: la pantalla lo destaca y lo anuncia. */
@@ -30,6 +31,22 @@ export type EventoTurno =
    * `logo` (`null` = el de fabrica); sin el, se vuelve a pedir.
    */
   | { tipo: 'marca.cambiada'; logo?: LogoDelNegocio | null }
+  /**
+   * Cambio algo de esos televisores (`screen.changed`, SPEC-34): su diseño,
+   * contenido, lo que muestran, nombre, sala, o se conecto o desconecto el
+   * aparato. El televisor pide su foto; el panel relee las salas.
+   */
+  | { tipo: 'televisor.cambiado'; televisorIds: string[] }
+  /**
+   * Cambio algo de admisiones en esas salas (`admissions.changed`, SPEC-39):
+   * alguien se registro, la llamaron, se anulo... Registrar y Admisiones releen.
+   */
+  | { tipo: 'admisiones.cambiadas'; salaIds: string[]; cambio: string | null }
+  /**
+   * El conector que trae la agenda (`connector.changed`, SPEC-42) fallo 3
+   * veces seguidas, se detuvo o volvio a funcionar: Integraciones relee y avisa.
+   */
+  | ({ tipo: 'conector.cambiado' } & AvisoDelConector)
   /** Se borraron los turnos de hoy (solo pruebas): todas las pantallas recargan. */
   | { tipo: 'datos.reiniciados' }
   /** Cambio el dia en Colombia (medianoche): los llamados de ayer salen de la cartelera. */

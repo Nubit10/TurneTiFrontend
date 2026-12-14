@@ -15,9 +15,12 @@ const MOVIMIENTOS: Record<string, Mover> = {
   End: (_actual, total) => total - 1,
 }
 
+/** En una lista vertical, arriba y abajo hacen lo de izquierda y derecha. */
+const VERTICALES: Record<string, string> = { ArrowDown: 'ArrowRight', ArrowUp: 'ArrowLeft' }
+
 /** El indice al que lleva la tecla, o null si esa tecla no mueve la seleccion. */
-export function indiceTrasTecla(tecla: string, actual: number, total: number): number | null {
-  const mover = MOVIMIENTOS[tecla]
+export function indiceTrasTecla(tecla: string, actual: number, total: number, vertical = false): number | null {
+  const mover = MOVIMIENTOS[vertical ? (VERTICALES[tecla] ?? tecla) : tecla]
   if (!mover || total <= 0) return null
   return mover(actual, total)
 }

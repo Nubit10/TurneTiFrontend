@@ -59,16 +59,16 @@ export function NumerosQueFaltan({
       return 'numero' in leido && leido.numero !== null ? [{ modulo, numero: leido.numero }] : []
     })
     const invalido = modulos.find((modulo) => 'error' in numeroDelFormulario(valores[modulo.id] ?? '', modulo.nombre))
-    if (invalido) return setError(`${invalido.nombre}: el numero va de 1 a 999.`)
+    if (invalido) return setError(`${invalido.nombre}: el número va de 1 a 999.`)
     setGuardando(true)
     try {
       for (const { modulo, numero } of cambios) {
         await pedir(`${RUTA_CONSULTORIOS}/${modulo.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeConsultorio({ numero }, false)) })
       }
-      if (cambios.length > 0) toast.success('Numeros guardados', `${cambios.length} consultorio(s)`)
+      if (cambios.length > 0) toast.success('Números guardados', cambios.length === 1 ? '1 consultorio' : `${cambios.length} consultorios`)
       onGuardado()
     } catch (falla) {
-      setError(mensajeDeError(falla) ?? 'No se pudieron guardar los numeros.')
+      setError(mensajeDeError(falla) ?? 'No se pudieron guardar los números.')
     } finally {
       setGuardando(false)
     }
@@ -78,15 +78,15 @@ export function NumerosQueFaltan({
     <Modal
       open={abierto}
       onClose={guardando ? () => {} : onClose}
-      title="Estos consultorios no tienen numero"
-      description="Sin numero, el paciente no encuentra el consultorio en el televisor. Escribe el que tiene en la puerta."
+      title="Ponles número a los consultorios"
+      description="Sin número, el paciente no encuentra el consultorio en el televisor. Escribe el que tiene en la puerta."
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <Button variant="secondary" onClick={onClose} disabled={guardando}>
             Despues
           </Button>
           <Button onClick={() => void guardar()} loading={guardando}>
-            Guardar numeros
+            Guardar números
           </Button>
         </div>
       }
@@ -98,16 +98,16 @@ export function NumerosQueFaltan({
               inputMode="numeric"
               value={valores[modulo.id] ?? ''}
               onChange={(e) => setValores((v) => ({ ...v, [modulo.id]: e.target.value }))}
-              placeholder="Numero (1 a 999)"
-              aria-label={`Numero de ${modulo.nombre}`}
+              placeholder="Número (1 a 999)"
+              aria-label={`Número de ${modulo.nombre}`}
               maxLength={3}
             />
           </Campo>
         ))}
         {repetidos.length > 0 ? (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            Numeros repetidos en un mismo servicio:{' '}
-            {repetidos.map((r) => `${r.numero} (${r.nombres.join(', ')})`).join('; ')}. El paciente veria dos puertas iguales.
+            Números repetidos en un mismo servicio:{' '}
+            {repetidos.map((r) => `${r.numero} (${r.nombres.join(', ')})`).join('; ')}. El paciente vería dos puertas iguales.
           </p>
         ) : null}
         {error ? (

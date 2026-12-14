@@ -1,0 +1,44 @@
+/*
+ * La tabla de "Pacientes de hoy" (SPEC-45). El armado de columnas va aqui y
+ * no en Tailwind: no depende de que `next dev` haya visto clases nuevas.
+ * En pantallas angostas cada fila se apila.
+ */
+.fila {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  grid-template-areas:
+    'numero paciente estado'
+    'numero datos datos'
+    'numero acciones acciones';
+  column-gap: 0.75rem;
+  row-gap: 0.5rem;
+  align-items: center;
+}
+
+.numero { grid-area: numero; align-self: start; }
+.paciente { grid-area: paciente; min-width: 0; }
+.estado { grid-area: estado; justify-self: end; }
+.datos { grid-area: datos; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.cita, .llegada, .turno { min-width: 0; }
+.acciones { grid-area: acciones; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.acciones:empty { display: none; }
+.titulos { display: none; }
+
+@media (min-width: 1024px) {
+  .fila,
+  .titulos {
+    /* Ancho fijo para las acciones: cada fila es su propia cuadricula y asi todas quedan alineadas. */
+    grid-template-columns: 2.5rem minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1fr) 13.5rem;
+    grid-template-areas: none;
+    row-gap: 0;
+    column-gap: 1rem;
+  }
+  .titulos { display: grid; align-items: center; }
+  .numero, .paciente, .estado, .acciones { grid-area: auto; }
+  .numero { align-self: center; }
+  .estado { justify-self: start; }
+  /* Las tres columnas de datos van sueltas en la cuadricula. */
+  .datos { display: contents; }
+  .acciones { justify-content: flex-end; }
+  .acciones:empty { display: flex; }
+}

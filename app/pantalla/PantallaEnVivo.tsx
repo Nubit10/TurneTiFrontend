@@ -64,6 +64,8 @@ import { useVozDelTelevisor } from './useVozDelTelevisor'
 import { vocesDeLaFotoParaDarPorDichas } from '@/lib/voz/backend'
 import { esLaAppDelTelevisor } from './motores-de-voz'
 import type { OrigenDelLlamado } from '@/lib/turnos/llamados-anunciados'
+import type { PantallaDelTelevisor } from '@/lib/pantallas/salas-del-backend'
+import { avisarLlamadoSonando } from './llamado-sonando'
 
 /**
  * Cuanto se espera la respuesta del estado completo antes de abandonarla.
@@ -108,6 +110,11 @@ interface FotoDePantalla {
   ahora?: string
   /** Es la sala del hospital de demostracion (sesion de la cuenta demo). */
   demostracion?: boolean
+  /**
+   * Solo `/tv` (SPEC-34): el diseño y el contenido de ESTE televisor. `null`
+   * o ausente = la cartelera de siempre.
+   */
+  pantalla?: PantallaDelTelevisor | null
 }
 
 /** Marca de la cancelacion propia, para no confundirla con un fallo de red. */
@@ -286,6 +293,10 @@ export default function PantallaEnVivo({
   const [pantallaCompleta, setPantallaCompleta] = useState(false)
 
   const [configuracion, setConfiguracion] = useState<ConfiguracionSistema>(CONFIGURACION_POR_DEFECTO)
+  // El diseño de este televisor (SPEC-34); null en `/pantalla` o con un Backend sin `screen`.
+  const [pantallaDelTelevisor, setPantallaDelTelevisor] = useState<PantallaDelTelevisor | null>(null)
+  // Televisor de publicidad (SPEC-38): sin llamados, campana ni voz aunque llegara un evento.
+  const publicidadRef = useRef(false)
 
   /**
    * Si el servidor ya dijo QUE ASPECTO tiene que tener esta pantalla.
@@ -448,10 +459,11 @@ export default function PantallaEnVivo({
     cabeceras: cabecerasDeLaVoz,
     rutaDelAudio,
   })
-  // Al silenciar, la voz se calla en el acto, como la campana.
+  // Al silenciar, la voz se calla en el acto, como la campana; tambien al pasar a publicidad.
+  const esDePublicidad = pantallaDelTelevisor?.publicidad === true
   useEffect(() => {
-    if (!sonidoActivo) voz.callar()
-  }, [sonidoActivo, voz])
+    if (!sonidoActivo || esDePublicidad) voz.callar()
+  }, [sonidoActivo, esDePublicidad, voz])
 
   const aviso = avisoDeSonido({ audio, mudoDelTelevisor: !sonidoActivo, audioDelHospital: configuracion.audioActivo })
 
@@ -490,6 +502,10 @@ export default function PantallaEnVivo({
   const aplicarFoto = useCallback(
     (estado: FotoDePantalla, eventosAlPedir: Map<string, number>, motivo: MotivoDeLaFoto) => {
       if (estado.configuracion) setConfiguracion(estado.configuracion)
+      if ('pantalla' in estado) {
+        publicidadRef.current = estado.pantalla?.publicidad === true
+        setPantallaDelTelevisor(estado.pantalla ?? null)
+      }
       setDemostracion(estado.demostracion === true)
       setUltimaActualizacion(new Date())
       // Ya se sabe que aspecto toca, aunque la respuesta venga sin
@@ -636,10 +652,15 @@ export default function PantallaEnVivo({
       mapa.set(moduloId, (mapa.get(moduloId) ?? 0) + 1)
     }
 
+    // El servidor ya no le manda llamados ni pruebas de voz; si llegaran, se ignoran.
+    if (publicidadRef.current && (evento.tipo === 'turno.llamado' || evento.tipo === 'voz.prueba')) return
+
     if (evento.tipo === 'turno.llamado') {
       const { casilla } = evento
       const clave = claveDeCasilla(casilla)
       contar(clave)
+      // El video de la sala (SPEC-34) baja el volumen mientras suena el llamado.
+      avisarLlamadoSonando()
 
       // Un llamado de un modulo que no esta en la cuadricula.
       //
@@ -688,6 +709,7 @@ export default function PantallaEnVivo({
     }
 
     if (evento.tipo === 'voz.prueba') {
+      avisarLlamadoSonando()
       if (evento.voz) voz.probarDelServidor(evento.voz)
       else voz.probar(evento)
       return
@@ -889,6 +911,7 @@ export default function PantallaEnVivo({
     {demostracion ? <FranjaDemostracion alSalir={alSalirDeDemostracion} /> : null}
     {sinConexionDesde ? <AvisoSinConexion desde={sinConexionDesde} ultimaActualizacion={ultimaActualizacion} /> : null}
     <Cartelera
+      pantallaDelTelevisor={pantallaDelTelevisor}
       casillas={casillas}
       configuracion={configuracion}
       resaltes={resaltes}

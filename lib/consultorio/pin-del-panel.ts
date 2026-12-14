@@ -11,7 +11,10 @@ import type { PinProfesional } from '@/lib/turnos/types'
 
 export type EstadoDelPin = Pick<PinProfesional, 'profesionalId' | 'activo' | 'actualizadoEn'>
 
-export type PinDelPanel = EstadoDelPin & { pin?: string | null }
+/** `v1` = el PIN viejo de 6 digitos; `v2` = `AAA-999999` (SPEC-40). */
+export type FormatoDelPin = 'v1' | 'v2'
+
+export type PinDelPanel = EstadoDelPin & { pin?: string | null; formato?: FormatoDelPin | null }
 
 export function pinParaElPanel(pin: PinProfesional, puedeVerlo: boolean): PinDelPanel {
   const estado: EstadoDelPin = { profesionalId: pin.profesionalId, activo: pin.activo, actualizadoEn: pin.actualizadoEn }

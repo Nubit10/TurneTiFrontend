@@ -27,12 +27,24 @@ export function MarcaTurnetix({ className = 'size-8' }: { className?: string }) 
 
 /**
  * La cruz y el nombre. `alto` en pixeles: el ancho sale de la proporcion.
+ * `fondo="oscuro"` usa la version con el nombre en blanco
+ * (`turnetix-logo-oscuro.png`): el azul marino no se lee sobre fondo oscuro.
  */
-export function LogoTurnetix({ subtitulo, alto = 28, className = '' }: { subtitulo?: string; alto?: number; className?: string }) {
+export function LogoTurnetix({
+  subtitulo,
+  alto = 28,
+  className = '',
+  fondo = 'claro',
+}: {
+  subtitulo?: string
+  alto?: number
+  className?: string
+  fondo?: 'claro' | 'oscuro'
+}) {
   return (
     <span className={`inline-flex items-center gap-2 ${className}`}>
       <Image
-        src="/img/turnetix-logo.png"
+        src={fondo === 'oscuro' ? '/img/turnetix-logo-oscuro.png' : '/img/turnetix-logo.png'}
         alt="Turnetix"
         width={LOGO_ANCHO}
         height={LOGO_ALTO}

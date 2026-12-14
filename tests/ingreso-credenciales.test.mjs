@@ -131,3 +131,18 @@ test('las dos peticiones comparten UNA espera maxima, no una cada una', async ()
 
   assert.equal(peticiones[0].init.signal, peticiones[1].init.signal)
 })
+
+test('SPEC-44: el 503 del sistema del negocio muestra el mensaje del Backend, no "contrasena incorrecta"', async () => {
+  const { ingresar, codigoDelSistemaDelNegocio } = await import('@/lib/auth-ingreso')
+  const code = encodeURIComponent(codigoDelSistemaDelNegocio('No pudimos validar tu usuario con Salud Plus.\nIntenta de nuevo.'))
+  const { pedir } = servidor({ credenciales: urlDeError('CredentialsSignin', code) })
+  const r = await ingresar(CREDENCIALES, pedir)
+  assert.equal(r.resultado, 'sistema_del_negocio')
+  assert.equal(r.mensaje, 'No pudimos validar tu usuario con Salud Plus. Intenta de nuevo.')
+  assert.doesNotMatch(r.mensaje, /incorrect/i)
+})
+
+test('SPEC-44: el mensaje en el code se recorta', async () => {
+  const { codigoDelSistemaDelNegocio } = await import('@/lib/auth-ingreso')
+  assert.ok(codigoDelSistemaDelNegocio('x'.repeat(1000)).length <= 'sistema_del_negocio:'.length + 240)
+})
