@@ -4,9 +4,9 @@
  * Admisiones (SPEC-39, SPEC-47): la admisionista, en una ventanilla de una
  * sala, llama a quien llego sin cita y lo manda a la fila de un medico.
  *
- * 1. Elige la ventanilla con tarjetas (si no tiene sala fija, primero la sala).
- *    Se recuerda en el equipo; arriba queda "Laboratorio · Ventanilla 1" para
- *    cambiarla.
+ * 1. Si el administrador le asigno una ventanilla (SPEC-50) entra directo a
+ *    ella. Si no, la elige con tarjetas y se recuerda en el equipo; arriba
+ *    queda "Laboratorio · Ventanilla 1" para cambiarla.
  * 2. `GET /admissions/desk?officeId=`: la persona abierta, la fila, las
  *    atendidas de hoy y si puede registrar o llamar en cualquier orden.
  * 3. Cada accion manda `openTicketId`: si la pantalla estaba vieja (doble
@@ -55,6 +55,7 @@ import {
   interesaALosDestinos,
   leerPuestoGuardado,
   opcionesDeAdmisionDesdeBackend,
+  puestoAsignado,
   puestoVigente,
   resultadoDeAdmisionDesdeBackend,
   rotuloDelPuesto,
@@ -98,7 +99,9 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
     try {
       const lista = opcionesDeAdmisionDesdeBackend(await pedir<unknown>(RUTA_OPCIONES_DE_ADMISION))
       setOpciones(lista)
-      setEleccion((actual) => actual ?? puestoVigente(leerGuardado(), lista))
+      const asignado = puestoAsignado(lista)
+      if (asignado) setEligiendo(false)
+      setEleccion((actual) => asignado ?? actual ?? puestoVigente(leerGuardado(), lista))
     } catch (e) {
       setError(mensajeDeError(e) ?? 'No hubo respuesta del servidor.')
     }
@@ -125,6 +128,8 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
     )
   }
 
+  const fija = puestoAsignado(opciones) !== null
+
   if (!eleccion || eligiendo) {
     return (
       <SelectorDePuesto
@@ -145,8 +150,9 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
       key={eleccion.puestoId}
       eleccion={eleccion}
       veCitas={veCitas}
+      fija={fija}
       onCambiar={() => {
-        setEligiendo(true)
+        if (!fija) setEligiendo(true)
         void cargarOpciones()
       }}
     />
@@ -177,7 +183,7 @@ function SelectorDePuesto({
       <EmptyState
         icon={MapPin}
         title="No hay ventanillas para ti"
-        description="Pide al administrador que agregue ventanillas a tu sala (Salas y televisores)."
+        description="Pide al administrador que te asigne una en Admisiones."
       />
     )
   }
@@ -253,7 +259,18 @@ function SelectorDePuesto({
 // La ventanilla
 // ---------------------------------------------------------------------------
 
-function EscritorioDelPuesto({ eleccion, veCitas, onCambiar }: { eleccion: PuestoElegido; veCitas: boolean; onCambiar: () => void }) {
+function EscritorioDelPuesto({
+  eleccion,
+  veCitas,
+  fija,
+  onCambiar,
+}: {
+  eleccion: PuestoElegido
+  veCitas: boolean
+  /** Se la asigno el administrador: no hay otra que elegir. */
+  fija: boolean
+  onCambiar: () => void
+}) {
   const [escritorio, setEscritorio] = useState<EscritorioDeAdmision | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [enVuelo, setEnVuelo] = useState<AccionDeAdmision | null>(null)
@@ -487,10 +504,12 @@ function EscritorioDelPuesto({ eleccion, veCitas, onCambiar }: { eleccion: Puest
         </div>
         <div className="flex items-center gap-3">
           <IndicadorConexion estado={conexion} />
-          <Button variant="secondary" onClick={onCambiar} disabled={enVuelo !== null} className="min-h-11">
-            <ArrowsClockwise size={16} weight="bold" aria-hidden="true" />
-            Cambiar ventanilla
-          </Button>
+          {fija ? null : (
+            <Button variant="secondary" onClick={onCambiar} disabled={enVuelo !== null} className="min-h-11">
+              <ArrowsClockwise size={16} weight="bold" aria-hidden="true" />
+              Cambiar ventanilla
+            </Button>
+          )}
         </div>
       </div>
 
@@ -501,7 +520,7 @@ function EscritorioDelPuesto({ eleccion, veCitas, onCambiar }: { eleccion: Puest
             {ocupado}
           </p>
           <Button size="sm" variant="secondary" onClick={onCambiar}>
-            Cambiar de ventanilla
+            {fija ? 'Volver a intentar' : 'Cambiar de ventanilla'}
           </Button>
         </div>
       ) : null}

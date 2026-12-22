@@ -38,6 +38,7 @@ import {
 import { conNombresPersonalizados, nombreDeSeccion, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import { RUTA_ROLES_DE_USUARIO, RUTA_USUARIOS, rutaDelUsuario } from '@/lib/contratos/admisiones'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
+import { permiteAsignar, ventanillaDeCadaPersona } from '@/lib/admisiones/modulos'
 import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import {
   ROLES_DE_RESPALDO,
@@ -48,10 +49,10 @@ import {
   usuariosDesdeBackend,
   type RolDisponible,
 } from '@/lib/usuarios/backend'
-import type { RolUsuario, Usuario } from '@/lib/usuarios/types'
+import type { RolDelNegocioLocal, RolUsuario, Usuario } from '@/lib/usuarios/types'
 import { consultoriosParaEnviar, type CatalogoDeTelevisores } from '@/app/admin/pantallas/useSalas'
 import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
-import { ConsultoriosParaEnviar, QueHaceLaAdmisionista, SalasParaElegir, TarjetasDeRol } from './PiezasDeLaFicha'
+import { ConsultoriosParaEnviar, QueHaceLaAdmisionista, SalasParaElegir, TarjetasDeRol, VentanillaDeLaAdmisionista } from './PiezasDeLaFicha'
 import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
 import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
 import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
@@ -60,7 +61,7 @@ import { cn } from '@/lib/ui'
 type Formulario = {
   nombre: string
   usuario: string
-  rol: RolUsuario
+  rol: RolDelNegocioLocal
   area: string
   password: string
   /** Rutas del menu de la admisionista; `null` = las de su rol. */
@@ -210,12 +211,15 @@ export default function UsuariosClient({
 
   const porteros = porterosActivos(usuarios)
   const rolActual = roles.find((r) => r.rol === formulario.rol)
-  const usaSala = rolActual?.usaSala ?? formulario.rol !== 'ADMINISTRADOR'
+  const ventanillas = useMemo(() => ventanillaDeCadaPersona(salas ?? []), [salas])
+  /** La admisionista ya no elige sala aqui: se le asigna la ventanilla en Admisiones (si la API lo guarda). */
+  const porVentanilla = formulario.rol === 'ADMISIONISTA' && salas !== null && !errorSalas && permiteAsignar(salas)
+  const usaSala = !porVentanilla && (rolActual?.usaSala ?? formulario.rol !== 'ADMINISTRADOR')
   /** Solo si el Backend lo dice (`usesReferralOffices`, SPEC-47). */
   const enviaAConsultorios = formulario.rol === 'ADMISIONISTA' && rolActual?.enviaAConsultorios === true
   const pasos = [
     'Rol y cuenta',
-    formulario.rol === 'PORTERO' ? 'Sala' : 'Sala y permisos',
+    formulario.rol === 'PORTERO' ? 'Sala' : porVentanilla ? 'Permisos' : 'Sala y permisos',
     ...(enviaAConsultorios ? ['Consultorios'] : []),
   ]
   const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
@@ -288,7 +292,7 @@ export default function UsuariosClient({
     setAbierto(true)
   }
 
-  function elegirRol(rol: RolUsuario) {
+  function elegirRol(rol: RolDelNegocioLocal) {
     setFormulario((f) => {
       if (f.rol === rol) return f
       // Al pasar a Admisionista se parte de sus secciones de siempre.
@@ -324,6 +328,8 @@ export default function UsuariosClient({
     setGuardando(true)
     try {
       const cuerpo = cuerpoDeUsuario({ ...formulario, secciones: formulario.rol === 'ADMISIONISTA' ? marcadas : null, consultorioIds: consultoriosPorGuardar() }, !editando)
+      // Su sala la pone la ventanilla: mandar la que se leyo antes podria soltarla.
+      if (porVentanilla) delete cuerpo.roomId
       if (editando) {
         await pedir(rutaDelUsuario(editando.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         toast.success('Usuario actualizado', `${formulario.nombre} · ${resumenDeAcceso(formulario)}${avisoDeRenombrado(editando, formulario)}`)
@@ -420,10 +426,10 @@ export default function UsuariosClient({
                         ) : usuario.sala ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                             <MapPin size={13} weight="fill" className="text-brand-600" aria-hidden="true" />
-                            {usuario.sala.nombre}
+                            {[usuario.sala.nombre, ventanillas.get(usuario.id)?.ventanilla.nombre].filter(Boolean).join(' · ')}
                           </span>
                         ) : (
-                          <span className="text-xs text-slate-500">Sin sala fija</span>
+                          <span className="text-xs text-slate-500">{usuario.rol === 'ADMISIONISTA' ? 'Sin ventanilla fija' : 'Sin sala fija'}</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -568,6 +574,7 @@ export default function UsuariosClient({
 
           {formulario.rol !== 'ADMINISTRADOR' ? (
             <div hidden={paso !== 2} className="space-y-5">
+              {porVentanilla ? <VentanillaDeLaAdmisionista suya={(editando && ventanillas.get(editando.id)) ?? null} /> : null}
               {usaSala ? (
                 <SalasParaElegir salas={salas} error={errorSalas} elegida={formulario.salaId} onElegir={(salaId) => setFormulario((f) => ({ ...f, salaId }))} />
               ) : null}

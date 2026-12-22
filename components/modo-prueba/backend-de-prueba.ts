@@ -98,7 +98,7 @@ function datosDeFabrica() {
         position: 0,
         createdAt: ahora(),
         // Ventanillas de admisiones (SPEC-47).
-        desks: [1, 2, 3].map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null })) as Objeto[],
+        desks: [1, 2, 3].map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null, assignedTo: null })) as Objeto[],
         screens: [
           televisor('tv-1', 'sala-1', 'Televisor 1', 0, {
             devices: [
@@ -577,7 +577,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     if (!sala) return error(404, 'La sala no existe.')
     const n = Number(cuerpo.number)
     if (sala.desks.some((d) => d.isActive && d.number === n)) return error(400, `Ya hay una ventanilla ${n} en esta sala.`)
-    sala.desks.push({ id: nuevoId('ven'), name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null })
+    sala.desks.push({ id: nuevoId('ven'), name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null, assignedTo: null })
     guardar()
     return responder({ room: salaConConsultorios(sala) }, 201)
   }

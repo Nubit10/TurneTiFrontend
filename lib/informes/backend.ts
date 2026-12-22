@@ -11,7 +11,7 @@ import type { FilaReporte } from '@/lib/reportes/filas'
 import type { ResumenDeProfesional } from '@/lib/reportes/por-profesional'
 import type { ResumenDeTurnos } from '@/lib/reportes/resumen'
 import type { CierreSinConfirmar, EstadoEnHistorial, FilaHistorialCita, Historial, MedicoEnElDia } from '@/lib/turnos/historial'
-import type { EstadoTurno, Jornada } from '@/lib/turnos/types'
+import type { EstadoTurno, Jornada, Turno } from '@/lib/turnos/types'
 
 type Objeto = Record<string, unknown>
 const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -155,6 +155,30 @@ export function historialDesdeElBackend(respuesta: unknown): Historial {
 }
 
 // --- Reporte ------------------------------------------------------------------------
+
+/** Un turno de hoy como lo pinta "Turnos en curso". */
+export type TurnoDelDia = Pick<
+  Turno,
+  'id' | 'servicioId' | 'estado' | 'fechaGeneracion' | 'horaLlamado' | 'moduloId' | 'profesionalId' | 'nombrePaciente'
+>
+
+/** Los turnos de `GET /api/reports/tickets`, para "Turnos en curso" (SPEC-49). */
+export function turnosDelDiaDesdeElBackend(respuesta: unknown): TurnoDelDia[] {
+  return lista(esObjeto(respuesta) ? respuesta.rows : null).flatMap((fila) => {
+    const estado = ESTADO_DEL_TURNO[fila.status as TicketStatus]
+    if (!estado || typeof fila.ticketId !== 'string') return []
+    return [{
+      id: fila.ticketId,
+      servicioId: texto(fila.serviceId),
+      estado,
+      fechaGeneracion: texto(fila.arrivedAt),
+      horaLlamado: textoONulo(fila.firstCalledAt),
+      moduloId: textoONulo(fila.officeId),
+      profesionalId: textoONulo(fila.professionalId) ?? undefined,
+      nombrePaciente: texto(fila.patient),
+    }]
+  })
+}
 
 function filaDelReporte(fila: Objeto): FilaReporte | null {
   const estado = ESTADO_DEL_TURNO[fila.status as TicketStatus]

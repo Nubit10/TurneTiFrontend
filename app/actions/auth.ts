@@ -54,3 +54,14 @@ export async function consultarVigencia(): Promise<number | null> {
   const sesion = await auth()
   return sesion?.vigenteHasta ?? null
 }
+
+/** Cambio su propio usuario: la sesion vuelve a leer la cuenta del Backend (SPEC-49). */
+export async function releerMiCuenta(): Promise<void> {
+  await actualizarSesion({ releerLaCuenta: true } as Parameters<typeof actualizarSesion>[0])
+}
+
+/** Cambio su contrasena: el Backend cerro todas sus sesiones, esta incluida (SPEC-49). */
+export async function salirTrasCambiarLaContrasena() {
+  await cerrarSesionActual()
+  redirect('/auth/login?sesion=contrasena')
+}

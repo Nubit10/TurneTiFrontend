@@ -19,6 +19,9 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 // El nombre legible del rol sale del mismo sitio que el del menu; `navigation`
 // arrastra iconos y solo se puede evaluar en el navegador, asi que se lee aqui
 // y no en la pagina (que corre en el servidor).
+import { releerMiCuenta, salirTrasCambiarLaContrasena } from '@/app/actions/auth'
+import { RUTA_CAMBIAR_MI_CONTRASENA } from '@/lib/contratos/autenticacion'
+import { rutaDelUsuario } from '@/lib/contratos/admisiones'
 import { rolLabels } from '@/components/layout/navigation'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
@@ -30,20 +33,23 @@ const MINIMO_CARACTERES = 8
 
 const CLAVE_VACIA = { actual: '', nueva: '', repetida: '' }
 
-export default function MiCuentaClient({ usuario, rol, entraCon }: { usuario: string; rol: RolUsuario; entraCon: FuenteDeIngreso }) {
+export default function MiCuentaClient({ id, usuario, rol, entraCon }: { id: string; usuario: string; rol: RolUsuario; entraCon: FuenteDeIngreso }) {
   const router = useRouter()
   const [usuarioActual, setUsuarioActual] = useState(usuario)
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <CambiarUsuario
-        usuarioActual={usuarioActual}
-        alCambiar={(nuevo) => {
-          setUsuarioActual(nuevo)
-          // El menu y la cabecera leen el usuario de la sesion: que se repinten.
-          router.refresh()
-        }}
-      />
+      {/* El usuario del super administrador no se cambia aqui: el Backend solo lo permite en las cuentas de un negocio. */}
+      {rol === 'PLATAFORMA' ? null : (
+        <CambiarUsuario
+          id={id}
+          usuarioActual={usuarioActual}
+          alCambiar={(nuevo) => {
+            setUsuarioActual(nuevo)
+            void releerMiCuenta().then(() => router.refresh())
+          }}
+        />
+      )}
       {/* SPEC-44: su contrasena es la del sistema del negocio; aqui no se cambia. */}
       {entraCon === 'EXTERNAL' ? <ContrasenaDeAfuera /> : <CambiarContrasena />}
 
@@ -63,9 +69,9 @@ export default function MiCuentaClient({ usuario, rol, entraCon }: { usuario: st
             </div>
           </dl>
           <p className="mt-4 text-sm leading-[1.65] text-slate-600">
-            Tu cuenta es siempre la misma aunque cambies de usuario: el sistema no la reemplaza, la edita, para no
-            perder el rastro de lo que ya hiciste. El usuario y la contrasena de los operadores los cambias desde
-            Usuarios.
+            {rol === 'PLATAFORMA'
+              ? 'Con esta cuenta se administran los negocios de la plataforma.'
+              : 'Tu cuenta es siempre la misma aunque cambies de usuario: el sistema no la reemplaza, la edita, para no perder el rastro de lo que ya hiciste. El usuario y la contraseña de los demás los cambias desde Usuarios.'}
           </p>
         </CardContent>
       </Card>
@@ -73,21 +79,19 @@ export default function MiCuentaClient({ usuario, rol, entraCon }: { usuario: st
   )
 }
 
-function CambiarUsuario({ usuarioActual, alCambiar }: { usuarioActual: string; alCambiar: (nuevo: string) => void }) {
+function CambiarUsuario({ id, usuarioActual, alCambiar }: { id: string; usuarioActual: string; alCambiar: (nuevo: string) => void }) {
   const [nuevo, setNuevo] = useState('')
-  const [actual, setActual] = useState('')
   const [guardando, setGuardando] = useState(false)
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
     setGuardando(true)
     try {
-      const { usuario } = await pedir<{ usuario: string }>('/api/cuenta/contrasena', {
-        method: 'POST',
-        body: JSON.stringify({ actual, usuario: nuevo }),
+      const { username: usuario } = await pedir<{ username: string }>(rutaDelUsuario(id), {
+        method: 'PATCH',
+        body: JSON.stringify({ username: nuevo.trim() }),
       })
       setNuevo('')
-      setActual('')
       alCambiar(usuario)
       toast.success('Usuario actualizado', `Desde ahora entras con "${usuario}".`)
     } catch (error) {
@@ -113,15 +117,6 @@ function CambiarUsuario({ usuarioActual, alCambiar }: { usuarioActual: string; a
               required
               minLength={3}
               maxLength={40}
-            />
-          </Campo>
-          <Campo etiqueta="Contrasena actual" ayuda="Se pide para confirmar que eres tu.">
-            <Entrada
-              type="password"
-              value={actual}
-              onChange={(e) => setActual(e.target.value)}
-              autoComplete="current-password"
-              required
             />
           </Campo>
           <div className="flex justify-end pt-1">
@@ -151,33 +146,33 @@ function CambiarContrasena() {
     // teclear, no una regla del sistema, y avisarla sin ir y volver evita
     // gastar uno de los intentos permitidos.
     if (formulario.nueva !== formulario.repetida) {
-      toast.error('Las contrasenas no coinciden', 'Escribe la misma contrasena nueva en los dos campos.')
+      toast.error('Las contraseñas no coinciden', 'Escribe la misma contraseña nueva en los dos campos.')
       return
     }
 
     setGuardando(true)
     try {
-      await pedir('/api/cuenta/contrasena', {
-        method: 'POST',
-        body: JSON.stringify({ actual: formulario.actual, nueva: formulario.nueva }),
+      await pedir(RUTA_CAMBIAR_MI_CONTRASENA, {
+        method: 'PATCH',
+        body: JSON.stringify({ currentPassword: formulario.actual, newPassword: formulario.nueva }),
       })
-      setFormulario(CLAVE_VACIA)
-      toast.success('Contrasena actualizada', 'Usala la proxima vez que inicies sesion.')
     } catch (error) {
-      toast.error('No se pudo cambiar la contrasena', mensajeDeError(error))
-    } finally {
+      toast.error('No se pudo cambiar la contraseña', mensajeDeError(error))
       setGuardando(false)
+      return
     }
+    // El Backend cierra todas las sesiones de la cuenta, esta incluida.
+    await salirTrasCambiarLaContrasena()
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Cambiar mi contrasena</CardTitle>
+        <CardTitle>Cambiar mi contraseña</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={guardar} className="space-y-4">
-          <Campo etiqueta="Contrasena actual" ayuda="Se pide para confirmar que eres tu.">
+          <Campo etiqueta="Contraseña actual" ayuda="Se pide para confirmar que eres tú.">
             <Entrada
               type="password"
               value={formulario.actual}
@@ -187,7 +182,7 @@ function CambiarContrasena() {
             />
           </Campo>
 
-          <Campo etiqueta="Contrasena nueva" ayuda={`Minimo ${MINIMO_CARACTERES} caracteres.`}>
+          <Campo etiqueta="Contraseña nueva" ayuda={`Mínimo ${MINIMO_CARACTERES} caracteres. Al guardarla vuelves a entrar con ella, aquí y en los demás equipos.`}>
             <Entrada
               type="password"
               value={formulario.nueva}
@@ -198,7 +193,7 @@ function CambiarContrasena() {
             />
           </Campo>
 
-          <Campo etiqueta="Repite la contrasena nueva">
+          <Campo etiqueta="Repite la contraseña nueva">
             <Entrada
               type="password"
               value={formulario.repetida}
@@ -212,7 +207,7 @@ function CambiarContrasena() {
           <div className="flex justify-end pt-1">
             <Button type="submit" loading={guardando}>
               <Key size={17} weight="bold" />
-              Cambiar contrasena
+              Cambiar contraseña
             </Button>
           </div>
         </form>

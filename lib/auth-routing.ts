@@ -21,6 +21,7 @@ export function rutaInicialPorRol(
   if (rol === 'ADMINISTRADOR') return primeraRutaPermitida('ADMINISTRADOR', secciones) as RutaInicialRol
   if (rol === 'ADMISIONISTA') return primeraRutaPermitida('ADMISIONISTA', secciones) as RutaInicialRol
   if (rol === 'PORTERO') return primeraRutaPermitida('PORTERO', secciones) as RutaInicialRol
+  if (rol === 'PLATAFORMA') return primeraRutaPermitida('PLATAFORMA', secciones) as RutaInicialRol
   return '/auth/login'
 }
 

@@ -26,6 +26,8 @@ import {
   type MedicoDestino,
   type MotivoRapido,
 } from '@/lib/turnos/cambio-de-profesional'
+import { destinosDesdeBackend } from '@/lib/citas/backend'
+import { RUTA_MEDICOS_DESTINO, rutaCambiarProfesional } from '@/lib/contratos/agenda-y-consultorios'
 import type { CitaEnHorario } from '@/lib/turnos/types'
 
 export interface CambiarProfesionalProps {
@@ -45,8 +47,8 @@ function useDestinos(fecha: string, abierta: boolean): Destinos {
     if (!abierta) return
     let vigente = true
     setDestinos({ estado: 'cargando' })
-    pedir<{ grupos: GrupoDeDestino[] }>(`/api/turnos/agenda/medicos-destino?fecha=${fecha}`)
-      .then(({ grupos }) => vigente && setDestinos({ estado: 'listo', grupos }))
+    pedir<unknown>(`${RUTA_MEDICOS_DESTINO}?date=${fecha}`)
+      .then((cuerpo) => vigente && setDestinos({ estado: 'listo', grupos: destinosDesdeBackend(cuerpo) }))
       .catch((error: unknown) => vigente && setDestinos({ estado: 'error', mensaje: mensajeDeError(error) ?? 'No se pudo cargar la lista de médicos.' }))
     return () => {
       vigente = false
@@ -88,9 +90,9 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
     setEnviando(true)
     setError(null)
     try {
-      await pedir(`/api/turnos/citas/${cita.id}/profesional`, {
+      await pedir(rutaCambiarProfesional(cita.id), {
         method: 'POST',
-        body: JSON.stringify({ profesionalId: elegido.id, motivo }),
+        body: JSON.stringify({ professionalId: elegido.id, reason: motivo }),
       })
       onMovida(elegido)
     } catch (falla) {

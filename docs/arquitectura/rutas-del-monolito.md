@@ -31,6 +31,11 @@ son del sistema viejo y responden 404.
 
 ## Sin equivalente: preguntar al dueño
 
+> 21-dic-2026 (SPEC-49): ya ninguna pantalla del menú llama rutas del monolito.
+> Historial, Reportes, Estadísticas, actividad y ocupación van a rutas del
+> Backend. Siguen sin equivalente unificar consultorios y la red del hospital
+> (`docs/backend/prompt-lo-que-falta.md`); lo demás es de pantallas retiradas.
+
 | Ruta | Para qué |
 | --- | --- |
 | `/api/turnos/pendientes`, `/ventanilla`, `/llamar-siguiente`, `/:id/repetir`, `/:id/:accion` | Ventanilla del operador (el Backend solo tiene la del médico, `/api/doctor/*`) |

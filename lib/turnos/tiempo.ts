@@ -114,7 +114,7 @@ function meridiano(horas: number): string {
  */
 const franjasMemorizadas = new Map<string, string[]>()
 
-/** Lo que acepta el servidor para la duracion de la consulta (`/api/turnos/configuracion`). */
+/** Lo que acepta el servidor para la duracion de la consulta (`/api/settings`). */
 export const DURACION_DE_CITA_MINIMA = 5
 export const DURACION_DE_CITA_MAXIMA = 120
 

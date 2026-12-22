@@ -9,7 +9,7 @@ export const metadata = { title: 'Mi cuenta' }
 
 /**
  * SOLO EL ADMINISTRADOR (decision del hospital): aqui cambia su usuario y su
- * contrasena. A un operador, o a la cuenta de demostracion, se le devuelve a
+ * contrasena (el super administrador, solo su contrasena; SPEC-49). A un operador, o a la cuenta de demostracion, se le devuelve a
  * su pantalla de entrada; sus cuentas las maneja el administrador en Usuarios.
  * El servidor lo vuelve a comprobar en la ruta, que es donde de verdad protege.
  *
@@ -29,11 +29,12 @@ export default async function MiCuentaPage() {
       area={session.user.area}
       secciones={session.user.secciones}
       demostracion={session.user.demostracion}
-      modoAcceso={await modoAccesoDeLaSesion()}
+      modoAcceso={session.user.rol === 'PLATAFORMA' ? undefined : await modoAccesoDeLaSesion()}
+      negocio={session.user.negocio}
       title="Mi cuenta"
-      description="Cambia tu usuario o tu contrasena. Se te pide la contrasena actual para confirmar que eres tu."
+      description="Cambia tu usuario o tu contraseña."
     >
-      <MiCuentaClient usuario={session.user.usuario} rol={session.user.rol} entraCon={session.user.entraCon} />
+      <MiCuentaClient id={session.user.id} usuario={session.user.usuario} rol={session.user.rol} entraCon={session.user.entraCon} />
     </AppShell>
   )
 }

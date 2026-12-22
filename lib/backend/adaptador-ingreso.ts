@@ -20,7 +20,7 @@
  */
 import type { RespuestaDeIngreso, UsuarioDeLaSesion } from '@/lib/contratos/autenticacion'
 import type { RolUsuario } from '@/lib/usuarios/types'
-import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
+import { LLAVES_RETIRADAS, RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
 
 export interface CuerpoDeIngresoDelBackend {
   username: string
@@ -47,8 +47,9 @@ function primerTexto(origen: Objeto, llaves: string[]): string | null {
 const ROLES: Record<string, RolUsuario> = {
   ADMIN: 'ADMINISTRADOR',
   ADMINISTRADOR: 'ADMINISTRADOR',
-  SUPER_ADMIN: 'ADMINISTRADOR',
-  SUPERADMIN: 'ADMINISTRADOR',
+  // Administra los negocios, no uno: no tiene turnos ni citas (SPEC-49).
+  SUPER_ADMIN: 'PLATAFORMA',
+  SUPERADMIN: 'PLATAFORMA',
   // SPEC-36 del Backend: los Operadores pasaron a Admisionistas. OPERATOR se
   // sigue leyendo por si llega una sesion vieja.
   ADMISSIONS: 'ADMISIONISTA',
@@ -94,6 +95,7 @@ function vencimiento(cuerpo: Objeto, token: string, ahora: number): number | nul
 export const RUTA_DE_LA_ACCION: Readonly<Record<string, string>> = {
   'action:change-professional': '/acciones/cambiar-profesional',
   'action:admissions-free-order': '/acciones/admisiones-en-cualquier-orden',
+  'action:manage-pins': '/acciones/gestionar-pines',
 }
 
 function rutaDeLaLlave(llave: string): string {
@@ -102,7 +104,7 @@ function rutaDeLaLlave(llave: string): string {
 
 export function secciones(valor: unknown): string[] | null {
   if (!Array.isArray(valor) || !valor.every((s) => typeof s === 'string')) return null
-  return [...new Set(valor.map(rutaDeLaLlave))]
+  return [...new Set(valor.filter((llave) => !LLAVES_RETIRADAS.has(llave)).map(rutaDeLaLlave))]
 }
 
 /**
@@ -134,16 +136,27 @@ export function leerRespuestaDeIngreso(cuerpo: unknown, ahora = Date.now()): Res
     esDemostracion: datos.isDemo === true || datos.esDemostracion === true,
     entraCon: datos.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
     usuarioExterno: primerTexto(datos, ['externalUsername']),
+    negocio: nombreDelNegocio(cuerpo),
   }
   return { token, expiraEn, usuario: sesion }
 }
 
-/** `business.code` del usuario (plano o anidado en `user`). */
-export function codigoDelNegocio(cuerpo: unknown): string | null {
+function negocioDelCuerpo(cuerpo: unknown): Objeto | null {
   if (!esObjeto(cuerpo)) return null
   const datos = [cuerpo.user, cuerpo.usuario].find(esObjeto) ?? cuerpo
-  const negocio = esObjeto(datos.business) ? datos.business : esObjeto(cuerpo.business) ? cuerpo.business : null
+  return [datos.business, cuerpo.business].find(esObjeto) ?? null
+}
+
+/** `business.code` del usuario (plano o anidado en `user`). */
+export function codigoDelNegocio(cuerpo: unknown): string | null {
+  const negocio = negocioDelCuerpo(cuerpo)
   return negocio && typeof negocio.code === 'string' ? negocio.code : null
+}
+
+/** `business.name`: el negocio de la cuenta. El super administrador no tiene. */
+export function nombreDelNegocio(cuerpo: unknown): string | null {
+  const negocio = negocioDelCuerpo(cuerpo)
+  return negocio ? primerTexto(negocio, ['name']) : null
 }
 
 /** Con cuanta anticipacion se pide un token nuevo (`GET /api/auth/check-status`). */

@@ -11,15 +11,16 @@
  * fondo de una sala para ir al final.
  */
 import { useState, type DragEvent } from 'react'
-import { DotsSixVertical, DotsThree, PencilSimple, Plus, Stack, Trash } from '@phosphor-icons/react'
+import Link from 'next/link'
+import { DotsSixVertical, DotsThree, Headset, PencilSimple, Plus, Stack, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { cn } from '@/lib/ui'
 import { loQueMuestraEnPalabras, type Sala, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
 import type { ElementoDeGaleria } from '@/lib/galeria/backend'
 import TarjetaDelTelevisor, { muestrasDe } from './TelevisorDibujado'
-import PuestosDeAdmision from './PuestosDeAdmision'
 import ConsultoriosDeLaSala from './ConsultoriosDeLaSala'
 
 /** Lo que viaja al arrastrar. */
@@ -46,8 +47,6 @@ interface Props {
   alAgregarConsultorios: () => void
   /** Se quito un consultorio de la sala: relee. */
   alCambiarConsultorios: () => void | Promise<void>
-  /** Se creo, cambio o quito una ventanilla de admisiones: relee las salas. */
-  alCambiarPuestos: () => void | Promise<void>
 }
 
 export default function TarjetaDeSala(props: Props) {
@@ -55,6 +54,7 @@ export default function TarjetaDeSala(props: Props) {
   const [encima, setEncima] = useState(false)
   const enLinea = sala.televisores.filter((t) => t.enLinea).length
   const cuantos = sala.televisores.length
+  const ventanillas = sala.puestos.filter((p) => p.activo)
 
   const aceptar = (e: DragEvent) => {
     if (!arrastrado) return
@@ -156,7 +156,13 @@ export default function TarjetaDeSala(props: Props) {
         </li>
       </ul>
       <ConsultoriosDeLaSala sala={sala} alAgregar={props.alAgregarConsultorios} alCambiar={props.alCambiarConsultorios} />
-      <PuestosDeAdmision sala={sala} alCambiar={props.alCambiarPuestos} />
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-sm text-tinta-suave">
+        <Headset size={18} className="text-slate-500" aria-hidden />
+        {ventanillas.length ? `Admisiones: ${ventanillas.map((v) => v.nombre).join(', ')}.` : 'Sin ventanillas de admisiones.'}
+        <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
+          {ventanillas.length ? 'Ver en Admisiones' : 'Crearlas en Admisiones'}
+        </Link>
+      </p>
     </section>
   )
 }

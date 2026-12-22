@@ -16,6 +16,7 @@ import type {
 } from '@/lib/contratos/agenda-y-consultorios'
 import { elementosDesdeBackend, listaDeLaRespuesta } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
+import type { GrupoDeDestino } from '@/lib/turnos/cambio-de-profesional'
 import type { AlChocar, ChoqueDeConsultorio } from '@/lib/turnos/cupo-de-consultorio'
 import { horaColombia } from '@/lib/turnos/tiempo'
 import type {
@@ -165,7 +166,7 @@ export function citaDesdeBackend(dto: unknown, hora?: string): CitaEnHorario | n
     estado,
     estadoTurno: estadoTurnoDe(dto),
     vecesReprogramada: numero(dto, ['rescheduleCount', 'timesRescheduled', 'vecesReprogramada']) ?? 0,
-    horaCitaOriginal: texto(dto, ['originalScheduledAt', 'horaCitaOriginal']),
+    horaCitaOriginal: texto(dto, ['originalStartsAt', 'originalScheduledAt', 'horaCitaOriginal']),
     profesionalAnteriorId: texto(dto, ['previousProfessionalId', 'profesionalAnteriorId']),
     profesionalAnteriorNombre: texto(dto, ['previousProfessionalName']),
     reasignadaEn: texto(dto, ['reassignedAt']),
@@ -531,5 +532,18 @@ export function jornadasDeHoyDesdeBackend(cuerpo: unknown): JornadaDelDia[] {
       desde: texto(j, ['from']),
       hasta: texto(j, ['to']),
     }]
+  })
+}
+
+/** `GET /appointments/target-professionals`: a quien se le puede pasar un paciente, por servicio. */
+export function destinosDesdeBackend(cuerpo: unknown): GrupoDeDestino[] {
+  return listaDeLaRespuesta(cuerpo).filter(esObjeto).flatMap((g) => {
+    const servicioId = texto(g, ['serviceId'])
+    const medicos = (Array.isArray(g.professionals) ? g.professionals : []).filter(esObjeto).flatMap((m) => {
+      const id = texto(m, ['id'])
+      const nombre = texto(m, ['name'])
+      return id && nombre ? [{ id, nombre, consultorio: texto(m, ['office']), jornada: jornadaDesdeBackend(m.shift) ?? 'COMPLETA' }] : []
+    })
+    return servicioId && medicos.length > 0 ? [{ servicioId, servicio: texto(g, ['service']) ?? '', medicos }] : []
   })
 }

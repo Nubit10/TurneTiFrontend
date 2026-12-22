@@ -33,7 +33,7 @@ export interface DatosDelConsultorio {
   numero: number | null
   /** Lo que ve el paciente en lugar del numero; `undefined` = no se toca (ventanilla de admision). */
   nombreEnPantalla?: string | null
-  /** `undefined` = no se toca (sin salas, o es un puesto de admision). */
+  /** `undefined` = no se toca (sin salas). */
   salaId?: string | null
 }
 
@@ -44,8 +44,6 @@ interface Props {
   modulos: readonly Modulo[]
   servicios: readonly Servicio[]
   salas: readonly Sala[]
-  /** Puesto de admision: sin sala aqui, y en el televisor sale «Admisiones». */
-  esPuesto: boolean
   guardando: boolean
   ocupantes: readonly OcupanteDeConsultorio[] | null
   errorDeOcupacion: boolean
@@ -53,7 +51,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function ModalDelConsultorio({ modulo, modulos, servicios, salas, esPuesto, guardando, ocupantes, errorDeOcupacion, onGuardar, onClose }: Props) {
+export default function ModalDelConsultorio({ modulo, modulos, servicios, salas, guardando, ocupantes, errorDeOcupacion, onGuardar, onClose }: Props) {
   const id = useId()
   /** Un numero igual al del nombre no cuenta como puesto a mano: si se renombra, cambia con el. */
   const numeroGuardado = modulo?.numero && modulo.numero !== numeroDelNombre(modulo.nombre) ? modulo.numero : null
@@ -69,16 +67,16 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   const leido = numeroDelFormulario(numeroVisible, nombre)
   const error = 'error' in leido ? leido.error : null
   const numero = 'numero' in leido ? leido.numero : null
-  const nombreLeido = nombreEnPantallaDelFormulario(esPuesto ? '' : enPantalla)
+  const nombreLeido = nombreEnPantallaDelFormulario(enPantalla)
   const errorDelNombre = 'error' in nombreLeido ? nombreLeido.error : null
   const nombreEnPantalla = 'nombre' in nombreLeido ? nombreLeido.nombre : null
-  const conSala = salas.length > 0 && !esPuesto
+  const conSala = salas.length > 0
 
   const sinCambios =
     modulo !== null &&
     !error &&
     !errorDelNombre &&
-    (esPuesto || nombreEnPantalla === (modulo.nombreEnPantalla ?? null)) &&
+    nombreEnPantalla === (modulo.nombreEnPantalla ?? null) &&
     nombre.trim() === modulo.nombre &&
     servicioId === (modulo.servicioId ?? '') &&
     numero === numeroGuardado &&
@@ -91,7 +89,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
     if (error) return document.getElementById(`${id}-numero`)?.focus()
     if (errorDelNombre) return document.getElementById(`${id}-pantalla`)?.focus()
     if (sinCambios) return onClose()
-    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, ...(esPuesto ? {} : { nombreEnPantalla }), ...(conSala ? { salaId: salaId || null } : {}) })
+    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, nombreEnPantalla, ...(conSala ? { salaId: salaId || null } : {}) })
   }
 
   return (
@@ -119,7 +117,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
           <Campo etiqueta="Nombre" className="sm:col-span-2" ayuda="Escríbelo igual que en la agenda, para que al cargarla no se cree otro. Es el que ve el personal.">
             <Entrada value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej.: CONS 05 - OBSTETRICIA" required minLength={3} autoFocus={!modulo} />
           </Campo>
-          <Campo etiqueta="Número (opcional)" className={esPuesto ? 'sm:col-span-2' : undefined}>
+          <Campo etiqueta="Número (opcional)">
             <Entrada
               id={`${id}-numero`}
               inputMode="numeric"
@@ -131,27 +129,23 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
               aria-describedby={`${id}-ayuda-numero`}
             />
           </Campo>
-          {esPuesto ? null : (
-            <Campo etiqueta="Nombre en la pantalla (opcional)">
-              <Entrada
-                id={`${id}-pantalla`}
-                value={enPantalla}
-                onChange={(e) => setEnPantalla(e.target.value)}
-                placeholder="Ej.: Obstetricia"
-                autoComplete="off"
-                aria-invalid={errorDelNombre ? true : undefined}
-                aria-describedby={`${id}-ayuda-numero`}
-              />
-            </Campo>
-          )}
+          <Campo etiqueta="Nombre en la pantalla (opcional)">
+            <Entrada
+              id={`${id}-pantalla`}
+              value={enPantalla}
+              onChange={(e) => setEnPantalla(e.target.value)}
+              placeholder="Ej.: Obstetricia"
+              autoComplete="off"
+              aria-invalid={errorDelNombre ? true : undefined}
+              aria-describedby={`${id}-ayuda-numero`}
+            />
+          </Campo>
           <p id={`${id}-ayuda-numero`} className="-mt-2 text-xs leading-5 text-slate-500 sm:col-span-2">
             {error || errorDelNombre ? (
               <span role="alert" className="flex items-center gap-1.5 font-medium text-red-700">
                 <WarningCircle size={15} weight="fill" className="shrink-0" aria-hidden />
                 {error ?? errorDelNombre}
               </span>
-            ) : esPuesto ? (
-              'El paciente ve el nombre de la ventanilla. Se cambia en Salas, en «Ventanillas».'
             ) : nombreEnPantalla ? (
               'El paciente ve y oye este nombre, no el número. Si lo borras, vuelve a salir el número.'
             ) : numeroVisible.trim() === '' && delNombre !== null ? (
@@ -162,7 +156,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
           </p>
         </div>
 
-        {esPuesto ? null : <EnElTelevisor nombre={nombre} numero={numero} nombreEnPantalla={nombreEnPantalla} servicioId={servicioId} servicios={servicios} repetido={repetido} />}
+        <EnElTelevisor nombre={nombre} numero={numero} nombreEnPantalla={nombreEnPantalla} servicioId={servicioId} servicios={servicios} repetido={repetido} />
 
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Campo etiqueta="Servicio" className={conSala ? undefined : 'sm:col-span-2'} ayuda={servicioId ? undefined : 'Atiende cualquier fila por orden de llegada.'}>

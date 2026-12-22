@@ -18,62 +18,69 @@
  * Historial (`/admin/historial`).
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/Badge'
 import { hoyEnColombia, pedir } from '@/lib/api/cliente'
+import { pedirProfesionales } from '@/lib/api/catalogos-del-backend'
+import { jornadasDeHoyDesdeBackend } from '@/lib/citas/backend'
+import { RUTA_JORNADAS_DE_HOY } from '@/lib/contratos/agenda-y-consultorios'
 import { useFechaQueSigueAHoy, useUltimaPeticion } from '@/lib/hooks'
-import type { ActividadCatalogo, ActividadDelDia } from '@/lib/turnos/types'
+import { actividadPorServicio } from '@/lib/turnos/ocupacion-de-consultorios'
+import type { ActividadDelDia, Jornada, JornadaDelDia, Profesional } from '@/lib/turnos/types'
+
+type DiaDeLosMedicos = { medicos: Profesional[]; jornadas: JornadaDelDia[] }
 
 /**
- * La fecha de hoy y lo que el catalogo tiene agendado hoy.
+ * Que medicos atienden HOY, en que jornada y en que consultorio (SPEC-49).
  *
- * Lo comparten las pantallas de Servicios y de Modulos, que preguntan lo mismo
- * cambiando solo de que lado del catalogo. Estaba copiado palabra por palabra
- * en las dos —el estado, la peticion, el efecto— y eso no era solo repeticion:
- * el defecto de tratar un fallo de red como un "no atiende" tambien estaba
- * duplicado, y habia que arreglarlo dos veces. Aqui vive una sola vez.
+ * Lo comparten Servicios y Consultorios. Sale de dos lecturas del Backend: los
+ * medicos con su consultorio del dia y la jornada que dicen sus citas de hoy.
+ * No se cuentan citas: obligaria a bajar los pacientes del dia a una pantalla
+ * que no los usa.
  */
-export function useActividadDelDia(cual: 'porServicio' | 'porModulo') {
-  // La fecha no viaja en la peticion (el dia lo decide el servidor): existe
-  // para pintar la etiqueta y para volver a pedir cuando pasa la medianoche,
-  // porque la pantalla de catalogos se deja abierta y "hoy" no puede quedarse
-  // en ayer.
+export function useMedicosDeHoy() {
+  // La pantalla de catalogos se deja abierta: "hoy" no puede quedarse en ayer.
   const [fecha, setFecha] = useState(hoyEnColombia)
   useFechaQueSigueAHoy(setFecha)
-  const [actividad, setActividad] = useState<Record<string, ActividadDelDia>>({})
-  const [cargando, setCargando] = useState(true)
+  /** `null` mientras carga o si fallo; `error` distingue lo segundo. */
+  const [dia, setDia] = useState<DiaDeLosMedicos | null>(null)
   const [error, setError] = useState(false)
   // La respuesta lenta de ayer no puede pintarse bajo el dia nuevo.
   const consultas = useUltimaPeticion()
 
-  const cargar = useCallback(async () => {
-    const consulta = consultas.iniciar()
-    setCargando(true)
+  const recargar = useCallback(async () => {
+    const { signal, esVigente } = consultas.iniciar()
     try {
-      const datos = await pedir<ActividadCatalogo>('/api/turnos/catalogo/actividad', {
-        signal: consulta.signal,
-      })
-      if (!consulta.esVigente()) return
-      setActividad(datos[cual])
+      const [medicos, jornadas] = await Promise.all([
+        pedirProfesionales({ todos: true, fecha, signal }),
+        pedir<unknown>(RUTA_JORNADAS_DE_HOY, { signal }),
+      ])
+      if (!esVigente()) return
+      setDia({ medicos, jornadas: jornadasDeHoyDesdeBackend(jornadas) })
       setError(false)
     } catch {
-      if (!consulta.esVigente()) return
-      // Se marca el error en vez de dejar el mapa vacio: vacio significa
-      // "nadie atiende", y eso seria afirmar algo que no se sabe.
-      setActividad({})
+      if (!esVigente()) return
+      // Vacio significa "nadie atiende", y eso seria afirmar algo que no se sabe.
+      setDia(null)
       setError(true)
-    } finally {
-      if (consulta.esVigente()) setCargando(false)
     }
-  }, [cual, consultas])
+  }, [consultas, fecha])
 
-  // `fecha` esta en las dependencias para volver a pedir a medianoche.
   useEffect(() => {
-    cargar()
-  }, [cargar, fecha])
+    void recargar()
+  }, [recargar])
 
-  return { fecha, actividad, cargando, error }
+  return { fecha, dia, error, recargar }
 }
+
+/** La columna "Hoy" de Servicios. */
+export function useActividadPorServicio() {
+  const { fecha, dia, error } = useMedicosDeHoy()
+  const actividad = useMemo(() => (dia ? actividadPorServicio(dia.medicos, dia.jornadas) : {}), [dia])
+  return { fecha, actividad, cargando: dia === null && !error, error }
+}
+
+const CUANDO: Record<Jornada, string> = { MANANA: 'en la mañana', TARDE: 'en la tarde', COMPLETA: 'mañana y tarde' }
 
 export function CeldaActividad({
   actividad,
@@ -116,7 +123,7 @@ export function CeldaActividad({
     <div className="flex flex-col items-start gap-1">
       <Badge tone="green">Atiende hoy</Badge>
       <span className="text-xs text-slate-500">
-        {actividad.citas} cita(s) · {actividad.desde}–{actividad.hasta}
+        {actividad.medicos} {actividad.medicos === 1 ? 'médico' : 'médicos'} · {CUANDO[actividad.jornada]}
       </span>
     </div>
   )

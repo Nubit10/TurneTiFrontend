@@ -1,6 +1,7 @@
 import type { Icon } from '@phosphor-icons/react'
 import {
   Buildings,
+  BuildingOffice,
   CalendarBlank,
   CalendarPlus,
   ChartBar,
@@ -11,7 +12,6 @@ import {
   Headset,
   Key,
   LockKey,
-  Printer,
   Pulse,
   ShieldCheck,
   SlidersHorizontal,
@@ -47,6 +47,7 @@ export const rolLabels: Record<RolUsuario, string> = {
   ADMINISTRADOR: 'Administrador',
   ADMISIONISTA: 'Admisionista',
   PORTERO: 'Portero',
+  PLATAFORMA: 'Super administrador',
 }
 
 /**
@@ -55,6 +56,7 @@ export const rolLabels: Record<RolUsuario, string> = {
  * no se pueden importar desde el servidor.
  */
 const iconos: Record<string, Icon> = {
+  '/plataforma/negocios': BuildingOffice,
   '/admin/turnos': Ticket,
   '/admin/citas': CalendarBlank,
   '/admin/pines': Key,
@@ -64,6 +66,7 @@ const iconos: Record<string, Icon> = {
 
   '/admin/servicios': Stack,
   '/admin/modulos': Stethoscope,
+  '/admin/admisiones': Headset,
   '/admin/profesionales': User,
   '/admin/usuarios': Users,
   '/admin/pantalla': MonitorPlay,
@@ -75,7 +78,6 @@ const iconos: Record<string, Icon> = {
   '/operador/admisiones': UserFocus,
   '/operador/pantalla': MonitorPlay,
   '/operador': Megaphone,
-  '/operador/entregar-turno': Printer,
   '/operador/ventanilla': Storefront,
   '/operador/llamar': Microphone,
   '/operador/registrar': UserPlus,
@@ -83,6 +85,7 @@ const iconos: Record<string, Icon> = {
 
 /** Icono de cada grupo del menu: acompana al rotulo, del mismo color. */
 const iconosDeGrupo: Record<GrupoDeSeccion, Icon> = {
+  Plataforma: Buildings,
   Operación: Pulse,
   Administración: Buildings,
   Seguridad: ShieldCheck,

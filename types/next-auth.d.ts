@@ -15,6 +15,8 @@ declare module 'next-auth' {
       demostracion: boolean
       /** SPEC-44: `EXTERNAL` = su contrasena es la del sistema del negocio. */
       entraCon: FuenteDeIngreso
+      /** Nombre del negocio de la cuenta; `null` = super administrador (SPEC-49). */
+      negocio: string | null
     } & DefaultSession['user']
     /** Epoch ms en que la sesion cae si nadie hace nada (ver `lib/seguridad/sesion-personal.ts`). */
     vigenteHasta: number
@@ -27,6 +29,7 @@ declare module 'next-auth' {
     secciones?: string[] | null
     esDemostracion?: boolean
     entraCon?: FuenteDeIngreso
+    negocio?: string | null
     /** Token de acceso del Backend externo (ver `lib/contratos/autenticacion.ts`). */
     accessToken: string
     /** Epoch ms en que vence el token del Backend. */
@@ -42,6 +45,7 @@ declare module 'next-auth/jwt' {
     secciones?: string[] | null
     demostracion?: boolean
     entraCon?: FuenteDeIngreso
+    negocio?: string | null
     /** Token del Backend. Solo en la cookie cifrada: nunca se copia a la sesion del navegador. */
     accessToken?: string
     expiraEn?: number

@@ -305,6 +305,8 @@ export function personaRespondida(v: unknown): PersonaEnAdmision | null {
 export interface PuestoParaElegir extends PuestoDeAdmision {
   ocupadoPor: string | null
   mio: boolean
+  /** El administrador se la asigno a esta cuenta (SPEC-50): se entra directo a ella. */
+  asignada: boolean
 }
 
 export interface SalaConPuestos extends LugarDeAdmision {
@@ -321,7 +323,7 @@ export function opcionesDeAdmisionDesdeBackend(v: unknown): SalaConPuestos[] {
       const puesto = puestoDesdeBackend(d)
       if (!puesto || !esObjeto(d)) return null
       const ocupado = esObjeto(d.busyBy) ? texto(d.busyBy.name) : null
-      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true }
+      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true, asignada: d.assigned === true }
     }).sort((a, b) => a.numero - b.numero)
     return { ...lugar, esperando: Math.max(0, entero(x.waiting) ?? 0), mia: x.mine === true, puestos }
   })
@@ -403,6 +405,15 @@ export function leerPuestoGuardado(crudo: string | null): PuestoElegido | null {
   } catch {
     return null
   }
+}
+
+/** La ventanilla que el administrador le asigno a esta cuenta; `null` = elige una. */
+export function puestoAsignado(opciones: readonly SalaConPuestos[]): PuestoElegido | null {
+  for (const sala of opciones) {
+    const puesto = sala.puestos.find((p) => p.asignada)
+    if (puesto) return { salaId: sala.id, puestoId: puesto.id }
+  }
+  return null
 }
 
 /** El guardado, si su puesto sigue entre las opciones y no lo usa otra persona. */
@@ -604,20 +615,29 @@ export function interesaALosDestinos(evento: EventoTurno): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Ventanillas de una sala (Salas y televisores)
+// Ventanillas de una sala (Admisiones, SPEC-50)
 // ---------------------------------------------------------------------------
 
 export interface PuestoDeLaSala extends PuestoDeAdmision {
   activo: boolean
   /** Quien lo esta usando ahora; null = libre. */
   ocupadoPor: string | null
+  /** Quien la atiende; null = nadie; `undefined` = la API aun no lo dice. */
+  asignadaA: { usuarioId: string; nombre: string } | null | undefined
 }
 
 export function puestosDeLaSalaDesdeBackend(v: unknown): PuestoDeLaSala[] {
   return lista(v, (d) => {
     const puesto = puestoDesdeBackend(d)
     if (!puesto || !esObjeto(d)) return null
-    return { ...puesto, activo: d.isActive !== false, ocupadoPor: esObjeto(d.busyBy) ? texto(d.busyBy.name) : null }
+    const de = d.assignedTo
+    const usuarioId = esObjeto(de) ? texto(de.userId) : null
+    return {
+      ...puesto,
+      activo: d.isActive !== false,
+      ocupadoPor: esObjeto(d.busyBy) ? texto(d.busyBy.name) : null,
+      asignadaA: de === undefined ? undefined : esObjeto(de) && usuarioId ? { usuarioId, nombre: texto(de.name) ?? 'Admisionista' } : null,
+    }
   }).sort((a, b) => a.numero - b.numero)
 }
 
@@ -627,10 +647,4 @@ export function siguienteNumeroLibre(puestos: readonly Pick<PuestoDeLaSala, 'num
   let n = 1
   while (usados.has(n)) n += 1
   return n
-}
-
-/** "Ventanilla 1 · Ana" o "Ventanilla 2 · libre". */
-export function chipDelPuesto(p: PuestoDeLaSala): string {
-  if (!p.activo) return `${p.nombre} · desactivada`
-  return `${p.nombre} · ${p.ocupadoPor ?? 'libre'}`
 }

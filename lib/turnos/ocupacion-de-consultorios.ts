@@ -13,7 +13,7 @@
  */
 import { coincideConJornada } from './orden-consultorios'
 import { conLosInactivosAlFinal, porCadaJornada, type JornadaDePestana } from './pestanas-de-jornada'
-import type { Jornada, JornadaDelDia, Profesional } from './types'
+import type { ActividadDelDia, Jornada, JornadaDelDia, Profesional } from './types'
 
 export interface OcupanteDeConsultorio {
   moduloId: string
@@ -30,7 +30,7 @@ export interface FilaDeConsultorio<M> {
   medicos: MedicoEnConsultorio[]
 }
 
-type MedicoDelDia = Pick<Profesional, 'id' | 'nombre' | 'moduloId' | 'activo'>
+type MedicoDelDia = Pick<Profesional, 'id' | 'nombre' | 'moduloId' | 'activo'> & Partial<Pick<Profesional, 'consultorioDelDia'>>
 type JornadaDeHoy = Pick<JornadaDelDia, 'profesionalId' | 'jornada'>
 type ModuloDeLaLista = { id: string; activo: boolean }
 
@@ -39,9 +39,37 @@ export function ocupantesDeHoy(medicos: readonly MedicoDelDia[], jornadas: reado
   const jornadaDe = new Map(jornadas.map((j) => [j.profesionalId, j.jornada]))
   return medicos.flatMap((medico) => {
     const jornada = jornadaDe.get(medico.id)
-    if (!medico.activo || !medico.moduloId || !jornada) return []
-    return [{ moduloId: medico.moduloId, profesionalId: medico.id, nombre: medico.nombre, jornada }]
+    // El del dia manda: es donde atiende hoy aunque su ficha diga otro.
+    const moduloId = medico.consultorioDelDia?.id || medico.moduloId
+    if (!medico.activo || !moduloId || !jornada) return []
+    return [{ moduloId, profesionalId: medico.id, nombre: medico.nombre, jornada }]
   })
+}
+
+/** Los medicos con pacientes hoy, contados por servicio o por consultorio (la columna "Hoy"). */
+export function actividadDeHoy(quienes: readonly { donde: string; jornada: Jornada }[]): Record<string, ActividadDelDia> {
+  const actividad: Record<string, ActividadDelDia> = {}
+  for (const { donde, jornada } of quienes) {
+    const previa = actividad[donde]
+    actividad[donde] = previa
+      ? { medicos: previa.medicos + 1, jornada: previa.jornada === jornada ? jornada : 'COMPLETA' }
+      : { medicos: 1, jornada }
+  }
+  return actividad
+}
+
+/** Lo mismo que `actividadDeHoy`, por servicio: cuenta tambien al medico sin consultorio. */
+export function actividadPorServicio(
+  medicos: readonly Pick<Profesional, 'id' | 'servicioId' | 'activo'>[],
+  jornadas: readonly JornadaDeHoy[],
+): Record<string, ActividadDelDia> {
+  const jornadaDe = new Map(jornadas.map((j) => [j.profesionalId, j.jornada]))
+  return actividadDeHoy(
+    medicos.flatMap((medico) => {
+      const jornada = jornadaDe.get(medico.id)
+      return medico.activo && jornada ? [{ donde: medico.servicioId, jornada }] : []
+    }),
+  )
 }
 
 /** Cada consultorio con quien lo ocupa en esa jornada, en el orden recibido y con los inactivos al final. */

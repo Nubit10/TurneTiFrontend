@@ -35,7 +35,7 @@ import {
   type AparatoVinculado,
 } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
-import QueMuestra, { MUESTRA_DE_FABRICA, problemaDe, type LoQueMuestra } from './QueMuestra'
+import { ElegirQueMuestra, problemaDe, type LoQueMuestra } from './QueMuestra'
 import type { ConsultorioElegible } from './SelectorDeConsultorios'
 
 // --- El campo del codigo --------------------------------------------------------------------
@@ -180,17 +180,16 @@ export function VentanaVincularTelevisor({
 }) {
   const [codigo, setCodigo] = useState(codigoInicial)
   const [nombre, setNombre] = useState(() => siguienteNombreDeTelevisor(sala.televisores.map((t) => t.nombre)))
-  const [muestra, setMuestra] = useState<LoQueMuestra>(MUESTRA_DE_FABRICA)
+  const [muestra, setMuestra] = useState<LoQueMuestra | null>(null)
   const [nombreDelAparato, setNombreDelAparato] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<ErrorDelVinculo | null>(null)
   const [hecho, setHecho] = useState<{ televisor: TelevisorDeLaSala | null; aparato: AparatoVinculado } | null>(null)
   const id = useId()
-  const problema = errorDelNombreDelTelevisor(nombre) ?? problemaDe(muestra)
-  const listo = esCodigoCompleto(codigo) && !problema
+  const listo = esCodigoCompleto(codigo) && !errorDelNombreDelTelevisor(nombre) && muestra !== null && !problemaDe(muestra)
 
   async function vincular() {
-    if (!listo) return
+    if (!listo || !muestra) return
     setEnviando(true)
     setError(null)
     try {
@@ -288,8 +287,8 @@ export function VentanaVincularTelevisor({
           error={error?.campo === 'aparato' ? error.texto : null}
         />
         <div>
-          <p className="mb-2 text-[13px] font-medium text-slate-700">Qué muestra</p>
-          <QueMuestra valor={muestra} onChange={setMuestra} sala={sala} consultorios={consultorios} />
+          <p className="mb-2 text-[13px] font-medium text-slate-700">¿Qué muestra?</p>
+          <ElegirQueMuestra valor={muestra} onChange={setMuestra} sala={sala} consultorios={consultorios} />
         </div>
         {error?.campo === 'general' ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">

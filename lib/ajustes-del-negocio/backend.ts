@@ -56,9 +56,9 @@ export const URL_NOMBRES_DE_SECCIONES = '/api/settings/section-names'
 /**
  * Llave de seccion del Backend -> ruta del menu del Frontend.
  *
- * Solo las llaves CONFIRMADAS en el contrato del Backend. La lista completa
- * sale de `GET /api/auth/sections` (con sesion); las secciones que no esten
- * aqui no se pueden renombrar hasta agregarlas (T-03.1).
+ * Estan TODAS las pantallas de `GET /api/auth/sections` (SPEC-49). Una llave
+ * nueva del Backend hay que agregarla aqui: sin ella la seccion no se ve, no se
+ * reparte desde Usuarios y no se puede renombrar.
  */
 export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   services: '/admin/servicios',
@@ -74,12 +74,23 @@ export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   // SPEC-33.
   statistics: '/admin/estadisticas',
   // SPEC-32: filas por orden de llegada.
-  'walk-in': '/operador/entregar-turno',
   counter: '/operador/ventanilla',
   // SPEC-39 (SPEC-36 del Backend): admisiones sin cita.
   'admission-register': '/operador/registrar',
   admissions: '/operador/llamar',
+  // SPEC-49: las que faltaban. Sin ellas, editar a una admisionista le quitaba la seccion.
+  tickets: '/admin/turnos',
+  users: '/admin/usuarios',
+  'professional-pins': '/admin/pines',
+  'blocked-devices': '/admin/equipos-bloqueados',
+  integrations: '/admin/integraciones',
+  screens: '/admin/pantallas',
+  arrivals: '/operador/admisiones',
+  'open-screen': '/operador/pantalla',
 }
+
+/** Llaves del Backend cuya pantalla se quito (SPEC-50: Entregar turno). Una cuenta que las tenga las pierde al leerla. */
+export const LLAVES_RETIRADAS: ReadonlySet<string> = new Set(['walk-in'])
 
 const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(RUTA_DE_LA_LLAVE).map(([llave, ruta]) => [ruta, llave]),

@@ -77,7 +77,7 @@ const RESUMEN_VACIO: ResumenDeTurnos = {
   porEstado: { EN_ESPERA: 0, LLAMADO: 0, EN_ATENCION: 0, ATENDIDO: 0, AUSENTE: 0, CANCELADO: 0 },
 }
 
-export default function ReportesClient() {
+export default function ReportesClient({ negocio }: { negocio: string }) {
   const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const [filtros, setFiltros] = useState<Filtros>(() => {
     const hoy = hoyEnColombia()
@@ -184,6 +184,7 @@ export default function ReportesClient() {
     setGenerando(true)
     try {
       await generarReportePdf({
+        negocio,
         filas,
         fechaDesde: filtrosDeLaTabla.fechaDesde,
         fechaHasta: filtrosDeLaTabla.fechaHasta,

@@ -11,8 +11,14 @@
 /**
  * Roles del negocio (SPEC-39, SPEC-36 del Backend): `ADMIN`, `ADMISSIONS`
  * (Admisionista, antes Operador) y `PORTER` (Portero, solo registra personas).
+ *
+ * `PLATAFORMA` es el `SUPER_ADMIN`: administra los negocios y no pertenece a
+ * ninguno (SPEC-49). No se reparte desde Usuarios.
  */
-export type RolUsuario = 'ADMINISTRADOR' | 'ADMISIONISTA' | 'PORTERO'
+export type RolUsuario = RolDelNegocioLocal | 'PLATAFORMA'
+
+/** Los roles que tiene la cuenta de un negocio. */
+export type RolDelNegocioLocal = 'ADMINISTRADOR' | 'ADMISIONISTA' | 'PORTERO'
 
 /** La sala donde opera una admisionista o un portero (`room` de `GET /users`). */
 export interface SalaDelUsuario {
@@ -28,7 +34,7 @@ export interface Usuario {
   nombre: string
   /** Nombre de usuario para iniciar sesion (requerimiento seccion 17). */
   usuario: string
-  rol: RolUsuario
+  rol: RolDelNegocioLocal
   /** Area a la que pertenece el funcionario (ej: Facturacion, SIAU). */
   area: string | null
   activo: boolean
@@ -60,7 +66,7 @@ export interface Usuario {
 export interface DatosUsuario {
   nombre: string
   usuario: string
-  rol: RolUsuario
+  rol: RolDelNegocioLocal
   area?: string | null
   activo?: boolean
   /** Solo al crear o al cambiar la contrasena. */

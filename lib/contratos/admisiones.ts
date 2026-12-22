@@ -18,10 +18,14 @@
  *   400 `La sala elegida no existe.`; portero con otra seccion que no sea
  *   `admission-register` -> 400 `El portero por ahora solo puede registrar personas.`
  *
- * Puestos de admision (seccion `screens`, en Salas y televisores):
+ * Ventanillas de admisiones (seccion `screens`; pantalla Admisiones, SPEC-50):
  *   GET    /api/rooms                 cada sala trae `desks[]` y `admissionsWaiting`
- *   POST   /api/rooms/:id/desks       { number, name? } -> 201 { room }
- *   PATCH  /api/desks/:id             { name?, number?, isActive?, roomId? } -> { room }
+ *   POST   /api/rooms/:id/desks       { number, name?, userId? } -> 201 { room }
+ *   PATCH  /api/desks/:id             { name?, number?, isActive?, roomId?, userId?: uuid | null } -> { room }
+ *        `userId` (SPEC-44 del Backend) = la admisionista que la atiende: una persona, una
+ *        ventanilla (asignarla la saca de la otra); null la suelta. 400 si no es una admisionista
+ *        activa; 409 si se esta atendiendo a alguien. `desks[].assignedTo` dice quien es; una API
+ *        anterior no manda ese campo y rechaza `userId`.
  *   DELETE /api/desks/:id             -> { room } (con historial se desactiva; 409 si atiende a alguien)
  *
  * Registrar persona (seccion `admission-register`):
@@ -36,6 +40,7 @@
  *
  * Llamar (seccion `admissions`):
  *   GET  /api/admissions/options             -> OpcionDeAdmisionDelBackend[]
+ *        con ventanilla asignada solo llega esa (`assigned: true`); sin ella, las que no son de nadie
  *   GET  /api/admissions/desk?officeId=      -> EscritorioDeAdmisionDelBackend
  *   POST /api/admissions/next                { officeId, openTicketId } -> { ticket, closed }
  *        404 nadie espera; 409 `stale_screen` con `openTicket`; otro 409 = puesto de otra persona
@@ -129,6 +134,7 @@ export interface PuestoDeLaSalaDelBackend {
   number: number
   isActive: boolean
   busyBy: { userId: string; name: string } | null
+  assignedTo?: { userId: string; name: string } | null
 }
 
 export interface SalaDeRegistroDelBackend {
@@ -150,7 +156,7 @@ export interface OpcionDeAdmisionDelBackend {
   floor: string | null
   waiting: number
   mine: boolean
-  desks: { id: string; name: string; number: number; busyBy: { userId: string; name: string } | null; mine: boolean }[]
+  desks: { id: string; name: string; number: number; busyBy: { userId: string; name: string } | null; mine: boolean; assigned?: boolean }[]
 }
 
 export interface EscritorioDeAdmisionDelBackend {

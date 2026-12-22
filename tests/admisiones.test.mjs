@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const a = await import('@/lib/admisiones/backend')
+const m = await import('@/lib/admisiones/modulos')
 const { interpretarMensajeDelCanal } = await import('@/lib/tiempo-real/mensajes')
 const { casillaDesdeSlot } = await import('@/lib/cartelera/backend')
 const { rolDelBackend, leerRespuestaDeIngreso } = await import('@/lib/backend/adaptador-ingreso')
@@ -141,10 +142,46 @@ test('los puestos de una sala y el siguiente numero libre', () => {
     { id: 'd2', name: 'Ventanilla 2', number: 2, isActive: false, busyBy: null },
   ])
   assert.deepEqual(puestos.map((p) => p.numero), [1, 2, 3])
-  assert.equal(a.chipDelPuesto(puestos[0]), 'Ventanilla 1 · Ana')
-  assert.equal(a.chipDelPuesto(puestos[2]), 'Ventanilla 3 · libre')
+  assert.equal(puestos[0].ocupadoPor, 'Ana')
+  assert.equal(puestos[2].ocupadoPor, null)
   assert.equal(a.siguienteNumeroLibre(puestos), 2)
   assert.equal(a.siguienteNumeroLibre([]), 1)
+})
+
+test('con ventanilla asignada se entra directo a ella (SPEC-50)', () => {
+  const opcion = (assigned) => [{ id: 'r1', name: 'Lab', desks: [{ id: 'd1', name: 'Ventanilla 1', number: 1, busyBy: null, mine: false, assigned }] }]
+  assert.deepEqual(a.puestoAsignado(a.opcionesDeAdmisionDesdeBackend(opcion(true))), { salaId: 'r1', puestoId: 'd1' })
+  assert.equal(a.puestoAsignado(a.opcionesDeAdmisionDesdeBackend(opcion(false))), null)
+  // La API anterior no manda el campo.
+  assert.equal(a.puestoAsignado(a.opcionesDeAdmisionDesdeBackend(opcion(undefined))), null)
+})
+
+test('modulos: quien atiende cada ventanilla, los numeros del negocio y el cuerpo que se manda (SPEC-50)', () => {
+  const desk = (id, number, mas = {}) => ({ id, name: `Ventanilla ${number}`, number, isActive: true, busyBy: null, assignedTo: null, ...mas })
+  const salas = [
+    { id: 'r1', nombre: 'Lab', puestos: a.puestosDeLaSalaDesdeBackend([desk('d1', 1, { assignedTo: { userId: 'u1', name: 'Ana' } }), desk('d9', 9, { isActive: false })]) },
+    { id: 'r2', nombre: 'Rayos X', puestos: a.puestosDeLaSalaDesdeBackend([desk('d2', 2)]) },
+    { id: 'r3', nombre: 'Espera', puestos: [] },
+  ]
+  const { modulos, sinVentanillas } = m.separarModulos(salas)
+  assert.deepEqual([modulos.map((s) => s.id), sinVentanillas.map((s) => s.id)], [['r1', 'r2'], ['r3']])
+  assert.equal(m.permiteAsignar(salas), true)
+  assert.equal(m.permiteAsignar([]), true)
+  const { assignedTo, ...deLaApiVieja } = desk('d3', 3)
+  assert.equal(m.permiteAsignar([{ id: 'r4', nombre: 'Vieja', puestos: a.puestosDeLaSalaDesdeBackend([deLaApiVieja]) }]), false)
+
+  const deAna = m.ventanillaDeCadaPersona(salas).get('u1')
+  assert.deepEqual([deAna.ventanilla.nombre, deAna.sala.nombre], ['Ventanilla 1', 'Lab'])
+
+  // Los numeros no se repiten entre modulos; el de una desactivada queda libre.
+  assert.equal(m.siguienteNumeroDelNegocio(salas), 3)
+  assert.equal(m.siguienteNumeroDelNegocio(salas, ['3', '']), 4)
+
+  assert.equal(m.problemaDeLaVentanilla({ numero: '3' }, ['4']), null)
+  assert.match(m.problemaDeLaVentanilla({ numero: '3' }, ['03']), /repetido/)
+  for (const numero of ['', '0', '1.5', '1000']) assert.ok(m.problemaDeLaVentanilla({ numero }))
+  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' ', usuarioId: '' }), { number: 3 })
+  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' Caja ', usuarioId: 'u1' }), { number: 3, name: 'Caja', userId: 'u1' })
 })
 
 test('admissions.changed llega como admisiones.cambiadas y filtra por sala', () => {

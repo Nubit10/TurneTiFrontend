@@ -22,7 +22,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal'
 import EmptyState from '@/components/ui/EmptyState'
 import { toast } from '@/components/ui/toast'
 import { Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
-import { CeldaActividad, useActividadDelDia } from '@/components/admin/ActividadDelDia'
+import { CeldaActividad, useMedicosDeHoy } from '@/components/admin/ActividadDelDia'
 import { EtiquetaDeHoy } from '@/components/admin/EtiquetaDeHoy'
 import { TarjetasDeResumen } from '@/components/admin/TarjetasDeResumen'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
@@ -37,11 +37,10 @@ import { RUTA_SALAS } from '@/lib/contratos/salas'
 import { idsDePuestos, salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { consultoriosSinNumero, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
-import { UnificarConsultorios } from '@/components/admin/UnificarConsultorios'
-import { CeldaMedicoDeLaJornada, useOcupacionDeHoy } from '@/components/admin/OcupacionDeConsultorios'
+import { CeldaMedicoDeLaJornada } from '@/components/admin/OcupacionDeConsultorios'
 import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
 import { jornadaDeAhora, porCadaJornada, type JornadaDePestana, type RangoDePestana } from '@/lib/turnos/pestanas-de-jornada'
-import { consultoriosDeLaJornada, contarOcupados } from '@/lib/turnos/ocupacion-de-consultorios'
+import { actividadDeHoy, consultoriosDeLaJornada, contarOcupados, ocupantesDeHoy } from '@/lib/turnos/ocupacion-de-consultorios'
 import { FILTRO_VACIO, filtrarConsultorios, hayFiltro, opcionesDeServicio } from '@/lib/turnos/filtro-de-consultorios'
 import { BarraDeFiltros } from '@/components/admin/BarraDeFiltros'
 import { useValorConRetraso } from '@/lib/hooks'
@@ -52,11 +51,15 @@ const COLUMNAS = ['Consultorio', 'Servicio', 'Médico en la jornada', 'Hoy', 'Es
 const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consultorios ocupados' }
 
 export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
-  const [modulos, setModulos] = useState<Modulo[]>([])
+  const [todos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
   // Las salas (SPEC-43), para el campo «Sala»; sin ellas el campo no sale.
   const [salas, setSalas] = useState<Sala[]>([])
-  const puestos = useMemo(() => idsDePuestos(salas), [salas])
+  // Las ventanillas de admisiones se manejan solo en Admisiones (SPEC-50).
+  const modulos = useMemo(() => {
+    const ventanillas = idsDePuestos(salas)
+    return todos.filter((m) => !ventanillas.has(m.id))
+  }, [todos, salas])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
   const [editando, setEditando] = useState<Modulo | null>(null)
@@ -65,8 +68,6 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   const [aDesactivar, setADesactivar] = useState<Modulo | null>(null)
   const [desactivando, setDesactivando] = useState(false)
   const [asignandoNumeros, setAsignandoNumeros] = useState(false)
-  const [unificando, setUnificando] = useState(false)
-  const cerrarUnificar = useCallback(() => setUnificando(false), [])
   const repetidos = useMemo(() => numerosRepetidos(modulos), [modulos])
   const sinNumero = useMemo(
     () => consultoriosSinNumero(modulos, new Set(servicios.filter((s) => s.activo).map((s) => s.id))),
@@ -81,17 +82,17 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
    * en el hospital". La pregunta de todos los dias es otra —"que consultorios
    * trabajan hoy"— y sin esto la tabla no la podia contestar.
    */
-  const {
-    fecha,
-    actividad,
-    cargando: cargandoActividad,
-    error: errorActividad,
-  } = useActividadDelDia('porModulo')
+  const { fecha, dia, error: errorDelDia } = useMedicosDeHoy()
+  /** `null` mientras carga o si fallo: ninguno de los dos quiere decir "libre". */
+  const ocupantes = useMemo(() => (dia ? ocupantesDeHoy(dia.medicos, dia.jornadas) : null), [dia])
+  const actividad = useMemo(
+    () => actividadDeHoy((ocupantes ?? []).map((o) => ({ donde: o.moduloId, jornada: o.jornada }))),
+    [ocupantes],
+  )
 
   // Cada pestaña con todos los consultorios y quien los ocupa hoy en esa
   // jornada: el orden del hospital se conserva y los inactivos van al final.
   const [jornadaActiva, setJornadaActiva] = useState<JornadaDePestana>(jornadaDeAhora)
-  const ocupacion = useOcupacionDeHoy(fecha)
 
   const nombreServicio = useCallback(
     (id?: string | null) =>
@@ -108,8 +109,8 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   const filtrando = hayFiltro(filtro)
   const opcionesDelFiltro = useMemo(() => opcionesDeServicio(modulos, servicios), [modulos, servicios])
   const filtrados = useMemo(
-    () => filtrarConsultorios(modulos, filtro, { nombreServicio, ocupantes: ocupacion.ocupantes ?? [] }),
-    [modulos, filtro, nombreServicio, ocupacion.ocupantes],
+    () => filtrarConsultorios(modulos, filtro, { nombreServicio, ocupantes: ocupantes ?? [] }),
+    [modulos, filtro, nombreServicio, ocupantes],
   )
 
   function limpiarFiltros() {
@@ -118,12 +119,12 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   }
 
   const porJornada = useMemo(
-    () => porCadaJornada((jornada) => consultoriosDeLaJornada(filtrados, ocupacion.ocupantes ?? [], jornada)),
-    [filtrados, ocupacion.ocupantes],
+    () => porCadaJornada((jornada) => consultoriosDeLaJornada(filtrados, ocupantes ?? [], jornada)),
+    [filtrados, ocupantes],
   )
   const pestanas = jornadas.map((rango) => ({
     ...rango,
-    contador: ocupacion.ocupantes ? contarOcupados(porJornada[rango.jornada]) : null,
+    contador: ocupantes ? contarOcupados(porJornada[rango.jornada]) : null,
   }))
   const pagina = usePaginacion(porJornada[jornadaActiva], [jornadaActiva, filtro])
 
@@ -241,7 +242,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
       <TarjetasDeResumen
         resumen={resumen}
         iconoTotal={DoorOpen}
-        detalles={{ total: 'Consultorios y ventanillas', inactivos: 'No se les asignan turnos' }}
+        detalles={{ total: 'Consultorios', inactivos: 'No se les asignan turnos' }}
       />
 
       <Card padded={false} className="mb-5 overflow-hidden rounded-xl">
@@ -282,10 +283,10 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
               icono={Copy}
               cuenta={repetidos.length}
               titulo={repetidos.length === 1 ? 'Hay un número repetido en el mismo servicio' : `Hay ${repetidos.length} números repetidos en el mismo servicio`}
-              descripcion="En el televisor se verían dos puertas con el mismo número. Si son la misma puerta escrita de dos formas, únelas."
+              descripcion="En el televisor se verían dos puertas con el mismo número. Corrige el número de uno; si son la misma puerta escrita de dos formas, desactiva la que no se use."
               elementos={repetidos.map((r) => `N.º ${r.numero}: ${r.nombres.join(' y ')}`)}
               maxElementos={2}
-              accion={{ texto: 'Revisar y unir', onClick: () => setUnificando(true) }}
+              accion={{ texto: 'Ver el repetido', onClick: () => setBusqueda(repetidos[0].nombres[0]) }}
             />
           ) : null}
         </div>
@@ -302,25 +303,13 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         }}
       />
 
-      <UnificarConsultorios
-        abierto={unificando}
-        onClose={cerrarUnificar}
-        onUnificado={() => {
-          void cargar()
-          void ocupacion.recargar()
-        }}
-      />
-
       <Card padded={false}>
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle>Consultorios y ventanillas ({filtrados.length})</CardTitle>
+            <CardTitle>Consultorios ({filtrados.length})</CardTitle>
             <CardDescription>Los puntos donde se llama y se atiende a los pacientes</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setUnificando(true)}>
-              Unificar consultorios
-            </Button>
             <Button size="sm" onClick={abrirNuevo}>
               <Plus size={17} weight="bold" />
               Nuevo consultorio
@@ -345,7 +334,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                 <EmptyState
                   icon={Gear}
                   title="Sin consultorios"
-                  description="Crea los consultorios y ventanillas donde se atiende a los pacientes."
+                  description="Crea los consultorios donde se atiende a los pacientes. Las ventanillas de admisiones se crean en Admisiones."
                 />
               </div>
             ) : filtrados.length === 0 ? (
@@ -380,15 +369,15 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                       <td className="px-4 py-3">
                         <CeldaMedicoDeLaJornada
                           medicos={medicos}
-                          cargando={ocupacion.ocupantes === null}
-                          error={ocupacion.error}
+                          cargando={ocupantes === null}
+                          error={errorDelDia}
                         />
                       </td>
                       <td className="px-4 py-3">
                         <CeldaActividad
                           actividad={actividad[modulo.id]}
-                          cargando={cargandoActividad}
-                          error={errorActividad}
+                          cargando={ocupantes === null}
+                          error={errorDelDia}
                         />
                       </td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -420,10 +409,9 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
           modulos={modulos}
           servicios={servicios}
           salas={salas}
-          esPuesto={editando !== null && puestos.has(editando.id)}
           guardando={guardando}
-          ocupantes={ocupacion.ocupantes}
-          errorDeOcupacion={ocupacion.error}
+          ocupantes={ocupantes}
+          errorDeOcupacion={errorDelDia}
           onGuardar={(datos) => void guardar(datos)}
           onClose={() => setAbierto(false)}
         />

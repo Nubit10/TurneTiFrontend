@@ -5,7 +5,7 @@
  * TODO SALE DEL HORARIO DE HOY YA CARGADO. Mientras se escribe la cedula o el
  * nombre del medico no se pide nada al servidor: la fila del mostrador no
  * espera a la red por cada tecla. El servidor sigue teniendo la ultima palabra
- * al guardar (`POST /api/turnos/agenda`).
+ * al guardar (`POST /api/appointments`).
  *
  * LOS MEDICOS SON LAS COLUMNAS DEL DIA. El servidor manda una columna por cada
  * medico activo que atiende la jornada, tenga o no citas (ver

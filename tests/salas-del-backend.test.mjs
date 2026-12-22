@@ -11,8 +11,10 @@ const {
   contenidoHaciaElBackend,
   cuerpoDeLoQueMuestra,
   disenoDesdeElBackend,
+  copiarLoQueMuestra,
   disenoHaciaElBackend,
   idsDePuestos,
+  loQueTiene,
   loQueMuestraEnPalabras,
   pantallaDelTelevisorDesdeElBackend,
   problemaDeLoQueMuestra,
@@ -150,8 +152,9 @@ test('lo que muestra y la columna "Servicio" de ida y vuelta', () => {
   const sinVentanillas = { consultorios: [{}], puestos: [{ activo: false }] }
   assert.equal(loQueMuestraEnPalabras('sala', [], sala), 'Consultorios y admisiones')
   assert.equal(loQueMuestraEnPalabras('sala', [], sala, false), 'Consultorios de la sala')
-  assert.equal(loQueMuestraEnPalabras('sala', [], sinVentanillas), 'Consultorios de la sala')
-  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }), 'La sala no tiene consultorios')
+  assert.equal(loQueMuestraEnPalabras('sala', [], sinVentanillas), 'Consultorios y admisiones (la sala no tiene ventanillas)')
+  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }), 'Consultorios y admisiones (la sala no tiene consultorios ni ventanillas)')
+  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }, false), 'Consultorios de la sala (la sala no tiene consultorios)')
   assert.equal(loQueMuestraEnPalabras('ninguno', [], sala), 'Admisiones')
   assert.equal(loQueMuestraEnPalabras('ninguno', [], sinVentanillas), 'Admisiones (la sala no tiene ventanillas)')
   assert.equal(loQueMuestraEnPalabras('consultorios', ['a'], sala, false), '1 consultorio elegido')
@@ -162,6 +165,15 @@ test('lo que muestra y la columna "Servicio" de ida y vuelta', () => {
   assert.deepEqual(p, { muestra: 'programaOEspecialidad', muestraPorConsultorio: { o1: 'servicio' } })
   assert.deepEqual(presentacionHaciaElBackend(p), { show: 'programOrSpecialty', showByOffice: { o1: 'service' } })
   assert.equal(presentacionHaciaElBackend(null), null)
+})
+
+test('copiar de otro televisor no agrega lo que este no tiene (SPEC-50)', () => {
+  const ambos = { muestra: 'consultorios', consultorioIds: ['a'], admisiones: true }
+  const soloAdmisiones = { muestra: 'ninguno', consultorioIds: [], admisiones: true }
+  assert.deepEqual(copiarLoQueMuestra(ambos, loQueTiene(ambos)), ambos)
+  assert.deepEqual(copiarLoQueMuestra(ambos, { consultorios: true, admisiones: false }), { ...ambos, admisiones: false })
+  assert.deepEqual(copiarLoQueMuestra(ambos, loQueTiene(soloAdmisiones)), soloAdmisiones)
+  assert.equal(copiarLoQueMuestra(soloAdmisiones, { consultorios: true, admisiones: false }), null)
 })
 
 test('consultorios: puestos, sala de cada uno y grupos por servicio', () => {

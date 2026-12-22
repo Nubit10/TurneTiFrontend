@@ -49,8 +49,21 @@ test('respuesta con usuario anidado y vencimiento del JWT', () => {
       esDemostracion: false,
       entraCon: 'LOCAL',
       usuarioExterno: null,
+      negocio: null,
     },
   })
+})
+
+test('el nombre del negocio llega a la sesion, y el super administrador entra con su propio rol (SPEC-49)', () => {
+  const token = jwt({ exp: 1_800_003_600 })
+  const deNegocio = leerRespuestaDeIngreso(
+    { token, id: 'u1', username: 'ana', role: 'ADMIN', sections: null, business: { id: 'b1', name: 'Clínica Norte', code: 'norte' } },
+    AHORA,
+  )
+  assert.equal(deNegocio.usuario.negocio, 'Clínica Norte')
+  const superAdmin = leerRespuestaDeIngreso({ token, id: 'u2', username: 'raiz', role: 'SUPER_ADMIN', sections: null, business: null }, AHORA)
+  assert.equal(superAdmin.usuario.rol, 'PLATAFORMA')
+  assert.equal(superAdmin.usuario.negocio, null)
 })
 
 test('respuesta del Backend real: usuario plano con expiresAt ISO y negocio', () => {

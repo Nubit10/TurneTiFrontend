@@ -9,7 +9,8 @@
  *    (SSE) pasan igual, en streaming.
  *
  *    `/api/auth/*` NO se reenvia: es la sesion de Auth.js de este Frontend
- *    (ver `lib/auth.ts`).
+ *    (ver `lib/auth.ts`). Por eso cambiar la contrasena propia, que en el
+ *    Backend es `/api/auth/password`, entra aqui por `/api/account/password`.
  *
  * 2. Los cambios (POST, PUT, PATCH, DELETE) solo se aceptan desde el propio
  *    sistema (`lib/seguridad/origenes-permitidos.ts`). Es defensa en
@@ -41,6 +42,7 @@ import { getToken } from 'next-auth/jwt'
 import { useSecureAuthCookies } from '@/lib/auth-cookies'
 import { CABECERA_SIN_AVISO_NGROK, rutaEnElBackend } from '@/lib/backend/config'
 import { respaldoDeRutaPendiente } from '@/lib/backend/rutas-pendientes'
+import { RUTA_CAMBIAR_MI_CONTRASENA, RUTA_CONTRASENA_BACKEND } from '@/lib/contratos/autenticacion'
 import { COOKIE_DEL_MEDICO, RUTA_SESION_DEL_MEDICO } from '@/lib/contratos/consultorio-del-medico'
 import { SEGUNDOS_DE_LA_SESION_DEL_MEDICO, sinToken, tokenDeLaSesion } from '@/lib/consultorio/sesion-del-medico'
 import {
@@ -114,7 +116,7 @@ async function reenviarAlBackend(request: NextRequest) {
   }
   if (token) cabeceras.set('authorization', `Bearer ${token}`)
 
-  const destino = rutaEnElBackend(pathname, request.nextUrl.search)
+  const destino = rutaEnElBackend(pathname === RUTA_CAMBIAR_MI_CONTRASENA ? RUTA_CONTRASENA_BACKEND : pathname, request.nextUrl.search)
   const respuesta = NextResponse.rewrite(destino, { request: { headers: cabeceras } })
   if (pathname === RUTA_SESION_DEL_MEDICO && request.method === 'DELETE') borrarCookieDelMedico(respuesta)
   return respuesta

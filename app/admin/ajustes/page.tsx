@@ -11,7 +11,7 @@ export const metadata = { title: 'Ajustes' }
  * (de `/admin/pantalla` y `/admin/pantallas`) siguen abriendo la sala.
  */
 export default async function Pagina() {
-  const esDemostracion = (await auth())?.user?.demostracion === true
+  const usuario = (await auth())?.user
   return (
     <RoleShell
       rol="ADMINISTRADOR"
@@ -20,7 +20,7 @@ export default async function Pagina() {
       description="La configuración general: sala de espera, sonido, televisores, horarios de atención y el sistema."
     >
       <Suspense>
-        <AjustesClient esDemostracion={esDemostracion} codigoDelNegocio={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />
+        <AjustesClient esDemostracion={usuario?.demostracion === true} negocio={usuario?.negocio ?? 'Tu negocio'} codigoDelNegocio={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />
       </Suspense>
     </RoleShell>
   )

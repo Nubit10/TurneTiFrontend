@@ -2,7 +2,7 @@
 
 /**
  * Nombre y Apellido en grande, con el error junto al campo. Lo usan el
- * registro de Admisiones (SPEC-39) y Entregar turno (SPEC-48).
+ * registro de Admisiones (SPEC-39).
  */
 
 import type { KeyboardEvent, RefObject } from 'react'

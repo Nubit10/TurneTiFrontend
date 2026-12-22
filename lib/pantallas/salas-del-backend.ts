@@ -146,10 +146,33 @@ export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consult
   return muestra === 'consultorios' && consultorioIds.length === 0 ? 'Elige al menos un consultorio, o cambia a «Los consultorios de su sala».' : null
 }
 
+/** Lo que un televisor tiene guardado, para no agregarle despues lo que no tiene (SPEC-50). */
+export interface LoQueTiene {
+  consultorios: boolean
+  admisiones: boolean
+}
+
+export const loQueTiene = (t: { muestra: LoQueMuestraElTelevisor; admisiones: boolean }): LoQueTiene => ({ consultorios: t.muestra !== 'ninguno', admisiones: t.admisiones })
+
+/**
+ * "Copiar de otro televisor": lo que muestra el otro, sin agregarle a este lo
+ * que no tiene. `null` = no comparten nada y no se copia.
+ */
+export function copiarLoQueMuestra(
+  otro: { muestra: LoQueMuestraElTelevisor; consultorioIds: readonly string[]; admisiones: boolean },
+  tiene: LoQueTiene,
+): { muestra: LoQueMuestraElTelevisor; consultorioIds: string[]; admisiones: boolean } | null {
+  const muestra = tiene.consultorios ? otro.muestra : 'ninguno'
+  const admisiones = tiene.admisiones && otro.admisiones
+  if (muestra === 'ninguno' && !admisiones) return null
+  return { muestra, consultorioIds: muestra === 'consultorios' ? [...otro.consultorioIds] : [], admisiones }
+}
+
 /**
  * "Consultorios de la sala", "Admisiones", "Consultorios y admisiones",
- * "2 consultorios elegidos y admisiones"... Si la sala no tiene ventanillas,
- * no se dice "admisiones": no saldria ninguna.
+ * "2 consultorios elegidos y admisiones"... Dice siempre lo que el televisor
+ * TIENE, aunque la sala aun no tenga consultorios o ventanillas: eso va entre
+ * parentesis (SPEC-50).
  */
 export function loQueMuestraEnPalabras(
   muestra: LoQueMuestraElTelevisor,
@@ -157,13 +180,15 @@ export function loQueMuestraEnPalabras(
   sala: { consultorios: readonly unknown[]; puestos: readonly { activo: boolean }[] } | null | undefined,
   admisiones = true,
 ): string {
-  const conAdmisiones = admisiones && (sala?.puestos.some((p) => p.activo) ?? false)
-  if (muestra === 'ninguno') return conAdmisiones ? 'Admisiones' : 'Admisiones (la sala no tiene ventanillas)'
-  const y = conAdmisiones ? ' y admisiones' : ''
-  if (muestra === 'todo') return `Todos los consultorios${y}`
-  if (muestra === 'consultorios') return (consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`) + y
-  if ((sala?.consultorios.length ?? 0) === 0) return conAdmisiones ? 'Admisiones' : 'La sala no tiene consultorios'
-  return conAdmisiones ? 'Consultorios y admisiones' : 'Consultorios de la sala'
+  const falta = [
+    ...(muestra === 'sala' && !sala?.consultorios.length ? ['consultorios'] : []),
+    ...(admisiones && !sala?.puestos.some((p) => p.activo) ? ['ventanillas'] : []),
+  ]
+  const nota = falta.length ? ` (la sala no tiene ${falta.join(' ni ')})` : ''
+  if (muestra === 'ninguno') return `Admisiones${nota}`
+  const elegidos = consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`
+  const cuales = { todo: 'Todos los consultorios', consultorios: elegidos, sala: admisiones ? 'Consultorios' : 'Consultorios de la sala' }[muestra]
+  return `${cuales}${admisiones ? ' y admisiones' : ''}${nota}`
 }
 
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */

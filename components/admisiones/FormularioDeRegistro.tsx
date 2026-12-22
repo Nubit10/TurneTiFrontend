@@ -187,7 +187,7 @@ export default function FormularioDeRegistro({
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
         <p className="text-base font-semibold text-tinta">No hay módulos de admisiones</p>
-        <p className="mt-1 text-sm text-slate-500">Pide al administrador que agregue ventanillas a una sala en Salas y televisores.</p>
+        <p className="mt-1 text-sm text-slate-500">Pide al administrador que cree uno en Admisiones.</p>
       </div>
     )
   }

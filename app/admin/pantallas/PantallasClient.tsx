@@ -246,7 +246,6 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
                 alVincularAparato={(t) => setVentana({ tipo: 'agregar-aparato', televisor: t })}
                 alAgregarConsultorios={() => setVentana({ tipo: 'consultorios-de-sala', sala })}
                 alCambiarConsultorios={trasCambiarConsultorios}
-                alCambiarPuestos={recargar}
               />
             ))}
           </div>

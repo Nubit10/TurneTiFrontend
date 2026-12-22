@@ -1,11 +1,9 @@
 /**
- * Entregar turno y Ventanilla contra el Backend (SPEC-32). TypeScript puro:
+ * Turnos por servicio (la ventanilla) contra el Backend (SPEC-32). TypeScript puro:
  * traduce las respuestas, decide que eventos del canal interesan y lee la
  * ventanilla guardada en el equipo.
  */
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
-import type { CuerpoDeEntrega } from '@/lib/contratos/ventanilla'
-import { comprobanteDesdeBackend, type ComprobanteDeLlegada } from '@/lib/citas/llegada'
 
 type Objeto = Record<string, unknown>
 
@@ -33,62 +31,22 @@ function lista(cuerpo: unknown, llaves: readonly string[] = ['items', 'data']): 
 }
 
 // ---------------------------------------------------------------------------
-// Entregar turno
+// Ventanilla
 // ---------------------------------------------------------------------------
 
-export interface ServicioDeEntrega {
+interface ServicioConFila {
   id: string
   nombre: string
   esperando: number
 }
 
-function servicioDeEntrega(dto: unknown): ServicioDeEntrega | null {
+function servicioConFila(dto: unknown): ServicioConFila | null {
   if (!esObjeto(dto)) return null
   const id = texto(dto, 'id')
   const nombre = texto(dto, 'name')
   if (!id || !nombre) return null
   return { id, nombre, esperando: Math.max(0, numero(dto, 'waiting') ?? 0) }
 }
-
-/** `GET /walk-in-tickets/services`. */
-export function serviciosDeEntregaDesdeBackend(cuerpo: unknown): ServicioDeEntrega[] {
-  return lista(cuerpo, ['services', 'items', 'data'])
-    .map(servicioDeEntrega)
-    .filter((s): s is ServicioDeEntrega => s !== null)
-}
-
-/** Nombre y apellido van siempre; se avisa antes con `problemaDelNombre` (las reglas de Admisiones). */
-export function cuerpoDeEntrega(servicioId: string, nombre: string, apellido: string, confirmarRepetido = false): CuerpoDeEntrega {
-  return {
-    serviceId: servicioId,
-    firstName: nombre.trim(),
-    lastName: apellido.trim(),
-    ...(confirmarRepetido ? { confirmDuplicate: true as const } : {}),
-  }
-}
-
-/** El 409 `already_waiting`: la persona ya esta en esa fila y se pregunta antes de repetir. */
-export function yaEstaEnLaFila(status: number, cuerpo: unknown): boolean {
-  return status === 409 && esObjeto(cuerpo) && cuerpo.code === 'already_waiting'
-}
-
-export interface TurnoEntregado {
-  turnoId: string | null
-  comprobante: ComprobanteDeLlegada
-}
-
-/** La respuesta 201 de `POST /walk-in-tickets`. */
-export function turnoEntregadoDesdeBackend(cuerpo: unknown): TurnoEntregado | null {
-  if (!esObjeto(cuerpo)) return null
-  const ticket = esObjeto(cuerpo.ticket) ? cuerpo.ticket : null
-  const comprobante = comprobanteDesdeBackend(cuerpo.receipt ?? ticket)
-  if (!comprobante) return null
-  return { turnoId: (ticket ? texto(ticket, 'id') : null) ?? comprobante.turnoId, comprobante }
-}
-
-// ---------------------------------------------------------------------------
-// Ventanilla
-// ---------------------------------------------------------------------------
 
 export interface VentanillaDisponible {
   id: string
@@ -97,7 +55,7 @@ export interface VentanillaDisponible {
   generica: boolean
 }
 
-export interface OpcionDeVentanilla extends ServicioDeEntrega {
+export interface OpcionDeVentanilla extends ServicioConFila {
   ventanillas: VentanillaDisponible[]
 }
 
@@ -113,7 +71,7 @@ function ventanillaDisponible(dto: unknown): VentanillaDisponible | null {
 export function opcionesDeVentanillaDesdeBackend(cuerpo: unknown): OpcionDeVentanilla[] {
   const opciones: OpcionDeVentanilla[] = []
   for (const dto of lista(cuerpo, ['services', 'items', 'data'])) {
-    const servicio = servicioDeEntrega(dto)
+    const servicio = servicioConFila(dto)
     if (!servicio || !esObjeto(dto)) continue
     const ventanillas = lista(dto.offices)
       .map(ventanillaDisponible)

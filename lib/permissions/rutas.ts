@@ -28,6 +28,7 @@ import { direccionDeSeccion, type ParteDeLaSala } from '@/lib/ajustes/secciones'
 
 /** Grupos del menu y del selector de permisos, con el texto que se muestra. */
 export type GrupoDeSeccion =
+  | 'Plataforma'
   | 'Operación'
   | 'Administración'
   | 'Seguridad'
@@ -97,7 +98,18 @@ export const SECCION_REGISTRAR_PERSONA = '/operador/registrar'
 /** Llamar desde un puesto de admision (admisionista). */
 export const SECCION_ADMISIONES = '/operador/llamar'
 
+/** Crear los modulos de admisiones, sus ventanillas y quien atiende cada una (SPEC-50). */
+export const SECCION_MODULOS_DE_ADMISIONES = '/admin/admisiones'
+
+/** La unica pantalla del super administrador (SPEC-49). */
+export const SECCION_NEGOCIOS = '/plataforma/negocios'
+
 export const secciones: SeccionSistema[] = [
+  // --- Super administrador ---
+  // Administra los negocios (`/api/businesses`) y no pertenece a ninguno: no
+  // ve lo de un negocio, ni nadie de un negocio ve esto (`puedeVerSeccion`).
+  { href: SECCION_NEGOCIOS, label: 'Negocios', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+
   // --- Administrador ---
   // El orden del catalogo es el del menu (pedido del hospital, nov. 2026). La
   // primera seccion es la entrada del administrador (`primeraRutaPermitida`).
@@ -105,6 +117,9 @@ export const secciones: SeccionSistema[] = [
   { href: '/admin/citas', label: 'Citas', grupo: 'Operación', rol: 'ADMINISTRADOR' },
   { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
+  // Los modulos de admisiones con sus ventanillas y quien atiende cada una
+  // (SPEC-50). Usa `/rooms` y `/desks` del Backend, que son del administrador.
+  { href: SECCION_MODULOS_DE_ADMISIONES, label: 'Admisiones', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
   { href: '/admin/profesionales', label: 'Profesionales', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   { href: '/admin/usuarios', label: 'Usuarios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   // Los medicos entran SOLO con su PIN (decision del hospital, oct. 2026). Los
@@ -186,16 +201,11 @@ export const secciones: SeccionSistema[] = [
   // parametros que le mueven la agenda a todo el hospital.
   { href: '/operador/pantalla', label: 'Abrir pantalla', grupo: 'Atención', rol: 'ADMISIONISTA' },
   // Filas por orden de llegada (caja, facturacion, SIAU: servicios con
-  // `queueMode: "SHARED"`, SPEC-32). Rol ADMINISTRADOR: el administrador las
-  // tiene siempre y a un operador hay que marcarselas en Usuarios (llaves del
-  // Backend `walk-in` y `counter`), no le llegan por defecto.
-  {
-    href: '/operador/entregar-turno',
-    label: 'Entregar turno',
-    grupo: 'Atención',
-    rol: 'ADMINISTRADOR',
-    descripcion: 'Entrega e imprime turnos sin cita para caja, facturación y demás ventanillas.',
-  },
+  // `queueMode: "SHARED"`, SPEC-32). Rol ADMINISTRADOR: el administrador la
+  // tiene siempre y a un operador hay que marcarsela en Usuarios (llave del
+  // Backend `counter`). "Entregar turno" se quito (SPEC-50, pedido del dueño):
+  // a quien llega sin cita se le registra en Admisiones, y estas filas solo
+  // reciben turnos de un sistema conectado por Integraciones.
   {
     href: '/operador/ventanilla',
     label: 'Turnos por servicio',
@@ -272,9 +282,9 @@ export function seccionDelModo(href: string, modo?: ModoAccesoProfesional | stri
   return !seccion?.soloConAcceso || seccion.soloConAcceso === vigente
 }
 
-/** Las que se pueden repartir desde Usuarios: todas menos las de la demostracion y las del administrador. */
+/** Las que se pueden repartir desde Usuarios: todas menos las de la demostracion, las del administrador y las del super administrador. */
 export const seccionesRepartibles: SeccionSistema[] = secciones.filter(
-  (seccion) => !seccion.soloDemostracion && !seccion.soloAdministrador,
+  (seccion) => !seccion.soloDemostracion && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
 )
 
 /** Secciones que le corresponden a un rol cuando no se le recorta el acceso. */
@@ -294,6 +304,10 @@ export function puedeVerSeccion(
   href: string,
   demostracion = false,
 ) {
+  // El super administrador y las cuentas de un negocio no comparten ninguna
+  // pantalla: el Backend le respondería 403 a uno en las del otro.
+  const esDeLaPlataforma = secciones.some((seccion) => seccion.href === href && seccion.rol === 'PLATAFORMA')
+  if ((rol === 'PLATAFORMA') !== esDeLaPlataforma) return false
   if (!demostracion && secciones.some((seccion) => seccion.href === href && seccion.soloDemostracion)) return false
   // Va antes que la lista del usuario: una lista vieja que la incluya no basta.
   if (secciones.some((seccion) => seccion.href === href && seccion.soloAdministrador)) return rol === 'ADMINISTRADOR'
@@ -410,10 +424,11 @@ export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: stri
 /**
  * "Mi cuenta" es SOLO del administrador (decision del hospital): ahi cambia su
  * usuario y su contrasena. Las cuentas de los operadores las cambia el
- * administrador desde Usuarios, y la de demostracion no se toca.
+ * administrador desde Usuarios, y la de demostracion no se toca. El super
+ * administrador tambien la tiene, solo para su contrasena (SPEC-49).
  */
 export function tieneMiCuenta(rol: RolUsuario, demostracion = false): boolean {
-  return rol === 'ADMINISTRADOR' && !demostracion
+  return (rol === 'ADMINISTRADOR' || rol === 'PLATAFORMA') && !demostracion
 }
 
 /**

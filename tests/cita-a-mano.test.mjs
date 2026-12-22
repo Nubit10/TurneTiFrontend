@@ -17,10 +17,14 @@ test('la cita se agenda para el dia en que se abrio la celda, sin importar cuand
 
   const solicitud = solicitudDeCita(celda, PACIENTE)
 
-  assert.equal(solicitud.horaCita, '2026-09-23T21:00:00.000Z', '4 p. m. en Colombia (UTC-5) del dia de la celda')
-  assert.equal(solicitud.profesionalId, 'pro-1')
-  assert.equal(solicitud.documentoPaciente, '1234567')
-  assert.equal(solicitud.nombrePaciente, 'PACIENTE DE PRUEBA')
+  // Los nombres exactos de `POST /api/appointments`: un campo de mas es un 400.
+  assert.deepEqual(solicitud, {
+    patientDocument: '1234567',
+    patientName: 'PACIENTE DE PRUEBA',
+    professionalId: 'pro-1',
+    date: '2026-09-23',
+    time: '16:00',
+  })
 })
 
 test('una cita de la noche en Colombia no se corre de dia aunque en UTC ya sea mañana', () => {
@@ -28,7 +32,8 @@ test('una cita de la noche en Colombia no se corre de dia aunque en UTC ya sea m
   // en UTC: la cita tiene que seguir siendo del dia de la celda.
   const celda = celdaDeAgenda('2026-12-31', PROFESIONAL, '20:00')
 
-  assert.equal(solicitudDeCita(celda, PACIENTE).horaCita, '2027-01-01T01:00:00.000Z')
+  const { date, time } = solicitudDeCita(celda, PACIENTE)
+  assert.deepEqual({ date, time }, { date: '2026-12-31', time: '20:00' })
 })
 
 // --- La hora a mano: cualquier minuto dentro de la jornada ---

@@ -19,6 +19,8 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
   const sesionExpirada = parametros.get('sesion') === 'expirada'
   // Llega asi cuando el computador quedo quieto (ver `VigiaDeInactividad`).
   const sesionInactiva = parametros.get('sesion') === 'inactiva'
+  // Acaba de cambiar su contrasena en Mi cuenta: el Backend cierra sus sesiones.
+  const contrasenaCambiada = parametros.get('sesion') === 'contrasena'
   const [error, setError] = useState('')
   const [verPassword, setVerPassword] = useState(false)
   const [cargando, setCargando] = useState(false)
@@ -108,6 +110,15 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
             className="mt-6 rounded-[10px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm font-semibold text-amber-800"
           >
             Tu sesión se cerró porque el equipo estuvo un rato sin uso. Vuelve a entrar para seguir trabajando.
+          </div>
+        ) : null}
+
+        {contrasenaCambiada && !error ? (
+          <div
+            role="status"
+            className="mt-6 rounded-[10px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-800"
+          >
+            Tu contraseña cambió. Entra con la nueva.
           </div>
         ) : null}
 

@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/Badge'
 import EmptyState from '@/components/ui/EmptyState'
 import { toast } from '@/components/ui/toast'
 import { Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
-import { CeldaActividad, useActividadDelDia } from '@/components/admin/ActividadDelDia'
+import { CeldaActividad, useActividadPorServicio } from '@/components/admin/ActividadDelDia'
 import { EtiquetaDeHoy } from '@/components/admin/EtiquetaDeHoy'
 import { TarjetasDeResumen } from '@/components/admin/TarjetasDeResumen'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
@@ -57,7 +57,7 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
    * lo llena la carga del reporte y de ahi nada se apaga. Sin esta columna la
    * pantalla solo sabia decir cuales EXISTEN.
    */
-  const actividadDelDia = useActividadDelDia('porServicio')
+  const actividadDelDia = useActividadPorServicio()
   const { fecha, actividad } = actividadDelDia
 
   const resumen = useMemo(
@@ -193,7 +193,7 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
 
 interface PropsDeLaFila {
   servicio: Servicio
-  actividadDelDia: ReturnType<typeof useActividadDelDia>
+  actividadDelDia: ReturnType<typeof useActividadPorServicio>
   puedeEditar: boolean
   onAbrir: () => void
   onCambiarEstado: (activo: boolean) => Promise<void>

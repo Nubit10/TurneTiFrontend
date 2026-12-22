@@ -6,7 +6,6 @@
  */
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import { NOMBRE_INSTITUCION } from '@/components/brand/Marca'
 import { RUTA_MARCA } from '@/lib/contratos/marca'
 import { estadoDeLaMarcaDesde } from '@/lib/marca/backend'
 import { estadoDeLaFila, type FilaReporte } from './filas'
@@ -225,6 +224,8 @@ export interface FiltradoDelReporte {
 }
 
 export async function generarReportePdf(params: {
+  /** El nombre del negocio, para el encabezado. */
+  negocio: string
   filas: FilaReporte[]
   fechaDesde: string
   fechaHasta: string
@@ -240,7 +241,7 @@ export async function generarReportePdf(params: {
   /** Las tarjetas del resumen (SPEC-31): las del Backend, que cuentan todo el periodo. */
   resumen?: ResumenDeTurnos
 }) {
-  const { filas, fechaDesde, fechaHasta, parcial = false, filtrado = {}, resumenPorProfesional = [], resumen } = params
+  const { negocio, filas, fechaDesde, fechaHasta, parcial = false, filtrado = {}, resumenPorProfesional = [], resumen } = params
   const logo = await cargarLogo()
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -251,7 +252,7 @@ export async function generarReportePdf(params: {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
   doc.setTextColor(15, 23, 42)
-  doc.text(NOMBRE_INSTITUCION, margen + 54, 42)
+  doc.text(negocio, margen + 54, 42)
 
   doc.setFontSize(11)
   doc.setFont('helvetica', 'normal')

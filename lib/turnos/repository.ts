@@ -5,7 +5,6 @@ import type { AsignacionTemporalConsultorio, NuevaAsignacionTemporal, TemporalCa
 import type {
   PinProfesional,
   AccionSobreTurno,
-  ActividadCatalogo,
   AccesoProfesional,
   CambioDeProfesional,
   Cita,
@@ -142,16 +141,6 @@ export interface TurnoRepository {
    * no trabajo: ver `JornadaDelDia` en `types.ts`.
    */
   jornadasDelDia(fecha: string): Promise<JornadaDelDia[]>
-
-  /**
-   * Que servicios y que consultorios atendieron UN DIA concreto.
-   *
-   * La misma idea que `jornadasDelDia`, para el resto del catalogo: el campo
-   * `activo` dice que algo existe en el hospital, no que hoy este funcionando,
-   * y las pantallas de administracion necesitan poder distinguirlo para
-   * cualquier dia, no solo para hoy.
-   */
-  actividadDelCatalogo(fecha: string): Promise<ActividadCatalogo>
 
   /**
    * TEMPORAL (solo pruebas): borra las citas y los turnos de hoy para que el

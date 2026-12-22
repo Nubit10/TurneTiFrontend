@@ -47,7 +47,7 @@ test('entrar con contraseña cuenta como peticion en curso hasta el final', asyn
 
 // Componentes de React: sin navegador en `node --test`, se revisa la fuente.
 const RAIZ = path.resolve(import.meta.dirname, '..')
-const COMPONENTES_CON_FETCH_DIRECTO = ['app/admin/pantalla/ElegirFondo.tsx', 'app/tv/VinculacionConCodigo.tsx']
+const COMPONENTES_CON_FETCH_DIRECTO = ['app/tv/VinculacionConCodigo.tsx']
 
 for (const archivo of COMPONENTES_CON_FETCH_DIRECTO) {
   test(`${archivo}: su fetch directo se anota como peticion en curso`, () => {

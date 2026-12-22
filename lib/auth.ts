@@ -122,9 +122,9 @@ async function ingresarEnElBackend(usuario: string, password: string): Promise<R
  * renueva hasta 12 h desde el login). Si no se puede, sigue el actual hasta
  * que venza: no se cierra la sesion por un corte momentaneo.
  */
-async function renovarEnElBackend(token: JWT) {
+async function renovarEnElBackend(token: JWT, aunqueNoToque = false) {
   if (typeof token.accessToken !== 'string' || typeof token.expiraEn !== 'number') return
-  if (!debeRenovarElToken(token.expiraEn)) return
+  if (!aunqueNoToque && !debeRenovarElToken(token.expiraEn)) return
   try {
     const renovado = leerRespuestaDeIngreso(
       await pedirAlBackend<unknown>(RUTA_RENOVAR_BACKEND, { token: token.accessToken }),
@@ -136,6 +136,9 @@ async function renovarEnElBackend(token: JWT) {
     token.area = renovado.usuario.area
     token.secciones = renovado.usuario.secciones
     token.entraCon = renovado.usuario.entraCon
+    token.name = renovado.usuario.nombre
+    token.usuario = renovado.usuario.usuario
+    token.negocio = renovado.usuario.negocio
   } catch (error) {
     if (error instanceof ErrorDelBackend) console.warn(`[auth] no se pudo renovar el token: ${error.status} ${error.message}`)
   }
@@ -200,6 +203,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
           secciones: usuario.secciones ?? null,
           esDemostracion: usuario.esDemostracion,
           entraCon: usuario.entraCon,
+          negocio: usuario.negocio,
           accessToken: ingreso.token,
           expiraEn: ingreso.expiraEn,
         }
@@ -207,7 +211,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.sub = user.id
         token.usuario = user.usuario
@@ -216,12 +220,14 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
         token.secciones = user.secciones ?? null
         token.demostracion = user.esDemostracion ?? false
         token.entraCon = user.entraCon ?? 'LOCAL'
+        token.negocio = user.negocio ?? null
         token.accessToken = user.accessToken
         token.expiraEn = user.expiraEn
         Object.assign(token, marcasDeInicio(Date.now()))
       }
 
-      if (!user) await renovarEnElBackend(token)
+      // `releerLaCuenta` solo pide volver a preguntarle al Backend quien es: no trae datos.
+      if (!user) await renovarEnElBackend(token, trigger === 'update' && session?.releerLaCuenta === true)
 
       // El token del Backend vencido: no hay sesion que valga aunque la cookie siga viva.
       if (typeof token.expiraEn === 'number' && token.expiraEn <= Date.now()) return null
@@ -242,6 +248,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.secciones = (token.secciones as string[] | null) ?? null
       session.user.demostracion = token.demostracion === true
       session.user.entraCon = token.entraCon === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL'
+      session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
       // `token.accessToken` NO se copia aqui: no debe llegar al navegador.
       return session

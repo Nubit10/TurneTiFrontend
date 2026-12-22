@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { CaretDown, DoorOpen, MapPin, Microphone, ShieldCheck } from '@phosphor-icons/react/dist/ssr'
 import type { Icon } from '@phosphor-icons/react'
 import { InterruptorConAyuda } from '@/components/admin/Campos'
@@ -14,11 +15,12 @@ import { Casilla } from '@/components/ui/casilla'
 import { cn } from '@/lib/ui'
 import SelectorDeConsultorios, { type ConsultorioElegible } from '@/app/admin/pantallas/SelectorDeConsultorios'
 import type { RolDisponible } from '@/lib/usuarios/backend'
-import type { RolUsuario } from '@/lib/usuarios/types'
+import type { RolDelNegocioLocal } from '@/lib/usuarios/types'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
-import type { SeccionSistema } from '@/lib/permissions/rutas'
+import type { VentanillaDeLaPersona } from '@/lib/admisiones/modulos'
+import { SECCION_MODULOS_DE_ADMISIONES, type SeccionSistema } from '@/lib/permissions/rutas'
 
-const ICONO_DEL_ROL: Record<RolUsuario, Icon> = {
+const ICONO_DEL_ROL: Record<RolDelNegocioLocal, Icon> = {
   ADMINISTRADOR: ShieldCheck,
   ADMISIONISTA: Microphone,
   PORTERO: DoorOpen,
@@ -40,8 +42,8 @@ export function TarjetasDeRol({
   bloqueado,
 }: {
   roles: readonly RolDisponible[]
-  elegido: RolUsuario
-  onElegir: (rol: RolUsuario) => void
+  elegido: RolDelNegocioLocal
+  onElegir: (rol: RolDelNegocioLocal) => void
   /** Su propia cuenta: no se cambia el rol a si mismo. */
   bloqueado?: boolean
 }) {
@@ -111,9 +113,25 @@ export function SalasParaElegir({
         </button>
       </div>
       {salas !== null && salas.length === 0 && !error ? (
-        <p className="mt-2 text-xs text-slate-500">Aún no hay salas. Créalas en Salas y televisores.</p>
+        <p className="mt-2 text-xs text-slate-500">Aún no hay salas. Créalas en Admisiones.</p>
       ) : null}
     </fieldset>
+  )
+}
+
+/** La ventanilla de la admisionista (SPEC-50): aqui solo se dice; se asigna en Admisiones. */
+export function VentanillaDeLaAdmisionista({ suya }: { suya: VentanillaDeLaPersona | null }) {
+  return (
+    <div className="rounded-xl border border-borde px-4 py-3">
+      <p className="text-sm font-semibold text-tinta">{suya ? `Atiende en ${suya.ventanilla.nombre}, ${suya.sala.nombre}` : 'Todavía no tiene ventanilla'}</p>
+      <p className="mt-0.5 text-sm text-slate-600">
+        {suya ? 'Se cambia en ' : 'Mientras tanto elige una libre al entrar. Se la asignas en '}
+        <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
+          Admisiones
+        </Link>
+        .
+      </p>
+    </div>
   )
 }
 

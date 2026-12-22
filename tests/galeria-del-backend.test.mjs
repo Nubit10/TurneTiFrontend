@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { galeriaDesde, elementoDesde, problemaDelArchivo, tipoDelArchivo, duracionLegible, marcarEnUso, LIMITES_DE_FABRICA } =
+const { galeriaDesde, elementoDesde, problemaDelArchivo, tipoDelArchivo, duracionLegible, LIMITES_DE_FABRICA } =
   await import('@/lib/galeria/backend')
 const { rutaDelFondo, esFondoValido, videoDelFondo, posterDelVideo, esFotoDeGaleria, FONDO_POR_DEFECTO } = await import(
   '@/lib/turnos/fondo-pantalla'
@@ -61,12 +61,6 @@ test('la duracion se lee corta', () => {
   assert.equal(duracionLegible(65.4), '1:05')
   assert.equal(duracionLegible(12), '12 s')
   assert.equal(duracionLegible(null), '')
-})
-
-test('tras guardar, la marca "en uso" sigue al fondo', () => {
-  const { elementos } = galeriaDesde(MEDIA_LIST)
-  assert.deepEqual(marcarEnUso(elementos, IMAGEN).map((e) => e.enUso), [false, true])
-  assert.deepEqual(marcarEnUso(elementos, '').map((e) => e.enUso), [false, false])
 })
 
 test('un video de la galeria es un fondo valido; en la imagen, su primer cuadro', () => {

@@ -31,10 +31,12 @@ export default async function RoleShell({ rol, seccion, title, description, chil
   // El modo de entrada de los medicos oculta Enlaces o PIN (ver `soloConAcceso`).
   // Si no se pudiera leer, se muestran las dos: mejor que dejar al
   // administrador sin la pantalla que necesita.
-  const configuracion = await configuracionDeLaPeticion()
+  // El super administrador no tiene negocio: nada de esto le aplica.
+  const sinNegocio = rolUsuario === 'PLATAFORMA'
+  const configuracion = sinNegocio ? null : await configuracionDeLaPeticion()
   const modoAcceso = configuracion?.accesoProfesionales
   // El titulo sigue al nombre que el hospital le puso a la seccion en Ajustes.
-  const nombresSecciones = await nombresDeSeccionesDeLaPeticion()
+  const nombresSecciones = sinNegocio ? {} : await nombresDeSeccionesDeLaPeticion()
 
   const permitido =
     (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, demostracion) : rolUsuario === rol) &&
@@ -52,6 +54,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
       demostracion={demostracion}
       modoAcceso={modoAcceso}
       nombresSecciones={nombresSecciones}
+      negocio={session.user.negocio}
     >
       {children}
     </AppShell>

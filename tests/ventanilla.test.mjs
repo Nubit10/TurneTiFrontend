@@ -1,27 +1,12 @@
-// Entregar turno y Ventanilla contra el Backend (SPEC-32).
+// Turnos por servicio (la ventanilla) contra el Backend (SPEC-32).
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const v = await import('@/lib/ventanilla/backend')
 const { RUTA_DE_LA_LLAVE } = await import('@/lib/ajustes-del-negocio/backend')
 const { puedeVerSeccion } = await import('@/lib/permissions/rutas')
+const { secciones: seccionesDesdeLlaves } = await import('@/lib/backend/adaptador-ingreso')
 const { rutaDelEscritorio, rutaDeAccion } = await import('@/lib/contratos/ventanilla')
-
-test('servicios de entrega y turno entregado con su comprobante', () => {
-  assert.deepEqual(v.serviciosDeEntregaDesdeBackend([{ id: 's1', name: 'Caja', prefix: 'CAJ', waiting: 3 }, { id: 'x' }]), [
-    { id: 's1', nombre: 'Caja', esperando: 3 },
-  ])
-  const t = v.turnoEntregadoDesdeBackend({
-    ticket: { id: 't4', code: 'CAJ-004', status: 'WAITING' },
-    receipt: { code: 'CAJ-004', service: 'Caja', professional: null, office: null, officeNumber: null, appointmentTime: null, patientName: 'Ana Pérez', ahead: 3 },
-  })
-  assert.equal(t.turnoId, 't4')
-  assert.equal(t.comprobante.paciente, 'Ana Pérez')
-  assert.equal(t.comprobante.profesional, null)
-  assert.equal(t.comprobante.horaCita, null)
-  assert.equal(t.comprobante.antes, 3)
-  assert.equal(v.turnoEntregadoDesdeBackend({}), null)
-})
 
 test('opciones y escritorio de la ventanilla', () => {
   const o = v.opcionesDeVentanillaDesdeBackend([
@@ -76,10 +61,13 @@ test('la ventanilla guardada vale solo si sigue entre las opciones', () => {
   assert.equal(v.minutosLegibles(65), '1 h 05 min')
 })
 
-test('rutas y llaves walk-in y counter', () => {
+test('rutas y llave counter; Entregar turno ya no existe (SPEC-50)', () => {
   assert.equal(rutaDelEscritorio('s 1', 'o1'), '/api/counter?serviceId=s%201&officeId=o1')
   assert.equal(rutaDeAccion('t1', 'repeat'), '/api/counter/tickets/t1/repeat')
-  assert.equal(RUTA_DE_LA_LLAVE['walk-in'], '/operador/entregar-turno')
+  assert.equal(RUTA_DE_LA_LLAVE['walk-in'], undefined)
+  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/operador/entregar-turno'), false)
+  // La cuenta que tenia la llave la pierde al leerla y conserva las demas.
+  assert.deepEqual(seccionesDesdeLlaves(['walk-in', 'counter']), ['/operador/ventanilla'])
   assert.equal(RUTA_DE_LA_LLAVE.counter, '/operador/ventanilla')
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/operador/ventanilla'), true)
   assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/operador/ventanilla'), false)

@@ -137,20 +137,10 @@ export interface JornadaDelDia {
  * ese dia, que es el unico dato que lo sabe.
  */
 export interface ActividadDelDia {
-  /** Cuantas citas tiene ese dia. Cero no aparece: se responde con ausencia. */
-  citas: number
-  /** Primera y ultima hora con paciente, para poder mirarlo y creerlo. */
-  desde: string
-  hasta: string
-}
-
-/** Actividad de un dia, por servicio y por consultorio. */
-export interface ActividadCatalogo {
-  fecha: string
-  /** servicioId -> lo que movio. El que no esta, ese dia no atendio. */
-  porServicio: Record<string, ActividadDelDia>
-  /** moduloId -> lo que movio. El que no esta, ese dia no se uso. */
-  porModulo: Record<string, ActividadDelDia>
+  /** Cuantos medicos atienden hoy alli. Cero no aparece: se responde con ausencia. */
+  medicos: number
+  /** `COMPLETA` = entre todos cubren las dos jornadas. */
+  jornada: Jornada
 }
 
 /** Un doctor al que un recalculo le corrigio la jornada habitual. */

@@ -50,9 +50,11 @@ import {
 } from '@/lib/pantallas/diseno-del-televisor'
 import {
   contenidoHaciaElBackend,
+  copiarLoQueMuestra,
   cuerpoDeLoQueMuestra,
   disenoHaciaElBackend,
   loQueMuestraEnPalabras,
+  loQueTiene,
   presentacionHaciaElBackend,
   textoDeAparatos,
   televisorRespondido,
@@ -90,7 +92,7 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
   {
     nombre: 'Turnos',
     pestanas: [
-      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Consultorios, ventanillas de admisiones o las dos cosas.' },
+      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Se eligió al crear el televisor. Lo que no tiene no se le puede agregar.' },
       { id: 'columna', etiqueta: 'Columna Servicio', icono: Columns, titulo: 'Columna Servicio', descripcion: 'Qué se lee junto a cada turno. Solo cambia lo que se ve; la voz no cambia.' },
     ],
   },
@@ -427,7 +429,12 @@ export default function EditorDelTelevisor({
                 otros={otrosTelevisores}
                 alElegir={(elegido) => {
                   if (pestana === 'muestra') {
-                    setBorradores((b) => ({ ...b, muestra: { muestra: elegido.muestra, consultorioIds: [...elegido.consultorioIds], admisiones: elegido.admisiones } }))
+                    const copia = copiarLoQueMuestra(elegido, loQueTiene(base))
+                    if (!copia) {
+                      toast.error('No se puede copiar', `${elegido.nombre} muestra ${base.muestra === 'ninguno' ? 'solo consultorios' : 'solo admisiones'} y este televisor no.`)
+                      return
+                    }
+                    setBorradores((b) => ({ ...b, muestra: copia }))
                     toast.info('Copiado', `Lo que muestra ${elegido.nombre}. Revísalo y pulsa «Guardar cambios».`)
                   } else if (pestana === 'contenido') {
                     setBorradores((b) => ({ ...b, contenido: contenidoCopiadoDe(elegido.contenido) }))
@@ -474,6 +481,7 @@ export default function EditorDelTelevisor({
               <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
                 <QueMuestra
                   valor={borradores.muestra}
+                  tiene={loQueTiene(base)}
                   onChange={(muestra) => setBorradores((b) => ({ ...b, muestra }))}
                   sala={sala ?? null}
                   consultorios={consultorios}

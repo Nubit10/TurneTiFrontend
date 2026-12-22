@@ -38,6 +38,8 @@ export interface UsuarioDeLaSesion {
   entraCon: FuenteDeIngreso
   /** El usuario en el sistema del negocio, si no es el mismo. */
   usuarioExterno: string | null
+  /** Nombre del negocio de la cuenta (`business.name`); `null` = super administrador. */
+  negocio: string | null
 }
 
 export interface RespuestaDeIngreso {
@@ -53,3 +55,12 @@ export type CodigoDeEspera = 'cuenta_en_espera' | 'origen_en_espera'
 export const RUTA_LOGIN_BACKEND = '/api/auth/login'
 export const RUTA_LOGOUT_BACKEND = '/api/auth/logout'
 export const RUTA_RENOVAR_BACKEND = '/api/auth/check-status'
+
+/** `PATCH { currentPassword, newPassword }` -> 204. Cierra las sesiones abiertas de la cuenta, esta incluida. */
+export const RUTA_CONTRASENA_BACKEND = '/api/auth/password'
+
+/**
+ * La misma ruta como la pide el navegador. Lo que empieza por `/api/auth/` es
+ * de Auth.js y no sale del Frontend, asi que `proxy.ts` la traduce.
+ */
+export const RUTA_CAMBIAR_MI_CONTRASENA = '/api/account/password'

@@ -39,7 +39,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Loader'
-import { hoyEnColombia, horaCorta, pedir } from '@/lib/api/cliente'
+import { ErrorApi, hoyEnColombia, horaCorta, pedir } from '@/lib/api/cliente'
 import { pedirConsultorios, pedirProfesionales, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import type { ResultadoDeCarga } from '@/lib/api/reintento'
 import { useCargaConReintento, useLimitador, useNombresDeRespaldo, useRecargaEnVivo, useUltimaPeticion } from '@/lib/hooks'
@@ -49,7 +49,8 @@ import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
 import { iconoDeServicio } from '@/components/ui/iconos-servicio'
 import { TarjetaIndicador, TONOS_INDICADOR } from '@/components/ui/TarjetaIndicador'
 import { nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
-import type { CasillaPantalla, Modulo, Profesional, Servicio, Turno } from '@/lib/turnos/types'
+import type { CasillaPantalla, Modulo, Profesional, Servicio } from '@/lib/turnos/types'
+import { consultaDelReporte, turnosDelDiaDesdeElBackend, type TurnoDelDia } from '@/lib/informes/backend'
 import { RUTA_FOTO_DE_LA_CARTELERA } from '@/lib/contratos/cartelera'
 import { fotoDesdeElBackend } from '@/lib/cartelera/backend'
 import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
@@ -59,7 +60,7 @@ const MS_ENTRE_CARGAS_DEL_DIA = 5000
 
 type Resumen = { enEspera: number; llamados: number; atendidos: number; ausentes: number }
 
-function contar(turnos: Turno[]): Resumen {
+function contar(turnos: TurnoDelDia[]): Resumen {
   return {
     enEspera: turnos.filter((t) => t.estado === 'EN_ESPERA').length,
     llamados: turnos.filter((t) => t.estado === 'LLAMADO' || t.estado === 'EN_ATENCION').length,
@@ -71,7 +72,7 @@ function contar(turnos: Turno[]): Resumen {
 /** Los estados que siguen vivos: los que caben en "turnos en curso". */
 type EstadoEnCurso = 'EN_ESPERA' | 'LLAMADO' | 'EN_ATENCION'
 
-function estaEnCurso(turno: Turno): boolean {
+function estaEnCurso(turno: TurnoDelDia): boolean {
   return turno.estado === 'EN_ESPERA' || turno.estado === 'LLAMADO' || turno.estado === 'EN_ATENCION'
 }
 
@@ -131,11 +132,12 @@ const PALETAS_SERVICIO: PaletaServicio[] = [
 
 export default function TurnosEnCursoClient() {
   const [casillas, setCasillas] = useState<CasillaPantalla[]>([])
-  const [turnos, setTurnos] = useState<Turno[]>([])
+  const [turnos, setTurnos] = useState<TurnoDelDia[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
   const [modulos, setModulos] = useState<Modulo[]>([])
   const [profesionales, setProfesionales] = useState<Profesional[]>([])
   const [cargando, setCargando] = useState(true)
+  const [sinPermiso, setSinPermiso] = useState(false)
   /**
    * Cuando se trajeron estos datos por ultima vez.
    *
@@ -205,11 +207,22 @@ export default function TurnosEnCursoClient() {
    */
   const cargarDia = useCallback(async (): Promise<ResultadoDeCarga> => {
     const carga = cargasDelDia.iniciar()
-    const historico = await pedir<{ turnos: Turno[] }>(`/api/turnos/historico?fecha=${hoyEnColombia()}`, {
-      signal: carga.signal,
-    }).finally(() => setCargando(false))
-    if (!carga.esVigente()) return 'reemplazada'
-    setTurnos(historico.turnos)
+    const hoy = hoyEnColombia()
+    try {
+      const reporte = await pedir<unknown>(consultaDelReporte({ desde: hoy, hasta: hoy }), { signal: carga.signal })
+      if (!carga.esVigente()) return 'reemplazada'
+      setTurnos(turnosDelDiaDesdeElBackend(reporte))
+      setSinPermiso(false)
+    } catch (error) {
+      if (!carga.esVigente()) return 'reemplazada'
+      // Los turnos del dia salen de Reportes: sin ese permiso no se arregla
+      // reintentando, y un tablero en ceros se leeria como "no hay nadie".
+      if (!(error instanceof ErrorApi && error.status === 403)) throw error
+      setSinPermiso(true)
+      return
+    } finally {
+      setCargando(false)
+    }
     setActualizado(new Date().toISOString())
   }, [cargasDelDia])
 
@@ -267,7 +280,7 @@ export default function TurnosEnCursoClient() {
       profesionales.filter((p) => p.moduloId).map((p) => [p.id, p.moduloId as string]),
     )
 
-    return (turno: Turno) => {
+    return (turno: TurnoDelDia) => {
       const id = turno.moduloId ?? (turno.profesionalId ? consultorioDeHoy.get(turno.profesionalId) : null)
       return id ? porModulo.get(id) ?? null : null
     }
@@ -303,9 +316,9 @@ export default function TurnosEnCursoClient() {
         cola: turnos
           .filter((turno) => turno.servicioId === servicio.id && estaEnCurso(turno))
           .sort((a, b) => {
-            const peso = (turno: Turno) => (turno.estado === 'EN_ESPERA' ? 1 : 0)
+            const peso = (turno: TurnoDelDia) => (turno.estado === 'EN_ESPERA' ? 1 : 0)
             if (peso(a) !== peso(b)) return peso(a) - peso(b)
-            const hora = (turno: Turno) => turno.horaLlamado ?? turno.fechaGeneracion
+            const hora = (turno: TurnoDelDia) => turno.horaLlamado ?? turno.fechaGeneracion
             return hora(a).localeCompare(hora(b))
           }),
         consultorios: [
@@ -355,6 +368,18 @@ export default function TurnosEnCursoClient() {
           </CardContent>
         </Card>
       </div>
+    )
+  }
+
+  if (sinPermiso) {
+    return (
+      <Card>
+        <EmptyState
+          icon={WarningCircle}
+          title="Falta el permiso de Reportes"
+          description="Los turnos del día salen de Reportes. Pídele al administrador que te active esa sección en Usuarios."
+        />
+      </Card>
     )
   }
 
@@ -471,9 +496,9 @@ function TarjetaServicio({
   nombre: string
   /** Consultorios que ahora mismo estan atendiendo este servicio. */
   consultorios: string[]
-  cola: Turno[]
+  cola: TurnoDelDia[]
   paleta: PaletaServicio
-  nombreDeModulo: (turno: Turno) => string | null
+  nombreDeModulo: (turno: TurnoDelDia) => string | null
 }) {
   /*
     La cola se muestra recortada porque un servicio con treinta esperando

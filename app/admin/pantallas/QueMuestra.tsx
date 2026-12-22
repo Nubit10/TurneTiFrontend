@@ -1,20 +1,25 @@
 'use client'
 
 /**
- * Qué muestra un televisor (SPEC-43, SPEC-47): dos interruptores, Consultorios
- * y Admisiones, cada uno con su detalle debajo. Consultorios abre las tres
- * opciones de siempre (los de su sala, elegirlos, todos). Admisiones muestra
- * las ventanillas de la sala.
+ * Qué muestra un televisor (SPEC-43, SPEC-47, SPEC-50): consultorios,
+ * admisiones o las dos cosas.
  *
- * No se apagan los dos: el que quedaría solo no cambia y se dice por qué. Al
- * volver a encender Consultorios se recuerda la opción que había (`anterior`).
- * Lo usan la ventana de vincular un televisor y el editor.
+ *   - Al crearlo (`ElegirQueMuestra`): se elige de qué es con tres tarjetas,
+ *     sin nada marcado de antemano, y se avisa que no se puede agregar después.
+ *   - Ya creado (`QueMuestra`): lo que NO tiene sale bloqueado. Si tiene las
+ *     dos cosas se puede quitar una, avisando que no vuelve. El Backend
+ *     también lo rechaza (su SPEC-44).
+ *
+ * Consultorios abre las tres opciones de siempre (los de su sala, elegirlos,
+ * todos). Admisiones muestra las ventanillas de la sala.
  */
-import { useState, type ReactNode } from 'react'
-import { Buildings, CheckSquare, DoorOpen, Headset, Stethoscope } from '@phosphor-icons/react'
+import Link from 'next/link'
+import { type ReactNode } from 'react'
+import { Buildings, CheckSquare, DoorOpen, Headset, LockSimple, SquaresFour, Stethoscope } from '@phosphor-icons/react'
 import { Interruptor } from '@/components/admin/Campos'
+import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { cn } from '@/lib/ui'
-import { NI_CONSULTORIOS_NI_ADMISIONES, problemaDeLoQueMuestra, type LoQueMuestraElTelevisor, type Sala } from '@/lib/pantallas/salas-del-backend'
+import { problemaDeLoQueMuestra, type LoQueMuestraElTelevisor, type LoQueTiene, type Sala } from '@/lib/pantallas/salas-del-backend'
 import SelectorDeConsultorios, { type ConsultorioElegible } from './SelectorDeConsultorios'
 
 export interface LoQueMuestra {
@@ -25,16 +30,12 @@ export interface LoQueMuestra {
   anterior?: LoQueMuestraElTelevisor
 }
 
-export const MUESTRA_DE_FABRICA: LoQueMuestra = { muestra: 'sala', consultorioIds: [], admisiones: true }
-
 /** Lo que impide guardar; null = se puede. */
 export function problemaDe(valor: LoQueMuestra): string | null {
   return problemaDeLoQueMuestra(valor.muestra, valor.consultorioIds, valor.admisiones)
 }
 
-interface Props {
-  valor: LoQueMuestra
-  onChange: (valor: LoQueMuestra) => void
+interface Comunes {
   /** La sala del televisor. */
   sala: Pick<Sala, 'nombre' | 'consultorios' | 'puestos'> | null
   consultorios: readonly ConsultorioElegible[]
@@ -48,101 +49,158 @@ const OPCIONES = [
   { valor: 'todo', titulo: 'Todos los del negocio', ayuda: 'También los que se creen después.', Icono: Buildings },
 ] as const
 
-export default function QueMuestra({ valor, onChange, sala, consultorios, alCambiarLosDeLaSala }: Props) {
-  const [aviso, setAviso] = useState<string | null>(null)
+// --- Al crear el televisor --------------------------------------------------------------------
+
+const TIPOS = [
+  { titulo: 'Solo consultorios', ayuda: 'Los médicos llaman aquí.', Icono: Stethoscope, consultorios: true, admisiones: false },
+  { titulo: 'Solo admisiones', ayuda: 'Las ventanillas llaman aquí.', Icono: Headset, consultorios: false, admisiones: true },
+  { titulo: 'Las dos cosas', ayuda: 'Consultorios y ventanillas.', Icono: SquaresFour, consultorios: true, admisiones: true },
+] as const
+
+/** `valor: null` = aún no se elige: no se puede crear. */
+export function ElegirQueMuestra({ valor, onChange, ...resto }: Comunes & { valor: LoQueMuestra | null; onChange: (valor: LoQueMuestra) => void }) {
+  const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
+  return (
+    <div className="space-y-4">
+      <div role="radiogroup" aria-label="Qué muestra el televisor" className="grid gap-2.5 sm:grid-cols-3">
+        {TIPOS.map((tipo) => {
+          const elegida = valor !== null && (valor.muestra !== 'ninguno') === tipo.consultorios && valor.admisiones === tipo.admisiones
+          return (
+            <TarjetaDeOpcion
+              key={tipo.titulo}
+              titulo={tipo.titulo}
+              ayuda={tipo.ayuda}
+              Icono={tipo.Icono}
+              elegida={elegida}
+              onClick={() =>
+                onChange({
+                  consultorioIds: valor?.consultorioIds ?? [],
+                  muestra: !tipo.consultorios ? 'ninguno' : valor && valor.muestra !== 'ninguno' ? valor.muestra : 'sala',
+                  admisiones: tipo.admisiones,
+                })
+              }
+            />
+          )
+        })}
+      </div>
+      <p className="text-[13px] leading-5 text-tinta-suave">Elígelo bien: lo que no pongas ahora no se le puede agregar después.</p>
+      {valor && valor.muestra !== 'ninguno' ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
+      {valor?.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
+    </div>
+  )
+}
+
+// --- Ya creado --------------------------------------------------------------------------------
+
+export default function QueMuestra({ valor, onChange, tiene, ...resto }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void; tiene: LoQueTiene }) {
   const conConsultorios = valor.muestra !== 'ninguno'
-  const ventanillas = (sala?.puestos ?? []).filter((p) => p.activo)
-  const conAdmisiones = valor.admisiones && ventanillas.length > 0
-  const problema = problemaDe(valor)
-
-  function cambiar(siguiente: LoQueMuestra) {
-    setAviso(null)
-    onChange(siguiente)
-  }
-
-  function cambiarConsultorios(encender: boolean) {
-    if (encender) return cambiar({ ...valor, muestra: valor.anterior ?? 'sala' })
-    if (!conAdmisiones) {
-      return setAviso(ventanillas.length ? NI_CONSULTORIOS_NI_ADMISIONES : 'Esta sala no tiene ventanillas: sin consultorios el televisor quedaría vacío.')
-    }
-    cambiar({ ...valor, muestra: 'ninguno', anterior: valor.muestra })
-  }
-
-  function cambiarAdmisiones(encender: boolean) {
-    if (!encender && !conConsultorios) return setAviso(NI_CONSULTORIOS_NI_ADMISIONES)
-    cambiar({ ...valor, admisiones: encender })
-  }
+  const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
+  const ambos = tiene.consultorios && tiene.admisiones
+  const quitado = tiene.consultorios && !conConsultorios ? 'consultorios' : tiene.admisiones && !valor.admisiones ? 'admisiones' : null
 
   return (
     <div className="space-y-4">
-      <Bloque
-        icono={<Stethoscope size={24} weight={conConsultorios ? 'fill' : 'regular'} aria-hidden />}
-        titulo="Consultorios"
-        ayuda="Las personas van directo al consultorio."
-        activo={conConsultorios}
-        onChange={cambiarConsultorios}
-      >
-        {conConsultorios ? (
-          <div className="space-y-3">
-            <div role="radiogroup" aria-label="Qué consultorios muestra" className="grid gap-2.5 sm:grid-cols-3">
-              {OPCIONES.map(({ valor: opcion, titulo, ayuda, Icono }) => {
-                const elegida = valor.muestra === opcion
-                return (
-                  <button
-                    key={opcion}
-                    type="button"
-                    role="radio"
-                    aria-checked={elegida}
-                    onClick={() => cambiar({ ...valor, muestra: opcion })}
-                    className={cn(
-                      'flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition-colors',
-                      elegida ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
-                    )}
-                  >
-                    <Icono size={20} weight={elegida ? 'fill' : 'regular'} className={cn('mt-0.5 shrink-0', elegida ? 'text-brand-700' : 'text-slate-500')} aria-hidden />
-                    <span>
-                      <span className="block text-sm font-semibold text-tinta">{titulo}</span>
-                      <span className="mt-0.5 block text-xs leading-5 text-tinta-suave">{ayuda}</span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {valor.muestra === 'sala' ? <ConsultoriosDeSuSala sala={sala} alCambiar={alCambiarLosDeLaSala} /> : null}
-            {valor.muestra === 'consultorios' ? (
-              <>
-                <SelectorDeConsultorios consultorios={consultorios} elegidos={valor.consultorioIds} onChange={(consultorioIds) => cambiar({ ...valor, consultorioIds })} />
-                {problema ? (
-                  <p role="alert" className="text-sm font-medium text-red-600">
-                    {problema}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </Bloque>
+      {tiene.consultorios ? (
+        <Bloque
+          icono={<Stethoscope size={24} weight={conConsultorios ? 'fill' : 'regular'} aria-hidden />}
+          titulo="Consultorios"
+          ayuda="Las personas van directo al consultorio."
+          activo={conConsultorios}
+          // Lo ultimo que queda no se apaga: el televisor quedaria vacio.
+          onChange={
+            ambos && valor.admisiones
+              ? (encender) => onChange(encender ? { ...valor, muestra: valor.anterior ?? 'sala' } : { ...valor, muestra: 'ninguno', anterior: valor.muestra })
+              : undefined
+          }
+        >
+          {conConsultorios ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
+        </Bloque>
+      ) : (
+        <BloqueCerrado titulo="Consultorios" texto="Este televisor es solo de admisiones: no se le pueden agregar consultorios." />
+      )}
 
-      <Bloque
-        icono={<Headset size={24} weight={conAdmisiones ? 'fill' : 'regular'} aria-hidden />}
-        titulo="Admisiones"
-        ayuda={ventanillas.length ? `Las ventanillas de esta sala: ${enLista(ventanillas.map((v) => v.nombre))}.` : 'Esta sala no tiene ventanillas.'}
-        activo={conAdmisiones}
-        apagado={ventanillas.length === 0}
-        onChange={cambiarAdmisiones}
-      />
+      {tiene.admisiones ? (
+        <Bloque
+          icono={<Headset size={24} weight={valor.admisiones ? 'fill' : 'regular'} aria-hidden />}
+          titulo="Admisiones"
+          ayuda="Las ventanillas de su sala."
+          activo={valor.admisiones}
+          onChange={ambos && conConsultorios ? (admisiones) => onChange({ ...valor, admisiones }) : undefined}
+        >
+          {valor.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
+        </Bloque>
+      ) : (
+        <BloqueCerrado titulo="Admisiones" texto="Este televisor es solo de consultorios: no se le pueden agregar admisiones." />
+      )}
 
-      {aviso ? (
+      {quitado ? (
         <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          {aviso}
+          Al guardar, este televisor se queda sin {quitado} y ya no se le podrán volver a agregar.
         </p>
-      ) : null}
-      {!conConsultorios && ventanillas.length === 0 ? (
-        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          Este televisor solo muestra admisiones y la sala no tiene ventanillas: no saldrá ningún llamado.
-        </p>
+      ) : !ambos ? (
+        <p className="text-[13px] leading-5 text-tinta-suave">Para mostrar lo otro, vincula un televisor nuevo.</p>
       ) : null}
     </div>
+  )
+}
+
+// --- Piezas -----------------------------------------------------------------------------------
+
+function TarjetaDeOpcion({ titulo, ayuda, Icono, elegida, onClick }: { titulo: string; ayuda: string; Icono: typeof DoorOpen; elegida: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={elegida}
+      onClick={onClick}
+      className={cn(
+        'flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition-colors',
+        elegida ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
+      )}
+    >
+      <Icono size={20} weight={elegida ? 'fill' : 'regular'} className={cn('mt-0.5 shrink-0', elegida ? 'text-brand-700' : 'text-slate-500')} aria-hidden />
+      <span>
+        <span className="block text-sm font-semibold text-tinta">{titulo}</span>
+        <span className="mt-0.5 block text-xs leading-5 text-tinta-suave">{ayuda}</span>
+      </span>
+    </button>
+  )
+}
+
+function OpcionesDeConsultorios({ valor, onChange, sala, consultorios, alCambiarLosDeLaSala }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void }) {
+  const problema = problemaDe(valor)
+  return (
+    <div className="space-y-3">
+      <div role="radiogroup" aria-label="Qué consultorios muestra" className="grid gap-2.5 sm:grid-cols-3">
+        {OPCIONES.map((o) => (
+          <TarjetaDeOpcion key={o.valor} titulo={o.titulo} ayuda={o.ayuda} Icono={o.Icono} elegida={valor.muestra === o.valor} onClick={() => onChange({ ...valor, muestra: o.valor })} />
+        ))}
+      </div>
+      {valor.muestra === 'sala' ? <ConsultoriosDeSuSala sala={sala} alCambiar={alCambiarLosDeLaSala} /> : null}
+      {valor.muestra === 'consultorios' ? (
+        <>
+          <SelectorDeConsultorios consultorios={consultorios} elegidos={valor.consultorioIds} onChange={(consultorioIds) => onChange({ ...valor, consultorioIds })} />
+          {problema ? (
+            <p role="alert" className="text-sm font-medium text-red-600">
+              {problema}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function NotaDeVentanillas({ ventanillas }: { ventanillas: readonly { nombre: string }[] }) {
+  if (ventanillas.length > 0) return <p className="text-sm text-slate-600">Llaman aquí: {enLista(ventanillas.map((v) => v.nombre))}.</p>
+  return (
+    <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+      Esta sala aún no tiene ventanillas: hasta que las crees en{' '}
+      <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold underline underline-offset-2">
+        Admisiones
+      </Link>{' '}
+      no saldrá ningún llamado de admisiones.
+    </p>
   )
 }
 
@@ -158,7 +216,6 @@ function Bloque({
   titulo,
   ayuda,
   activo,
-  apagado = false,
   onChange,
   children,
 }: {
@@ -166,8 +223,8 @@ function Bloque({
   titulo: string
   ayuda: string
   activo: boolean
-  apagado?: boolean
-  onChange: (activo: boolean) => void
+  /** Sin él no sale el interruptor: no se puede quitar. */
+  onChange?: (activo: boolean) => void
   children?: ReactNode
 }) {
   return (
@@ -178,14 +235,28 @@ function Bloque({
           <p className={cn('font-semibold', activo ? 'text-tinta' : 'text-slate-600')}>{titulo}</p>
           <p className="text-[13px] leading-5 text-tinta-suave">{ayuda}</p>
         </div>
-        <Interruptor activo={activo} onChange={onChange} etiqueta={`Mostrar ${titulo.toLowerCase()}`} disabled={apagado} />
+        {onChange ? <Interruptor activo={activo} onChange={onChange} etiqueta={`Mostrar ${titulo.toLowerCase()}`} /> : null}
       </div>
       {children ? <div className="border-t border-borde px-4 py-4">{children}</div> : null}
     </section>
   )
 }
 
-function ConsultoriosDeSuSala({ sala, alCambiar }: { sala: Props['sala']; alCambiar?: () => void }) {
+function BloqueCerrado({ titulo, texto }: { titulo: string; texto: string }) {
+  return (
+    <section aria-label={titulo} className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3.5">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-400">
+        <LockSimple size={22} aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold text-slate-600">{titulo}</p>
+        <p className="text-[13px] leading-5 text-tinta-suave">{texto}</p>
+      </div>
+    </section>
+  )
+}
+
+function ConsultoriosDeSuSala({ sala, alCambiar }: { sala: Comunes['sala']; alCambiar?: () => void }) {
   const deLaSala = sala?.consultorios ?? []
   return (
     <div className="rounded-xl border border-borde bg-canvas px-4 py-3">

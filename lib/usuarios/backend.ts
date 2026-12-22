@@ -10,7 +10,7 @@
 import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
 import { RUTA_DE_LA_ACCION, rolDelBackend, secciones as seccionesDesdeLlaves } from '@/lib/backend/adaptador-ingreso'
 import type { RolDelNegocio } from '@/lib/contratos/admisiones'
-import type { RolUsuario, Usuario } from './types'
+import type { RolDelNegocioLocal, RolUsuario, Usuario } from './types'
 
 type Objeto = Record<string, unknown>
 const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -23,10 +23,16 @@ const LLAVE_DE_LA_RUTA: Readonly<Record<string, string>> = Object.fromEntries(
 /** La ruta del menu como llave del Backend (la desconocida, igual). */
 export const llaveDeLaSeccion = (ruta: string) => LLAVE_DE_LA_RUTA[ruta] ?? ruta
 
-export const ROL_PARA_EL_BACKEND: Readonly<Record<RolUsuario, RolDelNegocio>> = {
+export const ROL_PARA_EL_BACKEND: Readonly<Record<RolDelNegocioLocal, RolDelNegocio>> = {
   ADMINISTRADOR: 'ADMIN',
   ADMISIONISTA: 'ADMISSIONS',
   PORTERO: 'PORTER',
+}
+
+/** Un rol de las cuentas de un negocio; el super administrador no es una de ellas. */
+function rolDelNegocio(v: unknown): RolDelNegocioLocal | null {
+  const rol: RolUsuario | null = rolDelBackend(v)
+  return rol === 'PLATAFORMA' ? null : rol
 }
 
 /** Un usuario de `GET /api/users`; sin id, usuario o rol conocido se descarta. */
@@ -34,7 +40,7 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
   if (!esObjeto(v)) return null
   const id = texto(v.id)
   const usuario = texto(v.username) ?? texto(v.usuario)
-  const rol = rolDelBackend(v.role ?? v.rol)
+  const rol = rolDelNegocio(v.role ?? v.rol)
   if (!id || !usuario || !rol) return null
   const sala = esObjeto(v.room) && texto(v.room.id) && texto(v.room.name)
     ? { id: v.room.id as string, nombre: v.room.name as string, piso: texto(v.room.floor) }
@@ -65,7 +71,7 @@ export function usuariosDesdeBackend(v: unknown): Usuario[] {
 
 /** Una tarjeta de rol (`GET /api/users/roles`). */
 export interface RolDisponible {
-  rol: RolUsuario
+  rol: RolDelNegocioLocal
   etiqueta: string
   descripcion: string
   usaSala: boolean
@@ -87,7 +93,7 @@ export function rolesDesdeBackend(v: unknown): RolDisponible[] {
   const leidos = arreglo
     .map((r): RolDisponible | null => {
       if (!esObjeto(r)) return null
-      const rol = rolDelBackend(r.role)
+      const rol = rolDelNegocio(r.role)
       if (!rol) return null
       const respaldo = ROLES_DE_RESPALDO.find((x) => x.rol === rol)!
       return {
@@ -107,7 +113,7 @@ export function rolesDesdeBackend(v: unknown): RolDisponible[] {
 export interface DatosDelFormulario {
   nombre: string
   usuario: string
-  rol: RolUsuario
+  rol: RolDelNegocioLocal
   area: string
   password: string
   /** Rutas del menu; `null` = las de su rol. */

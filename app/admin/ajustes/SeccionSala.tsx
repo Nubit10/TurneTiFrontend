@@ -58,8 +58,6 @@ type Props = {
   cartelera: AjustesDeCartelera | null
   errorDeCartelera: string | null
   guardarCartelera: (cambios: Partial<Omit<AjustesDeCartelera, 'version'>>) => Promise<ResultadoDeGuardarCartelera>
-  /** Relee la cartelera (se borro de la galeria el fondo en uso). */
-  recargarCartelera: () => Promise<unknown>
   esDemostracion: boolean
   codigoDelNegocio: string
 }
@@ -80,7 +78,6 @@ export default function SeccionSala(props: Props) {
               cartelera={props.cartelera}
               error={props.errorDeCartelera}
               guardar={props.guardarCartelera}
-              recargar={props.recargarCartelera}
             />
           ) : id === 'sonido' ? (
             <ParteSonido ajustes={props.ajustes} guardar={props.guardarAjustes} />
@@ -126,12 +123,10 @@ function ParteCartelera({
   cartelera,
   error,
   guardar,
-  recargar,
 }: {
   cartelera: AjustesDeCartelera | null
   error: string | null
   guardar: Props['guardarCartelera']
-  recargar: Props['recargarCartelera']
 }) {
   /** La copia que se edita; `null` = igual a lo guardado. */
   const [borrador, setBorrador] = useState<Diseno | null>(null)
@@ -185,13 +180,11 @@ function ParteCartelera({
       <div className="mt-6">
         <TarjetaDeAjuste
           titulo="Fondo de la sala"
-          descripcion="La imagen o el video del panel institucional del televisor. Un video se ve sin sonido y en bucle."
+          descripcion="Lo que se ve al lado de los turnos en un televisor sin videos."
         >
           <PanelFondoDeLaCartelera
             fondo={diseno.fondo}
-            fondoGuardado={guardado.fondo}
             alCambiar={(fondo) => cambiar({ fondo })}
-            alQuitarseElFondo={() => void recargar().catch(() => {})}
           />
         </TarjetaDeAjuste>
       </div>

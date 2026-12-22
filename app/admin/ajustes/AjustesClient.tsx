@@ -15,7 +15,7 @@
  *   voz (campana, volumen, voz del llamado) y televisores, en tres pestanas
  *   de una pagina (`SeccionSala`).
  * - Agenda: horarios de atencion y cierre automatico de turnos.
- * - Sistema: nombres del sistema y red del hospital.
+ * - Sistema: nombres del sistema.
  *
  * Lo que tiene menu propio se gestiona SOLO alli y aqui no se ofrece:
  * especialidades y servicios, PIN de los medicos y profesionales.
@@ -37,7 +37,6 @@ import {
   SpeakerSlash,
   Television,
   Textbox,
-  WifiHigh,
 } from '@phosphor-icons/react/dist/ssr'
 import Link from 'next/link'
 import { Skeleton } from '@/components/ui/Loader'
@@ -54,11 +53,12 @@ import SeccionSala, { BotonVerCartelera } from './SeccionSala'
 import SeccionHorarios from './SeccionHorarios'
 import SeccionNombres from './SeccionNombres'
 import SeccionCierreAutomatico from './SeccionCierreAutomatico'
-import SeccionRedDelHospital from './SeccionRedDelHospital'
 import { CabeceraDeSeccion, GrupoDelIndice, OpcionDelIndice } from './piezas'
 
 type AjustesProps = {
   esDemostracion: boolean
+  /** Nombre del negocio de la cuenta. */
+  negocio: string
   /** `TURNOS_CODIGO_DEL_NEGOCIO`: se dicta al televisor junto con su PIN (SPEC-34). */
   codigoDelNegocio: string
 }
@@ -72,18 +72,14 @@ const TITULOS: Record<SeccionDeAjustes, { titulo: string; descripcion: string }>
     descripcion: 'Hasta qué hora se cierran solos los turnos que un médico deja abiertos al terminar su jornada.',
   },
   nombres: { titulo: 'Nombres del sistema', descripcion: 'Cómo se llama cada sección en el menú y en los títulos.' },
-  red: {
-    titulo: 'Red del hospital',
-    descripcion: 'La IP pública por la que el hospital sale a internet. Con ella, un bloqueo de PIN dice si vino de adentro.',
-  },
 }
 
 /** Lo que la cuenta de demostracion no abre. */
-const SOLO_DEL_HOSPITAL: ReadonlySet<SeccionDeAjustes> = new Set(['nombres', 'red'])
+const SOLO_DEL_HOSPITAL: ReadonlySet<SeccionDeAjustes> = new Set(['nombres'])
 
-export default function AjustesClient({ esDemostracion, codigoDelNegocio }: AjustesProps) {
+export default function AjustesClient({ esDemostracion, negocio, codigoDelNegocio }: AjustesProps) {
   const { ajustes: configuracion, guardar: guardarAjustes } = useAjustesDelNegocio()
-  const { cartelera, error: errorDeCartelera, guardar: guardarCartelera, recargar: recargarCartelera } = useCarteleraDelNegocio()
+  const { cartelera, error: errorDeCartelera, guardar: guardarCartelera } = useCarteleraDelNegocio()
   const consulta = useSearchParams()
   const pedida = leerSeccion(consulta)
   const abierta = pedida && esDemostracion && SOLO_DEL_HOSPITAL.has(pedida.seccion) ? null : pedida
@@ -103,6 +99,7 @@ export default function AjustesClient({ esDemostracion, codigoDelNegocio }: Ajus
   if (!abierta) {
     return (
       <Indice
+        negocio={negocio}
         configuracion={configuracion}
         columnas={cartelera?.columnas ?? null}
         abreviaturas={cartelera?.abreviaturas.length ?? null}
@@ -126,7 +123,6 @@ export default function AjustesClient({ esDemostracion, codigoDelNegocio }: Ajus
         cartelera={cartelera}
         errorDeCartelera={errorDeCartelera}
         guardarCartelera={guardarCartelera}
-        recargarCartelera={recargarCartelera}
         esDemostracion={esDemostracion}
         codigoDelNegocio={codigoDelNegocio}
       />
@@ -135,10 +131,8 @@ export default function AjustesClient({ esDemostracion, codigoDelNegocio }: Ajus
     contenido = <SeccionHorarios ajustes={configuracion} guardar={guardarAjustes} />
   } else if (seccion === 'cierre') {
     contenido = <SeccionCierreAutomatico />
-  } else if (seccion === 'nombres') {
-    contenido = <SeccionNombres ajustes={configuracion} guardar={guardarAjustes} />
   } else {
-    contenido = <SeccionRedDelHospital />
+    contenido = <SeccionNombres ajustes={configuracion} guardar={guardarAjustes} />
   }
 
   return (
@@ -155,6 +149,7 @@ export default function AjustesClient({ esDemostracion, codigoDelNegocio }: Ajus
 }
 
 type IndiceProps = {
+  negocio: string
   configuracion: ConfiguracionSistema
   columnas: ColumnaCartelera[] | null
   abreviaturas: number | null
@@ -164,14 +159,14 @@ type IndiceProps = {
   ir: (seccion: SeccionDeAjustes, parte?: ParteDeLaSala) => void
 }
 
-function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
+function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
   const router = useRouter()
   const soloDelHospital = (seccion: SeccionDeAjustes, que: string) => () =>
     esDemostracion ? toast.info('No disponible en la demostración', `${que} solo lo cambia el administrador del hospital.`) : ir(seccion)
 
   return (
     <div className="max-w-[1180px] space-y-7">
-      <Resumen configuracion={configuracion} />
+      <Resumen negocio={negocio} configuracion={configuracion} />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <GrupoDelIndice titulo="Sala de espera" descripcion="El televisor de la sala: lo que se ve, lo que se oye y los equipos vinculados">
@@ -231,13 +226,6 @@ function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera
               onClick={soloDelHospital('nombres', 'Los nombres del sistema')}
             />
             <OpcionDelIndice
-              icono={<WifiHigh size={19} />}
-              titulo="Red del hospital"
-              detalle={esDemostracion ? 'No disponible en la cuenta de demostración' : 'La IP pública del hospital, para los bloqueos de PIN'}
-              apagado={esDemostracion}
-              onClick={soloDelHospital('red', 'La red del hospital')}
-            />
-            <OpcionDelIndice
               icono={<PlugsConnected size={19} />}
               titulo="Integraciones"
               detalle="Conexiones con el sistema del negocio (Salud Plus u otro): llaves, permisos y webhooks"
@@ -267,7 +255,7 @@ function resumenDeNombres(nombres: NombresSecciones): string {
 }
 
 /** La franja de arriba: el hospital y, de un vistazo, como esta configurado. */
-function Resumen({ configuracion }: { configuracion: ConfiguracionSistema }) {
+function Resumen({ negocio, configuracion }: { negocio: string; configuracion: ConfiguracionSistema }) {
   const estado = [
     'Cartelera con pacientes',
     configuracion.audioActivo ? 'Sonido encendido' : 'Sonido apagado',
@@ -278,7 +266,7 @@ function Resumen({ configuracion }: { configuracion: ConfiguracionSistema }) {
       <div className="flex min-w-0 items-center gap-4">
         <Isotipo size={56} />
         <div className="min-w-0">
-          <p className="text-base font-semibold tracking-[-0.012em] text-slate-900">ESE Hospital San Rafael de Chinú</p>
+          <p className="text-base font-semibold tracking-[-0.012em] text-slate-900">{negocio}</p>
           <p className="mt-0.5 text-[13px] leading-5 text-slate-500">{estado.join(' · ')}</p>
         </div>
       </div>

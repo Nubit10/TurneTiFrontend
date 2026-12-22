@@ -1,10 +1,17 @@
 /**
  * La configuracion del sistema, leida del Backend desde el servidor del
- * Frontend (Server Components). `GET /api/turnos/configuracion` exige sesion.
+ * Frontend (Server Components). `GET /api/settings` exige sesion y la seccion
+ * Ajustes o Pantalla: a los demas les responde 403 y usan los de fabrica.
  */
 import 'server-only'
 import { cache } from 'react'
-import { URL_NOMBRES_DE_SECCIONES, nombresDesdeElBackend } from '@/lib/ajustes-del-negocio/backend'
+import {
+  URL_AJUSTES,
+  URL_NOMBRES_DE_SECCIONES,
+  ajustesDesdeElBackend,
+  nombresDesdeElBackend,
+  type AjustesDelBackend,
+} from '@/lib/ajustes-del-negocio/backend'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import type { ConfiguracionSistema, ModoAccesoProfesional } from '@/lib/turnos/types'
 import { pedirAlBackend } from './servidor'
@@ -16,7 +23,9 @@ import { pedirAlBackend } from './servidor'
  */
 export const configuracionDeLaPeticion = cache(
   (): Promise<ConfiguracionSistema | null> =>
-    pedirAlBackend<ConfiguracionSistema>('/api/turnos/configuracion').catch(() => null),
+    pedirAlBackend<AjustesDelBackend>(URL_AJUSTES)
+      .then(ajustesDesdeElBackend)
+      .catch(() => null),
 )
 
 /**

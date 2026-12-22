@@ -94,14 +94,6 @@ test('sin nombre: "Sin nombre" en la ventanilla y "Paciente" en la voz, nunca el
   assert.equal(textoDelLlamado(VOZ_INICIAL, casilla), 'Paciente, consultorio número 1.')
 })
 
-test('entregar turno manda nombre y apellido, y confirma solo si se acepta el repetido', () => {
-  assert.deepEqual(ventanilla.cuerpoDeEntrega('s1', ' Ana ', ' Pérez '), { serviceId: 's1', firstName: 'Ana', lastName: 'Pérez' })
-  assert.deepEqual(ventanilla.cuerpoDeEntrega('s1', 'Ana', 'Pérez', true), { serviceId: 's1', firstName: 'Ana', lastName: 'Pérez', confirmDuplicate: true })
-  assert.equal(ventanilla.yaEstaEnLaFila(409, { code: 'already_waiting', message: 'Ana Pérez ya está en la fila.' }), true)
-  assert.equal(ventanilla.yaEstaEnLaFila(409, { code: 'otro' }), false)
-  assert.equal(ventanilla.yaEstaEnLaFila(400, { code: 'already_waiting' }), false)
-})
-
 test('el servicio se guarda sin prefijo', () => {
   assert.equal('prefix' in cuerpoDeServicio({ nombre: 'Caja', prefijo: 'CAJ', modoFila: 'COMPARTIDA' }), false)
 })

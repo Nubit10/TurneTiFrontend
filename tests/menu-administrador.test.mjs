@@ -16,12 +16,12 @@ const menuAgrupado = (...args) =>
 test('el menu del administrador sale en los seis grupos pedidos, en orden', () => {
   assert.deepEqual(menuAgrupado('ADMINISTRADOR', null), [
     { grupo: 'Operación', items: ['Turnos en curso', 'Citas'] },
-    { grupo: 'Administración', items: ['Servicios', 'Consultorios', 'Profesionales', 'Usuarios'] },
+    { grupo: 'Administración', items: ['Servicios', 'Consultorios', 'Admisiones', 'Profesionales', 'Usuarios'] },
     { grupo: 'Seguridad', items: ['PIN de médicos', 'Equipos bloqueados'] },
     { grupo: 'Informes y registros', items: ['Reportes', 'Historial de turnos', 'Estadísticas'] },
     { grupo: 'Sistema', items: ['Ajustes', 'Integraciones'] },
     // SPEC-32: las filas por orden de llegada, que el administrador tiene siempre.
-    { grupo: 'Atención', items: ['Entregar turno', 'Turnos por servicio'] },
+    { grupo: 'Atención', items: ['Turnos por servicio'] },
   ])
 })
 

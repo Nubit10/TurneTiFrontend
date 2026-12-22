@@ -76,22 +76,13 @@ export function useRegistroDeLlegada({ alTerminar }: { alTerminar: () => void })
   return { registrar, verComprobante, ocupado, ventana }
 }
 
-/**
- * La ventana del comprobante. La usa tambien "Entregar turno" (SPEC-32), con
- * comprobantes sin medico ni hora de cita: esas filas no salen y en lugar del
- * medico va el servicio.
- */
-export function VentanaDelComprobante({
+/** La ventana del comprobante. */
+function VentanaDelComprobante({
   enPantalla,
   onCerrar,
-  titulo,
-  acciones,
 }: {
   enPantalla: EnPantalla | null
   onCerrar: () => void
-  titulo?: string
-  /** Botones antes de "Cerrar" (p. ej. "Imprimir otra vez"). */
-  acciones?: React.ReactNode
 }) {
   const c = enPantalla?.comprobante
   const consultorio = c ? rotuloDelConsultorioDelComprobante(c) : null
@@ -99,13 +90,8 @@ export function VentanaDelComprobante({
     <Modal
       open={!!enPantalla}
       onClose={onCerrar}
-      title={titulo ?? (enPantalla?.recienRegistrada ? 'Llegada registrada' : 'Comprobante de llegada')}
-      footer={
-        <>
-          {acciones}
-          <Button onClick={onCerrar}>Cerrar</Button>
-        </>
-      }
+      title={enPantalla?.recienRegistrada ? 'Llegada registrada' : 'Comprobante de llegada'}
+      footer={<Button onClick={onCerrar}>Cerrar</Button>}
     >
       {c && enPantalla ? (
         <div className="space-y-4">

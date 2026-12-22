@@ -11,7 +11,7 @@ export default async function Pagina() {
   // dejar sin pantalla al administrador.
   const jornadas = rangosDeLasJornadas(await configuracionDeLaPeticion())
   return (
-    <RoleShell rol="ADMINISTRADOR" seccion="/admin/modulos" title="Consultorios" description="Consultorios y ventanillas donde se atiende, y a que servicio pertenece cada uno.">
+    <RoleShell rol="ADMINISTRADOR" seccion="/admin/modulos" title="Consultorios" description="Dónde se atiende y a qué servicio pertenece cada consultorio.">
       <ModulosClient jornadas={jornadas} />
     </RoleShell>
   )

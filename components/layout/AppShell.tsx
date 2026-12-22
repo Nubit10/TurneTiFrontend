@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { CalendarBlank, CaretLeft, CaretRight, Clock, List, SignOut, UserCircle } from '@phosphor-icons/react'
 import { logoutAction } from '@/app/actions/auth'
-import { Isotipo, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
@@ -32,6 +32,8 @@ type AppShellProps = {
   modoAcceso?: ModoAccesoProfesional
   /** Los nombres que el hospital le puso a las secciones en Ajustes. */
   nombresSecciones?: NombresSecciones
+  /** El negocio de la cuenta; `null` (super administrador) no saca la tarjeta y sin dato (cargando) guarda su sitio. */
+  negocio?: string | null
   children: React.ReactNode
 }
 
@@ -136,6 +138,7 @@ export default function AppShell({
   demostracion = false,
   modoAcceso,
   nombresSecciones,
+  negocio,
   children,
 }: AppShellProps) {
   const pathname = usePathname()
@@ -359,19 +362,21 @@ export default function AppShell({
   )
 
   /** La institucion de la cuenta, como la "Organizacion" de Terram. */
-  const tarjetaInstitucion = (
+  const tarjetaInstitucion = negocio ? (
     <div
       className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')}
-      title={NOMBRE_INSTITUCION}
+      title={negocio}
     >
       {/* El logo del negocio (SPEC-29, `GET /api/brand`); sin logo subido, el de fabrica. */}
       <Isotipo size={28} className="ring-1 ring-slate-200" />
       <span className="min-w-0 flex-1">
         <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Institución</span>
-        <span className="block truncate text-sm font-medium text-slate-900">{NOMBRE_INSTITUCION}</span>
+        <span className="block truncate text-sm font-medium text-slate-900">{negocio}</span>
       </span>
     </div>
-  )
+  ) : negocio === undefined ? (
+    <div aria-hidden="true" className={cn('mt-3 h-[52px] animate-pulse rounded-lg bg-slate-50', sidebarColapsado && 'lg:hidden')} />
+  ) : null
 
   return (
     <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">

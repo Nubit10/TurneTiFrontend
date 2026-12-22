@@ -71,6 +71,7 @@ import CargarReporteCitas from './CargarReporteCitas'
 import PurgaDatosModal from '@/components/seguridad/PurgaDatosModal'
 import { SelectorDeHora } from './SelectorDeHora'
 import CambiarProfesional from './CambiarProfesional'
+import ReprogramarCita from './ReprogramarCita'
 import ConsultorioDeLaTarjeta from './ConsultorioDeLaTarjeta'
 import { ProveedorDeConsultoriosTemporales } from './ConsultoriosTemporales'
 import { estilosEstado } from './estilos-de-cita'
@@ -94,6 +95,7 @@ import {
   type FiltrosDeLaAgenda,
   type TarjetaDeLaAgenda,
 } from '@/lib/citas/agenda-por-tarjetas'
+import { RUTA_CITAS, rutaCancelarCita } from '@/lib/contratos/agenda-y-consultorios'
 import { pedirAgenda } from '@/lib/api/agenda-de-citas'
 import { rotuloDeConsultorio } from '@/lib/turnos/nombre-consultorio'
 import { rotuloDeLoQueAtiende } from '@/lib/catalogo-del-medico/lo-que-atiende'
@@ -268,6 +270,8 @@ export default function AgendaCitasClient({
 
   // Detalle de una cita ya agendada.
   const [detalle, setDetalle] = useState<CitaEnHorario | null>(null)
+  // La cita a la que se le cambia el dia o la hora (segunda ventana).
+  const [aReprogramar, setAReprogramar] = useState<CitaEnHorario | null>(null)
   const [aCancelar, setACancelar] = useState<CitaEnHorario | null>(null)
   const [cancelando, setCancelando] = useState(false)
   const [motivoCancelar, setMotivoCancelar] = useState('')
@@ -533,7 +537,7 @@ export default function AgendaCitasClient({
   async function registrarCita(elegida: CeldaDeAgenda, paciente: PacienteDeLaCita, alGuardar: () => void) {
     setGuardando(true)
     try {
-      const { cita } = await pedir<{ cita: { id: string } }>('/api/turnos/agenda', {
+      const cita = await pedir<{ id: string }>(RUTA_CITAS, {
         method: 'POST',
         body: JSON.stringify(solicitudDeCita(elegida, paciente)),
       })
@@ -587,9 +591,9 @@ export default function AgendaCitasClient({
       // mostrador, pero el servidor graba siempre quien y cuando: antes
       // cancelar no dejaba ningun rastro y no habia como responderle al
       // paciente que venia a reclamar.
-      await pedir(`/api/turnos/agenda/${aCancelar.id}`, {
-        method: 'DELETE',
-        body: JSON.stringify({ motivo: motivoCancelar }),
+      await pedir(rutaCancelarCita(aCancelar.id), {
+        method: 'POST',
+        body: JSON.stringify({ reason: motivoCancelar.trim() || undefined }),
       })
       toast.info('Cita cancelada', `${aCancelar.nombrePaciente}, ${aCancelar.hora}.`)
       setACancelar(null)
@@ -1109,6 +1113,10 @@ export default function AgendaCitasClient({
               ) : null}
               {detalle.estado === 'PROGRAMADA' ? (
                 <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="secondary" onClick={() => setAReprogramar(detalle)}>
+                    <Clock size={16} weight="bold" />
+                    Cambiar fecha u hora
+                  </Button>
                   <Button variant="secondary" className="text-red-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700" onClick={() => setACancelar(detalle)}>
                     <Trash size={16} weight="bold" />
                     Cancelar cita
@@ -1197,9 +1205,9 @@ export default function AgendaCitasClient({
 
             {detalle.estado === 'PROGRAMADA' ? (
               <p className="text-sm leading-6 text-slate-600">
-                Todavía no ha llegado. Si el paciente canceló o cambió de fecha en Salud Plus, cancela la cita
-                aquí para liberar el cupo: la nueva fecha llega sola con la carga de ese día. Si solo hay que
-                pasarlo a otro médico, no la canceles: se cambia el profesional.
+                Todavía no ha llegado. Si cambia de día u hora, muévela aquí con «Cambiar fecha u hora». Si el
+                cambio se hizo en Salud Plus, cancélala: la nueva fecha llega sola con la carga de ese día. Para
+                pasarlo a otro médico no la canceles: se cambia el profesional.
               </p>
             ) : (
               <p className="text-sm leading-6 text-slate-600">
@@ -1233,6 +1241,23 @@ export default function AgendaCitasClient({
           void recargarAgenda()
         }}
       />
+
+      {aReprogramar ? (
+        <ReprogramarCita
+          key={aReprogramar.id}
+          cita={aReprogramar}
+          fecha={fecha}
+          medico={nombreDelDoctor(aReprogramar.profesionalId)}
+          horario={horario}
+          onClose={() => setAReprogramar(null)}
+          onMovida={(nueva) => {
+            toast.success('Cita movida', `${aReprogramar.nombrePaciente}: ${fechaLarga(nueva.fecha)}, ${horaEn12(nueva.hora)}.`)
+            setAReprogramar(null)
+            setDetalle(null)
+            void recargarAgenda()
+          }}
+        />
+      ) : null}
 
       <ConfirmModal
         open={!!aCancelar}

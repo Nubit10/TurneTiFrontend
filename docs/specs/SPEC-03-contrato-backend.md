@@ -194,3 +194,9 @@ El Frontend no lee `code`, `nextCode`, `ticketCode`, `prefix`, `nextNumber` ni e
 `number` y `label` del turno. A las personas se les llama por `patientName` y el
 turno se reconoce por `ticketId`. Tabla de cambios en
 `SPEC-48-sin-codigos-ni-numeros-de-turno.md`. El `code` de los errores sigue igual.
+
+## Rutas comprobadas por una prueba (21-dic-2026)
+
+`tests/datos/rutas-del-backend.json` es la lista de rutas del Backend y
+`tests/rutas-del-backend.test.mjs` compara contra ella todo `/api/...` del código.
+Si el Backend agrega una ruta, se agrega a la lista (SPEC-49).

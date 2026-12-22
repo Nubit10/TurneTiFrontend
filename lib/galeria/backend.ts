@@ -116,12 +116,6 @@ export function galeriaDesde(valor: unknown): Galeria {
   return { configurada: valor.configured === true, limites: limitesDesde(valor.limits), elementos }
 }
 
-/** La galeria con `enUso` puesto segun el fondo guardado (tras guardar, sin volver a pedirla). */
-export function marcarEnUso(elementos: readonly ElementoDeGaleria[], fondo: string): ElementoDeGaleria[] {
-  const url = fondo.trim()
-  return elementos.map((e) => (e.enUso === (e.url === url) ? e : { ...e, enUso: e.url === url }))
-}
-
 function extension(nombre: string): string {
   const punto = nombre.lastIndexOf('.')
   return punto < 0 ? '' : nombre.slice(punto + 1).toLowerCase()

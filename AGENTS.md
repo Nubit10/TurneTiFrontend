@@ -163,6 +163,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-46 Traer la agenda de Salud Plus | en progreso: conectada; falta la prueba por el túnel con `admin` y credenciales de Salud Plus |
 | SPEC-47 Ventanillas de admisiones y envío al consultorio | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-48 Sin códigos ni números de turno | en progreso: hecha; falta la prueba por el túnel con `admin` y un PIN, y la fase 2 del Backend |
+| SPEC-49 El Frontend usa todo lo que tiene el Backend | hecha y probada en local contra la fase 2; falta el túnel y D-2 (cuatro cambios en el Backend) |
+| SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; falta que el 3010 pase a la fase 2 y repetirla por el túnel |
 | SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
 ## Tablero de tareas
@@ -330,6 +332,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-50 T-50.8: repetir la prueba por el túnel cuando el 3010 pase a la fase 2
+  (hasta entonces no se puede asignar persona a una ventanilla). El dueño lo dejó
+  para después; pasos en `docs/PASAR-A-LA-FASE-2.md` del Backend.
+- SPEC-49 D-2: el dueño decide si pasa al Backend `docs/backend/prompt-lo-que-falta.md`
+  (nombre del negocio en el televisor, «Turnos en curso» sin Reportes, unificar
+  consultorios, red del hospital).
 - SPEC-48 T-48.7: espera que el túnel pase a la fase 2, y eso espera la prueba
   T-48.6. Entonces: repetir la prueba, ver que el nombre no salga en ninguna URL de
   Citas, quitar el `GET` de respaldo (`lib/api/agenda-de-citas.ts`) y avisar al
@@ -425,6 +433,26 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 22-dic-2026 — SPEC-50: nueva pantalla Admisiones (`/admin/admisiones`): módulos,
+  ventanillas y quién atiende cada una; la admisionista entra directo a la suya.
+  Las fotos y los videos se suben solo en el televisor. Se quitó «Entregar turno».
+  Al vincular un televisor se elige qué muestra y lo que falta queda bloqueado. Las
+  ventanillas salieron de Televisores y Consultorios. Contrato: SPEC-44 del Backend.
+  1340 pruebas y prueba en el navegador (detalle en la spec).
+
+- 21-dic-2026 — SPEC-49: el Frontend usa todo lo que tiene el Backend. Citas
+  (agendar, cancelar, cambiar profesional), Mi cuenta, Turnos en curso y «Hoy» de
+  Servicios y Consultorios llamaban rutas del monolito que daban 404: ya van a las
+  del Backend. Nuevo: «Cambiar fecha u hora» de una cita, y Negocios
+  (`/plataforma/negocios`) con el rol `PLATAFORMA` del super administrador. Se
+  tradujeron nueve llaves de sección (editar a una admisionista le quitaba
+  pantallas) y el nombre del negocio sale de la sesión. Salieron de la vista
+  «Unificar consultorios» y «Red del hospital» (sin Backend).
+  `tests/rutas-del-backend.test.mjs` falla si el código pide una ruta que el
+  Backend no tiene. Probado en el navegador contra la fase 2 (detalle en la spec).
+  1341 pruebas; la de velocidad de `tiempo-calendario` falla en este equipo con la
+  suite en paralelo (pasa con `npm test -- --test-concurrency=2`).
 
 - 21-dic-2026 — SPEC-48 T-48.8 (SPEC-42 del Backend, fase 2): el Frontend sirve con
   las dos fases. La agenda de Citas va por `POST …/schedule/search` y

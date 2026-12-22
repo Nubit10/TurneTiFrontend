@@ -122,7 +122,7 @@ function SinHorarioDeHoy({ falloLaCarga, onReintentar }: Pick<Props, 'falloLaCar
 
 type Formulario = ReturnType<typeof useFormularioDeNuevaCita>
 
-/** El minimo de letras del nombre que pide el servidor (`POST /api/turnos/agenda`). */
+/** El minimo de letras del nombre que pide el servidor (`POST /api/appointments`). */
 const MINIMO_DE_NOMBRE = 3
 
 function useFormularioDeNuevaCita(horario: HorarioDia | null) {
