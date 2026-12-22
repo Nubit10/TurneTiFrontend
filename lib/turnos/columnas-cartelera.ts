@@ -12,10 +12,9 @@
  * identifica al paciente es su documento, y a la pantalla publica solo pueden
  * salir sus ULTIMOS CUATRO DIGITOS (ver `documentoParcial`).
  *
- * LO QUE NO SE MUESTRA NO VIAJA. El nombre y el documento del paciente solo
- * salen por la ruta publica si una columna ACTIVA los pide (ver
- * `datosDelPacienteParaPantalla` en `casillas.ts`): quitar la columna no es
- * esconderla, es dejar de mandar el dato.
+ * EL NOMBRE VIAJA SIEMPRE (SPEC-48): sin codigo de turno, es la unica forma de
+ * saber a quien llaman, y la cartelera lo pinta aunque su columna este apagada.
+ * El documento solo sale si su columna esta ACTIVA.
  *
  * Es un dato puro del dominio: no sabe de React ni de Prisma.
  */
@@ -31,7 +30,6 @@ export const CAMPOS_CARTELERA = [
   'especialidad',
   'consultorio',
   'medico',
-  'turno',
   'horaLlamado',
   'programa',
   'especialidadMedico',
@@ -109,12 +107,6 @@ export const CAMPOS: Record<CampoCartelera, DefinicionDeCampo> = {
     reservaEm: 11.5,
     // Un apellido mediano en su renglon ("JARAMILLO", unos 6,5 em) y algo de aire.
     minimoEm: 7,
-  },
-  turno: {
-    campo: 'turno',
-    titulo: 'Turno',
-    descripcion: 'Codigo del turno, por ejemplo C-015.',
-    forma: 'cajita',
   },
   horaLlamado: {
     campo: 'horaLlamado',
@@ -431,7 +423,6 @@ export interface CasillaDeCartelera {
   nombrePaciente?: string | null
   documentoParcial?: string | null
   profesionalNombre?: string | null
-  codigo?: string | null
   horaLlamado?: string | null
   programa?: string | null
   especialidad?: string | null
@@ -466,8 +457,7 @@ export const documentoVisible = (digitos: string | null | undefined) => (digitos
  * `conNombresDePantalla`: ahi el consultorio viaja partido en lugar y numero).
  *
  * El N.º es el numero REAL del consultorio, sacado de su nombre; si el nombre
- * no lo trae, la celda queda en blanco: nunca se pone el numero del turno ni
- * otro dato en su lugar.
+ * no lo trae, la celda queda en blanco: nunca se pone otro dato en su lugar.
  */
 export function textoDeCelda(
   campo: CampoCartelera,
@@ -491,8 +481,6 @@ export function textoDeCelda(
       return leerLugarYNumero(casilla.moduloNombre).numero ?? ''
     case 'medico':
       return casilla.profesionalNombre?.trim() ?? ''
-    case 'turno':
-      return casilla.codigo ?? ''
     case 'horaLlamado':
       return horaDeLlamado(casilla.horaLlamado)
     // La misma lista de abreviaturas vale para programas y especialidades.
@@ -506,8 +494,8 @@ export function textoDeCelda(
 /**
  * Con que textos se MIDE una columna para repartir la tabla (ver
  * `planDeCartelera`). Lo que es de forma fija se mide por su FORMA, no por el
- * valor del momento: si se midiera "C-011" y luego llegara "M-010" (una M es
- * mas ancha), toda la tabla podria rearmarse a mitad del dia sin que nada
+ * valor del momento: si se midiera "11" y luego llegara "20" (mas ancho), toda
+ * la tabla podria rearmarse a mitad del dia sin que nada
  * importante cambiara. Las especialidades y los nombres, tal cual.
  */
 export function textosParaMedir(
@@ -518,10 +506,9 @@ export function textosParaMedir(
 ): string[] {
   const textos = casillas.map((casilla) => textoDeCelda(campo, casilla, abreviaturas, como)).filter(Boolean)
   switch (campo) {
-    case 'consultorio':
-    case 'turno': {
+    case 'consultorio': {
       const formas = textos.map((texto) => texto.replace(/\p{L}/gu, 'W').replace(/\d/g, '0'))
-      return formas.length ? formas : [campo === 'turno' ? 'W-000' : '00']
+      return formas.length ? formas : ['00']
     }
     case 'horaLlamado':
       return ['00:00 p. m.']

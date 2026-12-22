@@ -25,8 +25,8 @@ export default function AbrirPantallaClient() {
       </Link>
 
       <p className="mt-4 text-sm leading-6 text-slate-500">
-        Se abre en otra pestana, con tu sesion, y muestra los turnos sola. Los televisores de la sala usan la
-        app Turnos TV con su PIN. Si alli aparece{' '}
+        Se abre en otra pestaña, con tu sesión, y muestra los turnos sola. Los televisores de la sala usan la
+        app Turnos TV con su PIN. Si allí aparece{' '}
         <strong className="font-semibold text-slate-600">Sonido desactivado: toca para activar</strong>,
         tocalo una vez para que suenen los llamados.
       </p>

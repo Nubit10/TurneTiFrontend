@@ -166,7 +166,7 @@ export default function AdmisionesClient() {
     evento.preventDefault()
     const buscado = documento.trim()
     if (buscado.length < MINIMO_DIGITOS) {
-      toast.info('Documento incompleto', `Escribe al menos ${MINIMO_DIGITOS} digitos.`)
+      toast.info('Documento incompleto', `Escribe al menos ${MINIMO_DIGITOS} dígitos.`)
       return
     }
     if (buscado === consulta) void reintentarBusqueda()
@@ -179,7 +179,7 @@ export default function AdmisionesClient() {
         <CardHeader>
           <div className="min-w-0">
             <CardTitle>Buscar al paciente</CardTitle>
-            <CardDescription>Las citas del dia aparecen solas al escribir el documento.</CardDescription>
+            <CardDescription>Las citas del día aparecen solas al escribir el documento.</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
@@ -188,7 +188,7 @@ export default function AdmisionesClient() {
               htmlFor="documento-paciente"
               className="mb-1.5 block text-[13px] font-medium text-slate-700"
             >
-              Numero de documento
+              Número de documento
             </label>
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="relative min-w-0 flex-1">
@@ -207,7 +207,7 @@ export default function AdmisionesClient() {
                   autoFocus
                   value={documento}
                   onChange={(e) => setDocumento(e.target.value)}
-                  placeholder="Cedula del paciente"
+                  placeholder="Cédula del paciente"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-base font-semibold tabular-nums text-slate-900 outline-none transition placeholder:font-medium placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
                 />
               </div>
@@ -246,7 +246,7 @@ export default function AdmisionesClient() {
           title="No se pudo buscar"
           description={
             falloBusqueda.reintentable
-              ? `${falloBusqueda.mensaje} La busqueda se reintenta sola.`
+              ? `${falloBusqueda.mensaje} La búsqueda se reintenta sola.`
               : falloBusqueda.mensaje
           }
           action={
@@ -260,7 +260,7 @@ export default function AdmisionesClient() {
         <EmptyState
           icon={UserFocus}
           title="Busca por documento"
-          description="Escribe el numero de documento del paciente para ver sus citas de hoy y registrar su llegada."
+          description="Escribe el número de documento del paciente para ver sus citas de hoy y registrar su llegada."
         />
       ) : citas.length === 0 ? (
         <EmptyState
@@ -269,7 +269,7 @@ export default function AdmisionesClient() {
           description={
             otras.length > 0
               ? 'Este paciente si tiene cita, pero en otra fecha. Mirala abajo y confirmasela; hoy no se le puede registrar la llegada.'
-              : 'Verifica el numero. Si el paciente no tiene cita, atiendelo por la fila de ventanilla.'
+              : 'Verifica el número. Si el paciente no tiene cita, atiéndelo por la fila de ventanilla.'
           }
         />
       ) : (
@@ -288,7 +288,7 @@ export default function AdmisionesClient() {
               const fueraDeUso = cita.estado === 'PROGRAMADA' ? cita.noSeAdmisionaPorque : null
               // Solo SCHEDULED y sin turno; con `cannotAdmitReason`, deshabilitado.
               const muestraRegistrar = cita.estado === 'PROGRAMADA' && !cita.turno
-              // Ya llego: su codigo en lugar del boton, y el comprobante otra vez.
+              // Ya llego: en que va en lugar del boton, y el comprobante otra vez.
               const turno = cita.turno
 
               return (
@@ -307,12 +307,7 @@ export default function AdmisionesClient() {
                   <div className="flex shrink-0 flex-wrap items-center gap-3">
                     {turno ? (
                       <span className="inline-flex items-center gap-2">
-                        <span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-base font-semibold tabular-nums text-slate-900">
-                          {turno.codigo}
-                        </span>
-                        {turno.estado ? (
-                          <span className="text-sm font-medium text-slate-500">{ETIQUETA_DEL_TURNO[turno.estado]}</span>
-                        ) : null}
+                        <Badge tone={turno.estado === 'LLAMADO' ? 'green' : 'blue'}>{turno.estado ? ETIQUETA_DEL_TURNO[turno.estado] : 'Ya llegó'}</Badge>
                         {turno.tarde ? <Badge tone="amber">Llegó tarde</Badge> : null}
                       </span>
                     ) : (
@@ -371,7 +366,7 @@ export default function AdmisionesClient() {
             <div className="min-w-0">
               <CardTitle>Tiene cita en otra fecha ({otras.length})</CardTitle>
               <CardDescription>
-                No son de hoy, asi que no se les registra la llegada. Confirmale al paciente el dia y la hora.
+                No son de hoy, así que no se les registra la llegada. Confírmale al paciente el día y la hora.
               </CardDescription>
             </div>
           </CardHeader>

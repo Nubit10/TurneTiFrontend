@@ -11,7 +11,7 @@ import { nombreEnCatalogo as nombreEn, type Catalogo } from './filas'
 import { resumirTurnos } from './resumen'
 
 export interface ResumenDeProfesional {
-  /** null = la fila "Ventanilla": turnos de fila compartida, sin medico. */
+  /** null = la fila "Turnos por servicio": turnos de fila compartida, sin medico. */
   profesionalId: string | null
   nombre: string
   servicio: string
@@ -25,7 +25,7 @@ export interface ResumenDeProfesional {
   esperaPromedioMin: number | null
 }
 
-const NOMBRE_VENTANILLA = 'Ventanilla'
+const NOMBRE_VENTANILLA = 'Turnos por servicio'
 const CLAVE_VENTANILLA = ''
 
 const porNombre = (a: { nombre: string }, b: { nombre: string }) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })

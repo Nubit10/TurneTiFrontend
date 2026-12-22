@@ -19,20 +19,20 @@ test('lo guardado dañado o raro se lee como vacio', () => {
   assert.deepEqual(leerCerrados(null), [])
   assert.deepEqual(leerCerrados('{no json'), [])
   assert.deepEqual(leerCerrados('{"a":1}'), [])
-  assert.deepEqual(leerCerrados('[{"codigo":"A-1","resultado":"otro","hora":"x"}]'), [])
+  assert.deepEqual(leerCerrados('[{"turnoId":"A-1","resultado":"otro","hora":"x"}]'), [])
 })
 
-test('el mas reciente va arriba y un codigo repetido queda una vez con lo ultimo', () => {
-  let lista = agregarCerrado([], { codigo: 'A-1', resultado: 'no-vino', hora: '1' })
-  lista = agregarCerrado(lista, { codigo: 'A-2', resultado: 'atendido', hora: '2' })
-  lista = agregarCerrado(lista, { codigo: 'A-1', resultado: 'atendido', hora: '3' })
-  assert.deepEqual(lista.map((t) => `${t.codigo}:${t.resultado}`), ['A-1:atendido', 'A-2:atendido'])
+test('el mas reciente va arriba y un turno repetido queda una vez con lo ultimo', () => {
+  let lista = agregarCerrado([], { turnoId: 'A-1', resultado: 'no-vino', hora: '1' })
+  lista = agregarCerrado(lista, { turnoId: 'A-2', resultado: 'atendido', hora: '2' })
+  lista = agregarCerrado(lista, { turnoId: 'A-1', resultado: 'atendido', hora: '3' })
+  assert.deepEqual(lista.map((t) => `${t.turnoId}:${t.resultado}`), ['A-1:atendido', 'A-2:atendido'])
   assert.deepEqual(contarCerrados(lista), { atendidos: 2, noVinieron: 0 })
 })
 
 test('no pasa del tope', () => {
   let lista = []
-  for (let i = 0; i < MAXIMO_DE_CERRADOS + 5; i++) lista = agregarCerrado(lista, { codigo: `A-${i}`, resultado: 'atendido', hora: String(i) })
+  for (let i = 0; i < MAXIMO_DE_CERRADOS + 5; i++) lista = agregarCerrado(lista, { turnoId: `A-${i}`, resultado: 'atendido', hora: String(i) })
   assert.equal(lista.length, MAXIMO_DE_CERRADOS)
-  assert.equal(lista[0].codigo, `A-${MAXIMO_DE_CERRADOS + 4}`)
+  assert.equal(lista[0].turnoId, `A-${MAXIMO_DE_CERRADOS + 4}`)
 })

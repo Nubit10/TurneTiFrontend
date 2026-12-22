@@ -6,7 +6,7 @@
  * pagina, y no hace falta abrir una ventana (el navegador la bloquearia,
  * porque se imprime cuando llega la respuesta, no en el clic).
  */
-import { pacientesAntes, type ComprobanteDeLlegada } from '@/lib/citas/llegada'
+import { pacientesAntes, rotuloDelConsultorioDelComprobante, type ComprobanteDeLlegada } from '@/lib/citas/llegada'
 
 const escapar = (valor: string) =>
   valor.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
@@ -17,21 +17,22 @@ function documento(c: ComprobanteDeLlegada, negocio: string | null, ahora: Date)
     timeStyle: 'short',
     timeZone: 'America/Bogota',
   }).format(ahora)
+  const consultorio = rotuloDelConsultorioDelComprobante(c)
   const filas = [
     negocio ? `<p class="negocio">${escapar(negocio)}</p>` : '',
-    `<p class="etiqueta">Su turno es</p>`,
-    `<p class="codigo">${escapar(c.codigo)}</p>`,
+    `<p class="nombre">${escapar(c.paciente ?? 'Sin nombre')}</p>`,
     c.servicio ? `<p class="servicio">${escapar(c.servicio)}</p>` : '',
+    c.profesional ? `<p>${escapar(c.profesional)}</p>` : '',
+    consultorio ? `<p>${escapar(consultorio)}</p>` : '',
     c.antes !== null ? `<p>${escapar(pacientesAntes(c.antes))}</p>` : '',
-    `<p class="pie">Esté atento a la pantalla y al llamado.<br>${escapar(hora)}</p>`,
+    `<p class="pie">Lo llamaremos por su nombre. Esté atento a la pantalla.<br>${escapar(hora)}</p>`,
   ]
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${escapar(c.codigo)}</title><style>
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Comprobante</title><style>
     @page { size: 80mm auto; margin: 4mm; }
     body { font-family: Arial, Helvetica, sans-serif; text-align: center; color: #000; margin: 0; }
     p { margin: 0 0 6px; font-size: 13px; }
     .negocio { font-weight: bold; font-size: 14px; }
-    .etiqueta { margin-top: 6px; }
-    .codigo { font-size: 44px; font-weight: bold; letter-spacing: -1px; margin: 2px 0 6px; }
+    .nombre { font-size: 26px; font-weight: bold; line-height: 1.15; margin: 8px 0; overflow-wrap: anywhere; }
     .servicio { font-size: 16px; font-weight: bold; }
     .pie { margin-top: 10px; font-size: 11px; }
   </style></head><body>${filas.join('')}</body></html>`

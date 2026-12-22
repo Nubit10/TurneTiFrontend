@@ -58,7 +58,7 @@ function casilla(n, cambios = {}) {
     moduloNombre: `CONS ${n}`,
     servicioId: 's',
     servicioNombre: 'Consulta externa',
-    codigo: `C-${String(n).padStart(3, '0')}`,
+    turnoId: `C-${String(n).padStart(3, '0')}`,
     horaLlamado: new Date(Date.UTC(2026, 8, 22, 14, n)).toISOString(),
     vecesLlamado: 1,
     ...cambios,
@@ -77,7 +77,7 @@ test('con 12 consultorios llamando, la cartelera los muestra a los 12', () => {
 // paciente perdia de vista a su doctor. Ahora cada uno queda en su sitio.
 test('las filas no cambian de lugar cuando alguien llama', () => {
   const antes = Array.from({ length: 5 }, (_, i) => casilla(i + 1))
-  const despues = antes.map((c) => (c.moduloId === 'm2' ? { ...c, codigo: 'C-099', horaLlamado: '2026-09-22T20:00:00.000Z' } : c))
+  const despues = antes.map((c) => (c.moduloId === 'm2' ? { ...c, turnoId: 'C-099', horaLlamado: '2026-09-22T20:00:00.000Z' } : c))
 
   const orden = (lista) => filasDeCartelera(lista).filas.map((c) => c.moduloId)
   assert.deepEqual(orden(despues), orden(antes))
@@ -94,12 +94,12 @@ test('el orden es por consultorio con su numero, y dentro por doctor', () => {
 })
 
 test('los consultorios libres no ocupan fila', () => {
-  const casillas = [casilla(1), casilla(2, { codigo: null, horaLlamado: null })]
+  const casillas = [casilla(1), casilla(2, { turnoId: null, horaLlamado: null })]
   assert.deepEqual(filasDeCartelera(casillas).filas.map((c) => c.moduloId), ['m1'])
 })
 
 test('sin llamados no hay filas', () => {
-  const { filas, masReciente } = filasDeCartelera([casilla(1, { codigo: null })])
+  const { filas, masReciente } = filasDeCartelera([casilla(1, { turnoId: null })])
   assert.deepEqual(filas, [])
   assert.equal(masReciente, null)
 })

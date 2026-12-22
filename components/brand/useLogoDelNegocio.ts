@@ -7,7 +7,7 @@
  *
  * - `personal`: `GET /api/brand` (Bearer del personal, lo pone el proxy).
  * - `televisor`: `GET /api/screens/brand` (token del televisor).
- * - `codigo`: sin sesion, `/api/brand/logo/{codigo}`, que redirige a la
+ * - `negocio`: sin sesion, `/api/brand/logo/{business.id}`, que redirige a la
  *   imagen; con 404 la imagen falla y quien la pinta pone la de fabrica.
  *
  * UNA SOLA LECTURA POR PAGINA: todos los logos de la pantalla comparten lo
@@ -16,11 +16,11 @@
  */
 import { createContext, useContext, useEffect, useState } from 'react'
 import { pedir } from '@/lib/api/cliente'
-import { RUTA_MARCA, RUTA_MARCA_DEL_TELEVISOR, rutaDelLogoPorCodigo } from '@/lib/contratos/marca'
+import { RUTA_MARCA, RUTA_MARCA_DEL_TELEVISOR, rutaDelLogoDelNegocio } from '@/lib/contratos/marca'
 import { estadoDeLaMarcaDesde } from '@/lib/marca/backend'
 import { alCambiarElLogo } from '@/lib/marca/aviso-logo'
 
-export type FuenteDelLogo = { tipo: 'personal' } | { tipo: 'televisor' } | { tipo: 'codigo'; codigo: string }
+export type FuenteDelLogo = { tipo: 'personal' } | { tipo: 'televisor' } | { tipo: 'negocio'; negocioId: string }
 
 const PERSONAL: FuenteDelLogo = { tipo: 'personal' }
 
@@ -73,11 +73,11 @@ export function useLogoDelNegocio(fuenteExplicita?: FuenteDelLogo): string | nul
   const fuenteDelContexto = useContext(ContextoFuenteDelLogo)
   const fuente = fuenteExplicita ?? fuenteDelContexto
   const ruta = rutaDeLectura(fuente)
-  const codigo = fuente.tipo === 'codigo' ? fuente.codigo.trim() : ''
+  const negocioId = fuente.tipo === 'negocio' ? fuente.negocioId.trim() : ''
   const [, setVuelta] = useState(0)
-  /** Con un codigo: el logo que trajo el aviso en vivo, que manda sobre la redireccion. */
+  /** Con el id del negocio: el logo que trajo el aviso en vivo, que manda sobre la redireccion. */
   const [delAviso, setDelAviso] = useState<string | null | undefined>(undefined)
-  /** Con un codigo: cambia la direccion para que la imagen se pida otra vez. */
+  /** Con el id del negocio: cambia la direccion para que la imagen se pida otra vez. */
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export function useLogoDelNegocio(fuenteExplicita?: FuenteDelLogo): string | nul
   }, [ruta])
 
   if (ruta) return leido?.ruta === ruta ? leido.url : undefined
-  if (!codigo) return null
+  if (!negocioId) return null
   if (delAviso !== undefined) return delAviso
-  return version ? `${rutaDelLogoPorCodigo(codigo)}?v=${version}` : rutaDelLogoPorCodigo(codigo)
+  return version ? `${rutaDelLogoDelNegocio(negocioId)}?v=${version}` : rutaDelLogoDelNegocio(negocioId)
 }

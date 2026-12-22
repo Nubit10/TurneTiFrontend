@@ -63,7 +63,7 @@ export default function TemporalesPendientes({
   return (
     <fieldset className="space-y-2 rounded-xl border border-slate-200 p-4">
       <legend className="px-1 text-sm font-semibold text-slate-700">Cambios temporales programados</legend>
-      <p className="text-xs leading-5 text-slate-500">Marca los que quieres cancelar. Los que dejes siguen mandando en esos dias.</p>
+      <p className="text-xs leading-5 text-slate-500">Marca los que quieres cancelar. Los que dejes siguen mandando en esos días.</p>
       {temporales.map((t) => (
         <label key={t.id} className="flex items-start gap-2 text-sm text-slate-800">
           <Casilla className="mt-0.5" checked={elegidos.includes(t.id)} onChange={() => onAlternar(t.id)} />

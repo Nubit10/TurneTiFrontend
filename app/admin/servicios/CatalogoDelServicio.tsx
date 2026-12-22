@@ -9,7 +9,7 @@
  *
  * Aqui solo se arma el catalogo; se asigna en la ficha de Profesionales. Lo
  * que cambia entre uno y otro son los textos y la ruta (`TextosDelCatalogo`).
- * Se pinta en una pestaña de `CatalogosDelServicio` (modal del servicio).
+ * Cada uno se pinta en su pestaña del modal del servicio (`ModalDelServicio`).
  *
  * Prueba de usabilidad (11-dic-2026, SPEC-07 T-07.8): agregar con Enter y con
  * sugerencias de un clic; el repetido se avisa al escribir (sin tildes ni
@@ -59,6 +59,8 @@ interface Props {
   textos: TextosDelCatalogo
   /** Sin la seccion `services` del Backend: la lista se ve, sin botones. */
   puedeEditar: boolean
+  /** Lo que le quedo a una ventanilla de antes: solo la lista, sin agregar. */
+  soloQuitar?: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo. */
   alCambiar: () => Promise<void>
 }
@@ -75,29 +77,30 @@ function iniciales(nombre: string): string {
   return letras.toUpperCase()
 }
 
-export default function CatalogoDelServicio({ servicio, elementos, textos, puedeEditar, alCambiar }: Props) {
+export default function CatalogoDelServicio({ servicio, elementos, textos, puedeEditar, soloQuitar = false, alCambiar }: Props) {
   const propios = elementos.filter((e) => e.servicioId === servicio.id)
   const activos = propios.filter((e) => e.activo)
   const inactivos = propios.filter((e) => !e.activo)
 
+  if (soloQuitar && propios.length === 0) return null
+
   return (
     <div className="space-y-4">
-      <p className="flex items-start gap-2 text-xs leading-5 text-slate-500">
-        <Info size={15} weight="fill" className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
-        <span>
-          {textos.descripcion} Se asignan a cada médico en <strong className="font-semibold text-slate-600">Profesionales</strong>.
-        </span>
-      </p>
-      {puedeEditar ? <Agregar servicio={servicio} propios={propios} textos={textos} alCambiar={alCambiar} /> : null}
+      {soloQuitar ? null : (
+        <p className="flex items-start gap-2 text-xs leading-5 text-slate-500">
+          <Info size={15} weight="fill" className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <span>
+            {textos.descripcion} Se asignan a cada médico en <strong className="font-semibold text-slate-600">Profesionales</strong>.
+          </span>
+        </p>
+      )}
+      {puedeEditar && !soloQuitar ? <Agregar servicio={servicio} propios={propios} textos={textos} alCambiar={alCambiar} /> : null}
 
       {propios.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-8 text-center">
-          <span aria-hidden="true" className={cn('flex h-11 w-11 items-center justify-center rounded-full ring-4', TONOS[textos.tono])}>
-            <Plus size={20} weight="bold" />
-          </span>
-          <p className="mt-3 text-sm font-medium text-tinta">{textos.vacio}</p>
-          <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">
-            {puedeEditar ? `Escribe uno arriba o toca una sugerencia. Luego asígnalo a cada médico en Profesionales.` : 'Pide a un administrador que los agregue.'}
+        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-6 py-5 text-center">
+          <p className="text-sm font-medium text-tinta">{textos.vacio}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            {puedeEditar ? 'Es opcional. Escribe el nombre arriba o toca una sugerencia.' : 'Pide a un administrador que los agregue.'}
           </p>
         </div>
       ) : (
@@ -105,7 +108,7 @@ export default function CatalogoDelServicio({ servicio, elementos, textos, puede
           {activos.length > 0 ? (
             <ul aria-label={`${textos.titulo} que se ofrecen`} className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-borde bg-white">
               {activos.map((elemento) => (
-                <Fila key={elemento.id} elemento={elemento} propios={propios} textos={textos} puedeEditar={puedeEditar} alCambiar={alCambiar} />
+                <Fila key={elemento.id} elemento={elemento} propios={propios} textos={textos} puedeEditar={puedeEditar} soloQuitar={soloQuitar} alCambiar={alCambiar} />
               ))}
             </ul>
           ) : null}
@@ -117,7 +120,7 @@ export default function CatalogoDelServicio({ servicio, elementos, textos, puede
               </p>
               <ul aria-label={`${textos.titulo} desactivados`} className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-borde bg-slate-50/60">
                 {inactivos.map((elemento) => (
-                  <Fila key={elemento.id} elemento={elemento} propios={propios} textos={textos} puedeEditar={puedeEditar} alCambiar={alCambiar} />
+                  <Fila key={elemento.id} elemento={elemento} propios={propios} textos={textos} puedeEditar={puedeEditar} soloQuitar={soloQuitar} alCambiar={alCambiar} />
                 ))}
               </ul>
             </div>
@@ -254,12 +257,14 @@ function Fila({
   propios,
   textos,
   puedeEditar,
+  soloQuitar,
   alCambiar,
 }: {
   elemento: ElementoDelCatalogo
   propios: ElementoDelCatalogo[]
   textos: TextosDelCatalogo
   puedeEditar: boolean
+  soloQuitar: boolean
   alCambiar: () => Promise<void>
 }) {
   const [nombre, setNombre] = useState<string | null>(null)
@@ -385,7 +390,9 @@ function Fila({
         <div className="min-w-0 flex-1">
           <p className={cn('truncate text-sm font-semibold', elemento.activo ? 'text-tinta' : 'text-slate-500')}>{elemento.nombre}</p>
           <p className="flex items-center gap-1 text-xs text-slate-500">
-            {elemento.activo ? (
+            {soloQuitar ? (
+              `${textos.singular.charAt(0).toUpperCase()}${textos.singular.slice(1)} sin uso en una ventanilla`
+            ) : elemento.activo ? (
               <>
                 <CheckCircle size={12} weight="fill" className="text-emerald-500" aria-hidden="true" />
                 Se ofrece a los médicos
@@ -397,15 +404,17 @@ function Fila({
         </div>
         {puedeEditar ? (
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setNombre(elemento.nombre)}
-              aria-label={`Renombrar ${elemento.nombre}`}
-              title="Renombrar"
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
-            >
-              <PencilSimple size={16} />
-            </button>
+            {soloQuitar ? null : (
+              <button
+                type="button"
+                onClick={() => setNombre(elemento.nombre)}
+                aria-label={`Renombrar ${elemento.nombre}`}
+                title="Renombrar"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
+              >
+                <PencilSimple size={16} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setConfirmando(true)}
@@ -415,15 +424,17 @@ function Fila({
             >
               <Trash size={16} />
             </button>
-            <span className="ml-1.5 border-l border-slate-100 pl-2.5">
-              <Interruptor
-                activo={elemento.activo}
-                onChange={async (valor) => {
-                  await cambiar({ activo: valor }, valor ? textos.activado : textos.desactivado)
-                }}
-                etiqueta={elemento.activo ? `Desactivar ${elemento.nombre}` : `Activar ${elemento.nombre}`}
-              />
-            </span>
+            {soloQuitar ? null : (
+              <span className="ml-1.5 border-l border-slate-100 pl-2.5">
+                <Interruptor
+                  activo={elemento.activo}
+                  onChange={async (valor) => {
+                    await cambiar({ activo: valor }, valor ? textos.activado : textos.desactivado)
+                  }}
+                  etiqueta={elemento.activo ? `Desactivar ${elemento.nombre}` : `Activar ${elemento.nombre}`}
+                />
+              </span>
+            )}
           </div>
         ) : null}
       </div>

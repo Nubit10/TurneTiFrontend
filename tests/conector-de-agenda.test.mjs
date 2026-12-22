@@ -59,7 +59,7 @@ test('solo va el secreto del tipo elegido, y solo si se escribio', () => {
 })
 
 test('cuerpo solo con POST; filas vacias fuera; opcionales vacios fuera', () => {
-  const f = c.formularioVacio('int_1')
+  const f = c.formularioVacio('int_1', 'generic')
   f.url = 'https://x.co/citas'
   f.cuerpo = '{"fecha":"{{date}}"}'
   f.cabeceras = [{ clave: ' ', valor: 'x' }]
@@ -74,7 +74,7 @@ test('cuerpo solo con POST; filas vacias fuera; opcionales vacios fuera', () => 
 })
 
 test('revision local: obligatorios, rutas JSON y la hora salvo ISO', () => {
-  const f = c.formularioVacio('int_1')
+  const f = c.formularioVacio('int_1', 'generic')
   f.url = 'https://x.co'
   f.rutaDeLaLista = 'data.citas'
   const errores = c.revisarFormulario(f)
@@ -131,4 +131,79 @@ test('connector.changed llega como conector.cambiado', () => {
   const m = interpretarMensajeDelCanal(JSON.stringify({ type: 'connector.changed', status: 'stopped', failures: 0, message: 'Borraría 30 citas' }))
   assert.deepEqual(m, { tipo: 'evento', evento: { tipo: 'conector.cambiado', status: 'stopped', failures: 0, message: 'Borraría 30 citas' } })
   assert.equal(interpretarMensajeDelCanal(JSON.stringify({ type: 'connector.changed', status: 'raro' })), null)
+})
+
+// SPEC-46: adaptador de Salud Plus.
+
+function deSaludPlus(cambios = {}) {
+  return conector({
+    adapter: 'saludplus',
+    auth: null,
+    request: null,
+    mapping: null,
+    saludplus: { environment: 'preprod', clientId: 'digiturno', idInstitucion: 7 },
+    secretsSet: { password: false, token: false, headerValue: false, clientSecret: true },
+    professionalLinks: { 103: 'pro_8' },
+    ...cambios,
+  })
+}
+
+test('Salud Plus: ida y vuelta sin secreto y con institucion', () => {
+  const f = c.formularioDesdeConector(deSaludPlus())
+  assert.equal(f.sistema, 'saludplus')
+  assert.equal(f.ambiente, 'preprod')
+  assert.equal(f.institucion, '7')
+  assert.deepEqual(c.revisarFormulario(f, c.secretosQueSirven(deSaludPlus(), 'saludplus')), {})
+  assert.deepEqual(c.cuerpoDelFormulario(f), {
+    adapter: 'saludplus',
+    integrationId: 'int_1',
+    isActive: true,
+    saludplus: { environment: 'preprod', clientId: 'digiturno', idInstitucion: 7 },
+    schedule: conector().schedule,
+  })
+  f.institucion = ''
+  f.secretos.clientSecret = 's3cr3t'
+  const cuerpo = c.cuerpoDelFormulario(f)
+  assert.equal(cuerpo.saludplus.idInstitucion, null)
+  assert.deepEqual(cuerpo.secrets, { clientSecret: 's3cr3t' })
+})
+
+test('el generico manda adapter generic y un conector sin adapter abre en Otro sistema', () => {
+  const f = c.formularioDesdeConector(conector())
+  assert.equal(f.sistema, 'generic')
+  assert.equal(c.cuerpoDelFormulario(f).adapter, 'generic')
+})
+
+test('pasarse de sistema pide el secreto del nuevo', () => {
+  const generico = conector({ secretsSet: { password: true, token: false, headerValue: false, clientSecret: true } })
+  const f = { ...c.formularioDesdeConector(generico), sistema: 'saludplus', clienteDeSaludPlus: 'abc' }
+  assert.equal(c.secretosQueSirven(generico, 'saludplus'), null)
+  assert.deepEqual(Object.keys(c.revisarFormulario(f, c.secretosQueSirven(generico, 'saludplus'))), ['secrets.clientSecret'])
+  f.secretos = { ...f.secretos, clientSecret: 'x' }
+  f.institucion = '0'
+  assert.deepEqual(Object.keys(c.revisarFormulario(f, null)), ['saludplus.idInstitucion'])
+  assert.deepEqual(Object.keys(c.revisarFormulario({ ...f, sistema: null }, null)), ['adapter'])
+})
+
+test('medicos sin enlazar: uno por id, suma citas y quita los ya enlazados', () => {
+  const lista = c.medicosSinEnlazar(
+    [
+      [{ externalUserId: '103', name: 'ANA RUIZ', appointments: 4 }, { externalUserId: '210', name: 'LUIS PEREZ', appointments: 3 }],
+      [{ externalUserId: '210', name: 'LUIS PEREZ', appointments: 5 }, { externalUserId: '311', name: 'EVA DIAZ', appointments: 1 }],
+      undefined,
+    ],
+    { 103: 'pro_8' },
+  )
+  assert.deepEqual(lista.map((m) => [m.externalUserId, m.appointments]), [['210', 8], ['311', 1]])
+  assert.equal(c.textoDeSinEnlazar(lista), '2 médicos de Salud Plus sin enlazar (9 citas sin cargar)')
+  assert.equal(c.textoDeSinEnlazar([lista[1]]), '1 médico de Salud Plus sin enlazar (1 cita sin cargar)')
+})
+
+test('enlaces con nombre y textos de pendientes', () => {
+  const enlaces = c.enlacesConNombre({ 103: 'pro_8', 99: 'pro_borrado' }, [{ id: 'pro_8', nombre: 'Ana Ruiz' }], [{ externalUserId: '103', name: 'ANA RUIZ', appointments: 2 }])
+  assert.deepEqual(enlaces[0], { externalUserId: '103', nombreEnSaludPlus: 'ANA RUIZ', professionalId: 'pro_8', nombreEnDigiTurno: 'Ana Ruiz' })
+  assert.equal(enlaces[1].nombreEnDigiTurno, null)
+  assert.equal(c.textoDePacientesPendientes(0), null)
+  assert.equal(c.textoDePacientesPendientes(300), '300 citas esperan los datos del paciente; se cargan en los próximos ciclos.')
+  assert.equal(c.textoDelCampoConError('paciente'), 'Paciente')
 })

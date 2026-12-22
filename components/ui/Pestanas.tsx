@@ -27,6 +27,8 @@ interface PestanasProps<T extends string> {
   pestanas: readonly Pestana<T>[]
   activa: T
   alCambiar: (id: T) => void
+  /** Reparte las pestanas por todo el ancho (ventanas). En celular se quitan los iconos para que quepan en una linea. */
+  anchoCompleto?: boolean
 }
 
 export const idDePestana = (idBase: string, id: string) => `${idBase}-pestana-${id}`
@@ -56,7 +58,7 @@ export function useTecladoDePestanas<T extends string>(ids: readonly T[], alCamb
   return { alTeclear, registrar }
 }
 
-export function Pestanas<T extends string>({ idBase, etiqueta, pestanas, activa, alCambiar }: PestanasProps<T>) {
+export function Pestanas<T extends string>({ idBase, etiqueta, pestanas, activa, alCambiar, anchoCompleto = false }: PestanasProps<T>) {
   const { alTeclear, registrar } = useTecladoDePestanas(
     pestanas.map((pestana) => pestana.id),
     alCambiar,
@@ -67,13 +69,14 @@ export function Pestanas<T extends string>({ idBase, etiqueta, pestanas, activa,
     // desbordaba un pixel hacia abajo y Windows pintaba una barra vertical
     // junto a las pestanas. Si no caben, bajan de linea.
     // Spec §3 (Terram): control segmentado gris; la activa es una pieza blanca.
-    <div role="tablist" aria-label={etiqueta} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/60 p-1">
+    <div role="tablist" aria-label={etiqueta} className={cn('max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/60 p-1', anchoCompleto ? 'flex w-full' : 'inline-flex')}>
       {pestanas.map((pestana, indice) => (
         <BotonDePestana
           key={pestana.id}
           idBase={idBase}
           pestana={pestana}
           estaActiva={pestana.id === activa}
+          anchoCompleto={anchoCompleto}
           ref={registrar(indice)}
           alElegir={() => alCambiar(pestana.id)}
           alTeclear={(evento) => alTeclear(evento, indice)}
@@ -87,12 +90,13 @@ interface BotonDePestanaProps<T extends string> {
   idBase: string
   pestana: Pestana<T>
   estaActiva: boolean
+  anchoCompleto: boolean
   ref: React.Ref<HTMLButtonElement>
   alElegir: () => void
   alTeclear: (evento: React.KeyboardEvent) => void
 }
 
-function BotonDePestana<T extends string>({ idBase, pestana, estaActiva, ref, alElegir, alTeclear }: BotonDePestanaProps<T>) {
+function BotonDePestana<T extends string>({ idBase, pestana, estaActiva, anchoCompleto, ref, alElegir, alTeclear }: BotonDePestanaProps<T>) {
   const Icono = pestana.icono
   return (
     <button
@@ -106,11 +110,12 @@ function BotonDePestana<T extends string>({ idBase, pestana, estaActiva, ref, al
       onClick={alElegir}
       onKeyDown={alTeclear}
       className={cn(
-        'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+        'inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border text-sm font-medium transition-colors',
+        anchoCompleto ? 'flex-auto justify-center gap-1 px-1.5 py-2 sm:flex-1 sm:gap-2 sm:px-3' : 'gap-2 px-3 py-1.5',
         estaActiva ? 'border-slate-200 bg-white text-slate-900' : 'border-transparent text-slate-500 hover:bg-white/60 hover:text-slate-900',
       )}
     >
-      <Icono size={16} weight={estaActiva ? 'fill' : 'regular'} aria-hidden="true" className={estaActiva ? 'text-brand-700' : undefined} />
+      <Icono size={16} weight={estaActiva ? 'fill' : 'regular'} aria-hidden="true" className={cn(estaActiva && 'text-brand-700', anchoCompleto && 'hidden sm:block')} />
       {pestana.etiqueta}
       {pestana.contador === undefined || pestana.contador === null ? null : (
         <span

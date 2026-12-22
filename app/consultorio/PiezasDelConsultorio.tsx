@@ -46,14 +46,14 @@ export function PreguntaAntesDeLlamar({
     <Modal
       open={pregunta !== null}
       onClose={alCancelar}
-      title="¿Llamarlo de todas formas?"
+      title="¿Llamar al paciente de todas formas?"
       size="sm"
       footer={
         <>
           <Button variant="secondary" onClick={alCancelar}>
             Cancelar
           </Button>
-          <Button onClick={alAceptar}>Sí, llamarlo</Button>
+          <Button onClick={alAceptar}>Llamar paciente</Button>
         </>
       }
     >
@@ -62,7 +62,6 @@ export function PreguntaAntesDeLlamar({
           <p className="text-sm font-semibold text-tinta">{pregunta.mensaje}</p>
           <div className="rounded-xl bg-canvas px-4 py-3">
             <p className="text-base font-semibold text-tinta">{nombreLegible(c.patientName) || 'Paciente'}</p>
-            <p className="text-sm text-tinta-suave">Turno {c.code}</p>
             <ul className="mt-2 space-y-1 text-sm text-tinta-suave">
               {detallesDeLaConfirmacion(c).map((linea) => (
                 <li key={linea}>{linea}</li>

@@ -69,7 +69,7 @@ const ROOMS = {
         { id: 'o3', name: 'Consultorio 3', number: 3, serviceId: 's1', serviceName: 'Consulta externa', isActive: true },
         { id: 'o1', name: 'Consultorio 1', number: 1, serviceId: 's1', serviceName: 'Consulta externa', isActive: false },
       ],
-      desks: [{ id: 'p1', name: 'Puesto 1', number: 1, isActive: true }],
+      desks: [{ id: 'p1', name: 'Ventanilla 1', number: 1, isActive: true }],
     },
     { name: 'sin id' },
   ],
@@ -133,17 +133,30 @@ test('diseño y contenido vuelven al Backend con las tres secciones', () => {
 })
 
 test('lo que muestra y la columna "Servicio" de ida y vuelta', () => {
-  assert.deepEqual(cuerpoDeLoQueMuestra('sala', ['o1']), { show: 'room' }, 'officeIds solo con Elegir consultorios')
-  assert.deepEqual(cuerpoDeLoQueMuestra('todo'), { show: 'all' })
-  assert.deepEqual(cuerpoDeLoQueMuestra('consultorios', ['o1', 'o1', 'o2']), { show: 'offices', officeIds: ['o1', 'o2'] })
+  assert.deepEqual(cuerpoDeLoQueMuestra('sala', ['o1']), { show: 'room', showAdmissions: true }, 'officeIds solo con Elegir consultorios')
+  assert.deepEqual(cuerpoDeLoQueMuestra('todo'), { show: 'all', showAdmissions: true })
+  assert.deepEqual(cuerpoDeLoQueMuestra('consultorios', ['o1', 'o1', 'o2']), { show: 'offices', showAdmissions: true, officeIds: ['o1', 'o2'] })
+  assert.deepEqual(cuerpoDeLoQueMuestra('ninguno'), { show: 'none', showAdmissions: true })
+  assert.deepEqual(cuerpoDeLoQueMuestra('sala', [], false), { show: 'room', showAdmissions: false })
+  assert.match(problemaDeLoQueMuestra('ninguno', [], false), /consultorios, admisiones o las dos/)
+  assert.equal(problemaDeLoQueMuestra('ninguno', [], true), null)
+  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', show: 'none' })?.muestra, 'ninguno')
+  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x' })?.admisiones, true, 'sin `showAdmissions`, con admisiones')
+  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', showAdmissions: false })?.admisiones, false)
   assert.equal(problemaDeLoQueMuestra('consultorios', []) !== null, true)
   assert.equal(problemaDeLoQueMuestra('sala', []), null)
   assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', show: 'raro' })?.muestra, 'sala', 'lo que no se entiende = de fabrica')
-  const sala = { consultorios: [{}, {}, {}] }
-  assert.equal(loQueMuestraEnPalabras('sala', [], sala), 'Los consultorios de su sala (3)')
-  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [] }), 'Su sala (sin consultorios)')
-  assert.equal(loQueMuestraEnPalabras('consultorios', ['a'], sala), '1 consultorio elegido')
-  assert.equal(loQueMuestraEnPalabras('todo', [], sala), 'Todo el negocio')
+  const sala = { consultorios: [{}, {}, {}], puestos: [{ activo: true }] }
+  const sinVentanillas = { consultorios: [{}], puestos: [{ activo: false }] }
+  assert.equal(loQueMuestraEnPalabras('sala', [], sala), 'Consultorios y admisiones')
+  assert.equal(loQueMuestraEnPalabras('sala', [], sala, false), 'Consultorios de la sala')
+  assert.equal(loQueMuestraEnPalabras('sala', [], sinVentanillas), 'Consultorios de la sala')
+  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }), 'La sala no tiene consultorios')
+  assert.equal(loQueMuestraEnPalabras('ninguno', [], sala), 'Admisiones')
+  assert.equal(loQueMuestraEnPalabras('ninguno', [], sinVentanillas), 'Admisiones (la sala no tiene ventanillas)')
+  assert.equal(loQueMuestraEnPalabras('consultorios', ['a'], sala, false), '1 consultorio elegido')
+  assert.equal(loQueMuestraEnPalabras('consultorios', ['a', 'b'], sala), '2 consultorios elegidos y admisiones')
+  assert.equal(loQueMuestraEnPalabras('todo', [], sala, false), 'Todos los consultorios')
   assert.equal(presentacionDesdeElBackend({}), null)
   const p = presentacionDesdeElBackend({ show: 'programOrSpecialty', showByOffice: { o1: 'service', o2: 'raro' } })
   assert.deepEqual(p, { muestra: 'programaOEspecialidad', muestraPorConsultorio: { o1: 'servicio' } })

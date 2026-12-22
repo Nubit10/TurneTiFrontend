@@ -52,7 +52,6 @@ export const NOMBRE_DEL_GENERO: Record<GeneroVoz, string> = { mujer: 'Voz de muj
 /** Como se llama cada pieza en Ajustes: en su pastilla, en su boton "+" y en el resumen. */
 export const NOMBRE_DE_LA_PIEZA: Record<CampoVoz, string> = {
   nombre: 'Nombre',
-  codigo: 'Turno',
   consultorio: 'Consultorio',
   servicio: 'Servicio',
   medico: 'Médico',

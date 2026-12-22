@@ -42,7 +42,7 @@ const ESTADO_DEL_TURNO: Record<string, EstadoTurno> = {
   CANCELED: 'CANCELADO',
 }
 
-/** Lo que se dice del turno junto a su codigo. */
+/** En que va quien ya llego. */
 export const ETIQUETA_DEL_TURNO: Record<EstadoTurno, string> = {
   EN_ESPERA: 'En espera',
   LLAMADO: 'Llamado',
@@ -52,16 +52,15 @@ export const ETIQUETA_DEL_TURNO: Record<EstadoTurno, string> = {
   CANCELADO: 'Cancelado',
 }
 
-/** `ticket` (o `ticketCode` suelto) de una cita del Backend; `null` si no ha llegado. */
+/** `ticket` (o `ticketId` suelto) de una cita del Backend; `null` si no ha llegado. */
 export function turnoDeLaCita(dto: unknown): TurnoDeLaCita | null {
   if (!esObjeto(dto)) return null
   const ticket = esObjeto(dto.ticket) ? dto.ticket : null
-  const codigo = (ticket ? texto(ticket, ['code', 'codigo']) : null) ?? texto(dto, ['ticketCode'])
-  if (!codigo) return null
+  const id = (ticket ? texto(ticket, ['id']) : null) ?? texto(dto, ['ticketId'])
+  if (!ticket && !id) return null
   const estado = ticket ? texto(ticket, ['status']) : null
   return {
-    id: ticket ? texto(ticket, ['id']) : texto(dto, ['ticketId']),
-    codigo,
+    id,
     estado: estado ? (ESTADO_DEL_TURNO[estado.toUpperCase()] ?? null) : null,
     tarde: ticket?.late === true,
   }
@@ -69,7 +68,7 @@ export function turnoDeLaCita(dto: unknown): TurnoDeLaCita | null {
 
 /** El comprobante que se le dicta al paciente. */
 export interface ComprobanteDeLlegada {
-  codigo: string
+  turnoId: string | null
   servicio: string | null
   profesional: string | null
   consultorio: string | null
@@ -85,16 +84,19 @@ export interface ComprobanteDeLlegada {
 export function comprobanteDesdeBackend(cuerpo: unknown): ComprobanteDeLlegada | null {
   if (!esObjeto(cuerpo)) return null
   const dto = esObjeto(cuerpo.receipt) ? cuerpo.receipt : cuerpo
-  const codigo = texto(dto, ['code', 'codigo'])
-  if (!codigo) return null
+  const turnoId = texto(dto, ['ticketId'])
+  const paciente = texto(dto, ['patientName'])
+  const servicio = texto(dto, ['service'])
+  // Sin nada que decir no es un comprobante (p. ej. un `ticket` suelto).
+  if (!paciente && !servicio) return null
   return {
-    codigo,
-    servicio: texto(dto, ['service']),
+    turnoId,
+    servicio,
     profesional: texto(dto, ['professional']),
     consultorio: texto(dto, ['office']),
     numeroConsultorio: numero(dto, ['officeNumber']),
     horaCita: texto(dto, ['appointmentTime']),
-    paciente: texto(dto, ['patientName']),
+    paciente,
     tarde: dto.late === true,
     antes: numero(dto, ['ahead']),
   }
@@ -114,7 +116,7 @@ export function llegadaDesdeBackend(cuerpo: unknown): LlegadaRegistrada | null {
   if (!comprobante) return null
   return {
     comprobante,
-    turnoId: ticket ? texto(ticket, ['id']) : null,
+    turnoId: (ticket ? texto(ticket, ['id']) : null) ?? comprobante.turnoId,
     yaRegistrada: cuerpo.alreadyRegistered === true,
   }
 }
@@ -179,7 +181,6 @@ export function citaDeAdmisionDesdeBackend(dto: unknown): CitaDeAdmision | null 
     servicioId: texto(dto, ['serviceId']) ?? '',
     horaCita,
     estado,
-    codigoTurno: turno?.codigo ?? null,
     noSeAdmisionaPorque: texto(dto, ['cannotAdmitReason']),
     turno,
     profesionalNombre: texto(dto, ['professionalName']) ?? (profesional ? texto(profesional, ['name']) : null),

@@ -10,6 +10,7 @@ import { pedir, mensajeDeError } from '@/lib/api/cliente'
 import { useRecargaEnVivo } from '@/lib/hooks'
 import { toast } from '@/components/ui/toast'
 import {
+  RUTA_DE_ENLACES_DE_MEDICOS,
   RUTA_DEL_CONECTOR,
   type Conector,
   type CuerpoDelConector,
@@ -81,5 +82,12 @@ export function useConectorDeAgenda() {
     setConector(null)
   }, [])
 
-  return { conector, error, recargar, guardar, probar, sincronizar, borrar }
+  /** SPEC-46: enlaza (o con `null` desenlaza) un médico de Salud Plus con uno de DigiTurno. */
+  const enlazar = useCallback(async (externalUserId: string, professionalId: string | null) => {
+    const r = await pedir<{ connector: Conector }>(RUTA_DE_ENLACES_DE_MEDICOS, { method: 'PUT', ...json({ externalUserId, professionalId }) })
+    setConector(r.connector)
+    return r.connector
+  }, [])
+
+  return { conector, error, recargar, guardar, probar, sincronizar, borrar, enlazar }
 }

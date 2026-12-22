@@ -16,7 +16,7 @@ const ETIQUETAS: Record<VistaDeLaMuestra, string> = {
   llamar: 'Admisiones (llamar)',
   registrar: 'Registrar persona',
   usuarios: 'Usuarios',
-  salas: 'Salas y puestos',
+  salas: 'Salas y ventanillas',
 }
 
 function instalar() {
@@ -48,7 +48,7 @@ export default function MuestraAdmisiones({ vista }: { vista: VistaDeLaMuestra }
         ))}
       </nav>
       {!listo ? null : vista === 'llamar' ? (
-        <LlamarClient />
+        <LlamarClient veCitas />
       ) : vista === 'registrar' ? (
         <RegistrarClient />
       ) : vista === 'usuarios' ? (

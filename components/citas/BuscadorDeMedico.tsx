@@ -62,7 +62,7 @@ export function BuscadorDeMedico({ medicos, elegidoId, onElegir, onQuitar, campo
   return (
     <div>
       <label htmlFor={ids.campo} className="mb-1.5 block text-[13px] font-medium leading-5 text-slate-700">
-        Medico
+        Médico
       </label>
       <span className="relative block">
         <MagnifyingGlass size={17} weight="bold" aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -79,7 +79,7 @@ export function BuscadorDeMedico({ medicos, elegidoId, onElegir, onQuitar, campo
           aria-describedby={error ? ids.error : undefined}
           autoComplete="off"
           spellCheck={false}
-          placeholder="Medico, consultorio o especialidad"
+          placeholder="Médico, consultorio o especialidad"
           value={consulta}
           onChange={(e) => escribir(e.target.value)}
           onFocus={(e) => e.currentTarget.select()}
@@ -111,12 +111,12 @@ function ListaDeMedicos(props: {
   if (visibles.length === 0) {
     return (
       <p role="status" className="mt-2 rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium text-slate-500">
-        Ningun medico de hoy coincide con la busqueda.
+        Ningún médico de hoy coincide con la búsqueda.
       </p>
     )
   }
   return (
-    <ul id={ids.lista} role="listbox" aria-label="Medicos de hoy" className="mt-2 max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-slate-200">
+    <ul id={ids.lista} role="listbox" aria-label="Médicos de hoy" className="mt-2 max-h-56 overflow-y-auto overscroll-contain rounded-xl border border-slate-200">
       {visibles.map((medico, i) => (
         <li
           key={medico.profesionalId}

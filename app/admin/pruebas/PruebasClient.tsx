@@ -26,7 +26,6 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { confirmacionDelError, llamarSiguienteDesde } from '@/lib/api/llamado-cliente'
 import { correrAutomatico, correrVuelta, pausaEsCorta, pausaMinimaEntreOleadas, SEGUNDOS_POR_LOCUCION } from '@/lib/turnos/ritmo-de-simulacion'
 import type { Turno } from '@/lib/turnos/types'
-import { useSinCodigoDeTurno } from '@/lib/api/diseno-sala'
 import { nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
 import { MAXIMO_CONSULTORIOS_SIMULADOS, type SimulacionPreparada } from '@/lib/turnos/simulacion-carga'
 
@@ -84,15 +83,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
   }
   const [log, setLog] = useState<string[]>([])
   const detenerRef = useRef(false)
-  // Sin la columna "Turno" en la cartelera, ni aqui sale el codigo: el nombre abreviado.
-  const conNombres = useSinCodigoDeTurno()
-  const quien = useCallback(
-    (turno: Turno) =>
-      conNombres
-        ? nombreAbreviado(turno.nombrePaciente)
-        : `${turno.codigo}${turno.nombrePaciente ? ` — ${turno.nombrePaciente}` : ''}`,
-    [conNombres],
-  )
+  const quien = useCallback((turno: Turno) => nombreAbreviado(turno.nombrePaciente), [])
   /*
    * Los doctores de AHORA, para las oleadas. Sin esto cada oleada leia la lista
    * del momento en que se pulso el boton: en el modo automatico, la segunda
@@ -129,8 +120,8 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
         const hora = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(
           new Date(activa.desde),
         )
-        agregarLog(`Hay una simulacion en curso desde las ${hora} con ${activa.doctores.length} consultorios: se retoma.`)
-        agregarLog('Pulsa "Detener simulacion" para cancelarla y borrar sus datos.')
+        agregarLog(`Hay una simulación en curso desde las ${hora} con ${activa.doctores.length} consultorios: se retoma.`)
+        agregarLog('Pulsa "Detener simulación" para cancelarla y borrar sus datos.')
       })
       .catch(() => {})
     return () => {
@@ -175,7 +166,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
         agregarLog('Listo. Ya puedes llamar pacientes, uno por uno o en oleadas para todos.')
       }
     } catch (error) {
-      agregarLog(`No se pudo preparar la simulacion: ${mensajeDeError(error) ?? 'error desconocido'}`)
+      agregarLog(`No se pudo preparar la simulación: ${mensajeDeError(error) ?? 'error desconocido'}`)
     } finally {
       setPreparando(false)
     }
@@ -213,7 +204,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
         )
         const { turno } = desenlace
         if (desenlace.tipo === 'ya_tenia_uno') {
-          agregarLog(`${doctor.nombre}: ya tenia llamado a ${quien(turno)}; se toma ese.`)
+          agregarLog(`${doctor.nombre}: ya tenía llamado a ${quien(turno)}; se toma ese.`)
           actualizarDoctor(doctor, (d) => ({ ...d, ...DE_ENTRADA, turnoActual: turno }))
           return true
         }
@@ -257,7 +248,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
     setEnOleada(true)
     detenerRef.current = false
     agregarLog(`Llamando a todos en oleadas de ${tamanoOleada}...`)
-    if ((await unaVuelta()) === 0) agregarLog('Nadie avanzo: no quedan pacientes o los consultorios estan detenidos.')
+    if ((await unaVuelta()) === 0) agregarLog('Nadie avanzo: no quedan pacientes o los consultorios están detenidos.')
     setEnOleada(false)
   }
 
@@ -269,20 +260,20 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
     setEnOleada(true)
     setEnAutomatico(true)
     detenerRef.current = false
-    agregarLog('Modo automatico: los consultorios van llamando solos. Pulsa "Parar automatico" para detenerlo.')
+    agregarLog('Modo automático: los consultorios van llamando solos. Pulsa "Parar automático" para detenerlo.')
     const fin = await correrAutomatico({
       unaVuelta,
       detenido: () => detenerRef.current,
       pausar: pausarEntreOleadas,
     })
-    if (fin === 'sin_progreso') agregarLog('Modo automatico terminado: en la ultima vuelta ningun consultorio avanzo.')
+    if (fin === 'sin_progreso') agregarLog('Modo automático terminado: en la última vuelta ningún consultorio avanzo.')
     setEnAutomatico(false)
     setEnOleada(false)
   }
 
   function pararAutomatico() {
     detenerRef.current = true
-    agregarLog('Deteniendo el modo automatico al terminar la oleada en curso...')
+    agregarLog('Deteniendo el modo automático al terminar la oleada en curso...')
   }
 
   async function detenerSimulacion() {
@@ -299,9 +290,9 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
         method: 'DELETE',
         msLimite: 60_000,
       })
-      agregarLog(consultoriosBorrados > 0 ? `Simulacion detenida. Se borraron ${consultoriosBorrados} consultorios temporales viejos.` : 'Simulacion detenida.')
+      agregarLog(consultoriosBorrados > 0 ? `Simulación detenida. Se borraron ${consultoriosBorrados} consultorios temporales viejos.` : 'Simulación detenida.')
     } catch (error) {
-      agregarLog(`No se pudo limpiar la simulacion: ${mensajeDeError(error) ?? 'error desconocido'}`)
+      agregarLog(`No se pudo limpiar la simulación: ${mensajeDeError(error) ?? 'error desconocido'}`)
     }
   }
 
@@ -312,16 +303,16 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
           <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
             <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
             <div className="space-y-2 text-sm leading-6 text-amber-900">
-              <p className="font-semibold">La simulacion solo corre en la cuenta de demostracion.</p>
+              <p className="font-semibold">La simulación solo corre en la cuenta de demostración.</p>
               <p>
-                Esta cuenta trabaja sobre los datos reales del hospital, y la simulacion rehace los turnos del
-                dia y les cambia el enlace a los doctores, asi que aqui queda cerrada a proposito: no es una
+                Esta cuenta trabaja sobre los datos reales del hospital, y la simulación rehace los turnos del
+                día y les cambia el enlace a los doctores, así que aquí queda cerrada a propósito: no es una
                 falla.
               </p>
               <p>
-                Para mostrarla, cierra sesion y entra con la cuenta de demostracion: tiene el mismo sistema
+                Para mostrarla, cierra sesión y entra con la cuenta de demostración: tiene el mismo sistema
                 con un hospital de prueba aparte (20 doctores, 11 en la mañana y 9 en la tarde, y pacientes inventados). Si
-                todavia no existe, creala en Usuarios marcando &quot;Cuenta de demostracion&quot;.
+                todavía no existe, creala en Usuarios marcando &quot;Cuenta de demostración&quot;.
               </p>
             </div>
           </div>
@@ -333,18 +324,18 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm leading-6 text-slate-600">
-              Todo pasa en el hospital de demostracion: los doctores y los pacientes son de prueba y nada
+              Todo pasa en el hospital de demostración: los doctores y los pacientes son de prueba y nada
               llega a los datos reales ni a los televisores de las salas. Elige cuantos consultorios quieres
-              ver en la pantalla (hasta {MAXIMO_CONSULTORIOS_SIMULADOS}) y prepara la simulacion: se registra
+              ver en la pantalla (hasta {MAXIMO_CONSULTORIOS_SIMULADOS}) y prepara la simulación: se registra
               la llegada de los pacientes de cada doctor. Luego llama pacientes uno por uno desde cada
-              tarjeta, dale a &quot;Siguiente para todos&quot; para una oleada, o a &quot;Automatico&quot; para
+              tarjeta, dale a &quot;Siguiente para todos&quot; para una oleada, o a &quot;Automático&quot; para
               que vayan pasando solos hasta que lo pares.
             </p>
             <div role="note" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
               <Warning size={18} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
               <p>
-                Preparar la simulacion le abre una sesion nueva a cada doctor simulado: si alguien entro como uno de
-                esos medicos de prueba con su PIN (en /medico), sale en el acto y tiene que volver a escribir el PIN.
+                Preparar la simulación le abre una sesión nueva a cada doctor simulado: si alguien entro como uno de
+                esos médicos de prueba con su PIN (en /medico), sale en el acto y tiene que volver a escribir el PIN.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -354,7 +345,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
                 disabled={!habilitada || enOleada}
               >
                 <PlayCircle size={18} weight="bold" />
-                {doctores.length > 0 ? 'Volver a preparar' : 'Preparar simulacion'}
+                {doctores.length > 0 ? 'Volver a preparar' : 'Preparar simulación'}
               </Button>
               <Button
                 variant="dark"
@@ -368,7 +359,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
               {enAutomatico ? (
                 <Button variant="secondary" onClick={pararAutomatico}>
                   <Stop size={18} weight="bold" />
-                  Parar automatico
+                  Parar automático
                 </Button>
               ) : (
                 <Button
@@ -377,7 +368,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
                   disabled={!habilitada || preparando || enOleada || doctores.length === 0}
                 >
                   <Repeat size={18} weight="bold" />
-                  Automatico
+                  Automático
                 </Button>
               )}
               <Button
@@ -386,7 +377,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
                 disabled={!habilitada || (!preparando && !enOleada && doctores.length === 0)}
               >
                 <Stop size={18} weight="bold" />
-                Detener simulacion
+                Detener simulación
               </Button>
               <a href="/pantalla" target="_blank" rel="noreferrer" className="ml-auto">
                 <Button variant="secondary" type="button">
@@ -422,7 +413,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
                   disabled={preparando}
                 />
               </Campo>
-              <Campo etiqueta="Tamano de la oleada" className="max-w-[10rem]">
+              <Campo etiqueta="Tamaño de la oleada" className="max-w-[10rem]">
                 <Entrada
                   type="number"
                   min={1}
@@ -433,7 +424,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
               </Campo>
               <Campo
                 etiqueta="Pausa entre oleadas (s)"
-                ayuda={`Minimo recomendado: ${pausaMinima} s`}
+                ayuda={`Mínimo recomendado: ${pausaMinima} s`}
                 className="max-w-[12rem]"
               >
                 <Entrada
@@ -484,7 +475,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
                     <p className="mt-2 truncate text-sm text-slate-600">
                       {doctor.turnoActual
                         ? `Atendiendo a ${quien(doctor.turnoActual)}`
-                        : 'Sin paciente en atencion.'}
+                        : 'Sin paciente en atención.'}
                     </p>
                     <Button
                       size="sm"
@@ -510,7 +501,7 @@ export default function PruebasClient({ habilitada }: { habilitada: boolean }) {
           </CardHeader>
           <CardContent>
             {log.length === 0 ? (
-              <p className="text-sm text-slate-500">Aqui se van a ver los pasos de la simulacion.</p>
+              <p className="text-sm text-slate-500">Aquí se van a ver los pasos de la simulación.</p>
             ) : (
               <ol className="max-h-64 space-y-1 overflow-y-auto font-mono text-xs leading-6 text-slate-600">
                 {log.map((linea, i) => (

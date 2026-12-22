@@ -47,8 +47,8 @@ export default function EditorNombres({ nombres, onChange }: Props) {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <p className="text-sm leading-6 text-slate-600">
-          Como se llama cada seccion en el menu, en el titulo de su pagina y en Usuarios. Deja un campo en blanco para
-          usar el nombre de fabrica. Los permisos de cada funcionario no cambian.
+          Cómo se llama cada sección en el menú, en el título de su página y en Usuarios. Deja un campo en blanco para
+          usar el nombre de fábrica. Los permisos de cada funcionario no cambian.
         </p>
         <Button type="button" variant="secondary" size="sm" onClick={() => onChange({})} disabled={!hayCambiados}>
           <ArrowCounterClockwise size={16} weight="bold" />
@@ -89,13 +89,13 @@ function FilaDeNombre({ deFabrica, valor, alCambiar }: FilaProps) {
     <li className="flex flex-col gap-2 rounded-xl border border-slate-200 p-3 sm:flex-row sm:items-end">
       <label className="min-w-0 flex-1">
         <span className="mb-1 block text-xs font-medium text-slate-500">
-          De fabrica: <span className="font-semibold text-slate-700">{deFabrica}</span>
+          De fábrica: <span className="font-semibold text-slate-700">{deFabrica}</span>
         </span>
         <Entrada
           value={valor}
           maxLength={MAXIMO_NOMBRE_SECCION}
           placeholder={deFabrica}
-          aria-label={`Nombre de la seccion ${deFabrica}`}
+          aria-label={`Nombre de la sección ${deFabrica}`}
           onChange={(e) => alCambiar(e.target.value)}
         />
       </label>
@@ -105,7 +105,7 @@ function FilaDeNombre({ deFabrica, valor, alCambiar }: FilaProps) {
         size="sm"
         onClick={() => alCambiar('')}
         disabled={!valor}
-        aria-label={`Restaurar el nombre de fabrica de ${deFabrica}`}
+        aria-label={`Restaurar el nombre de fábrica de ${deFabrica}`}
       >
         Restaurar
       </Button>

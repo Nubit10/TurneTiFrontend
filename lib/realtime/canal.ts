@@ -125,11 +125,10 @@ function esCasilla(valor: unknown): boolean {
   if (!esObjeto(valor)) return false
   return (
     [valor.moduloId, valor.moduloNombre, valor.servicioId, valor.servicioNombre].every(esTexto) &&
-    esTextoONulo(valor.codigo) &&
+    esTextoONulo(valor.turnoId) &&
     esTextoONulo(valor.horaLlamado) &&
     typeof valor.vecesLlamado === 'number' &&
-    opcionalTextoONulo(valor.profesionalNombre) &&
-    opcionalTextoONulo(valor.siguienteCodigo)
+    opcionalTextoONulo(valor.profesionalNombre)
   )
 }
 

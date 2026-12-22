@@ -55,16 +55,15 @@ test('un servicio del Backend se traduce, con su modo de fila', () => {
     { id: 's1', name: 'Admisiones', prefix: 'A', queueMode: 'SHARED', isActive: true },
     { id: 's2', name: 'Odontología', prefix: 'O', queueMode: 'BY_PROFESSIONAL', isActive: false },
   ])
-  assert.deepEqual(compartido, { id: 's1', nombre: 'Admisiones', prefijo: 'A', modoFila: 'COMPARTIDA', activo: true })
+  assert.deepEqual(compartido, { id: 's1', nombre: 'Admisiones', modoFila: 'COMPARTIDA', activo: true })
   assert.equal(porProfesional.modoFila, 'POR_PROFESIONAL')
   assert.equal(porProfesional.activo, false)
 })
 
 test('el cuerpo de un servicio solo lleva lo que cambia, en ingles', () => {
   assert.deepEqual(cuerpoDeServicio({ activo: false }), { isActive: false })
-  assert.deepEqual(cuerpoDeServicio({ nombre: ' Odontología ', prefijo: 'o', modoFila: 'POR_PROFESIONAL', activo: true }), {
+  assert.deepEqual(cuerpoDeServicio({ nombre: ' Odontología ', modoFila: 'POR_PROFESIONAL', activo: true }), {
     name: 'Odontología',
-    prefix: 'O',
     queueMode: 'BY_PROFESSIONAL',
     isActive: true,
   })

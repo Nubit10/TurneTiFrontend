@@ -58,7 +58,7 @@ const casilla = (msAntes, extra = {}) => ({
   servicioId: 's',
   servicioNombre: 'CONSULTA EXTERNA',
   puesto: 'm1~p1',
-  codigo: 'C-001',
+  turnoId: 'C-001',
   vecesLlamado: 1,
   horaLlamado: new Date(AHORA - msAntes).toISOString(),
   ...extra,
@@ -157,11 +157,11 @@ test('un llamado viejo por la reconexion queda callado, y no habla despues', () 
 
 test('la foto del arranque entrega a la voz los llamados recientes que no anuncio la mezcla', () => {
   const reciente = casilla(2000)
-  const viejo = casilla(60_000, { moduloId: 'm2', puesto: 'm2~p1', codigo: 'C-002' })
-  const yaAnunciado = casilla(1000, { moduloId: 'm3', puesto: 'm3~p1', codigo: 'C-003' })
-  const libre = { ...casilla(0, { moduloId: 'm4', puesto: undefined }), codigo: null, horaLlamado: null }
+  const viejo = casilla(60_000, { moduloId: 'm2', puesto: 'm2~p1', turnoId: 'C-002' })
+  const yaAnunciado = casilla(1000, { moduloId: 'm3', puesto: 'm3~p1', turnoId: 'C-003' })
+  const libre = { ...casilla(0, { moduloId: 'm4', puesto: undefined }), turnoId: null, horaLlamado: null }
   const recientes = llamadosRecientesSinAnunciar([reciente, viejo, yaAnunciado, libre], [claveDeCasilla(yaAnunciado)], AHORA)
-  assert.deepEqual(recientes.map((c) => c.codigo), ['C-001'])
+  assert.deepEqual(recientes.map((c) => c.turnoId), ['C-001'])
 })
 
 test('el llamado que nunca sono al recargar habla si es reciente; el que sono, no', () => {

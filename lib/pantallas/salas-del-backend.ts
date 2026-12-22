@@ -34,8 +34,8 @@ export type PresentacionDelTelevisor = PresentacionDeGrupo
 
 // --- Tipos del panel ----------------------------------------------------------------
 
-/** 'sala' = los consultorios de su sala (de fabrica); 'consultorios' = los elegidos; 'todo' = todo el negocio. */
-export type LoQueMuestraElTelevisor = 'sala' | 'consultorios' | 'todo'
+/** 'sala' = los consultorios de su sala (de fabrica); 'consultorios' = los elegidos; 'todo' = todos los del negocio; 'ninguno' = solo admisiones. */
+export type LoQueMuestraElTelevisor = 'sala' | 'consultorios' | 'todo' | 'ninguno'
 
 /** Un aparato fisico del televisor (hasta 3, SPEC-43). */
 export interface AparatoDelTelevisor {
@@ -63,6 +63,8 @@ export interface TelevisorDeLaSala {
   muestra: LoQueMuestraElTelevisor
   /** Solo con `muestra: 'consultorios'`. */
   consultorioIds: string[]
+  /** Muestra las ventanillas de admisiones de su sala (SPEC-47; de fabrica, si). */
+  admisiones: boolean
   /** Del mas viejo al mas nuevo. */
   aparatos: AparatoDelTelevisor[]
   aparatosConectados: number
@@ -122,8 +124,8 @@ export interface AvisoDeConsultoriosSinTelevisor {
 
 // --- Lo que muestra ----------------------------------------------------------------------
 
-const MUESTRA_DEL_TELEVISOR_DESDE: Record<LoQueMuestraElTelevisorDelBackend, LoQueMuestraElTelevisor> = { room: 'sala', offices: 'consultorios', all: 'todo' }
-const MUESTRA_DEL_TELEVISOR_HACIA: Record<LoQueMuestraElTelevisor, LoQueMuestraElTelevisorDelBackend> = { sala: 'room', consultorios: 'offices', todo: 'all' }
+const MUESTRA_DEL_TELEVISOR_DESDE: Record<LoQueMuestraElTelevisorDelBackend, LoQueMuestraElTelevisor> = { room: 'sala', offices: 'consultorios', all: 'todo', none: 'ninguno' }
+const MUESTRA_DEL_TELEVISOR_HACIA: Record<LoQueMuestraElTelevisor, LoQueMuestraElTelevisorDelBackend> = { sala: 'room', consultorios: 'offices', todo: 'all', ninguno: 'none' }
 
 /** Lo que no se entiende = 'sala', el de fabrica. */
 export function loQueMuestraDesdeElBackend(valor: unknown): LoQueMuestraElTelevisor {
@@ -131,22 +133,37 @@ export function loQueMuestraDesdeElBackend(valor: unknown): LoQueMuestraElTelevi
 }
 
 /** Lo que muestra el televisor, como va en el POST y en el PATCH: `officeIds` solo con 'consultorios'. */
-export function cuerpoDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[] = []) {
-  const show = MUESTRA_DEL_TELEVISOR_HACIA[muestra]
-  return muestra === 'consultorios' ? { show, officeIds: [...new Set(consultorioIds)] } : { show }
+export function cuerpoDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[] = [], admisiones = true) {
+  const comun = { show: MUESTRA_DEL_TELEVISOR_HACIA[muestra], showAdmissions: admisiones }
+  return muestra === 'consultorios' ? { ...comun, officeIds: [...new Set(consultorioIds)] } : comun
 }
 
+export const NI_CONSULTORIOS_NI_ADMISIONES = 'El televisor tiene que mostrar consultorios, admisiones o las dos cosas.'
+
 /** Lo que impide guardar; null = se puede. */
-export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[]): string | null {
+export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[], admisiones = true): string | null {
+  if (muestra === 'ninguno' && !admisiones) return NI_CONSULTORIOS_NI_ADMISIONES
   return muestra === 'consultorios' && consultorioIds.length === 0 ? 'Elige al menos un consultorio, o cambia a «Los consultorios de su sala».' : null
 }
 
-/** "Los consultorios de su sala (3)", "2 consultorios elegidos", "Todo el negocio". */
-export function loQueMuestraEnPalabras(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[], sala: Pick<Sala, 'consultorios'> | null | undefined): string {
-  if (muestra === 'todo') return 'Todo el negocio'
-  if (muestra === 'consultorios') return consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`
-  const cuantos = sala?.consultorios.length ?? 0
-  return cuantos === 0 ? 'Su sala (sin consultorios)' : `Los consultorios de su sala (${cuantos})`
+/**
+ * "Consultorios de la sala", "Admisiones", "Consultorios y admisiones",
+ * "2 consultorios elegidos y admisiones"... Si la sala no tiene ventanillas,
+ * no se dice "admisiones": no saldria ninguna.
+ */
+export function loQueMuestraEnPalabras(
+  muestra: LoQueMuestraElTelevisor,
+  consultorioIds: readonly string[],
+  sala: { consultorios: readonly unknown[]; puestos: readonly { activo: boolean }[] } | null | undefined,
+  admisiones = true,
+): string {
+  const conAdmisiones = admisiones && (sala?.puestos.some((p) => p.activo) ?? false)
+  if (muestra === 'ninguno') return conAdmisiones ? 'Admisiones' : 'Admisiones (la sala no tiene ventanillas)'
+  const y = conAdmisiones ? ' y admisiones' : ''
+  if (muestra === 'todo') return `Todos los consultorios${y}`
+  if (muestra === 'consultorios') return (consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`) + y
+  if ((sala?.consultorios.length ?? 0) === 0) return conAdmisiones ? 'Admisiones' : 'La sala no tiene consultorios'
+  return conAdmisiones ? 'Consultorios y admisiones' : 'Consultorios de la sala'
 }
 
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */
@@ -213,7 +230,7 @@ export function consultoriosDeLaSalaDesdeElBackend(valor: unknown): ConsultorioD
   return valor.map(consultorioDeLaSalaDesde).filter((c): c is ConsultorioDeLaSala => c !== null).sort(porNumero)
 }
 
-/** Los ids de todos los puestos de admision: no se ponen en salas ni en televisores. */
+/** Los ids de todas las ventanillas de admisiones: no se ponen en salas ni en televisores. */
 export function idsDePuestos(salas: readonly Pick<Sala, 'puestos'>[]): Set<string> {
   return new Set(salas.flatMap((s) => s.puestos.map((p) => p.id)))
 }
@@ -371,6 +388,7 @@ export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): Te
     pin: texto(valor.pin),
     muestra,
     consultorioIds: muestra === 'consultorios' ? ids(valor.officeIds) : [],
+    admisiones: valor.showAdmissions !== false,
     aparatos,
     aparatosConectados: Math.max(0, conectados),
     vinculado: aparatos.length > 0,

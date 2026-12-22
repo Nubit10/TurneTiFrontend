@@ -6,7 +6,7 @@ import test from 'node:test'
 const { estadoDeLaMarcaDesde, logoDelAviso, logoDesde, problemaDelArchivoDelLogo } = await import('@/lib/marca/backend')
 const { interpretarMensajeDelCanal } = await import('@/lib/tiempo-real/mensajes')
 const { esRutaConTokenDelTelevisor } = await import('@/lib/contratos/televisores')
-const { rutaDelLogoPorCodigo } = await import('@/lib/contratos/marca')
+const { rutaDelLogoDelNegocio } = await import('@/lib/contratos/marca')
 
 const LOGO = {
   url: 'https://res.cloudinary.com/demo/image/upload/v17/logo.png',
@@ -62,8 +62,8 @@ test('el archivo se revisa antes de subirlo', () => {
   assert.equal(problemaDelArchivoDelLogo({ type: 'image/png', size: 0 }), 'Elige la imagen del logo.')
 })
 
-test('el televisor pide su logo con su token; sin sesion, por el codigo', () => {
+test('el televisor pide su logo con su token; sin sesion, por el id del negocio', () => {
   assert.equal(esRutaConTokenDelTelevisor('/api/screens/brand'), true)
   assert.equal(esRutaConTokenDelTelevisor('/api/brand'), false)
-  assert.equal(rutaDelLogoPorCodigo('hospital chinu'), '/api/brand/logo/hospital%20chinu')
+  assert.equal(rutaDelLogoDelNegocio('hospital chinu'), '/api/brand/logo/hospital%20chinu')
 })

@@ -37,6 +37,8 @@ interface Props {
   servicio: Servicio
   programas: ElementoDelCatalogo[]
   puedeEditar: boolean
+  /** Ver `CatalogoDelServicio`. */
+  soloQuitar?: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo de programas. */
   alCambiar: () => Promise<void>
 }

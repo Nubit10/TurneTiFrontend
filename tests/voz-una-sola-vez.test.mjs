@@ -21,7 +21,7 @@ const casilla = (extra = {}) => ({
   moduloNombre: 'CONS 01',
   servicioId: 's',
   servicioNombre: 'MEDICINA',
-  codigo: 'C-001',
+  turnoId: 'C-001',
   nombrePaciente: 'ANA PEREZ',
   vecesLlamado: 1,
   horaLlamado: '2026-11-05T13:00:00.000Z',

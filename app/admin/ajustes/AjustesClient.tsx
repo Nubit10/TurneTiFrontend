@@ -167,7 +167,7 @@ type IndiceProps = {
 function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
   const router = useRouter()
   const soloDelHospital = (seccion: SeccionDeAjustes, que: string) => () =>
-    esDemostracion ? toast.info('No disponible en la demostracion', `${que} solo lo cambia el administrador del hospital.`) : ir(seccion)
+    esDemostracion ? toast.info('No disponible en la demostración', `${que} solo lo cambia el administrador del hospital.`) : ir(seccion)
 
   return (
     <div className="max-w-[1180px] space-y-7">
@@ -226,14 +226,14 @@ function Indice({ configuracion, columnas, abreviaturas, fondo, errorDeCartelera
             <OpcionDelIndice
               icono={<Textbox size={19} />}
               titulo="Nombres del sistema"
-              detalle={esDemostracion ? 'No disponible en la cuenta de demostracion' : resumenDeNombres(configuracion.nombresSecciones)}
+              detalle={esDemostracion ? 'No disponible en la cuenta de demostración' : resumenDeNombres(configuracion.nombresSecciones)}
               apagado={esDemostracion}
               onClick={soloDelHospital('nombres', 'Los nombres del sistema')}
             />
             <OpcionDelIndice
               icono={<WifiHigh size={19} />}
               titulo="Red del hospital"
-              detalle={esDemostracion ? 'No disponible en la cuenta de demostracion' : 'La IP pública del hospital, para los bloqueos de PIN'}
+              detalle={esDemostracion ? 'No disponible en la cuenta de demostración' : 'La IP pública del hospital, para los bloqueos de PIN'}
               apagado={esDemostracion}
               onClick={soloDelHospital('red', 'La red del hospital')}
             />
@@ -263,7 +263,7 @@ function resumenDeAbreviaturas(cuantas: number): string {
 
 function resumenDeNombres(nombres: NombresSecciones): string {
   const cambiados = Object.values(nombres)
-  return cambiados.length ? `${cambiados.length} renombrada(s): ${cambiados.join(' · ')}` : 'Nombres de fabrica en menus y titulos'
+  return cambiados.length ? `${cambiados.length} renombrada(s): ${cambiados.join(' · ')}` : 'Nombres de fábrica en menus y títulos'
 }
 
 /** La franja de arriba: el hospital y, de un vistazo, como esta configurado. */
@@ -271,7 +271,7 @@ function Resumen({ configuracion }: { configuracion: ConfiguracionSistema }) {
   const estado = [
     'Cartelera con pacientes',
     configuracion.audioActivo ? 'Sonido encendido' : 'Sonido apagado',
-    'Medicos con PIN',
+    'Médicos con PIN',
   ]
   return (
     <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-[var(--sombra-sm)] sm:flex-row sm:items-center sm:justify-between">

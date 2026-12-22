@@ -72,7 +72,7 @@ export default function NuevaCitaDeHoy({ horario, falloLaCarga, onReintentar, gu
       description={fechaLarga(formulario.hoy)}
     >
       {horario ? (
-        <PasosDeVentana pasos={['Paciente y medico', 'Hora de la cita']} actual={formulario.paso === 'paciente' ? 1 : 2} className="mb-5" />
+        <PasosDeVentana pasos={['Paciente y médico', 'Hora de la cita']} actual={formulario.paso === 'paciente' ? 1 : 2} className="mb-5" />
       ) : null}
       {!horario ? (
         <SinHorarioDeHoy falloLaCarga={falloLaCarga} onReintentar={onReintentar} />
@@ -102,7 +102,7 @@ function SinHorarioDeHoy({ falloLaCarga, onReintentar }: Pick<Props, 'falloLaCar
       <EmptyState
         icon={Warning}
         title="No se pudo cargar la agenda de hoy"
-        description="Revisa la conexion. Se sigue intentando solo; tambien puedes reintentar ahora."
+        description="Revisa la conexión. Se sigue intentando solo; también puedes reintentar ahora."
         action={
           <Button variant="secondary" onClick={onReintentar}>
             Reintentar
@@ -223,7 +223,7 @@ function PasoDelPaciente({ formulario, onCerrar, onConfirmarLlegada }: { formula
         formulario.irAHora()
       }}
     >
-      <Campo etiqueta="Cedula del paciente">
+      <Campo etiqueta="Cédula del paciente">
         <Entrada
           ref={cedulaRef}
           inputMode="numeric"
@@ -260,12 +260,12 @@ function PasoDelPaciente({ formulario, onCerrar, onConfirmarLlegada }: { formula
         onElegir={formulario.elegirMedico}
         onQuitar={formulario.quitarMedico}
         campoRef={medicoRef}
-        error={formulario.faltaMedico ? 'Elige el medico que va a atender al paciente.' : null}
+        error={formulario.faltaMedico ? 'Elige el médico que va a atender al paciente.' : null}
       />
 
       {conElMismo ? (
         <AvisoQueNoBloquea>
-          Ya tiene cita hoy con este medico a las {horaEn12(conElMismo.hora)}. Si viene por esa, confirma su llegada arriba en lugar
+          Ya tiene cita hoy con este médico a las {horaEn12(conElMismo.hora)}. Si viene por esa, confirma su llegada arriba en lugar
           de agendarle otra.
         </AvisoQueNoBloquea>
       ) : null}
@@ -274,7 +274,7 @@ function PasoDelPaciente({ formulario, onCerrar, onConfirmarLlegada }: { formula
         <Button type="button" variant="secondary" onClick={onCerrar}>
           Cancelar
         </Button>
-        <Button type="submit">Siguiente: elegir hora</Button>
+        <Button type="submit">Siguiente</Button>
       </PieDeVentana>
     </form>
   )

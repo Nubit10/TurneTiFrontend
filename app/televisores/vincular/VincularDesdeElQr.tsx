@@ -155,7 +155,7 @@ export default function VincularDesdeElQr({ codigoInicial }: { codigoInicial: st
                     </span>
                   ) : null}
                 </Campo>
-                <p className="text-xs text-slate-500">Muestra los consultorios de la sala. Lo cambias después en Televisores → Configurar.</p>
+                <p className="text-xs text-slate-500">Muestra los consultorios y las ventanillas de admisiones de la sala. Lo cambias después en Televisores → Configurar.</p>
               </div>
             ) : (
               <Campo etiqueta="Televisor">

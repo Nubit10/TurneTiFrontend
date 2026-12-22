@@ -140,7 +140,7 @@ function EditorDeEncuadre({
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] font-medium text-slate-700">Asi se vera en el televisor</p>
+        <p className="text-[13px] font-medium text-slate-700">Así se verá en el televisor</p>
         {ruta ? <p className="text-xs text-slate-500">Arrastra la foto para moverla</p> : null}
       </div>
 
@@ -328,7 +328,7 @@ function Galeria({
       setFotos(respuesta.fotos)
     } catch (error) {
       setFotos([])
-      setFalloCarga(mensajeDeError(error) ?? 'No se pudo conectar con la galeria.')
+      setFalloCarga(mensajeDeError(error) ?? 'No se pudo conectar con la galería.')
     }
   }, [])
 
@@ -345,7 +345,7 @@ function Galeria({
       return
     }
     if (archivo.size > MAXIMO_MB * 1024 * 1024) {
-      toast.error('La foto es muy pesada', `El maximo es ${MAXIMO_MB} MB.`)
+      toast.error('La foto es muy pesada', `El máximo es ${MAXIMO_MB} MB.`)
       return
     }
     // Subir a Cloudinary no pasa por `pedir`: se anota a mano para que el aviso de version no recargue a mitad.
@@ -367,10 +367,10 @@ function Galeria({
         // Se sube igual (es la que tienen), pero se dice por que se va a ver mal.
         toast.info(
           'Foto subida, pero de baja resolucion',
-          `Mide ${cuerpo.width}x${cuerpo.height ?? '?'} px: en el televisor se vera borrosa. Para que se vea en HD, sube una de al menos 1920x1080.`,
+          `Mide ${cuerpo.width}x${cuerpo.height ?? '?'} px: en el televisor se verá borrosa. Para que se vea en HD, sube una de al menos 1920x1080.`,
         )
       } else {
-        toast.success('Foto subida', 'Ya esta en la vista previa. Pulsa "Guardar configuracion" para ponerla en el televisor.')
+        toast.success('Foto subida', 'Ya está en la vista previa. Pulsa "Guardar configuración" para ponerla en el televisor.')
       }
       await cargar()
     } catch (error) {
@@ -388,7 +388,7 @@ function Galeria({
     setBorrando(true)
     try {
       await pedir(`/api/fondos?id=${encodeURIComponent(aBorrar.id)}`, { method: 'DELETE' })
-      toast.info('Foto borrada de la galeria')
+      toast.info('Foto borrada de la galería')
       setABorrar(null)
       await cargar()
     } catch (error) {
@@ -496,7 +496,7 @@ function Galeria({
                 insignia={
                   foto.ancho < ANCHO_MINIMO_HD ? (
                     <span
-                      title={`Mide ${foto.ancho}x${foto.alto} px: en el televisor se vera borrosa. Lo ideal es 1920x1080 o mas.`}
+                      title={`Mide ${foto.ancho}x${foto.alto} px: en el televisor se verá borrosa. Lo ideal es 1920x1080 o más.`}
                       className="inline-flex items-center gap-1 rounded-full bg-amber-100/95 px-2 py-0.5 text-[11px] font-semibold text-amber-800 shadow-sm"
                     >
                       <Warning size={11} weight="fill" />
@@ -508,8 +508,8 @@ function Galeria({
                   <button
                     type="button"
                     onClick={() => setABorrar(foto)}
-                    aria-label="Borrar esta foto de la galeria"
-                    title="Borrar de la galeria"
+                    aria-label="Borrar esta foto de la galería"
+                    title="Borrar de la galería"
                     className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg bg-white/90 text-slate-500 opacity-0 shadow-sm transition hover:text-red-600 focus-visible:opacity-100 group-hover:opacity-100"
                   >
                     <Trash size={16} weight="bold" />
@@ -527,7 +527,7 @@ function Galeria({
             ))}
       </ul>
 
-      <p className="text-xs text-slate-500">Elige una y pulsa &ldquo;Guardar configuracion&rdquo; para ponerla en el televisor.</p>
+      <p className="text-xs text-slate-500">Elige una y pulsa &ldquo;Guardar configuración&rdquo; para ponerla en el televisor.</p>
 
       <ConfirmModal
         open={aBorrar !== null}
@@ -536,7 +536,7 @@ function Galeria({
         loading={borrando}
         danger
         title="¿Borrar esta foto?"
-        description="Se borra de la galeria de Cloudinary y ya no se podra elegir. Esto no se puede deshacer."
+        description="Se borra de la galería de Cloudinary y ya no se podrá elegir. Esto no se puede deshacer."
         confirmLabel="Borrar foto"
       />
     </div>

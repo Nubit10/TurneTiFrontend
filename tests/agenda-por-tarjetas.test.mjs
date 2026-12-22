@@ -6,8 +6,9 @@ const {
   agendaDesdeBackend,
   paginaDesdeBackend,
   conPagina,
-  rutaDeLaAgenda,
-  rutaDeLaPagina,
+  consultaDeLaAgenda,
+  consultaDeLaPagina,
+  rutaPorGet,
   otraJornadaConResultados,
   serviciosDeLaAgenda,
   horarioDeLaAgenda,
@@ -63,13 +64,20 @@ test('la agenda se lee con resumen, jornadas y tarjetas', () => {
   assert.equal(t2.coincidePor, 'professional')
 })
 
-test('las rutas llevan jornada, busqueda, servicio y la pagina', () => {
-  assert.equal(rutaDeLaAgenda(FILTROS), '/api/appointments/schedule?date=2026-12-09&shift=MORNING')
-  const filtros = { ...FILTROS, jornada: 'TARDE', q: ' cons 3 ', servicioId: 's1' }
-  assert.equal(rutaDeLaAgenda(filtros), '/api/appointments/schedule?date=2026-12-09&shift=AFTERNOON&q=cons+3&serviceId=s1')
+test('las consultas llevan la busqueda en el cuerpo, nunca en la direccion', () => {
+  assert.deepEqual(consultaDeLaAgenda(FILTROS), { ruta: '/api/appointments/schedule/search', cuerpo: { date: '2026-12-09', shift: 'MORNING' } })
+  const filtros = { ...FILTROS, jornada: 'TARDE', q: ' carlos ', servicioId: 's1' }
+  assert.deepEqual(consultaDeLaAgenda(filtros).cuerpo, { date: '2026-12-09', shift: 'AFTERNOON', q: 'carlos', serviceId: 's1' })
+  const pagina = consultaDeLaPagina(filtros, 'p1', 10)
+  assert.equal(pagina.ruta, '/api/appointments/schedule/p1/search')
+  assert.deepEqual(pagina.cuerpo, { date: '2026-12-09', shift: 'AFTERNOON', q: 'carlos', serviceId: 's1', offset: 10, limit: 10 })
+})
+
+test('el GET de antes, para el Backend que aun no tiene el POST', () => {
+  assert.equal(rutaPorGet(consultaDeLaAgenda(FILTROS)), '/api/appointments/schedule?date=2026-12-09&shift=MORNING')
   assert.equal(
-    rutaDeLaPagina(filtros, 'p1', 10),
-    '/api/appointments/schedule/p1?date=2026-12-09&shift=AFTERNOON&q=cons+3&serviceId=s1&offset=10&limit=10',
+    rutaPorGet(consultaDeLaPagina({ ...FILTROS, q: 'cons 3', servicioId: 's1' }, 'p1', 10)),
+    '/api/appointments/schedule/p1?date=2026-12-09&shift=MORNING&q=cons+3&serviceId=s1&offset=10&limit=10',
   )
 })
 

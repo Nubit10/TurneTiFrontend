@@ -215,7 +215,7 @@ function ComoFunciona() {
   const pasos = [
     { icono: <CalendarCheck size={22} weight="duotone" />, quien: 'Su sistema', titulo: 'Manda la agenda', texto: 'Cada cita con su médico, hora y servicio. Si cambia, la vuelve a mandar con el mismo id.' },
     { icono: <UserCheck size={22} weight="duotone" />, quien: 'Su sistema', titulo: 'Avisa la llegada', texto: 'Cuando el paciente llega, Turnetix le da su turno y lo pone en la fila del médico.' },
-    { icono: <Monitor size={22} weight="duotone" />, quien: 'Turnetix', titulo: 'Llama en la sala', texto: 'El médico llama, el televisor muestra el turno y lo dice en voz alta.' },
+    { icono: <Monitor size={22} weight="duotone" />, quien: 'Turnetix', titulo: 'Llama en la sala', texto: 'El médico llama, el televisor muestra el nombre del paciente y lo dice en voz alta.' },
     { icono: <Broadcast size={22} weight="duotone" />, quien: 'Turnetix', titulo: 'Le avisa', texto: 'Cada cambio (creado, llamado, atendido, no vino) llega a su sistema como un evento.' },
   ]
   return (

@@ -1,15 +1,20 @@
 /**
- * CONTRATO CON EL BACKEND: ADMISIONES sin cita (SPEC-36 del Backend; SPEC-39
- * del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
+ * CONTRATO CON EL BACKEND: ADMISIONES sin cita (SPEC-36 y SPEC-41 del Backend;
+ * SPEC-39 y SPEC-47 del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
+ *
+ * En pantalla un `desk` es una "ventanilla" (SPEC-47); la API sigue con `desk`.
  *
  * Roles del negocio: `ADMIN`, `ADMISSIONS` (Admisionista, antes Operador) y
  * `PORTER` (Portero). Mandar `role: 'OPERATOR'` da 400.
  *
  * Usuarios (administrador):
  *   GET   /api/users/roles   -> RolDelBackend[] (tarjetas de rol)
- *   GET   /api/users         -> usuarios con `roomId` y `room: { id, name, floor } | null`
- *   POST  /api/users         { fullName, username, password, role, area?, sections?, roomId? }
+ *   GET   /api/users         -> usuarios con `roomId`, `room: { id, name, floor } | null` y
+ *                              `referralOffices: { id, name, number }[]`
+ *   POST  /api/users         { fullName, username, password, role, area?, sections?, roomId?, referralOfficeIds? }
  *   PATCH /api/users/:id     { ...lo mismo, isActive? }   (pasar a ADMIN borra la sala)
+ *   `referralOfficeIds`: la lista completa; sin el, se conserva; `[]` la vacia. Un
+ *   puesto de admision o un servicio `queueMode: 'SHARED'` da 400.
  *   400 `La sala elegida no existe.`; portero con otra seccion que no sea
  *   `admission-register` -> 400 `El portero por ahora solo puede registrar personas.`
  *
@@ -21,7 +26,8 @@
  *
  * Registrar persona (seccion `admission-register`):
  *   GET  /api/admissions/rooms               -> SalaDeRegistroDelBackend[]
- *   POST /api/admissions/tickets             { firstName, lastName, roomId, confirmDuplicate? } -> 201 { ticket, ahead }
+ *   POST /api/admissions/tickets             { firstName, lastName, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
+ *        sin `roomId`, la API la manda al modulo menos lleno (`suggested`)
  *        409 { code: 'already_waiting', message, ticket } = ya espera hoy en esa sala
  *   GET  /api/admissions/tickets/mine        -> mis registros de hoy (30, mas nuevos primero)
  *   PATCH /api/admissions/tickets/:id        { firstName?, lastName?, roomId? } -> { ticket }
@@ -37,6 +43,18 @@
  *   POST /api/admissions/tickets/:id/repeat  { timesCalledSeen? } -> { ticket, alreadyApplied }
  *   POST /api/admissions/tickets/:id/attended | /absent -> { ticket, alreadyApplied }
  *
+ * Enviar a un consultorio (SPEC-41 del Backend, seccion `admissions`):
+ *   GET  /api/admissions/destinations        -> DestinoDelBackend[]
+ *   POST /api/admissions/tickets/:id/refer   { officeId, professionalId?, confirmNotHere?, confirmDuplicate? }
+ *        -> 200 { ticket, referral, alreadyApplied }  (la cierra como atendida Y la pone en la
+ *        fila del medico: no se llama ademas a `/attended`). La misma ruta cambia el destino
+ *        mientras el envio siga en `WAITING`.
+ *   POST /api/admissions/direct              { deskId, firstName, lastName, officeId, professionalId?, ...lo mismo }
+ *        -> 201 { ticket, referral }  (sin pasar por la fila de admisiones)
+ *        409 `doctor_not_here` -> `confirmNotHere`; `already_waiting` y `has_appointment`
+ *        (con `appointment: { id, time }`) -> `confirmDuplicate`. Otro 409: mostrar y releer.
+ *   `GET /admissions/desk` se relee cada 60 s: asi la API sabe que la ventanilla atiende.
+ *
  * Canal del personal: `admissions.changed { type, roomIds }` (los televisores
  * no lo reciben). Televisor: las casillas de los puestos traen `roomId` y,
  * con alguien llamado, `patientName` siempre.
@@ -51,15 +69,39 @@ export interface RolDelBackend {
   label: string
   description: string
   usesRoom: boolean
+  /** Se le eligen los consultorios a los que envia (SPEC-41 del Backend). */
+  usesReferralOffices?: boolean
   defaultSections: string[]
 }
 
 export type EstadoDeAdmisionDelBackend = 'WAITING' | 'CALLED' | 'IN_SERVICE' | 'ATTENDED' | 'ABSENT' | 'CANCELLED'
 
+/** A que consultorio la envio admisiones. */
+export interface Referral {
+  ticketId: string
+  status: Exclude<EstadoDeAdmisionDelBackend, 'CANCELLED'>
+  office: { id: string; name: string; number: number | null } | null
+  professional: { id: string; name: string } | null
+}
+
+export interface DestinoDelBackend {
+  office: { id: string; name: string; number: number | null; roomName: string | null; floor: string | null }
+  available: boolean
+  /** Por que no se puede enviar ahi; null si se puede. */
+  reason: string | null
+  doctors: {
+    id: string
+    name: string
+    serviceName: string | null
+    waiting: number
+    /** Entro hoy con su PIN. */
+    here: boolean
+    hours: { from: string; to: string } | null
+  }[]
+}
+
 export interface AdmissionTicket {
   id: string
-  /** ADM-004: para buscar; el televisor muestra el nombre. */
-  code: string
   firstName: string
   lastName: string
   /** "Juan Pérez" */
@@ -78,6 +120,7 @@ export interface AdmissionTicket {
   closedAt: string | null
   registeredBy: { id: string; name: string; role: RolDelNegocio } | null
   calledBy: { id: string; name: string } | null
+  referral?: Referral | null
 }
 
 export interface PuestoDeLaSalaDelBackend {
@@ -94,7 +137,11 @@ export interface SalaDeRegistroDelBackend {
   floor: string | null
   waiting: number
   desksActive: number
+  /** Ventanillas que atienden ahora. */
+  desksInUse?: number
   mine: boolean
+  /** La que conviene (solo una): la de la cuenta o la menos llena. */
+  suggested?: boolean
 }
 
 export interface OpcionDeAdmisionDelBackend {
@@ -112,6 +159,8 @@ export interface EscritorioDeAdmisionDelBackend {
   open: AdmissionTicket | null
   waiting: AdmissionTicket[]
   attendedToday: number
+  /** Las ultimas 10 que atendio hoy esta cuenta en esta ventanilla. */
+  recent?: AdmissionTicket[]
   canRegister: boolean
   freeOrder: boolean
 }
@@ -134,3 +183,7 @@ export const rutaDelEscritorioDeAdmision = (puestoId: string) => `/api/admission
 export const RUTA_LLAMAR_SIGUIENTE_EN_ADMISION = '/api/admissions/next'
 export type AccionSobreLaPersona = 'call' | 'repeat' | 'attended' | 'absent'
 export const rutaDeAccionEnAdmision = (id: string, accion: AccionSobreLaPersona) => `${rutaDeLaPersona(id)}/${accion}`
+
+export const RUTA_DESTINOS_DE_ADMISION = '/api/admissions/destinations'
+export const rutaParaEnviar = (id: string) => `${rutaDeLaPersona(id)}/refer`
+export const RUTA_REGISTRAR_Y_ENVIAR = '/api/admissions/direct'

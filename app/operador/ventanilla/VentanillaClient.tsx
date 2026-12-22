@@ -6,7 +6,7 @@
  *
  * 1. Elige servicio y ventanilla (`GET /counter/options`). La eleccion se
  *    guarda en el equipo y se usa sola al volver, si sigue existiendo.
- * 2. `GET /counter?serviceId&officeId`: la fila (anonima) y el turno que ESTE
+ * 2. `GET /counter?serviceId&officeId`: la fila con los nombres y el turno que ESTE
  *    funcionario tiene abierto en esa ventanilla, en grande.
  * 3. Cada accion manda `openTicketId` (el abierto a la vista o `null`): si el
  *    servidor tiene otro, responde 409 `stale_screen` con el bueno y la
@@ -175,7 +175,7 @@ function SelectorDeVentanilla({
       <EmptyState
         icon={Storefront}
         title="No hay servicios de ventanilla"
-        description="Créalos en Servicios con modo de fila 'Ventanilla' y sus ventanillas en Consultorios."
+        description="Créalos en Servicios eligiendo «Ventanilla» y sus ventanillas en Consultorios."
       />
     )
   }
@@ -199,7 +199,6 @@ function SelectorDeVentanilla({
             <div className="flex items-center justify-between gap-3">
               <h3 id={`servicio-${servicio.id}`} className="text-base font-semibold text-tinta">
                 {servicio.nombre}
-                {servicio.prefijo ? <span className="ml-2 text-sm font-medium text-slate-500">{servicio.prefijo}</span> : null}
               </h3>
               <Badge tone={servicio.esperando > 0 ? 'blue' : 'slate'}>{enEspera(servicio.esperando)}</Badge>
             </div>
@@ -245,6 +244,8 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
   const peticiones = useUltimaPeticion()
   /** Lo que este equipo cerro hoy aqui: la pestaña "Atendidos" de la fila. */
   const [cerrados, setCerrados] = useState<TurnoCerrado[]>([])
+  /** turnoId -> nombre de los cerrados, solo en memoria: no se guarda en el equipo (SPEC-48). */
+  const [nombresDeCerrados, setNombresDeCerrados] = useState<Record<string, string>>({})
 
   useEffect(() => {
     try {
@@ -254,11 +255,12 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
     }
   }, [eleccion])
 
-  function registrarCierre(codigo: string, resultado: ResultadoDelTurno) {
+  function registrarCierre(turno: TurnoAbierto, resultado: ResultadoDelTurno) {
     const ahora = new Date()
+    setNombresDeCerrados((antes) => ({ ...antes, [turno.id]: turno.nombre }))
     const llave = llaveDeCerrados(diaEnColombia(ahora), eleccion.servicioId, eleccion.ventanillaId)
     setCerrados((antes) => {
-      const lista = agregarCerrado(antes, { codigo, resultado, hora: ahora.toISOString() })
+      const lista = agregarCerrado(antes, { turnoId: turno.id, resultado, hora: ahora.toISOString() })
       try {
         window.localStorage.setItem(llave, JSON.stringify(lista))
       } catch {
@@ -317,7 +319,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
         )
         ponerAbierto(r.turno)
         if (r.cerrado) registrarCierre(r.cerrado, 'atendido')
-        if (r.cerrado) toast.success(`${r.cerrado} quedó como atendido`, r.turno ? `Llamando a ${r.turno.codigo}.` : undefined)
+        if (r.cerrado) toast.success(`${r.cerrado.nombre} quedó como atendido`, r.turno ? `Llamando a ${r.turno.nombre}.` : undefined)
       } else {
         const cuerpo = accion === 'repeat' ? JSON.stringify({ timesCalledSeen: turno!.vecesLlamado }) : undefined
         const r = resultadoDesdeBackend(await pedir<unknown>(rutaDeAccion(turno!.id, accion), { method: 'POST', body: cuerpo }))
@@ -326,8 +328,8 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
           if (r.yaHecho) toast.info('Ya se había repetido', 'No se anuncia dos veces.')
         } else {
           ponerAbierto(null)
-          registrarCierre(turno!.codigo, accion === 'attended' ? 'atendido' : 'no-vino')
-          toast.success(accion === 'attended' ? `${turno!.codigo} atendido` : `${turno!.codigo}: no se presentó`)
+          registrarCierre(turno!, accion === 'attended' ? 'atendido' : 'no-vino')
+          toast.success(accion === 'attended' ? `${turno!.nombre} quedó como atendido` : `${turno!.nombre} no se presentó`)
         }
       }
     } catch (e) {
@@ -401,7 +403,6 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-500">
               {escritorio.servicio.nombre}
-              {escritorio.servicio.prefijo ? <span className="ml-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-600">{escritorio.servicio.prefijo}</span> : null}
             </p>
             <h1 className="truncate text-2xl font-semibold tracking-[-0.02em] text-tinta">{rotuloDeVentanilla(escritorio.ventanilla)}</h1>
           </div>
@@ -440,7 +441,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
         />
         </div>
         <div className={estilos.celda}>
-          <PanelDeLaFila fila={escritorio.fila} cerrados={cerrados} />
+          <PanelDeLaFila fila={escritorio.fila} cerrados={cerrados} nombresDeCerrados={nombresDeCerrados} />
         </div>
       </div>
     </div>

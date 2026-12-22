@@ -4,19 +4,27 @@
  * lo que el administrador ve.
  */
 
-/** Cabe un codigo de navegador o una IPv6 completa; mas largo no puede coincidir con nada. */
-export const LARGO_MAXIMO_BUSQUEDA = 45
+/** Cabe un nombre completo o una IPv6. */
+export const LARGO_MAXIMO_BUSQUEDA = 60
 
 interface FilaFiltrable {
-  code: string
+  device: string
+  location: string
+  identification: string | null
   ip: string | null
 }
 
-const normalizar = (texto: string) => texto.trim().slice(0, LARGO_MAXIMO_BUSQUEDA).toUpperCase()
+const normalizar = (texto: string) =>
+  texto
+    .trim()
+    .slice(0, LARGO_MAXIMO_BUSQUEDA)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
 
-/** Por codigo del navegador o por IP, sin distinguir mayusculas. */
+/** Por equipo, lugar, ultima persona que entro o IP, sin distinguir mayusculas ni tildes. */
 export function filtrarIntentos<T extends FilaFiltrable>(filas: readonly T[], busqueda: string): T[] {
   const buscado = normalizar(busqueda)
   if (!buscado) return [...filas]
-  return filas.filter((fila) => fila.code.toUpperCase().includes(buscado) || (fila.ip ?? '').toUpperCase().includes(buscado))
+  return filas.filter((fila) => [fila.device, fila.location, fila.identification, fila.ip].some((dato) => normalizar(dato ?? '').includes(buscado)))
 }

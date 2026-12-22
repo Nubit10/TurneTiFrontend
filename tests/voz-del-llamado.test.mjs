@@ -22,7 +22,7 @@ const casilla = {
   moduloNumero: 5,
   servicioId: 'srv-1',
   servicioNombre: 'CONSULTA EXTERNA',
-  codigo: 'C-007',
+  turnoId: 't7',
   nombrePaciente: '  JUAN  CARLOS PEREZ   GOMEZ ',
   vecesLlamado: 1,
   horaLlamado: '2026-11-05T13:00:00.000Z',
@@ -41,8 +41,8 @@ test('el nombre corto es primer nombre y primer apellido; el completo va en Nomb
 })
 
 test('los campos salen en el orden elegido', () => {
-  const voz = { ...VOZ_INICIAL, campos: ['codigo', 'servicio', 'consultorio'] }
-  assert.equal(textoDelLlamado(voz, casilla), 'Turno C 7, Consulta Externa, consultorio número 5.')
+  const voz = { ...VOZ_INICIAL, campos: ['medico', 'servicio', 'consultorio'] }
+  assert.equal(textoDelLlamado(voz, { ...casilla, profesionalNombre: 'ANA RUIZ' }), 'Con Ana Ruiz, Consulta Externa, consultorio número 5.')
 })
 
 test('sin numero de consultorio se usa el nombre corto del lugar', () => {
@@ -55,9 +55,9 @@ test('una ventanilla se anuncia como ventanilla', () => {
   assert.equal(textoDelLlamado(VOZ_INICIAL, ventanilla), 'Juan Pérez, ventanilla número 2.')
 })
 
-test('sin nombre del paciente se usa el turno', () => {
+test('sin nombre del paciente se dice "Paciente", nunca un codigo', () => {
   const anonima = { ...casilla, nombrePaciente: undefined }
-  assert.equal(textoDelLlamado(VOZ_INICIAL, anonima), 'Turno C 7, consultorio número 5.')
+  assert.equal(textoDelLlamado(VOZ_INICIAL, anonima), 'Paciente, consultorio número 5.')
 })
 
 test('una configuracion rota o vieja se lee como la de partida, acotada', () => {
@@ -102,10 +102,10 @@ test('el medico es un campo que Ajustes puede elegir', () => {
 
 test('la voz es de mujer por defecto; una configuracion guardada sin genero sigue valiendo y queda en mujer', () => {
   assert.equal(VOZ_INICIAL.genero, 'mujer')
-  const { genero: _genero, ...sinGenero } = { ...VOZ_INICIAL, campos: ['codigo'], velocidad: 1.2 }
+  const { genero: _genero, ...sinGenero } = { ...VOZ_INICIAL, campos: ['consultorio'], velocidad: 1.2 }
   const leida = normalizarVoz(sinGenero)
   assert.equal(leida.genero, 'mujer')
-  assert.deepEqual(leida.campos, ['codigo'])
+  assert.deepEqual(leida.campos, ['consultorio'])
   assert.equal(leida.velocidad, 1.2)
 })
 
@@ -152,9 +152,9 @@ test('odontologia se reconoce tambien solo por el servicio, aunque el modulo no 
   assert.equal(textoDelLlamado(VOZ_INICIAL, sinNombreDeAla), 'Jesús Díaz, consultorio número 2, odontología.')
 })
 
-test('sin nombre, odontologia cae al turno y dice su numero', () => {
-  const anonima = { ...odontologia, nombrePaciente: undefined, codigo: 'O-003' }
-  assert.equal(textoDelLlamado(VOZ_INICIAL, anonima), 'Turno O 3, consultorio número 2, odontología.')
+test('sin nombre, odontologia dice "Paciente" y su numero', () => {
+  const anonima = { ...odontologia, nombrePaciente: undefined }
+  assert.equal(textoDelLlamado(VOZ_INICIAL, anonima), 'Paciente, consultorio número 2, odontología.')
 })
 
 test('con el campo servicio activo, odontologia no se dice dos veces', () => {
@@ -178,9 +178,9 @@ test('por defecto las frases son "consultorio número {numero}" y "consultorio n
 })
 
 test('una voz guardada antes de las frases sigue valiendo entera y toma las de por defecto', () => {
-  const { plantillaConsultaExterna: _ce, plantillaOdontologia: _od, ...vieja } = { ...VOZ_INICIAL, campos: ['codigo', 'consultorio'], velocidad: 1.3 }
+  const { plantillaConsultaExterna: _ce, plantillaOdontologia: _od, ...vieja } = { ...VOZ_INICIAL, campos: ['medico', 'consultorio'], velocidad: 1.3 }
   const leida = normalizarVoz(vieja)
-  assert.deepEqual(leida.campos, ['codigo', 'consultorio'])
+  assert.deepEqual(leida.campos, ['medico', 'consultorio'])
   assert.equal(leida.velocidad, 1.3)
   assert.equal(leida.plantillaConsultaExterna, VOZ_INICIAL.plantillaConsultaExterna)
   assert.equal(leida.plantillaOdontologia, VOZ_INICIAL.plantillaOdontologia)

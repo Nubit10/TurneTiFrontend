@@ -28,8 +28,6 @@ export interface EquipoDelIntento {
   gate: PuertaConBloqueo
   ip: string | null
   device: string
-  /** Codigo del navegador: el mismo navegador siempre da el mismo. */
-  code: string
   network: RedDelIntento
   location: string
   /** Ultimo que entro desde este equipo. */
@@ -62,6 +60,7 @@ export interface BloqueoDelHistorial extends BloqueoDeEquipo {
 }
 
 export interface IntentosDeUnEquipo extends EquipoDelIntento {
+  /** Solo para distinguir filas: no se muestra. */
   key: string
   ipCount: number
   failedAttempts: number

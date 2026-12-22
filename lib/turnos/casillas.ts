@@ -111,7 +111,7 @@ export function profesionalDelPuesto(puesto: string | undefined): string | null 
  * turno y sin puesto, como la manda el servidor cuando nadie atiende ahi.
  */
 export function casillaLibreDe(casilla: CasillaPantalla): CasillaPantalla {
-  return { ...casilla, puesto: undefined, codigo: null, nombrePaciente: undefined, documentoParcial: undefined, horaLlamado: null, vecesLlamado: 0 }
+  return { ...casilla, puesto: undefined, turnoId: null, nombrePaciente: undefined, documentoParcial: undefined, horaLlamado: null, vecesLlamado: 0 }
 }
 
 /** La clave de una casilla en el televisor: su puesto o, si no lo trae, su consultorio. */

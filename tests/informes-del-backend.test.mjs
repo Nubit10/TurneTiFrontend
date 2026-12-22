@@ -10,8 +10,8 @@ const { RUTA_DE_LA_LLAVE } = await import('@/lib/ajustes-del-negocio/backend')
 test('las consultas van en ingles y sin lo vacio', () => {
   assert.equal(consultaDelHistorial({ desde: '2026-12-01', hasta: '2026-12-08', estado: 'AUSENTE', servicioId: '' }), '/api/history?from=2026-12-01&to=2026-12-08&status=ABSENT')
   assert.equal(
-    consultaDelReporte({ desde: '2026-12-09', hasta: '2026-12-09', estado: 'ATENDIDO', codigo: '  c-005 ', moduloId: 'o1' }),
-    '/api/reports/tickets?from=2026-12-09&to=2026-12-09&officeId=o1&status=ATTENDED&code=c-005',
+    consultaDelReporte({ desde: '2026-12-09', hasta: '2026-12-09', estado: 'ATENDIDO', moduloId: 'o1' }),
+    '/api/reports/tickets?from=2026-12-09&to=2026-12-09&officeId=o1&status=ATTENDED',
   )
 })
 

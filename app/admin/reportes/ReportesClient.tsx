@@ -49,7 +49,6 @@ import { esFechaValida } from '@/lib/turnos/tiempo'
 import type { EstadoTurno } from '@/lib/turnos/types'
 import { consultaDelReporte, reporteDesdeElBackend, type ReporteDeTurnos } from '@/lib/informes/backend'
 import { cn } from '@/lib/ui'
-import { useSinCodigoDeTurno } from '@/lib/api/diseno-sala'
 
 type Filtros = {
   fechaDesde: string
@@ -58,8 +57,6 @@ type Filtros = {
   moduloId: string
   profesionalId: string
   estado: string
-  /** El codigo exacto de un turno ("c-005" sirve). */
-  codigo: string
 }
 
 /** Color de cada estado en la barra de distribucion (los mismos tonos de sus etiquetas). */
@@ -84,7 +81,7 @@ export default function ReportesClient() {
   const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const [filtros, setFiltros] = useState<Filtros>(() => {
     const hoy = hoyEnColombia()
-    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', moduloId: '', profesionalId: '', estado: '', codigo: '' }
+    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', moduloId: '', profesionalId: '', estado: '' }
   })
   // El reporte del Backend (SPEC-31): filas, resumen y "Por profesional" ya hechos.
   const [reporte, setReporte] = useState<ReporteDeTurnos | null>(null)
@@ -92,8 +89,6 @@ export default function ReportesClient() {
   const { servicios, profesionales, nombres, fallo: falloCatalogos } = useCatalogosDeTurnos()
   const [buscando, setBuscando] = useState(true)
   const [generando, setGenerando] = useState(false)
-  // El codigo de turno solo sale en el reporte si la cartelera lo maneja.
-  const sinCodigo = useSinCodigoDeTurno()
   // El servidor devuelve como mucho un techo de filas. Si hay mas, el reporte
   // es PARCIAL: se dice en pantalla (fijo, no en un aviso que se va) y en el
   // PDF, que si no diria el rango completo con datos que faltan.
@@ -193,7 +188,6 @@ export default function ReportesClient() {
         fechaDesde: filtrosDeLaTabla.fechaDesde,
         fechaHasta: filtrosDeLaTabla.fechaHasta,
         parcial: truncado,
-        conCodigo: !sinCodigo,
         filtrado: filtradoEnNombres(filtrosDeLaTabla, nombres),
         resumenPorProfesional: porProfesional,
         resumen,
@@ -272,15 +266,6 @@ export default function ReportesClient() {
                   </option>
                 ))}
               </Seleccion>
-            </Campo>
-            <Campo etiqueta="Código del turno">
-              <Entrada
-                type="search"
-                value={filtros.codigo}
-                maxLength={20}
-                placeholder="Ej. C-005"
-                onChange={(e) => setFiltros((f) => ({ ...f, codigo: e.target.value }))}
-              />
             </Campo>
             <Campo etiqueta="Estado">
               <Seleccion value={filtros.estado} onChange={(e) => setFiltros((f) => ({ ...f, estado: e.target.value }))}>
@@ -375,7 +360,6 @@ export default function ReportesClient() {
             </div>
           ) : (
             <TablaDeReporte
-              conCodigo={!sinCodigo}
               filas={filas}
               variosDias={filtros.fechaDesde !== filtros.fechaHasta}
               reinicio={filtrosDeLaTabla}

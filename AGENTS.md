@@ -20,7 +20,8 @@ reinician: no dependas del historial, depende de este archivo.
 2. **Durante:** trabaja una tarea `T-NN.x` a la vez. Sin spec, no hay
    implementación (ver `docs/specs/README.md`).
 3. **Al terminar cada tarea:** `npm run verify` en verde; actualiza aquí el
-   tablero, el estado y el registro; actualiza la spec.
+   tablero, el estado y el registro; actualiza la spec. Si cambió una
+   funcionalidad, deja el prompt para el Backend (regla 11).
 
 ## Qué es
 
@@ -64,6 +65,14 @@ negocio de servidor (ADR-0001).
 9. Textos en español. Errores que digan la verdad y qué hacer.
 10. No se tocan: bases de datos externas, `.env` del usuario, proyectos de
     referencia, `android-pantalla/` (salvo spec propia).
+11. **Todo cambio de funcionalidad deja su prompt para el Backend** (regla del
+    dueño, 21-dic-2026: él hace el Frontend y otra persona el Backend). Antes de
+    dar la tarea por terminada, preguntarse si pide algo del Backend: campo,
+    ruta, validación, evento o regla. Si sí, escribir
+    `docs/backend/prompt-<tema>.md` listo para copiar (qué cambia y por qué,
+    ruta por ruta con JSON, errores, qué no tocar, pruebas y qué debe devolver),
+    entregarlo al dueño sin esperar a que lo pida y anotarlo en Pendientes. Si
+    no hace falta, decirlo. Primero comprobar en el Swagger que no exista ya.
 
 ## Dónde está cada cosa
 
@@ -151,11 +160,39 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-43 Televisor por consultorios y varios aparatos | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-44 Entrar con el usuario del sistema del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-45 Vista del médico | en progreso: hecha; falta que el dueño la revise y la prueba con un PIN de médico |
+| SPEC-46 Traer la agenda de Salud Plus | en progreso: conectada; falta la prueba por el túnel con `admin` y credenciales de Salud Plus |
+| SPEC-47 Ventanillas de admisiones y envío al consultorio | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-48 Sin códigos ni números de turno | en progreso: hecha; falta la prueba por el túnel con `admin` y un PIN, y la fase 2 del Backend |
 | SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
 ## Tablero de tareas
 
 ### Bloqueadas
+- T-07.16 Prueba de «Nombre en la pantalla» por el túnel (8 pasos de la guía del
+  Backend: «Obstetricia» en CONS 05 cambia el televisor sin recargar; la voz y el
+  comprobante lo dicen sin el 5; con número 7 sigue el nombre y al borrarlo sale el
+  7; cargar la agenda no lo duplica; 41 caracteres y «123» dan error; crear con
+  número, sala y nombre). **Falta:** la contraseña de `admin`.
+- T-48.6 Prueba de SPEC-48 por el túnel: servicio sin prefijo; entregar turno a
+  Ana Pérez en Caja, repetirla (aviso y «Registrar otra vez»); llamarla en Turnos
+  por servicio y verla y oírla en el TV; cerrar y casilla libre; con la columna
+  Paciente apagada el TV sigue diciendo a quién llaman; «Repetir» anuncia otra
+  vez; ningún código en pantallas, comprobante ni reportes; PIN del médico y
+  vinculación del TV iguales. **Falta:** la contraseña de `admin` y el PIN de un
+  médico.
+- T-47.8 Prueba de SPEC-47 por el túnel (9 pasos de la guía del Backend: tres
+  televisores —solo consultorios, solo admisiones, los dos— y no deja apagar
+  ambos; admisionista con 2 consultorios; portero registra sin tocar el
+  módulo; el llamado sale solo en los TV con admisiones; enviar y ver «De
+  admisiones» en la fila del médico; cambiar destino hasta que el médico
+  llama; «Registrar y enviar» con la fila vacía). **Falta:** la contraseña de
+  `admin` y el PIN de un médico.
+- T-46.5 Prueba de SPEC-46 por el túnel (pasos 1-5 de la guía del Backend:
+  conector genérico abre en «Otro sistema», Salud Plus con datos inventados
+  → «no aceptó el clientId o el secreto» sin guardar, guardar sin secreto →
+  error junto a Secreto, credenciales reales de `api-pruebas` con enlazar y
+  sincronizar, recargar → «guardado»). **Falta:** la contraseña de `admin` y
+  credenciales de Salud Plus.
 - T-34.9 Prueba en un TV vinculado por el túnel: videos e imágenes llenan
   su sección sin franjas en varios tamaños; cambiar el diseño sin reiniciar
   el video. **Falta:** la contraseña de `admin`.
@@ -293,6 +330,10 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-48 T-48.7: espera que el túnel pase a la fase 2, y eso espera la prueba
+  T-48.6. Entonces: repetir la prueba, ver que el nombre no salga en ninguna URL de
+  Citas, quitar el `GET` de respaldo (`lib/api/agenda-de-citas.ts`) y avisar al
+  Backend.
 - SPEC-45 T-45.5: que el dueño revise la vista del médico
   (`/muestra-consultorio`, `?vacio=1` sin nadie en consulta) y probarla con
   el PIN de un médico por el túnel.
@@ -328,7 +369,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   `/specialties`, `/offices`, `/professionals`), Nueva cita y cancelar
   (`/appointments`, `/appointments/:id/cancel`), Cambiar profesional
   (`/appointments/target-professionals`, `/:id/change-professional`),
-  `diseno-sala.ts` (`/settings/board`), `backend/configuracion.ts`
+`backend/configuracion.ts`
   (`/settings`), voz de la pantalla (`/screens/voice/:id`), logo (`/brand`,
   SPEC-29), catálogos (`lib/api/catalogos-del-backend.ts`). Lista al día:
   `docs/arquitectura/rutas-del-monolito.md`. Sin equivalente: red del hospital, estadísticas, historial, histórico,
@@ -384,6 +425,147 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 21-dic-2026 — SPEC-48 T-48.8 (SPEC-42 del Backend, fase 2): el Frontend sirve con
+  las dos fases. La agenda de Citas va por `POST …/schedule/search` y
+  `…/:professionalId/search` (el nombre buscado ya no va en la URL); si la ruta no
+  existe, usa el `GET` de antes (`lib/api/agenda-de-citas.ts`; `pedir` acepta
+  `soloLee`). Ajustes nunca manda `code` ni `number`: donde estaban queda el
+  paciente. Se quitó `lib/conservar-ocultos.ts`. El túnel sigue en la fase 1
+  (comprobado: 404 «Cannot POST…»). Citas y Ajustes sin ver a la vista (piden
+  `admin`). `verify` en verde (1332).
+
+- 21-dic-2026 — SPEC-07 T-07.15 (SPEC-43 del Backend): «Nombre en la pantalla» del
+  consultorio (`screenName` → `Modulo.nombreEnPantalla`). Manda sobre el número en
+  lo que ve y oye el paciente; el personal sigue con `name`. Avisa si dos se verían
+  iguales, crea en un solo `POST` y no sale en ventanillas de admisión. El
+  televisor ya no saca el número del nombre cuando `officeNumber` es `null`. No
+  pide nada nuevo al Backend. Visto en `/muestra-consultorios` (1024 y 375):
+  errores, quitar el nombre y crear. `verify` en verde (1331).
+
+- 21-dic-2026 — SPEC-48 (SPEC-42 del Backend, fase 1): sin códigos, números de
+  turno ni prefijos; siempre el nombre. El turno se reconoce por `ticketId`
+  (`CasillaPantalla.turnoId`) y sin nombre se dice «Sin nombre» (ventanilla) o
+  «Paciente» (voz, TV). Entregar turno pide nombre y apellido, avisa si ya está
+  en la fila y deja «Registrar otra vez». La cartelera pone siempre el nombre,
+  aunque la columna Paciente esté apagada. Ajustes ya no ofrece `code` /
+  `number`, pero los devuelve al guardar (`lib/conservar-ocultos.ts`). El nombre
+  no se guarda en el equipo. Reportes sin filtro ni columna Código. Se quitaron
+  `lib/api/diseno-sala.ts` y `lib/turnos/prefijo-del-servicio.ts` (sin uso).
+  Turnos por servicio: nombres largos legibles a 1024 px. Visto en las muestras
+  (`/muestra-ventanilla`, `?parte=entregar`, `/pantalla/muestra`,
+  `/muestra-servicios`, `/muestra-consultorio`, `/muestra-admisiones`).
+  `verify` en verde (1324).
+
+- 21-dic-2026 — SPEC-47 (SPEC-41 del Backend): ventanillas de admisiones y
+  envío al consultorio. La admisionista toca el médico y la persona pasa a su
+  fila; «Cambiar destino», «Atendidos hace poco» y «Registrar y enviar»
+  (`components/admisiones/`: `DestinosParaEnviar`, `useEnvioAlConsultorio`,
+  `AtendidosHacePoco`). Portero con el módulo sugerido (sin `roomId` si no lo
+  toca). Usuarios: paso «Consultorios» (`referralOfficeIds`). Televisor: «Qué
+  muestra» con dos interruptores (`showAdmissions`, `show: none`). Consultorio:
+  sección «Enviadas por admisiones». «Puesto» de admisión pasa a «Ventanilla» y
+  la pantalla `/operador/ventanilla` a «Turnos por servicio» (en el código
+  siguen `puesto` y `ventanilla`). Sin «Turno N» en lo nuevo, por la decisión
+  de quitar los códigos. No pide nada nuevo al Backend. Visto en las muestras
+  (1366 y 375). `verify` en verde (1319).
+
+- 21-dic-2026 — SPEC-07 T-07.14 (pedido del dueño): ventana del consultorio
+  rediseñada (`ModalDelConsultorio.tsx`): el número es opcional y una franja de
+  muestra enseña en vivo lo que ve el paciente («CONSULTA EXTERNA 2» u
+  «Obstetricia»). Antes decía «Consultorio 2», que no es lo que pinta el
+  televisor. El aviso de «sin número» ya no lo trata como error. «Hoy en este
+  consultorio» no sale con el Backend real: `/api/turnos/modulos/ocupacion` no
+  existe allá (T-03.2). Visto en `/muestra-consultorios` (1024 y 375).
+  `verify` en verde (1313).
+
+- 21-dic-2026 — SPEC-07 T-07.13 (pedido del dueño): botones de todas las
+  ventanas con términos claros. Ya no hay «Listo» ni «Entendido»: al editar un
+  servicio o un profesional siempre dice «Guardar cambios» (sin cambios, cierra
+  sin llamar al Backend); las que solo informan, «Cerrar»; las confirmaciones
+  dicen la acción. Tildes puestas en los textos visibles de `app/admin`,
+  `app/operador` y `components`. Visto en `/muestra-servicios` y
+  `/muestra-profesionales`; las demás ventanas, sin ver. `verify` en verde (1312).
+
+- 21-dic-2026 — SPEC-07 T-07.12 (pedido del dueño): en la ventana del servicio
+  las pestañas van a todo el ancho (`Pestanas anchoCompleto`) y salen al elegir
+  «Consultorio», sin esperar a guardar. El botón es «Guardar cambios» o «Crear
+  servicio» (sin «Siguiente») y la ventana sigue abierta para agregar programas;
+  antes de guardar, las otras pestañas lo explican. La ayuda dice
+  qué es el prefijo. Visto en `/muestra-servicios` (1024 y 375): crear, pasar
+  a ventanilla y volver a consultorio. `verify` en verde (1312).
+
+- 21-dic-2026 — SPEC-07 T-07.11 (pedido del dueño): en la ficha del
+  profesional, Programas y Especialidades van en dos tarjetas lado a lado con
+  su cuenta y una fila por opción (`CasillasDelCatalogo`), con buscador desde
+  8. Visto en `/muestra-profesionales` (760 y 375). `verify` en verde (1312).
+
+- 21-dic-2026 — SPEC-07 T-07.10 (pedido del dueño): Profesionales. La ficha
+  queda en 3 pasos (`FichaDelProfesional.tsx`): Datos, Consultorio y jornada,
+  Programas y especialidades (a la vista); «Guardar» desde cualquier paso y el
+  nuevo sigue en el tercero al crearse. En una sola pantalla el dueño la
+  descartó por pesada.
+  Lista con filtros en un renglón, programas bajo el servicio, «Habitual» solo
+  si difiere de hoy y «Horario» solo si llega. `components/ui/SeccionPlegable`
+  queda sin uso. Visto en `/muestra-profesionales` (1440 y 375), con guardar,
+  crear y el 409 del consultorio. `verify` en verde (1312).
+
+- 21-dic-2026 — SPEC-07 T-07.9 (pedido del dueño): ventana del servicio sin
+  pasos. Arriba «¿Cómo atiende este servicio?» (Ventanilla / Consultorio);
+  la ventanilla va en una sola pantalla, sin programas ni especialidades (si
+  tenía, avisa con «Ver y quitar»); el consultorio, en pestañas Datos /
+  Programas / Especialidades y «Crear y continuar». Prefijo propuesto con el
+  nombre y aviso de repetido (`lib/turnos/prefijo-del-servicio.ts`, 5 pruebas).
+  Eliminar al final de Datos. El Backend de prueba usa ya los `queueMode` del
+  contrato. Visto en `/muestra-servicios` (1024 y 375). Ojo: borrar o
+  renombrar un `.tsx` con `next dev` abierto deja Tailwind en error 500
+  (`ENOENT ... globals.css`) y reiniciar NO lo quita: Turbopack guarda el
+  error en `.next/dev/cache`. Se arregla con un cambio real en
+  `app/globals.css` (agregar una línea y quitarla) o, con el servidor
+  cerrado, borrando `.next/dev`. `verify` en verde (1312).
+
+- 19-dic-2026 — SPEC-45 T-45.10: vuelve «Volver a llamar» tras «No se
+  presentó» y «Atendido» mientras el Backend lo permita (`recoverable`;
+  `POST /doctor/tickets/:id/recall`); vencido, la fila dice hasta qué hora
+  (`recallEndedAt`). SPEC-24 T-24.9: título «Turnos en atención» y tarjetas
+  con medidas en `style` (salía diminuto con un `next dev` viejo). Visto en
+  `/muestra-consultorio` y `/pantalla/muestra`. `verify` en verde (1307).
+
+- 19-dic-2026 — SPEC-24 T-24.8 (tercera imagen del dueño): la cartelera
+  (`/tv` y `/pantalla`) pinta cada turno como tarjeta: franja azul con
+  «Consultorio N», nombre del paciente grande y centrado, y las demás
+  columnas en una línea debajo; admisión con «Admisiones» y el puesto.
+  `FilaCartelera` reescrita (sin la reja de columnas); las tarjetas llenan
+  su columna. Título «Turnos en atención» centrado con líneas. Visto en
+  `/pantalla/muestra` a 1920×1080. `verify` en verde (1307).
+
+- 18-dic-2026 — SPEC-45 T-45.8/T-45.9 (imagen del dueño): «Paciente en
+  atención» con franja azul clara (documento, turno, consulta, «En
+  consulta», hora de la cita y de llegada), cuatro botones de una línea
+  («Marcar como atendido»), tabla de «Pacientes de hoy» con filas por línea.
+  Tras «No se presentó» o «Atendido» ya no sale «Volver a llamar» ni el
+  plazo (`panelDeLaFila`); queda solo en «Por confirmar». Visto en
+  `/muestra-consultorio` (1600 y 390); el `next dev` del 3000 (otro chat)
+  da un aviso de hidratación porque su servidor sirve el HTML viejo.
+  `verify` en verde (1307).
+
+- 18-dic-2026 — SPEC-46 (SPEC-40 del Backend): «Traer la agenda» con
+  adaptadores. Arriba «¿Qué sistema usa el negocio?» (Salud Plus / Otro
+  sistema; sin conector, ninguna marcada y sin formulario). Salud Plus
+  (`FormularioDeSaludPlus`): conexión, ambiente (sin `local`), Client ID,
+  secreto «•••••• guardado» con «Cambiar» (solo vale si el conector guardado
+  ya es de Salud Plus: pasarse de sistema lo pide), institución opcional y el
+  calendario (ahora `BloqueDelCalendario`, común). Probar: «Muestra de la
+  primera página», citas esperando al paciente, sin enlazar y `paciente` como
+  «Paciente». Médicos sin enlazar: aviso «N médicos… (M citas sin cargar)» y
+  `VentanaDeEnlaces` (selector de médicos activos, «Quitar enlace»,
+  «Sincronizar ahora» tras enlazar) contra
+  `PUT /api/integration-connector/professional-links`. Contrato con
+  `adapter`, `saludplus`, `professionalLinks`, `unlinked`, `pendingPatient`
+  (`auth`/`request`/`mapping` pueden ser `null`). 5 pruebas nuevas. Visto en
+  `/muestra-integraciones?parte=agenda&conector=saludplus` (enlazar, guardar
+  sin secreto, Probar con `inventado` y con datos buenos). `verify` en verde
+  (1307).
 
 - 13-dic-2026 — SPEC-45 T-45.7: se quitó el calendario de «Pacientes de
   hoy» (el médico solo llama a los del día); `useEscritorio` ya no recibe

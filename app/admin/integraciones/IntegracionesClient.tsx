@@ -252,13 +252,13 @@ export default function IntegracionesClient() {
         onConfirm={() => void rotar()}
         loading={rotacionEnCurso}
         danger
-        title={rotando ? `${rotando.que === 'rotar-llave' ? 'Rotar la llave' : 'Rotar el secreto'} de ${rotando.conexion.name}` : ''}
+        title={rotando ? `${rotando.que === 'rotar-llave' ? 'Generar una llave nueva' : 'Generar un secreto nuevo'} para ${rotando.conexion.name}` : ''}
         description={
           rotando
-            ? `${QUE_SE_ROTA[rotando.que]} dejará de funcionar de inmediato. El sistema conectado fallará hasta que pongas el valor nuevo. ¿Seguir?`
+            ? `${QUE_SE_ROTA[rotando.que]} dejará de funcionar de inmediato. El sistema conectado fallará hasta que pongas el valor nuevo.`
             : undefined
         }
-        confirmLabel="Sí, rotar"
+        confirmLabel={rotando?.que === 'rotar-llave' ? 'Generar llave nueva' : 'Generar secreto nuevo'}
       />
 
       {borrando ? (
@@ -315,7 +315,7 @@ function VentanaBorrar({ conexion, onClose, alBorrar }: { conexion: Integracion;
             Cancelar
           </Button>
           <Button variant="danger" disabled={!coincide} loading={borrando} onClick={() => void confirmar()}>
-            Borrar
+            Borrar conexión
           </Button>
         </>
       }

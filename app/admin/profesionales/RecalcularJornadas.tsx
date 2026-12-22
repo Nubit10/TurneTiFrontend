@@ -97,14 +97,14 @@ export function RecalcularJornadas({ alTerminar }: { alTerminar: () => void }) {
 
           <PieDeVentana>
             {resumen ? (
-              <Button onClick={() => setAbierto(false)}>Entendido</Button>
+              <Button onClick={() => setAbierto(false)}>Cerrar</Button>
             ) : (
               <>
                 <Button variant="secondary" onClick={() => setAbierto(false)} disabled={enviando}>
                   Cancelar
                 </Button>
                 <Button onClick={recalcular} loading={enviando}>
-                  Recalcular
+                  Recalcular jornadas
                 </Button>
               </>
             )}

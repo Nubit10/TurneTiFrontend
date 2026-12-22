@@ -4,6 +4,7 @@
  * ventanilla guardada en el equipo.
  */
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
+import type { CuerpoDeEntrega } from '@/lib/contratos/ventanilla'
 import { comprobanteDesdeBackend, type ComprobanteDeLlegada } from '@/lib/citas/llegada'
 
 type Objeto = Record<string, unknown>
@@ -38,7 +39,6 @@ function lista(cuerpo: unknown, llaves: readonly string[] = ['items', 'data']): 
 export interface ServicioDeEntrega {
   id: string
   nombre: string
-  prefijo: string
   esperando: number
 }
 
@@ -47,7 +47,7 @@ function servicioDeEntrega(dto: unknown): ServicioDeEntrega | null {
   const id = texto(dto, 'id')
   const nombre = texto(dto, 'name')
   if (!id || !nombre) return null
-  return { id, nombre, prefijo: texto(dto, 'prefix') ?? '', esperando: Math.max(0, numero(dto, 'waiting') ?? 0) }
+  return { id, nombre, esperando: Math.max(0, numero(dto, 'waiting') ?? 0) }
 }
 
 /** `GET /walk-in-tickets/services`. */
@@ -55,6 +55,21 @@ export function serviciosDeEntregaDesdeBackend(cuerpo: unknown): ServicioDeEntre
   return lista(cuerpo, ['services', 'items', 'data'])
     .map(servicioDeEntrega)
     .filter((s): s is ServicioDeEntrega => s !== null)
+}
+
+/** Nombre y apellido van siempre; se avisa antes con `problemaDelNombre` (las reglas de Admisiones). */
+export function cuerpoDeEntrega(servicioId: string, nombre: string, apellido: string, confirmarRepetido = false): CuerpoDeEntrega {
+  return {
+    serviceId: servicioId,
+    firstName: nombre.trim(),
+    lastName: apellido.trim(),
+    ...(confirmarRepetido ? { confirmDuplicate: true as const } : {}),
+  }
+}
+
+/** El 409 `already_waiting`: la persona ya esta en esa fila y se pregunta antes de repetir. */
+export function yaEstaEnLaFila(status: number, cuerpo: unknown): boolean {
+  return status === 409 && esObjeto(cuerpo) && cuerpo.code === 'already_waiting'
 }
 
 export interface TurnoEntregado {
@@ -68,7 +83,7 @@ export function turnoEntregadoDesdeBackend(cuerpo: unknown): TurnoEntregado | nu
   const ticket = esObjeto(cuerpo.ticket) ? cuerpo.ticket : null
   const comprobante = comprobanteDesdeBackend(cuerpo.receipt ?? ticket)
   if (!comprobante) return null
-  return { turnoId: ticket ? texto(ticket, 'id') : null, comprobante }
+  return { turnoId: (ticket ? texto(ticket, 'id') : null) ?? comprobante.turnoId, comprobante }
 }
 
 // ---------------------------------------------------------------------------
@@ -108,23 +123,26 @@ export function opcionesDeVentanillaDesdeBackend(cuerpo: unknown): OpcionDeVenta
   return opciones
 }
 
+/** Un turno viejo, de antes de pedir el nombre. Nunca se muestra su codigo. */
+export const SIN_NOMBRE = 'Sin nombre'
+
 export interface TurnoEnLaFila {
   id: string
-  codigo: string
+  nombre: string
   llegada: string | null
   minutosEsperando: number
 }
 
 export interface TurnoAbierto {
   id: string
-  codigo: string
+  nombre: string
   vecesLlamado: number
   llamadoEn: string | null
   minutosEsperando: number
 }
 
 export interface EscritorioDeVentanilla {
-  servicio: { id: string; nombre: string; prefijo: string }
+  servicio: { id: string; nombre: string }
   ventanilla: { id: string; nombre: string; numero: number | null }
   fila: TurnoEnLaFila[]
   abierto: TurnoAbierto | null
@@ -134,11 +152,10 @@ export interface EscritorioDeVentanilla {
 export function turnoAbiertoDesdeBackend(dto: unknown): TurnoAbierto | null {
   if (!esObjeto(dto)) return null
   const id = texto(dto, 'id')
-  const codigo = texto(dto, 'code')
-  if (!id || !codigo) return null
+  if (!id) return null
   return {
     id,
-    codigo,
+    nombre: texto(dto, 'patientName') ?? SIN_NOMBRE,
     vecesLlamado: Math.max(0, numero(dto, 'timesCalled') ?? 0),
     llamadoEn: texto(dto, 'calledAt'),
     minutosEsperando: Math.max(0, numero(dto, 'waitingMinutes') ?? 0),
@@ -148,9 +165,8 @@ export function turnoAbiertoDesdeBackend(dto: unknown): TurnoAbierto | null {
 function turnoEnLaFila(dto: unknown): TurnoEnLaFila | null {
   if (!esObjeto(dto)) return null
   const id = texto(dto, 'id')
-  const codigo = texto(dto, 'code')
-  if (!id || !codigo) return null
-  return { id, codigo, llegada: texto(dto, 'arrivedAt'), minutosEsperando: Math.max(0, numero(dto, 'waitingMinutes') ?? 0) }
+  if (!id) return null
+  return { id, nombre: texto(dto, 'patientName') ?? SIN_NOMBRE, llegada: texto(dto, 'arrivedAt'), minutosEsperando: Math.max(0, numero(dto, 'waitingMinutes') ?? 0) }
 }
 
 /** `GET /counter?serviceId&officeId`. */
@@ -160,7 +176,7 @@ export function escritorioDesdeBackend(cuerpo: unknown): EscritorioDeVentanilla 
   const ventanillaId = texto(cuerpo.office, 'id')
   if (!servicioId || !ventanillaId) return null
   return {
-    servicio: { id: servicioId, nombre: texto(cuerpo.service, 'name') ?? '', prefijo: texto(cuerpo.service, 'prefix') ?? '' },
+    servicio: { id: servicioId, nombre: texto(cuerpo.service, 'name') ?? '' },
     ventanilla: { id: ventanillaId, nombre: texto(cuerpo.office, 'name') ?? '', numero: numero(cuerpo.office, 'number') },
     fila: lista(cuerpo.waiting)
       .map(turnoEnLaFila)
@@ -172,14 +188,13 @@ export function escritorioDesdeBackend(cuerpo: unknown): EscritorioDeVentanilla 
 /** Lo que importa de `{ ticket, closed }` y `{ ticket, alreadyApplied }`. */
 export interface ResultadoDeVentanilla {
   turno: TurnoAbierto | null
-  cerrado: string | null
+  cerrado: TurnoAbierto | null
   yaHecho: boolean
 }
 
 export function resultadoDesdeBackend(cuerpo: unknown): ResultadoDeVentanilla {
   if (!esObjeto(cuerpo)) return { turno: null, cerrado: null, yaHecho: false }
-  const cerrado = turnoAbiertoDesdeBackend(cuerpo.closed)
-  return { turno: turnoAbiertoDesdeBackend(cuerpo.ticket), cerrado: cerrado?.codigo ?? null, yaHecho: cuerpo.alreadyApplied === true }
+  return { turno: turnoAbiertoDesdeBackend(cuerpo.ticket), cerrado: turnoAbiertoDesdeBackend(cuerpo.closed), yaHecho: cuerpo.alreadyApplied === true }
 }
 
 /**

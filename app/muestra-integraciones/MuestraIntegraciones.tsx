@@ -2,10 +2,12 @@
 
 /**
  * Integraciones con el Backend simulado en el navegador (solo desarrollo).
- * `?conector=ninguno|fallo|detenido` elige el estado de partida.
+ * `?conector=ninguno|fallo|detenido|saludplus` elige el estado de partida.
+ * Salud Plus (SPEC-46): un Client ID con «inventado» o el secreto «malo» no
+ * entra; guardar sin secreto al pasarse de sistema da el 400.
  */
 import IntegracionesClient from '@/app/admin/integraciones/IntegracionesClient'
-import type { Conector, CuerpoDelConector } from '@/lib/contratos/conector-de-agenda'
+import type { Conector, CuerpoDelConector, MedicoSinEnlazar } from '@/lib/contratos/conector-de-agenda'
 
 const CONEXION = {
   id: 'int_1',
@@ -33,6 +35,32 @@ const DIA = {
   otherDay: 0,
   mappingErrors: 1,
   errors: [{ externalId: 'C-9921', field: 'mapping.fields.professionalKey', message: 'El médico 1098 no existe en DigiTurno.' }],
+}
+
+const SIN_ENLAZAR: MedicoSinEnlazar[] = [
+  { externalUserId: '103', name: 'CARLOS ANDRÉS MÉNDEZ', appointments: 9 },
+  { externalUserId: '210', name: 'LUZ MARINA OSPINA', appointments: 5 },
+]
+
+const MEDICOS = [
+  { id: 'pro_1', name: 'Carlos Méndez', serviceId: 'srv_1', isActive: true },
+  { id: 'pro_2', name: 'Luz Marina Ospina Ríos', serviceId: 'srv_1', isActive: true },
+  { id: 'pro_3', name: 'Ana Ruiz', serviceId: 'srv_2', isActive: true },
+  { id: 'pro_4', name: 'Jorge Díaz', serviceId: 'srv_2', isActive: false },
+]
+
+function deSaludPlus(antes: Conector): Conector {
+  return {
+    ...antes,
+    adapter: 'saludplus',
+    auth: null,
+    request: null,
+    mapping: null,
+    saludplus: { environment: 'pruebas', clientId: 'digiturno-chinu', idInstitucion: null },
+    secretsSet: { password: false, token: false, headerValue: false, clientSecret: true },
+    professionalLinks: { 377: 'pro_3' },
+    state: { ...antes.state, lastSummary: { days: [{ ...DIA, errors: [{ externalId: '88213', field: 'paciente', message: 'Salud Plus no trae el documento o el nombre del paciente de esta cita.' }], unlinked: SIN_ENLAZAR, pendingPatient: 120 }] } },
+  }
 }
 
 function conectorDeMuestra(estado: string | null): Conector | null {
@@ -71,6 +99,7 @@ function conectorDeMuestra(estado: string | null): Conector | null {
   }
   if (estado === 'fallo') base.state = { ...base.state, lastStatus: 'failed', lastError: 'El sistema respondió 401: usuario o contraseña no válidos.', consecutiveFailures: 3 }
   if (estado === 'detenido') base.state = { ...base.state, lastStatus: 'stopped', lastError: 'Llegaron 4 citas y hoy hay 48.' }
+  if (estado === 'saludplus') return deSaludPlus(base)
   return base
 }
 
@@ -139,19 +168,47 @@ function instalar(estado: string | null) {
         return responder(null, 204)
       }
       const cuerpo = JSON.parse(String(init?.body)) as CuerpoDelConector
-      if (cuerpo.request.url.includes('falla400')) return responder({ statusCode: 400, field: 'request.url', message: 'La dirección no responde con JSON.' }, 400)
+      if (cuerpo.adapter !== 'saludplus' && cuerpo.request.url.includes('falla400')) return responder({ statusCode: 400, field: 'request.url', message: 'La dirección no responde con JSON.' }, 400)
       const { secrets, ...resto } = cuerpo
       const antes = conector ?? conectorDeMuestra(null)!
+      const mismoSistema = conector !== null && (antes.adapter ?? 'generic') === (cuerpo.adapter ?? 'generic')
+      if (cuerpo.adapter === 'saludplus' && !secrets?.clientSecret && !(mismoSistema && antes.secretsSet.clientSecret)) {
+        return responder({ statusCode: 400, field: 'secrets.clientSecret', message: 'Falta el secreto del cliente de Salud Plus.' }, 400)
+      }
+      const secretosAntes = mismoSistema ? antes.secretsSet : { password: false, token: false, headerValue: false, clientSecret: false }
       conector = {
         ...antes,
-        ...resto,
-        secretsSet: { ...antes.secretsSet, ...Object.fromEntries(Object.keys(secrets ?? {}).map((k) => [k, true])) },
+        ...(cuerpo.adapter === 'saludplus'
+          ? { ...resto, auth: null, request: null, mapping: null, saludplus: { ...cuerpo.saludplus, idInstitucion: cuerpo.saludplus.idInstitucion ?? null } }
+          : { ...resto, adapter: 'generic' as const, saludplus: null }),
+        professionalLinks: mismoSistema ? antes.professionalLinks : {},
+        secretsSet: { ...secretosAntes, ...Object.fromEntries(Object.keys(secrets ?? {}).map((k) => [k, true])) },
         state: conector ? antes.state : { running: false, lastRunAt: null, lastSuccessAt: null, lastStatus: null, lastError: null, lastSummary: null, consecutiveFailures: 0 },
       }
       return responder({ connector: conector })
     }
     if (ruta === '/api/integration-connector/test') {
       const cuerpo = JSON.parse(String(init?.body)) as CuerpoDelConector
+      if (cuerpo.adapter === 'saludplus') {
+        if (cuerpo.saludplus.clientId.includes('inventado') || cuerpo.secrets?.clientSecret === 'malo') {
+          return responder({ ok: false, date: '2026-12-13', error: 'Salud Plus no aceptó el clientId o el secreto.' })
+        }
+        return responder({
+          ok: true,
+          date: '2026-12-13',
+          received: 64,
+          valid: 49,
+          ignored: 0,
+          otherDay: 0,
+          errors: [{ index: 12, externalId: '88213', field: 'paciente', message: 'Salud Plus no trae el documento o el nombre del paciente de esta cita.' }],
+          preview: [
+            { externalId: '88201', patient: { document: '10******21', name: 'María P.', documentType: 'CC' }, professionalKey: '377', date: '2026-12-13', time: '07:00' },
+            { externalId: '88202', patient: { document: '10******88', name: 'Juan R.', documentType: 'CC' }, professionalKey: '377', date: '2026-12-13', time: '07:20' },
+          ],
+          unlinked: SIN_ENLAZAR.filter((m) => !conector?.professionalLinks?.[m.externalUserId]),
+          pendingPatient: 59,
+        })
+      }
       if (cuerpo.request.url.includes('inventada')) return responder({ ok: false, date: '2026-12-13', error: 'No se pudo conectar con his.inventada.com (ENOTFOUND).' })
       return responder({
         ok: true,
@@ -168,6 +225,17 @@ function instalar(estado: string | null) {
         ],
       })
     }
+    if (ruta === '/api/integration-connector/professional-links' && metodo === 'PUT') {
+      if (conector?.adapter !== 'saludplus') return responder({ statusCode: 400, message: 'Enlazar médicos solo aplica al conector de Salud Plus.' }, 400)
+      const { externalUserId, professionalId } = JSON.parse(String(init?.body)) as { externalUserId: string; professionalId: string | null }
+      if (professionalId && !MEDICOS.some((m) => m.id === professionalId)) return responder({ statusCode: 404, message: 'Ese médico no existe en este negocio.' }, 404)
+      const enlaces = { ...conector.professionalLinks }
+      if (professionalId) enlaces[externalUserId] = professionalId
+      else delete enlaces[externalUserId]
+      conector = { ...conector, professionalLinks: enlaces }
+      return responder({ connector: conector })
+    }
+    if (ruta === '/api/professionals' && metodo === 'GET') return responder(MEDICOS)
     if (ruta === '/api/integration-connector/sync' && conector) {
       conector = { ...conector, state: { ...conector.state, running: true } }
       const actual = conector

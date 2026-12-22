@@ -164,8 +164,8 @@ export function TarjetaDelLlamado({
       </div>
 
       <div className={`relative ${estilos.centro}`}>
-      <p id="turno-en-ventanilla" key={`${abierto.id}:${abierto.vecesLlamado}`} className={`animate-pop-in ${estilos.codigo}`}>
-        {abierto.codigo}
+      <p id="turno-en-ventanilla" key={`${abierto.id}:${abierto.vecesLlamado}`} className={`animate-pop-in ${estilos.nombre}`}>
+        {abierto.nombre}
       </p>
 
       <div className="mt-5 flex flex-wrap justify-center gap-2 text-sm">
@@ -274,26 +274,18 @@ function LlamarSiguiente({
 }) {
   const explicacion = abierto
     ? siguiente
-      ? `Cierra ${abierto.codigo} como atendido y llama a ${siguiente.codigo}.`
-      : `Cierra ${abierto.codigo} como atendido. Si no vino, usa antes «No se presentó».`
+      ? `Al llamar, ${abierto.nombre} queda como atendido.`
+      : `${abierto.nombre} queda como atendido. Si no vino, usa antes «No se presentó».`
     : siguiente
-      ? `Sale en el televisor y se anuncia en la sala.`
+      ? 'Su nombre sale en el televisor y se anuncia en la sala.'
       : 'Cuando llegue alguien se activa solo.'
 
   return (
     <div className={estilos.siguiente}>
       <div className={estilos.siguienteTexto}>
-        <span
-          aria-hidden="true"
-          className={cn(
-            'flex h-12 min-w-[5.5rem] shrink-0 items-center justify-center rounded-xl px-3 text-base font-bold tabular-nums',
-            siguiente ? 'bg-white text-brand-800 ring-1 ring-inset ring-brand-200' : 'bg-slate-100 text-slate-400',
-          )}
-        >
-          {siguiente ? siguiente.codigo : '—'}
-        </span>
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{siguiente ? 'Sigue en la fila' : 'Fila vacía'}</p>
+          {siguiente ? <p className="mt-0.5 break-words text-lg font-semibold leading-tight text-tinta">{siguiente.nombre}</p> : null}
           <p className="mt-0.5 text-sm text-slate-600">{explicacion}</p>
         </div>
       </div>
@@ -336,7 +328,16 @@ function horaCorta(iso: string): string {
  * llegada) y "Atendidos" (lo que este equipo cerro hoy en esta ventanilla,
  * `lib/ventanilla/atendidos-del-equipo.ts`).
  */
-export function PanelDeLaFila({ fila, cerrados }: { fila: TurnoEnLaFila[]; cerrados: TurnoCerrado[] }) {
+export function PanelDeLaFila({
+  fila,
+  cerrados,
+  nombresDeCerrados,
+}: {
+  fila: TurnoEnLaFila[]
+  cerrados: TurnoCerrado[]
+  /** turnoId -> nombre, mientras la pagina este abierta. */
+  nombresDeCerrados: Record<string, string>
+}) {
   const [pestana, setPestana] = useState<PestanaDeLaFila>('espera')
   const masLarga = fila.reduce((max, t) => Math.max(max, t.minutosEsperando), 0)
   const cuenta = contarCerrados(cerrados)
@@ -403,7 +404,7 @@ export function PanelDeLaFila({ fila, cerrados }: { fila: TurnoEnLaFila[]; cerra
         </header>
 
         <div id="fila-panel" role="tabpanel" aria-labelledby={`fila-pestana-${pestana}`}>
-          {pestana === 'espera' ? <ListaEnEspera fila={fila} /> : <ListaDeAtendidos cerrados={cerrados} noVinieron={cuenta.noVinieron} />}
+          {pestana === 'espera' ? <ListaEnEspera fila={fila} /> : <ListaDeAtendidos cerrados={cerrados} nombres={nombresDeCerrados} noVinieron={cuenta.noVinieron} />}
         </div>
       </section>
 
@@ -453,10 +454,13 @@ function ListaEnEspera({ fila }: { fila: TurnoEnLaFila[] }) {
                 >
                   {i + 1}
                 </span>
-                <span className="truncate text-base font-semibold tabular-nums text-tinta">{t.codigo}</span>
-                {esElSiguiente ? (
-                  <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-white">Sigue</span>
-                ) : null}
+                {/* La marca va debajo: al lado le quitaba el ancho a los nombres largos. */}
+                <span className="flex min-w-0 flex-col items-start gap-1">
+                  <span className="min-w-0 max-w-full break-words text-base font-semibold leading-tight text-tinta">{t.nombre}</span>
+                  {esElSiguiente ? (
+                    <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-white">Sigue</span>
+                  ) : null}
+                </span>
               </span>
               <span
                 className={cn(
@@ -476,7 +480,7 @@ function ListaEnEspera({ fila }: { fila: TurnoEnLaFila[] }) {
   )
 }
 
-function ListaDeAtendidos({ cerrados, noVinieron }: { cerrados: TurnoCerrado[]; noVinieron: number }) {
+function ListaDeAtendidos({ cerrados, nombres, noVinieron }: { cerrados: TurnoCerrado[]; nombres: Record<string, string>; noVinieron: number }) {
   if (cerrados.length === 0) {
     return <Vacio titulo="Aún no has cerrado turnos hoy" texto="Al marcar «Atendido» o «No se presentó» el turno pasa aquí, con la hora." />
   }
@@ -490,7 +494,7 @@ function ListaDeAtendidos({ cerrados, noVinieron }: { cerrados: TurnoCerrado[]; 
         {cerrados.map((t) => {
           const atendido = t.resultado === 'atendido'
           return (
-            <li key={t.codigo} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-slate-50">
+            <li key={t.turnoId} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-slate-50">
               <span className="flex min-w-0 items-center gap-3">
                 <span
                   aria-hidden="true"
@@ -501,10 +505,11 @@ function ListaDeAtendidos({ cerrados, noVinieron }: { cerrados: TurnoCerrado[]; 
                 >
                   {atendido ? <CheckCircle size={16} weight="fill" /> : <UserMinus size={15} weight="bold" />}
                 </span>
-                <span className="truncate text-base font-semibold tabular-nums text-tinta">{t.codigo}</span>
+                {/* Tras recargar no hay nombre: no se guarda en el equipo. */}
+                <span className="min-w-0 break-words text-base font-semibold leading-tight text-tinta">{nombres[t.turnoId] ?? 'Paciente'}</span>
                 <span
                   className={cn(
-                    'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                    'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
                     atendido ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800',
                   )}
                 >

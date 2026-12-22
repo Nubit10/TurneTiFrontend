@@ -108,7 +108,7 @@ function ListaDeOpciones({ combo, props }: { combo: Combobox; props: Props }) {
     >
       {combo.visibles.length === 0 ? (
         <p role="status" className="px-3 py-3 text-sm font-medium text-slate-500">
-          Nadie coincide con la busqueda.
+          Nadie coincide con la búsqueda.
         </p>
       ) : null}
       {/* Alto maximo con scroll propio: en el celular la lista no tapa la pantalla entera. */}

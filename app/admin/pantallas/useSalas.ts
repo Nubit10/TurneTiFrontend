@@ -33,7 +33,7 @@ const SIN_AVISO: AvisoDeConsultoriosSinTelevisor = { aplica: false, consultorios
 
 export interface CatalogoDeTelevisores {
   servicios: Servicio[]
-  /** `GET /offices?all=true`, con los puestos de admision (se quitan al elegir). */
+  /** `GET /offices?all=true`, con las ventanillas de admisiones (se quitan al elegir). */
   consultorios: Modulo[]
 }
 
@@ -46,7 +46,7 @@ async function leerCatalogo(): Promise<CatalogoDeTelevisores> {
   return { servicios, consultorios }
 }
 
-/** Los consultorios que se pueden poner en una sala o un televisor: sin los puestos de admision, con su sala. */
+/** Los consultorios que se pueden poner en una sala o un televisor: sin las ventanillas de admisiones, con su sala. */
 export function consultoriosElegibles(catalogo: CatalogoDeTelevisores, salas: readonly Sala[]): ConsultorioElegible[] {
   const puestos = idsDePuestos(salas)
   const salaDe = salaDeCadaConsultorio(salas)
@@ -64,6 +64,13 @@ export function consultoriosElegibles(catalogo: CatalogoDeTelevisores, salas: re
         sala,
       }
     })
+}
+
+/** A los que puede enviar una admisionista (SPEC-47): sin ventanillas ni servicios por orden de llegada (la API los rechaza). */
+export function consultoriosParaEnviar(catalogo: CatalogoDeTelevisores, salas: readonly Sala[]): ConsultorioElegible[] {
+  const porOrden = new Set(catalogo.servicios.filter((s) => s.modoFila === 'COMPARTIDA').map((s) => s.id))
+  const fuera = new Set(catalogo.consultorios.filter((c) => c.servicioId && porOrden.has(c.servicioId)).map((c) => c.id))
+  return consultoriosElegibles(catalogo, salas).filter((c) => !fuera.has(c.id))
 }
 
 export function useSalas() {

@@ -17,7 +17,7 @@ import { etiquetaDeEstadoEnHistorial } from './estados'
 
 export type NombreDe = (id: string | null) => string
 
-const COLUMNAS_CITAS = ['Fecha', 'Hora', 'Paciente', 'Medico', 'Consultorio', 'Estado', 'Llegada', 'Llamado', 'Rellamados']
+const COLUMNAS_CITAS = ['Fecha', 'Hora', 'Paciente', 'Médico', 'Consultorio', 'Estado', 'Llegada', 'Llamado', 'Rellamados']
 
 const fecha = (dia: string) => periodoEnPalabras(dia, dia)
 

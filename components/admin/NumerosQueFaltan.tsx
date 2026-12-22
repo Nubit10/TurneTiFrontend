@@ -2,7 +2,7 @@
 
 /**
  * "Estos consultorios no tienen numero": un campo por consultorio para
- * ponerselo a mano. Sin numero, el paciente no lo encuentra en el televisor.
+ * ponerselo a mano. Sin numero, en el televisor sale el nombre.
  *
  * Lo abren la carga del reporte (al terminar) y Modulos (el aviso no se pierde
  * si se cierra). Que consultorio falta y que se guarda lo deciden las reglas
@@ -79,11 +79,11 @@ export function NumerosQueFaltan({
       open={abierto}
       onClose={guardando ? () => {} : onClose}
       title="Ponles número a los consultorios"
-      description="Sin número, el paciente no encuentra el consultorio en el televisor. Escribe el que tiene en la puerta."
+      description="Escribe solo el de las puertas que tienen número. A los demás déjalos vacíos: en el televisor sale su nombre."
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <Button variant="secondary" onClick={onClose} disabled={guardando}>
-            Despues
+            Más tarde
           </Button>
           <Button onClick={() => void guardar()} loading={guardando}>
             Guardar números

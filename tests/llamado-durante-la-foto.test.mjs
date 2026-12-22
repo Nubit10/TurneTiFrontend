@@ -18,7 +18,7 @@ const { claveDeCasilla } = await import('@/lib/turnos/casillas')
 
 const AHORA = Date.parse('2026-11-07T15:00:00.000Z')
 
-function casilla(moduloId, codigo, msAntes) {
+function casilla(moduloId, turnoId, msAntes) {
   return {
     moduloId,
     moduloNombre: `Consultorio ${moduloId}`,
@@ -26,10 +26,10 @@ function casilla(moduloId, codigo, msAntes) {
     esVentanilla: false,
     servicioId: 's1',
     servicioNombre: 'Consulta externa',
-    puesto: codigo ? `${moduloId}~p1` : undefined,
-    codigo,
-    horaLlamado: codigo ? new Date(AHORA - msAntes).toISOString() : null,
-    vecesLlamado: codigo ? 1 : 0,
+    puesto: turnoId ? `${moduloId}~p1` : undefined,
+    turnoId,
+    horaLlamado: turnoId ? new Date(AHORA - msAntes).toISOString() : null,
+    vecesLlamado: turnoId ? 1 : 0,
   }
 }
 
@@ -44,7 +44,7 @@ function televisor() {
   const memoria = anunciados()
   const anunciar = (c, origen) => {
     const decision = decidirElLlamado({ origen, casilla: c, anunciados: memoria, hablaEstaPantalla: true, vozActiva: true, ahoraMs: AHORA })
-    if (decision.tipo === 'hablar') dichos.push(c.codigo)
+    if (decision.tipo === 'hablar') dichos.push(c.turnoId)
   }
   return { dichos, anunciar }
 }
@@ -64,7 +64,7 @@ test('la foto llega ANTES que el evento: el llamado se dice una vez, no queda so
   const pintada = mezcla.casillas.find((c) => claveDeCasilla(c) === claveDeCasilla(llamado))
   if (decidirLlamadoEnVivo(pintada, llamado) === 'anunciar') tv.anunciar(llamado, 'en-vivo')
 
-  assert.ok(mezcla.casillas.some((c) => c.codigo === 'C-001'), 'se muestra')
+  assert.ok(mezcla.casillas.some((c) => c.turnoId === 'C-001'), 'se muestra')
   assert.deepEqual(tv.dichos, ['C-001'], 'se dice una sola vez')
 })
 
@@ -81,8 +81,8 @@ test('el evento llega ANTES que la foto: la foto vieja no lo borra ni lo repite'
     tv.anunciar(c, origenDelLlamadoDeLaFoto(c, { ahoraMs: AHORA, canalAlDia: true, motivo: 'resincronizacion' }))
   }
 
-  assert.ok(mezcla.casillas.some((c) => c.codigo === 'C-001'))
-  assert.ok(!mezcla.casillas.some((c) => c.codigo === 'C-009'))
+  assert.ok(mezcla.casillas.some((c) => c.turnoId === 'C-001'))
+  assert.ok(!mezcla.casillas.some((c) => c.turnoId === 'C-009'))
   assert.deepEqual(tv.dichos, ['C-001'])
 })
 

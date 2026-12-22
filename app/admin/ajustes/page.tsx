@@ -17,7 +17,7 @@ export default async function Pagina() {
       rol="ADMINISTRADOR"
       seccion="/admin/ajustes"
       title="Ajustes"
-      description="La configuracion general: sala de espera, sonido, televisores, horarios de atencion y el sistema."
+      description="La configuración general: sala de espera, sonido, televisores, horarios de atención y el sistema."
     >
       <Suspense>
         <AjustesClient esDemostracion={esDemostracion} codigoDelNegocio={process.env.TURNOS_CODIGO_DEL_NEGOCIO?.trim() ?? ''} />

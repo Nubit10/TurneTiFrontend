@@ -100,7 +100,7 @@ function VentanaDeConsultorios({
       footer={
         <div className={BOTONES_DEL_PIE}>
           <div className="flex">
-            <Button onClick={onClose}>Entendido</Button>
+            <Button onClick={onClose}>Cerrar</Button>
           </div>
         </div>
       }

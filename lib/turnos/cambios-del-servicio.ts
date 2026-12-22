@@ -6,9 +6,9 @@
  */
 import type { Servicio } from './types'
 
-export type DatosEditablesDelServicio = Pick<Servicio, 'nombre' | 'prefijo' | 'modoFila' | 'activo'>
+export type DatosEditablesDelServicio = Pick<Servicio, 'nombre' | 'modoFila' | 'activo'>
 
-const CAMPOS = ['nombre', 'prefijo', 'modoFila', 'activo'] as const satisfies readonly (keyof DatosEditablesDelServicio)[]
+const CAMPOS = ['nombre', 'modoFila', 'activo'] as const satisfies readonly (keyof DatosEditablesDelServicio)[]
 
 export function cambiosDelServicio(cargado: DatosEditablesDelServicio, editado: DatosEditablesDelServicio): Partial<DatosEditablesDelServicio> {
   const cambios: Partial<DatosEditablesDelServicio> = {}

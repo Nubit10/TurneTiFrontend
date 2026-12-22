@@ -7,6 +7,7 @@
  */
 import type {
   ConfirmacionDeLlamado,
+  EnviadaPorAdmisionesDelBackend,
   EscritorioDelBackend,
   FilaDeLaAgendaDelMedico,
   GrupoDeLaAgendaDelMedico,
@@ -25,7 +26,6 @@ export function ticketDesdeBackend(valor: unknown): TicketDelMedico | null {
   if (!id) return null
   return {
     id,
-    code: texto(valor.code) ?? '—',
     status: texto(valor.status) ?? 'WAITING',
     patientName: texto(valor.patientName) ?? '',
     appointmentId: texto(valor.appointmentId),
@@ -40,6 +40,7 @@ export function ticketDesdeBackend(valor: unknown): TicketDelMedico | null {
     autoClosed: valor.autoClosed === true,
     closedByEndOfDay: valor.closedByEndOfDay === true,
     officeId: texto(valor.officeId),
+    fromAdmissions: valor.fromAdmissions === true,
   }
 }
 
@@ -63,6 +64,15 @@ function filaDesdeBackend(valor: unknown): FilaDeLaAgendaDelMedico | null {
   }
 }
 
+/** Una de `referred`; sin turno no se puede llamar: se descarta. */
+function enviadaDesdeBackend(valor: unknown): EnviadaPorAdmisionesDelBackend | null {
+  if (!esObjeto(valor)) return null
+  const ticket = ticketDesdeBackend(valor.ticket)
+  const grupo = GRUPOS.find((g) => g === valor.group)
+  if (!ticket || !grupo) return null
+  return { group: grupo, ticket, queuePosition: numero(valor.queuePosition), recoverable: valor.recoverable === true, recallEndedAt: texto(valor.recallEndedAt) }
+}
+
 function listaDe<T>(valor: unknown, leer: (v: unknown) => T | null): T[] {
   return Array.isArray(valor) ? valor.map(leer).filter((v): v is T => v !== null) : []
 }
@@ -83,6 +93,7 @@ export function escritorioDesdeBackend(cuerpo: unknown): EscritorioDelBackend | 
     currentTicket: ticketDesdeBackend(cuerpo.currentTicket),
     queue: listaDe(cuerpo.queue, ticketDesdeBackend),
     agenda: listaDe(cuerpo.agenda, filaDesdeBackend),
+    referred: listaDe(cuerpo.referred, enviadaDesdeBackend),
   }
 }
 
@@ -156,6 +167,8 @@ export function panelDeLaFila(fila: FilaDeLaAgendaDelMedico, apagado = false): P
       return { pregunta: null, acciones: apagado || !fila.ticket ? [] : ['llamar'], plazo: null }
     case 'sin-confirmar':
       return { pregunta: '¿El paciente entró a la consulta?', acciones: ['si-vino', 'no-vino', ...rellamar], plazo }
+    // «Volver a llamar» lo decide el Backend (`recoverable`): mientras dure su
+    // plazo; vencido, se dice hasta qué hora se podía (`recallEndedAt`).
     case 'ausente':
       return { pregunta: fila.recoverable ? '¿Quieres volverlo a llamar?' : null, acciones: rellamar, plazo }
     case 'atendido':
@@ -192,7 +205,6 @@ function confirmacionDesdeBackend(valor: unknown): ConfirmacionDeLlamado | null 
   if (!ticketId) return null
   return {
     ticketId,
-    code: texto(valor.code) ?? '—',
     patientName: texto(valor.patientName) ?? '',
     appointmentTime: texto(valor.appointmentTime),
     beforeTime: valor.beforeTime === true,

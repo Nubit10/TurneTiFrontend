@@ -48,12 +48,12 @@ export function HistorialDeBloqueos({ horas, alCambiarHoras, historial, error }:
         </div>
         <div className="flex flex-wrap items-end gap-3">
           {vista === 'intentos' ? (
-            <Campo etiqueta="Buscar código o IP">
+            <Campo etiqueta="Buscar equipo, persona o IP">
               <Entrada
                 type="search"
                 value={busqueda}
                 maxLength={LARGO_MAXIMO_BUSQUEDA}
-                placeholder="Ej. 050D36 o 181.50.1.1"
+                placeholder="Ej. Chrome, Ana o 181.50.1.1"
                 onChange={(evento) => setBusqueda(evento.target.value)}
               />
             </Campo>
@@ -116,7 +116,7 @@ function TablaDeIntentos({ filas, total }: { filas: IntentosDeUnEquipo[] | null;
   if (total === 0) {
     return <EmptyState icon={ClockCounterClockwise} title="Nadie se equivocó con el PIN" description="En este rango ningún equipo escribió mal el PIN." />
   }
-  if (filas.length === 0) return <EmptyState icon={MagnifyingGlass} title="Ningún equipo coincide" description="Prueba con otro código o IP." />
+  if (filas.length === 0) return <EmptyState icon={MagnifyingGlass} title="Ningún equipo coincide" description="Prueba con otro equipo, persona o IP." />
   return (
     <Tabla columnas={COLUMNAS_INTENTOS}>
       {filas.map((fila) => (

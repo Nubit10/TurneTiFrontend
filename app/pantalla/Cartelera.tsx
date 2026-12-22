@@ -245,9 +245,9 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
    * segunda entra deslizandose desde la derecha (`entra-bloque-tv`). Las filas
    * conservan su clave durante el cambio: ningun turno se pierde ni se repite.
    */
-  const anchoTarjeta = plan.anchoBloque + 2 * relleno
-  const anchoTotal = bloques.length * anchoTarjeta + (bloques.length - 1) * plan.separacionBloques
-  const margen = Math.max(0, Math.round((hueco.ancho - anchoTotal) / 2))
+  // Tarjetas (tercera imagen del dueño): cada columna de turnos llena su parte del ancho.
+  const anchoTarjeta = Math.max(0, Math.floor((hueco.ancho - (bloques.length - 1) * plan.separacionBloques) / bloques.length))
+  const margen = 0
   // Sin medir aun, el plan saldria de un espacio supuesto: mejor un instante en blanco que filas mal
   // repartidas. Invisible y no oculta, porque el hueco tiene que seguir midiendose.
   const medida = hueco.ancho > 0 && pantalla.ancho > 0
@@ -256,7 +256,7 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
     <section ref={medirHueco} className={cn('relative h-full w-full min-w-0', !medida && 'invisible')}>
       <div className="relative flex items-start" style={{ gap: plan.separacionBloques }}>
         {bloques.map((filasDelBloque, i) => (
-          <Bloque key={i} plan={plan} relleno={relleno} margen={i === 0 ? margen : 0} entra={i > 0}>
+          <Bloque key={i} plan={plan} relleno={relleno} ancho={anchoTarjeta} margen={i === 0 ? margen : 0} entra={i > 0}>
             {filasDelBloque.length > 0 ? (
               filasDelBloque.map((casilla) => (
                 <div key={claveDeCasilla(casilla)} style={{ height: plan.altoFila }}>
@@ -265,10 +265,10 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
                     columnas={columnas}
                     abreviaturas={abreviaturas}
                     plan={plan}
+                    ancho={anchoTarjeta - 2 * relleno}
                     destacada={resaltes.resaltados.has(claveDeCasilla(casilla))}
                     resaltada={resaltes.resaltados.has(claveDeCasilla(casilla))}
                     nueva={resaltes.nuevos.has(claveDeCasilla(casilla))}
-                    ancha={plan.bloques <= 1}
                   />
                 </div>
               ))
@@ -296,12 +296,15 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
 function Bloque({
   plan,
   relleno,
+  ancho,
   margen,
   entra,
   children,
 }: {
   plan: PlanDeCartelera
   relleno: number
+  /** El ancho de la columna de tarjetas, en pixeles. */
+  ancho: number
   /** Margen izquierdo: centra la columna unica y se anima al partirse la tabla. */
   margen: number
   /** La segunda columna, que entra deslizandose al aparecer. */
@@ -316,7 +319,7 @@ function Bloque({
         'transition-[margin,width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
         entra && 'entra-bloque-tv',
       )}
-      style={{ width: plan.anchoBloque + 2 * relleno, marginLeft: margen }}
+      style={{ width: ancho, marginLeft: margen }}
     >
       <div className="flex flex-col" style={{ padding: relleno, gap: plan.separacionFilas }}>
         {children}

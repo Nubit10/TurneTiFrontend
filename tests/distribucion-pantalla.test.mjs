@@ -43,10 +43,10 @@ const CANTIDADES = [1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 16, 20]
 /** Juegos de columnas que el administrador puede armar. */
 const JUEGOS = {
   iniciales: ['paciente', 'especialidad', 'consultorio'],
-  sinPaciente: ['turno', 'especialidad', 'consultorio'],
+  sinPaciente: ['medico', 'especialidad', 'consultorio'],
   conMedico: ['paciente', 'especialidad', 'consultorio', 'medico'],
   cinco: ['paciente', 'documento', 'especialidad', 'consultorio', 'medico'],
-  soloNumeros: ['turno', 'consultorio', 'horaLlamado'],
+  soloNumeros: ['documento', 'consultorio', 'horaLlamado'],
 }
 
 const PACIENTE_LARGO = 'MARIA CAMILA RODRIGUEZ MONTERROSA'
@@ -61,7 +61,7 @@ function casillas(n, { paciente, medico } = {}) {
         moduloNombre: `CONS ${String(i + 1).padStart(2, '0')} - ${odontologia ? 'ODONTOLOGIA' : 'CONSULTA EXTERNA'}`,
         servicioId: odontologia ? 'o' : 'c',
         servicioNombre: odontologia ? 'Odontologia' : 'Consulta externa',
-        codigo: `${odontologia ? 'O' : 'C'}-${String(10 + i).padStart(3, '0')}`,
+        turnoId: `t${i}`,
         profesionalNombre: medico ?? `DR. MEDICO DE PRUEBA NUMERO ${i + 1}`,
         nombrePaciente: paciente ?? `JUAN CARLOS PEREZ GOMEZ ${i + 1}`,
         documentoParcial: '1234',
@@ -365,14 +365,14 @@ test('en un televisor vertical no caben dos bloques: uno solo, a todo el ancho',
   assert.equal(p.paginas, 1)
 })
 
-// El hueco del codigo y del numero se mide por su FORMA: al pasar de "C-010" a
-// "M-010" (una M es mas ancha) la tabla entera podia cambiar a mitad del dia.
-test('la tabla no cambia segun que letra o numero traiga el codigo del turno', () => {
+// El hueco del numero se mide por su FORMA: al pasar del consultorio 11 al 20
+// (mas ancho) la tabla entera podia cambiar a mitad del dia.
+test('la tabla no cambia segun que numero tenga el consultorio', () => {
   const tv = PANTALLAS['1366x768']
-  const con = (codigo) => casillas(12).map((c) => ({ ...c, codigo: codigo(c.codigo) }))
-  const base = planDeCartelera(tv.ancha, aMedir(JUEGOS.sinPaciente, con((c) => c)), 12, tv.pantalla)
-  for (const codigo of [() => 'M-010', () => 'W-999', (c) => c.replace(/\d+$/, '001')]) {
-    assert.deepEqual(planDeCartelera(tv.ancha, aMedir(JUEGOS.sinPaciente, con(codigo)), 12, tv.pantalla), base)
+  const con = (moduloNumero) => casillas(12).map((c) => ({ ...c, moduloNumero }))
+  const base = planDeCartelera(tv.ancha, aMedir(JUEGOS.sinPaciente, con(11)), 12, tv.pantalla)
+  for (const numero of [20, 48, 99]) {
+    assert.deepEqual(planDeCartelera(tv.ancha, aMedir(JUEGOS.sinPaciente, con(numero)), 12, tv.pantalla), base)
   }
 })
 

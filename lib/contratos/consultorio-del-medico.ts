@@ -27,9 +27,9 @@
 
 export type EstadoDelTicketDelMedico = 'WAITING' | 'CALLED' | 'IN_ATTENTION' | 'ATTENDED' | 'ABSENT' | 'CANCELLED'
 
+/** Sin codigo de turno (SPEC-48): `code` puede seguir llegando hasta la fase 2 del Backend, no se lee. */
 export interface TicketDelMedico {
   id: string
-  code: string
   status: EstadoDelTicketDelMedico | string
   patientName: string
   appointmentId: string | null
@@ -44,6 +44,8 @@ export interface TicketDelMedico {
   autoClosed: boolean
   closedByEndOfDay: boolean
   officeId: string | null
+  /** La envio admisiones (SPEC-41 del Backend). */
+  fromAdmissions?: boolean
 }
 
 export type GrupoDeLaAgendaDelMedico = 'IN_SERVICE' | 'WAITING' | 'NO_ANSWER' | 'ATTENDED' | 'NOT_ARRIVED'
@@ -60,6 +62,16 @@ export interface FilaDeLaAgendaDelMedico {
   recallEndedAt: string | null
 }
 
+/** Enviada por admisiones: no tiene cita y no sale en `agenda`. */
+export interface EnviadaPorAdmisionesDelBackend {
+  group: GrupoDeLaAgendaDelMedico
+  ticket: TicketDelMedico
+  /** Cuenta a todos juntos, los de la agenda tambien. */
+  queuePosition: number | null
+  recoverable: boolean
+  recallEndedAt: string | null
+}
+
 export interface EscritorioDelBackend {
   professional: { id: string; name: string }
   office: { id: string; name: string; number: number | null; isActive: boolean } | null
@@ -69,12 +81,12 @@ export interface EscritorioDelBackend {
   currentTicket: TicketDelMedico | null
   queue: TicketDelMedico[]
   agenda: FilaDeLaAgendaDelMedico[]
+  referred?: EnviadaPorAdmisionesDelBackend[]
 }
 
 /** El 409 `confirm_call`: llamar antes de la hora o saltarse a los que llegaron a tiempo. */
 export interface ConfirmacionDeLlamado {
   ticketId: string
-  code: string
   patientName: string
   appointmentTime: string | null
   beforeTime: boolean

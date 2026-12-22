@@ -187,3 +187,10 @@ que quedaron como DTO.
 Conectados en `/admin/servicios`: `/api/services`, `/api/programs`,
 `/api/specialties`. Detalle y reglas en `SPEC-07-programas-y-especialidades.md`
 y `lib/contratos/catalogo-de-servicios.ts`.
+
+## Sin códigos ni números de turno (21-dic-2026)
+
+El Frontend no lee `code`, `nextCode`, `ticketCode`, `prefix`, `nextNumber` ni el
+`number` y `label` del turno. A las personas se les llama por `patientName` y el
+turno se reconoce por `ticketId`. Tabla de cambios en
+`SPEC-48-sin-codigos-ni-numeros-de-turno.md`. El `code` de los errores sigue igual.

@@ -48,7 +48,7 @@ import { cambiaLosCatalogos } from '@/lib/realtime/canal'
 import { IndicadorConexion } from '@/components/ui/IndicadorConexion'
 import { iconoDeServicio } from '@/components/ui/iconos-servicio'
 import { TarjetaIndicador, TONOS_INDICADOR } from '@/components/ui/TarjetaIndicador'
-import { muestraCodigoDeTurno, nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
+import { nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
 import type { CasillaPantalla, Modulo, Profesional, Servicio, Turno } from '@/lib/turnos/types'
 import { RUTA_FOTO_DE_LA_CARTELERA } from '@/lib/contratos/cartelera'
 import { fotoDesdeElBackend } from '@/lib/cartelera/backend'
@@ -84,7 +84,7 @@ function estaEnCurso(turno: Turno): boolean {
  */
 const ESTILOS_EN_CURSO: Record<EstadoEnCurso, { etiqueta: string; chip: string; punto: string }> = {
   EN_ATENCION: {
-    etiqueta: 'En atencion',
+    etiqueta: 'En atención',
     chip: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
     punto: 'bg-emerald-500',
   },
@@ -186,13 +186,6 @@ export default function TurnosEnCursoClient() {
   // Sin aviso si fallan: la hora de "actualizado" ya dice desde cuando no llega
   // nada, y `useCargaConReintento` lo vuelve a intentar solo.
 
-  /*
-   * Con la cartelera de nombres el paciente no conoce su codigo, asi que aqui
-   * tampoco se muestra: va el nombre abreviado (ver `nombreAbreviado`). Sale
-   * de la misma foto de la sala, que trae la configuracion.
-   */
-  const [conNombres, setConNombres] = useState(true)
-
   /** Quien esta en cada consultorio ahora: ligero (la sala va en cache), con cada evento. */
   const cargarSala = useCallback(async (): Promise<ResultadoDeCarga> => {
     const carga = cargasDeSala.iniciar()
@@ -202,8 +195,6 @@ export default function TurnosEnCursoClient() {
     const foto = fotoDesdeElBackend(respuesta, CONFIGURACION_INICIAL)
     if (!foto) throw new Error('El servidor no mando la cartelera de la sala.')
     setCasillas(foto.casillas)
-    // Sin la columna "Turno" en la cartelera, el codigo no se maneja: se nombra al paciente.
-    setConNombres(!muestraCodigoDeTurno(foto.configuracion))
   }, [cargasDeSala])
 
   /**
@@ -304,10 +295,10 @@ export default function TurnosEnCursoClient() {
       .map((servicio) => ({
         servicio,
         /*
-          EL ORDEN ES EL DE LA ATENCION, no el del reloj ni el del codigo.
+          EL ORDEN ES EL DE LA ATENCION, no el del reloj.
           Arriba quien ya esta con el doctor, debajo la cola por orden de
           llegada. Es como se lee una fila de verdad, y deja ver de un golpe
-          "voy por el T-245 y me faltan seis".
+          "voy por esta persona y me faltan seis".
         */
         cola: turnos
           .filter((turno) => turno.servicioId === servicio.id && estaEnCurso(turno))
@@ -320,7 +311,7 @@ export default function TurnosEnCursoClient() {
         consultorios: [
           ...new Set(
             casillas
-              .filter((casilla) => casilla.servicioId === servicio.id && casilla.codigo)
+              .filter((casilla) => casilla.servicioId === servicio.id && casilla.turnoId)
               .map((casilla) => casilla.moduloNombre),
           ),
         ],
@@ -330,7 +321,7 @@ export default function TurnosEnCursoClient() {
 
   if (cargando) {
     return (
-      <div className="space-y-6" aria-busy="true" aria-label="Cargando la operacion del dia">
+      <div className="space-y-6" aria-busy="true" aria-label="Cargando la operación del día">
         <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i} padded={false} className="p-5">
@@ -379,7 +370,7 @@ export default function TurnosEnCursoClient() {
         />
         <TarjetaIndicador
           icono={UserSound}
-          etiqueta="En atencion"
+          etiqueta="En atención"
           valor={resumen.llamados}
           detalle="Llamados y siendo atendidos"
           tono={TONOS_INDICADOR.verde}
@@ -414,7 +405,7 @@ export default function TurnosEnCursoClient() {
               <FirstAidKit size={18} />
             </span>
             <div className="min-w-0">
-              <CardTitle>Puntos de atencion</CardTitle>
+              <CardTitle>Puntos de atención</CardTitle>
               <p className="mt-0.5 text-[13px] text-slate-500">
                 Turnos en curso por servicio, igual que se ven en la sala de espera
               </p>
@@ -451,7 +442,6 @@ export default function TurnosEnCursoClient() {
                   cola={tablero.cola}
                   paleta={PALETAS_SERVICIO[indice % PALETAS_SERVICIO.length]}
                   nombreDeModulo={nombreDeModulo}
-                  conNombres={conNombres}
                 />
               ))}
             </div>
@@ -477,7 +467,6 @@ function TarjetaServicio({
   cola,
   paleta,
   nombreDeModulo,
-  conNombres,
 }: {
   nombre: string
   /** Consultorios que ahora mismo estan atendiendo este servicio. */
@@ -485,8 +474,6 @@ function TarjetaServicio({
   cola: Turno[]
   paleta: PaletaServicio
   nombreDeModulo: (turno: Turno) => string | null
-  /** Nombre abreviado del paciente en vez del codigo (cartelera con nombre). */
-  conNombres: boolean
 }) {
   /*
     La cola se muestra recortada porque un servicio con treinta esperando
@@ -552,15 +539,9 @@ function TarjetaServicio({
                     {estilo.etiqueta}
                   </span>
 
-                  {conNombres ? (
-                    <span className="min-w-0 truncate text-sm font-medium tracking-[-0.01em] text-slate-900">
-                      {nombreAbreviado(turno.nombrePaciente)}
-                    </span>
-                  ) : (
-                    <span className="shrink-0 text-sm font-medium tabular-nums tracking-[-0.01em] text-slate-900">
-                      {turno.codigo}
-                    </span>
-                  )}
+                  <span className="min-w-0 truncate text-sm font-medium tracking-[-0.01em] text-slate-900">
+                    {nombreAbreviado(turno.nombrePaciente)}
+                  </span>
 
                   {modulo ? (
                     <>

@@ -4,7 +4,9 @@
  *
  * Seccion `walk-in`:
  *   GET  /api/walk-in-tickets/services         -> ServicioDeEntregaDelBackend[]
- *   POST /api/walk-in-tickets { serviceId }    -> 201 { ticket, receipt }
+ *   POST /api/walk-in-tickets { serviceId, firstName, lastName, confirmDuplicate? } -> 201 { ticket, receipt }
+ *        409 `already_waiting` { message, ticket }: ya esta en la fila de ese
+ *        servicio; se repite con `confirmDuplicate: true`
  *   GET  /api/tickets/:id/receipt              -> comprobante (reimprimir)
  *
  * Seccion `counter`:
@@ -18,18 +20,21 @@
  * Errores con `message` en español. 404 al llamar = fila vacia. 409 con
  * `code: "stale_screen"` trae `openTicket`; otro 409 al llamar = la ventanilla
  * la usa otra persona.
+ *
+ * SIN CODIGOS NI PREFIJOS (SPEC-48, SPEC-42 del Backend): `prefix`, `code`,
+ * `number` y `label` pueden seguir llegando hasta su fase 2, pero no se leen.
+ * `patientName: null` es un turno viejo sin nombre: se muestra "Sin nombre".
  */
 
 export interface ServicioDeEntregaDelBackend {
   id: string
   name: string
-  prefix: string
   waiting: number
 }
 
 export interface TurnoDeVentanillaDelBackend {
   id: string
-  code: string
+  patientName: string | null
   status: 'WAITING' | 'CALLED' | 'IN_ATTENTION' | 'ATTENDED' | 'ABSENT' | 'CANCELLED'
   serviceId: string
   officeId: string | null
@@ -45,16 +50,22 @@ export interface TurnoDeVentanillaDelBackend {
 export interface OpcionDeVentanillaDelBackend {
   id: string
   name: string
-  prefix: string
   waiting: number
   offices: { id: string; name: string; number: number | null; generic: boolean }[]
 }
 
 export interface EscritorioDeVentanillaDelBackend {
-  service: { id: string; name: string; prefix: string }
+  service: { id: string; name: string }
   office: { id: string; name: string; number: number | null }
-  waiting: { id: string; code: string; arrivedAt: string; waitingMinutes: number }[]
+  waiting: { id: string; patientName: string | null; arrivedAt: string; waitingMinutes: number }[]
   open: TurnoDeVentanillaDelBackend | null
+}
+
+export interface CuerpoDeEntrega {
+  serviceId: string
+  firstName: string
+  lastName: string
+  confirmDuplicate?: true
 }
 
 export const RUTA_SERVICIOS_DE_ENTREGA = '/api/walk-in-tickets/services'

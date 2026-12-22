@@ -2,8 +2,8 @@
 
 /**
  * La cola sin red del consultorio (SPEC-20): "Atendido" / "No se presentó"
- * que no pudieron salir se guardan en `localStorage` (solo turno, tipo,
- * codigo y hora; nunca nombre ni documento) y se reenvian solos, en orden,
+ * que no pudieron salir se guardan en `localStorage` (solo turno, tipo
+ * y hora; nunca nombre ni documento) y se reenvian solos, en orden,
  * cada 10 s y al volver la red. "Siguiente" manda lo que siga en la cola
  * como `pendingCloses` para que el administrador se entere si no entra.
  *
@@ -53,8 +53,12 @@ function candados(): GestorDeCandados | undefined {
 export interface CierreDelMedico {
   turnoId: string
   tipo: TipoCierre
-  codigo: string
+  /** Solo para los avisos: se queda en memoria, no se guarda en el equipo. */
+  nombre: string
 }
+
+const nombresDe = (cierres: CierrePendiente[], conocidos: ReadonlyMap<string, string>) =>
+  cierres.flatMap(({ turnoId }) => conocidos.get(turnoId) ?? [])
 
 export const accionDelCierre = (tipo: TipoCierre) => (tipo === 'atendido' ? 'attended' : 'absent')
 
@@ -66,6 +70,8 @@ export function useColaSinRed(profesionalId: string | null, alResolver: () => vo
   )
   const [pendientes, setPendientes] = useState(0)
   const vaciando = useRef(false)
+  /** turnoId -> nombre, mientras la pagina este abierta. */
+  const nombres = useRef(new Map<string, string>())
   const avisos = useRef({ alResolver, alCerrarSesion })
   useEffect(() => {
     avisos.current = { alResolver, alCerrarSesion }
@@ -106,12 +112,16 @@ export function useColaSinRed(profesionalId: string | null, alResolver: () => vo
         toast.success(enviados === 1 ? 'Se envió el cierre guardado sin red' : `Se enviaron ${enviados} cierres guardados sin red`)
       }
       if (resultado.rechazados.length > 0) {
-        const codigos = resultado.rechazados.map((c) => c.codigo).join(', ')
-        toast.warning('Un cierre guardado no se aceptó', `Revisa en la agenda: ${codigos}.`)
+        const conocidos = nombresDe(resultado.rechazados, nombres.current)
+        toast.warning('Un cierre guardado no se aceptó', conocidos.length > 0 ? `Revisa a ${conocidos.join(', ')}.` : 'Revisa tu lista de pacientes de hoy.')
       }
       if (resultado.resueltos.length > 0) avisos.current.alResolver()
       if (resultado.descartadosPorSesion.length > 0) {
-        const { titulo, detalle } = avisoDeDescartados(resultado.descartadosPorSesion, 'sesion-cerrada')
+        const { titulo, detalle } = avisoDeDescartados(
+          resultado.descartadosPorSesion,
+          'sesion-cerrada',
+          nombresDe(resultado.descartadosPorSesion, nombres.current),
+        )
         toast.warning(titulo, detalle)
         avisos.current.alCerrarSesion()
       }
@@ -134,10 +144,11 @@ export function useColaSinRed(profesionalId: string | null, alResolver: () => vo
 
   /** Guarda el cierre para reenviarlo solo. Devuelve false si aun no se sabe que medico es. */
   const encolar = useCallback(
-    (cierre: CierreDelMedico): boolean => {
+    ({ turnoId, tipo, nombre }: CierreDelMedico): boolean => {
       if (!duenio) return false
+      nombres.current.set(turnoId, nombre)
       const cola = actualizarCola(almacen, duenio, (actual) =>
-        encolarCierre(actual, { ...cierre, encoladoEn: new Date().toISOString() }),
+        encolarCierre(actual, { turnoId, tipo, encoladoEn: new Date().toISOString() }),
       )
       setPendientes(cola.cierres.length)
       return true

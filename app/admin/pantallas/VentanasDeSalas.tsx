@@ -78,7 +78,7 @@ export function VentanaDeSala({
             Cancelar
           </Button>
           <Button type="submit" form={`${idLista}-form`} loading={guardando} disabled={Boolean(problema)}>
-            {sala ? 'Guardar' : 'Crear sala'}
+            {sala ? 'Guardar cambios' : 'Crear sala'}
           </Button>
         </div>
       }

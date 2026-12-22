@@ -14,12 +14,12 @@
  *   PUT    /api/rooms/order                   { roomIds } (todas) -> { rooms }
  *   PUT    /api/rooms/:id/offices             { officeIds } (TODOS los de la sala) -> { room }   (SPEC-38 del Backend)
  *   PUT    /api/rooms/:id/display             { layout?, media? } -> { room }  (toda la sala)
- *   POST   /api/rooms/:id/screens             { name, show?, officeIds?, presentation? } -> 201 { screen, pin }
+ *   POST   /api/rooms/:id/screens             { name, show?, officeIds?, showAdmissions?, presentation? } -> 201 { screen, pin }
  *   PUT    /api/rooms/:id/screens/order       { screenIds } (todos los de la sala) -> { room }
- *   PATCH  /api/screens/:id                   { name?, roomId?, show?, officeIds?, presentation? } -> { screen }
+ *   PATCH  /api/screens/:id                   { name?, roomId?, show?, officeIds?, showAdmissions?, presentation? } -> { screen }
  *   PUT    /api/screens/:id/display           { layout?: ScreenLayout | null, media?: ScreenMedia | null } -> { screen }
  *   POST   /api/screens/:id/pin               -> 201 { screen, pin }
- *   POST   /api/rooms/:id/screens/pair        { name, code, deviceName?, show?, officeIds?, presentation? } -> 201 { screen, device }
+ *   POST   /api/rooms/:id/screens/pair        { name, code, deviceName?, show?, officeIds?, showAdmissions?, presentation? } -> 201 { screen, device }
  *   POST   /api/screens/:id/pair              { code, name? } -> 200 { screen, device }   (AGREGA un aparato; maximo 3)
  *   PATCH  /api/screen-devices/:id            { name?, voice? } -> { device, screen }
  *   DELETE /api/screen-devices/:id            -> 204   (solo ese aparato)
@@ -28,7 +28,9 @@
  *   GET    /api/screens/uncovered-offices     -> { applies, offices: { id, name, number, serviceName, roomId, doctorToday }[] }
  *   PATCH  /api/offices/:id                   { roomId: string | null } (ademas de lo de siempre; puesto de admision -> 400)
  *
- * `show`: 'room' (de fabrica) | 'offices' | 'all'. `officeIds` solo con
+ * `show`: 'room' (de fabrica) | 'offices' | 'all' | 'none' (ningun consultorio).
+ * `showAdmissions` (de fabrica true): las ventanillas de admisiones de su sala.
+ * 'none' con `showAdmissions: false` da 400. `officeIds` solo con
  * 'offices' y al menos uno (si no, 400). Ya en 'offices', no mandarlos
  * conserva los elegidos. `showAll` y `coverage` ya NO existen (400).
  *
@@ -93,7 +95,7 @@ export interface ContenidoDelBackend {
   videoMuted: boolean
 }
 
-export type LoQueMuestraElTelevisorDelBackend = 'room' | 'offices' | 'all'
+export type LoQueMuestraElTelevisorDelBackend = 'room' | 'offices' | 'all' | 'none'
 
 /** Un aparato fisico del televisor (hasta 3). */
 export interface AparatoDelBackend {
@@ -130,6 +132,8 @@ export interface TelevisorDeLaSalaDelBackend {
   show: LoQueMuestraElTelevisorDelBackend
   /** Solo con show = 'offices'. */
   officeIds: string[]
+  /** Las ventanillas de admisiones de su sala (SPEC-41 del Backend). */
+  showAdmissions?: boolean
   /** Del mas viejo al mas nuevo, maximo 3. */
   devices: AparatoDelBackend[]
   connectedDevices: number

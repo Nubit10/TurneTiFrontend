@@ -49,7 +49,9 @@ import {
   type RolDisponible,
 } from '@/lib/usuarios/backend'
 import type { RolUsuario, Usuario } from '@/lib/usuarios/types'
-import { QueHaceLaAdmisionista, SalasParaElegir, TarjetasDeRol } from './PiezasDeLaFicha'
+import { consultoriosParaEnviar, type CatalogoDeTelevisores } from '@/app/admin/pantallas/useSalas'
+import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
+import { ConsultoriosParaEnviar, QueHaceLaAdmisionista, SalasParaElegir, TarjetasDeRol } from './PiezasDeLaFicha'
 import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
 import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
 import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
@@ -64,6 +66,8 @@ type Formulario = {
   /** Rutas del menu de la admisionista; `null` = las de su rol. */
   secciones: string[] | null
   salaId: string | null
+  /** SPEC-47: consultorios a los que envia la admisionista. */
+  consultorioIds: string[]
   /** SPEC-44: contrasena de DigiTurno o usuario del sistema del negocio. */
   entraCon: FuenteDeIngreso
   /** Su usuario alla; vacio = el mismo de DigiTurno. */
@@ -78,6 +82,7 @@ const FORMULARIO_VACIO: Formulario = {
   password: '',
   secciones: null,
   salaId: null,
+  consultorioIds: [],
   entraCon: 'LOCAL',
   usuarioExterno: '',
 }
@@ -189,12 +194,14 @@ export default function UsuariosClient({
   const [salas, setSalas] = useState<Sala[] | null>(null)
   const [errorSalas, setErrorSalas] = useState<string | null>(null)
   const [abierto, setAbierto] = useState(false)
-  /** Paso visible: 1 rol y cuenta, 2 sala y permisos. */
+  /** Paso visible: 1 rol y cuenta, 2 sala y permisos, 3 consultorios a los que envia. */
   const [paso, setPaso] = useState(1)
   if (!abierto && paso !== 1) setPaso(1)
   const [editando, setEditando] = useState<Usuario | null>(null)
   const [formulario, setFormulario] = useState<Formulario>(FORMULARIO_VACIO)
   const [guardando, setGuardando] = useState(false)
+  const [catalogo, setCatalogo] = useState<CatalogoDeTelevisores | null>(null)
+  const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null)
   const [avisoVisible, setAvisoVisible] = useState(false)
   // SPEC-44: `null` = el negocio no configuró el inicio de sesión con su sistema;
   // `false` = no se pudo leer (quien mira no tiene Integraciones): se deja elegir.
@@ -204,6 +211,14 @@ export default function UsuariosClient({
   const porteros = porterosActivos(usuarios)
   const rolActual = roles.find((r) => r.rol === formulario.rol)
   const usaSala = rolActual?.usaSala ?? formulario.rol !== 'ADMINISTRADOR'
+  /** Solo si el Backend lo dice (`usesReferralOffices`, SPEC-47). */
+  const enviaAConsultorios = formulario.rol === 'ADMISIONISTA' && rolActual?.enviaAConsultorios === true
+  const pasos = [
+    'Rol y cuenta',
+    formulario.rol === 'PORTERO' ? 'Sala' : 'Sala y permisos',
+    ...(enviaAConsultorios ? ['Consultorios'] : []),
+  ]
+  const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
 
   const cargar = useCallback(async () => {
     try {
@@ -231,6 +246,9 @@ export default function UsuariosClient({
         setSalas([])
         setErrorSalas(`No se pudieron cargar las salas: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`)
       })
+    Promise.all([pedirServicios({ todos: true }), pedirConsultorios({ todos: true })])
+      .then(([servicios, consultorios]) => setCatalogo({ servicios, consultorios }))
+      .catch((e) => setErrorCatalogo(`No se pudieron cargar los consultorios: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`))
     try {
       setAvisoVisible(window.localStorage.getItem(LLAVE_AVISO_DE_OPERADORES) !== 'visto')
     } catch {
@@ -263,6 +281,7 @@ export default function UsuariosClient({
       password: '',
       secciones: usuario.secciones?.filter((href) => hrefsRepartibles.has(href)) ?? null,
       salaId: usuario.sala?.id ?? null,
+      consultorioIds: usuario.consultoriosQueEnvia?.map((c) => c.id) ?? [],
       entraCon: usuario.entraCon ?? 'LOCAL',
       usuarioExterno: usuario.usuarioExterno ?? '',
     })
@@ -276,6 +295,12 @@ export default function UsuariosClient({
       const secciones = rol === 'ADMISIONISTA' ? (f.secciones ?? seccionesIniciales(roles, porteros === 0)) : f.secciones
       return { ...f, rol, secciones, salaId: rol === 'ADMINISTRADOR' ? null : f.salaId }
     })
+  }
+
+  /** Lo que se guarda: si el catalogo cargo, sin los que ya no se pueden usar; sin el campo, no se manda. */
+  function consultoriosPorGuardar(): string[] | undefined {
+    if (!enviaAConsultorios) return undefined
+    return destinos ? formulario.consultorioIds.filter((id) => destinos.some((d) => d.id === id)) : formulario.consultorioIds
   }
 
   /** Marca o desmarca una seccion de la admisionista, en el orden del catalogo. */
@@ -298,7 +323,7 @@ export default function UsuariosClient({
     }
     setGuardando(true)
     try {
-      const cuerpo = cuerpoDeUsuario({ ...formulario, secciones: formulario.rol === 'ADMISIONISTA' ? marcadas : null }, !editando)
+      const cuerpo = cuerpoDeUsuario({ ...formulario, secciones: formulario.rol === 'ADMISIONISTA' ? marcadas : null, consultorioIds: consultoriosPorGuardar() }, !editando)
       if (editando) {
         await pedir(rutaDelUsuario(editando.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         toast.success('Usuario actualizado', `${formulario.nombre} · ${resumenDeAcceso(formulario)}${avisoDeRenombrado(editando, formulario)}`)
@@ -430,7 +455,7 @@ export default function UsuariosClient({
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             {paso > 1 ? (
-              <Button type="button" variant="secondary" onClick={() => setPaso(1)}>
+              <Button type="button" variant="secondary" onClick={() => setPaso(paso - 1)}>
                 <CaretLeft size={16} weight="bold" aria-hidden="true" />
                 Atrás
               </Button>
@@ -440,8 +465,8 @@ export default function UsuariosClient({
               </Button>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {paso === 1 && formulario.rol !== 'ADMINISTRADOR' ? (
-                <Button type="button" variant="ghost" onClick={() => setPaso(2)}>
+              {paso < pasos.length && formulario.rol !== 'ADMINISTRADOR' ? (
+                <Button type="button" variant="ghost" onClick={() => setPaso(paso + 1)}>
                   Siguiente
                   <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </Button>
@@ -455,11 +480,7 @@ export default function UsuariosClient({
       >
         <form id="formulario-usuario" onSubmit={guardar} onInvalidCapture={() => setPaso(1)} className="space-y-5">
           {formulario.rol !== 'ADMINISTRADOR' ? (
-            <PasosDeVentana
-              pasos={['Rol y cuenta', formulario.rol === 'PORTERO' ? 'Sala' : 'Sala y permisos']}
-              actual={paso}
-              alElegir={setPaso}
-            />
+            <PasosDeVentana pasos={pasos} actual={paso} alElegir={setPaso} />
           ) : null}
 
           <div hidden={paso !== 1} className="space-y-5">
@@ -564,9 +585,20 @@ export default function UsuariosClient({
                 />
               ) : (
                 <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">
-                  El portero solo registra a quien llega y lo manda a su sala. No necesita más permisos.
+                  El portero solo registra a quien llega y lo manda a un módulo de admisiones. No necesita más permisos.
                 </p>
               )}
+            </div>
+          ) : null}
+
+          {enviaAConsultorios ? (
+            <div hidden={paso !== 3}>
+              <ConsultoriosParaEnviar
+                consultorios={destinos}
+                error={errorCatalogo}
+                elegidos={formulario.consultorioIds}
+                onChange={(consultorioIds) => setFormulario((f) => ({ ...f, consultorioIds }))}
+              />
             </div>
           ) : null}
         </form>

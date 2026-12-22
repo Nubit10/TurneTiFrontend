@@ -64,11 +64,11 @@ export type ResultadoMezcla = {
   llamadosNuevos: string[]
 }
 
-type Llamado = Pick<CasillaPantalla, 'codigo' | 'horaLlamado' | 'vecesLlamado'>
+type Llamado = Pick<CasillaPantalla, 'turnoId' | 'horaLlamado' | 'vecesLlamado'>
 
 /** Si dos casillas muestran el mismo llamado: mismo turno, misma hora, mismo conteo. */
 function esElMismoLlamado(a: Llamado, b: Llamado): boolean {
-  return a.codigo === b.codigo && a.horaLlamado === b.horaLlamado && (a.vecesLlamado ?? 0) === (b.vecesLlamado ?? 0)
+  return a.turnoId === b.turnoId && a.horaLlamado === b.horaLlamado && (a.vecesLlamado ?? 0) === (b.vecesLlamado ?? 0)
 }
 
 /**
@@ -135,11 +135,11 @@ function mezclarConsultorio(
 ): CasillaPantalla[] {
   const tocada = (c: CasillaPantalla) => tocados.has(claveDeCasilla(c))
   const ocupadas = [
-    ...deLaFoto.filter((c) => c.codigo && !tocada(c)),
-    ...pintadas.filter((c) => c.codigo && tocada(c)),
+    ...deLaFoto.filter((c) => c.turnoId && !tocada(c)),
+    ...pintadas.filter((c) => c.turnoId && tocada(c)),
   ]
   if (ocupadas.length > 0) return ocupadas
-  const estaLibre = (c: CasillaPantalla) => !c.codigo
+  const estaLibre = (c: CasillaPantalla) => !c.turnoId
   return [deLaFoto.find(estaLibre) ?? pintadas.find(estaLibre) ?? casillaLibreDe(deLaFoto[0])]
 }
 
@@ -153,7 +153,7 @@ function ordenarPorHora(casillas: CasillaPantalla[]): CasillaPantalla[] {
  * un llamado perdido, es el televisor encendiendose.
  */
 function esLlamadoNoVisto(pintadas: CasillaPantalla[], nueva: CasillaPantalla, ahoraMs: number) {
-  if (!nueva.codigo || !nueva.horaLlamado || pintadas.length === 0) return false
+  if (!nueva.turnoId || !nueva.horaLlamado || pintadas.length === 0) return false
   if (pintadas.some((previa) => esElMismoLlamado(previa, nueva))) return false
 
   const antiguedad = ahoraMs - Date.parse(nueva.horaLlamado)
@@ -170,7 +170,7 @@ function esLlamadoNoVisto(pintadas: CasillaPantalla[], nueva: CasillaPantalla, a
  */
 export function llamadosRecientesSinAnunciar(casillas: CasillaPantalla[], anunciadas: readonly string[], ahoraMs: number): CasillaPantalla[] {
   const yaAnunciadas = new Set(anunciadas)
-  return ordenarPorHora(casillas.filter((c) => c.codigo && !yaAnunciadas.has(claveDeCasilla(c)) && esLlamadoDeHaceSegundos(c, ahoraMs)))
+  return ordenarPorHora(casillas.filter((c) => c.turnoId && !yaAnunciadas.has(claveDeCasilla(c)) && esLlamadoDeHaceSegundos(c, ahoraMs)))
 }
 
 export type DecisionLlamadoEnVivo = 'anunciar' | 'reemplazar_en_silencio'

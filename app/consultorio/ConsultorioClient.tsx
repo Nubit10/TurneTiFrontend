@@ -43,12 +43,12 @@ function useNegocioDelMedico(): NegocioDelMedico | null {
   return negocio
 }
 
-const quien = (t: { patientName: string; code: string }) => nombreLegible(t.patientName) || t.code
+const quien = (t: { patientName: string }) => nombreLegible(t.patientName) || 'Paciente sin nombre'
 
 const terminar = (t: TicketDelMedico): PeticionDelMedico => ({
   url: rutaDelTicket(t.id, 'attended'),
   exito: `${quien(t)}: consulta terminada`,
-  cierre: { turnoId: t.id, tipo: 'atendido', codigo: t.code },
+  cierre: { turnoId: t.id, tipo: 'atendido', nombre: quien(t) },
 })
 
 export default function ConsultorioClient() {
@@ -94,7 +94,7 @@ export default function ConsultorioClient() {
       void enviar({
         url: rutaDelTicket(enAtencion.id, 'absent'),
         exito: `${quien(enAtencion)} quedó como «No se presentó»`,
-        cierre: { turnoId: enAtencion.id, tipo: 'ausente', codigo: enAtencion.code },
+        cierre: { turnoId: enAtencion.id, tipo: 'ausente', nombre: quien(enAtencion) },
       }),
     // Con alguien en consulta: primero queda atendido (no "por confirmar") y luego se llama al siguiente.
     llamarSiguiente: () => {

@@ -61,4 +61,7 @@ export function Button({ loading = false, variant, size, className, disabled, ch
   )
 }
 
+/** Para un enlace que se ve como botón. */
+export const buttonVariants = variantes
+
 export default Button

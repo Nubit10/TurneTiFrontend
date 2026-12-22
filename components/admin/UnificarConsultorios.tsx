@@ -59,11 +59,11 @@ export function UnificarConsultorios({ abierto, onClose, onUnificado }: { abiert
 
   return (
     <>
-      <Modal open={abierto} onClose={onClose} size="xl" title="Unificar consultorios" description="Consultorios del mismo servicio y numero que el reporte escribio de varias formas. Al unificar, los medicos y turnos pasan al principal y los repetidos se desactivan (no se borran).">
+      <Modal open={abierto} onClose={onClose} size="xl" title="Unificar consultorios" description="Consultorios del mismo servicio y número que el reporte escribió de varias formas. Al unificar, los médicos y turnos pasan al principal y los repetidos se desactivan (no se borran).">
         {grupos === null ? (
           <div className="space-y-3" aria-busy="true"><Skeleton className="h-24" /><Skeleton className="h-24" /></div>
         ) : grupos.length === 0 ? (
-          <EmptyState icon={Warning} title="Sin consultorios repetidos" description="Cada consultorio activo tiene su propio servicio y numero." />
+          <EmptyState icon={Warning} title="Sin consultorios repetidos" description="Cada consultorio activo tiene su propio servicio y número." />
         ) : (
           <div className="space-y-4">
             {grupos.map((grupo) => (
@@ -78,8 +78,8 @@ export function UnificarConsultorios({ abierto, onClose, onUnificado }: { abiert
         onConfirm={confirmar}
         loading={unificando}
         title={`Unificar en ${aConfirmar ? nombreDe(aConfirmar.grupo, aConfirmar.principalId) : ''}`}
-        description="Los medicos, turnos y consultorios temporales de los repetidos pasan a este consultorio, y los repetidos quedan desactivados. La proxima carga del reporte los reconocera como este."
-        confirmLabel="Unificar"
+        description="Los médicos, turnos y consultorios temporales de los repetidos pasan a este consultorio, y los repetidos quedan desactivados. La próxima carga del reporte los reconocerá como este."
+        confirmLabel="Unificar consultorios"
       />
     </>
   )
@@ -124,7 +124,7 @@ function FilaDeConsultorio({ modulo, grupo, elegido, onElegir }: { modulo: Consu
         <span className="font-medium text-slate-800">{modulo.nombre}</span>
         {elegido ? <Badge tone="green">Principal</Badge> : <Badge tone="slate">Repetido</Badge>}
         <span className="text-xs text-slate-500">
-          {modulo.medicos} medicos · {modulo.turnosHoy} turnos hoy · {modulo.citasHoy} citas hoy
+          {modulo.medicos} médicos · {modulo.turnosHoy} turnos hoy · {modulo.citasHoy} citas hoy
         </span>
       </label>
     </li>
@@ -142,7 +142,7 @@ function AvisoDeChoque({ choques }: { choques: GrupoParaUnificar['choques'] }) {
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs">Se puede unificar igual; revisa despues su consultorio en Profesionales.</p>
+      <p className="mt-1 text-xs">Se puede unificar igual; revisa después su consultorio en Profesionales.</p>
     </div>
   )
 }

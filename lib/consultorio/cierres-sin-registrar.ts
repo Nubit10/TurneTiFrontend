@@ -50,7 +50,7 @@ export function avisosDesdeBackend(cuerpo: unknown): AvisoDeCierreSinRegistrar[]
     return [
       {
         ticketId,
-        code: texto(valor.code) ?? '—',
+        patientName: texto(valor.patientName),
         type: valor.type === 'absent' ? 'absent' : 'attended',
         queuedAt,
         professional: texto(valor.professional) ?? 'Médico sin nombre',

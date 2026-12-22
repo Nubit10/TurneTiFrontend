@@ -214,7 +214,7 @@ function colocarLlamado(previas: CasillaPantalla[], casilla: CasillaPantalla): C
   if (previas.some((c) => claveDeCasilla(c) === clave)) {
     return previas.map((c) => (claveDeCasilla(c) === clave ? casilla : c))
   }
-  const libre = previas.findIndex((c) => c.moduloId === casilla.moduloId && !c.codigo)
+  const libre = previas.findIndex((c) => c.moduloId === casilla.moduloId && !c.turnoId)
   if (libre >= 0) return previas.map((c, i) => (i === libre ? casilla : c))
   return [...previas, casilla]
 }

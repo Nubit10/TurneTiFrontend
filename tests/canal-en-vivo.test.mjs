@@ -25,7 +25,7 @@ const {
 
 const LLAMADO = {
   tipo: 'turno.llamado',
-  casilla: { moduloId: 'mod-1', modulo: 'Consultorio 1', codigo: 'A-001', profesional: null, servicio: null, llamadoEn: null },
+  casilla: { moduloId: 'mod-1', modulo: 'Consultorio 1', turnoId: 'A-001', profesional: null, servicio: null, llamadoEn: null },
   repetido: false,
 }
 
@@ -155,7 +155,7 @@ test('un mensaje con la forma correcta se acepta', () => {
   const llamado = {
     tipo: 'turno.llamado',
     repetido: false,
-    casilla: { moduloId: 'm1', moduloNombre: 'CONS 1', servicioId: 's', servicioNombre: 'CE', codigo: 'C-001', horaLlamado: '2026-09-22T14:00:00.000Z', vecesLlamado: 1 },
+    casilla: { moduloId: 'm1', moduloNombre: 'CONS 1', servicioId: 's', servicioNombre: 'CE', turnoId: 'C-001', horaLlamado: '2026-09-22T14:00:00.000Z', vecesLlamado: 1 },
   }
   assert.deepEqual(interpretarMensaje(JSON.stringify(llamado)), llamado)
   assert.deepEqual(interpretarMensaje(JSON.stringify({ tipo: 'modulo.liberado', moduloId: 'm1' })), { tipo: 'modulo.liberado', moduloId: 'm1' })

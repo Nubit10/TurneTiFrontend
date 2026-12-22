@@ -6,8 +6,11 @@
  *
  * A la izquierda el formulario; a la derecha (fija en pantallas anchas) el
  * estado y los botones. Probar manda lo que hay en pantalla sin guardar.
+ *
+ * SPEC-46: arriba se elige el sistema (Salud Plus u Otro sistema) y abajo va
+ * su formulario. Con Salud Plus, el aviso de médicos sin enlazar.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowsClockwise, CalendarCheck, CaretDown, CheckCircle, Flask, FloppyDisk, Plus, Trash, Warning, XCircle } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -25,14 +28,20 @@ import {
   estadoDelConector,
   formularioDesdeConector,
   formularioVacio,
+  medicosSinEnlazar,
   revisarFormulario,
+  secretosQueSirven,
+  textoDePacientesPendientes,
+  textoDelCampoConError,
   type ErroresDelFormulario,
   type FormularioDelConector as Formulario,
   type TonoDelConector,
 } from '@/lib/integraciones/conector'
 import { cn } from '@/lib/ui'
 import FormularioDelConector from './FormularioDelConector'
+import FormularioDeSaludPlus, { SelectorDeSistema } from './FormularioDeSaludPlus'
 import { useConectorDeAgenda } from './useConectorDeAgenda'
+import VentanaDeEnlaces, { AvisoDeSinEnlazar } from './VentanaDeEnlaces'
 
 const CAJA: Record<TonoDelConector, string> = {
   green: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -57,7 +66,8 @@ interface Props {
 }
 
 export default function PanelDelConector({ conexiones, alCrearConexion, ahora }: Props) {
-  const { conector, error, recargar, guardar, probar, sincronizar, borrar } = useConectorDeAgenda()
+  const { conector, error, recargar, guardar, probar, sincronizar, borrar, enlazar } = useConectorDeAgenda()
+  const [verEnlaces, setVerEnlaces] = useState(false)
   const [formulario, setFormulario] = useState<Formulario | null>(null)
   const [cambiado, setCambiado] = useState(false)
   const [errores, setErrores] = useState<ErroresDelFormulario>({})
@@ -67,6 +77,16 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
   const resultado = useRef<HTMLDivElement>(null)
   const sirven = conexiones ? conexionesQueSirven(conexiones) : null
+  const guardados = secretosQueSirven(conector ?? null, formulario?.sistema ?? null)
+
+  // SPEC-46: médicos de Salud Plus sin enlazar, del último resumen y de la prueba.
+  const deSaludPlus = conector?.adapter === 'saludplus'
+  const listas = useMemo(
+    () => [...(conector?.state.lastSummary?.days ?? []).map((d) => d.unlinked), prueba?.ok ? prueba.unlinked : undefined],
+    [conector, prueba],
+  )
+  const sinEnlazar = useMemo(() => (deSaludPlus ? medicosSinEnlazar(listas, conector?.professionalLinks) : []), [deSaludPlus, listas, conector])
+  const conocidos = useMemo(() => medicosSinEnlazar(listas, undefined), [listas])
 
   // El formulario se llena con lo guardado la primera vez que llega.
   useEffect(() => {
@@ -81,7 +101,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
 
   /** Revisa en el navegador; si hay errores los pinta y baja hasta el primero. */
   function revisar(f: Formulario): boolean {
-    const encontrados = revisarFormulario(f)
+    const encontrados = revisarFormulario(f, secretosQueSirven(conector ?? null, f.sistema))
     setErrores(encontrados)
     const primero = Object.keys(encontrados)[0]
     if (primero) {
@@ -202,7 +222,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
           title="Traer la agenda de su sistema"
           description="Si el sistema del negocio no sabe mandar la agenda, DigiTurno puede entrar con sus credenciales, pedirla cada pocos minutos y cargarla sola."
           action={
-            <Button onClick={() => setFormulario(formularioVacio(sirven[0]?.id ?? ''))}>
+            <Button onClick={() => setFormulario(formularioVacio(sirven[0]?.id ?? '', null))}>
               <Plus size={16} weight="bold" aria-hidden />
               Configurar
             </Button>
@@ -223,11 +243,11 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
         {conector ? <TarjetaDeEstado conector={conector} ahora={ahora} /> : null}
         <div className="space-y-2 rounded-xl border border-borde bg-superficie p-4 shadow-sm">
           {cambiado ? <p className="text-xs font-medium text-amber-700">Hay cambios sin guardar.</p> : null}
-          <Button variant="secondary" className="w-full" loading={enCurso === 'probar'} disabled={enCurso !== null} onClick={() => void alProbar()}>
+          <Button variant="secondary" className="w-full" loading={enCurso === 'probar'} disabled={enCurso !== null || !formulario.sistema} onClick={() => void alProbar()}>
             <Flask size={16} aria-hidden />
             Probar
           </Button>
-          <Button className="w-full" loading={enCurso === 'guardar'} disabled={enCurso !== null || (!cambiado && conector !== null)} onClick={() => void alGuardar()}>
+          <Button className="w-full" loading={enCurso === 'guardar'} disabled={enCurso !== null || !formulario.sistema || (!cambiado && conector !== null)} onClick={() => void alGuardar()}>
             <FloppyDisk size={16} aria-hidden />
             Guardar
           </Button>
@@ -242,7 +262,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
             <ArrowsClockwise size={16} aria-hidden className={cn(conector?.state.running && 'animate-spin')} />
             {conector?.state.running ? 'Sincronizando…' : 'Sincronizar ahora'}
           </Button>
-          <p className="text-xs leading-5 text-slate-500">Probar usa lo que está en pantalla y no guarda nada.</p>
+          <p className="text-xs leading-5 text-slate-500">{formulario.sistema ? 'Probar usa lo que está en pantalla y no guarda nada.' : 'Elige primero qué sistema usa el negocio.'}</p>
           {conector ? (
             <button
               type="button"
@@ -270,20 +290,31 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
       </aside>
 
       <div className="min-w-0 space-y-5 xl:order-1">
+        {sinEnlazar.length && formulario.sistema === 'saludplus' ? <AvisoDeSinEnlazar medicos={sinEnlazar} alEnlazar={() => setVerEnlaces(true)} /> : null}
         {prueba ? (
           <div ref={resultado} className="scroll-mt-4">
-            <ResultadoDeLaPrueba prueba={prueba} alCerrar={() => setPrueba(null)} />
+            <ResultadoDeLaPrueba prueba={prueba} saludPlus={formulario.sistema === 'saludplus'} alCerrar={() => setPrueba(null)} />
           </div>
         ) : null}
-        <FormularioDelConector
-          formulario={formulario}
-          cambiar={cambiar}
-          errores={errores}
-          secretosGuardados={conector?.secretsSet ?? null}
-          conexiones={opciones}
-          hoy={hoyEnColombia()}
-        />
+        <SelectorDeSistema sistema={formulario.sistema} alElegir={(sistema) => (sistema === formulario.sistema ? undefined : cambiar({ sistema }))} error={errores.adapter} />
+        {formulario.sistema === 'saludplus' ? (
+          <FormularioDeSaludPlus formulario={formulario} cambiar={cambiar} errores={errores} secretoGuardado={guardados?.clientSecret === true} conexiones={opciones} />
+        ) : formulario.sistema === 'generic' ? (
+          <FormularioDelConector formulario={formulario} cambiar={cambiar} errores={errores} secretosGuardados={guardados} conexiones={opciones} hoy={hoyEnColombia()} />
+        ) : null}
       </div>
+
+      {deSaludPlus ? (
+        <VentanaDeEnlaces
+          open={verEnlaces}
+          onClose={() => setVerEnlaces(false)}
+          sinEnlazar={sinEnlazar}
+          conocidos={conocidos}
+          enlaces={conector?.professionalLinks}
+          enlazar={enlazar}
+          alSincronizar={conector && !conector.state.running && !cambiado ? () => void alSincronizar() : null}
+        />
+      ) : null}
 
       <ConfirmModal
         open={confirmarBorrar}
@@ -292,8 +323,8 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
         loading={borrando}
         danger
         title="Borrar el conector"
-        description="DigiTurno deja de traer la agenda de su sistema y se borran las credenciales guardadas. Las citas ya cargadas se quedan. ¿Seguir?"
-        confirmLabel="Sí, borrar"
+        description="DigiTurno deja de traer la agenda de su sistema y se borran las credenciales guardadas. Las citas ya cargadas se quedan."
+        confirmLabel="Borrar conector"
       />
     </div>
   )
@@ -339,6 +370,7 @@ function TarjetaDeEstado({ conector, ahora }: { conector: Conector; ahora: numbe
                   </li>
                 ))}
               </ul>
+              {textoDePacientesPendientes(d.pendingPatient) ? <p className="mt-1.5 text-xs text-brand-800">{textoDePacientesPendientes(d.pendingPatient)}</p> : null}
               {d.errors.length ? (
                 <details className="group mt-2">
                   <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-red-700">
@@ -349,7 +381,7 @@ function TarjetaDeEstado({ conector, ahora }: { conector: Conector; ahora: numbe
                     {d.errors.map((e, i) => (
                       <li key={i} className="break-words">
                         {e.externalId ? <span className="font-mono">{e.externalId}</span> : null}
-                        {e.field ? <span className="text-slate-400"> · {e.field}</span> : null} — {e.message}
+                        {e.field ? <span className="text-slate-400"> · {textoDelCampoConError(e.field)}</span> : null} — {e.message}
                       </li>
                     ))}
                   </ul>
@@ -363,7 +395,7 @@ function TarjetaDeEstado({ conector, ahora }: { conector: Conector; ahora: numbe
   )
 }
 
-function ResultadoDeLaPrueba({ prueba, alCerrar }: { prueba: ResultadoDeLaPruebaDelConector; alCerrar: () => void }) {
+function ResultadoDeLaPrueba({ prueba, saludPlus, alCerrar }: { prueba: ResultadoDeLaPruebaDelConector; saludPlus: boolean; alCerrar: () => void }) {
   return (
     <section className="rounded-xl border border-borde bg-superficie p-5 shadow-sm" aria-labelledby="resultado-de-la-prueba">
       <header className="mb-4 flex items-start justify-between gap-3">
@@ -371,7 +403,9 @@ function ResultadoDeLaPrueba({ prueba, alCerrar }: { prueba: ResultadoDeLaPrueba
           <h3 id="resultado-de-la-prueba" className="text-base font-semibold text-tinta">
             Resultado de la prueba
           </h3>
-          <p className="text-sm text-slate-500">Agenda del {prueba.date}. No se guardó nada.</p>
+          <p className="text-sm text-slate-500">
+            Agenda del {prueba.date}.{saludPlus && prueba.ok ? ' Muestra de la primera página (hasta 500 citas) y el paciente de 5.' : ''} No se guardó nada.
+          </p>
         </div>
         <button type="button" onClick={alCerrar} aria-label="Cerrar el resultado" className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
           <XCircle size={20} aria-hidden />
@@ -398,6 +432,12 @@ function ResultadoDeLaPrueba({ prueba, alCerrar }: { prueba: ResultadoDeLaPrueba
             ))}
           </dl>
 
+          {textoDePacientesPendientes(prueba.pendingPatient) ? <p className="mt-4 text-sm text-brand-800">{textoDePacientesPendientes(prueba.pendingPatient)}</p> : null}
+          {prueba.unlinked?.length ? (
+            <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+              Sin enlazar: {prueba.unlinked.map((m) => `${m.name} (${m.appointments})`).join(', ')}. Sus citas no se cargarán hasta enlazarlos.
+            </p>
+          ) : null}
           {prueba.preview.length ? (
             <div className="mt-5">
               <p className="mb-2 text-sm font-medium text-slate-700">Así las entendió DigiTurno (las primeras {prueba.preview.length})</p>
@@ -448,7 +488,7 @@ function ResultadoDeLaPrueba({ prueba, alCerrar }: { prueba: ResultadoDeLaPrueba
                   <li key={i} className="flex flex-wrap gap-x-3 gap-y-0.5 px-3 py-2">
                     <span className="font-mono text-xs text-slate-500">#{e.index}</span>
                     {e.externalId ? <span className="font-mono text-xs">{e.externalId}</span> : null}
-                    <span className="font-mono text-xs text-red-700">{e.field}</span>
+                    <span className="font-mono text-xs text-red-700">{textoDelCampoConError(e.field)}</span>
                     <span className="text-slate-700">{e.message}</span>
                   </li>
                 ))}

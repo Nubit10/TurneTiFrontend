@@ -32,7 +32,7 @@ test('la llegada trae el comprobante, el id del turno y si ya estaba', () => {
   assert.equal(llegada.turnoId, 't1')
   assert.equal(llegada.yaRegistrada, false)
   assert.deepEqual(llegada.comprobante, {
-    codigo: 'C-007',
+    turnoId: null,
     servicio: 'Consulta externa',
     profesional: 'ANA GÓMEZ',
     consultorio: 'CONS 03- CONSULTA EXTERNA',
@@ -47,7 +47,7 @@ test('la llegada trae el comprobante, el id del turno y si ya estaba', () => {
 })
 
 test('el comprobante llega suelto o dentro de receipt', () => {
-  assert.equal(comprobanteDesdeBackend(RESPUESTA.receipt).codigo, 'C-007')
+  assert.equal(comprobanteDesdeBackend(RESPUESTA.receipt).paciente, 'JUAN PÉREZ')
   assert.equal(comprobanteDesdeBackend({ receipt: { ...RESPUESTA.receipt, late: true } }).tarde, true)
 })
 
@@ -59,14 +59,13 @@ test('rotulo del consultorio y pacientes antes', () => {
   assert.equal(pacientesAntes(0), 'Nadie antes que usted')
 })
 
-test('el turno de una cita: ticket, ticketCode suelto o nada', () => {
-  assert.deepEqual(turnoDeLaCita({ ticket: { code: 'C-001', status: 'CALLED', late: true } }), {
-    id: null,
-    codigo: 'C-001',
+test('el turno de una cita: ticket, ticketId suelto o nada', () => {
+  assert.deepEqual(turnoDeLaCita({ ticket: { id: 't1', status: 'CALLED', late: true } }), {
+    id: 't1',
     estado: 'LLAMADO',
     tarde: true,
   })
-  assert.equal(turnoDeLaCita({ ticketCode: 'C-002', ticket: null }).codigo, 'C-002')
+  assert.equal(turnoDeLaCita({ ticketId: 't2', ticket: null }).id, 't2')
   assert.equal(turnoDeLaCita({ ticket: null }), null)
 })
 
@@ -78,7 +77,6 @@ test('la busqueda separa las de hoy y trae el turno y el motivo', () => {
   ]
   const { citas, otras } = busquedaDesdeBackend(cuerpo, '2026-12-09')
   assert.deepEqual(citas.map((c) => c.id), ['a2', 'a1'])
-  assert.equal(citas[0].codigoTurno, 'C-003')
   assert.equal(citas[0].turno.id, 't3')
   assert.equal(citas[0].estado, 'PRESENTADO')
   assert.equal(citas[1].noSeAdmisionaPorque, 'El médico no atiende hoy')

@@ -34,17 +34,15 @@
  * SOLO HOY (nov. 2026). La tabla ya no navega dias: lo que trabajo cada
  * doctor en dias anteriores se consulta en Historial (`/admin/historial`).
  *
- * El enlace con el que cada doctor entra a su consultorio NO se maneja aqui,
- * sino en "Enlaces de consultorio". Van separados a proposito: repartir
- * enlaces es trabajo del dia a dia y se le puede encargar al operador del
+ * El PIN con el que cada doctor entra a su consultorio NO se maneja aqui, sino
+ * en "PIN de médicos". Van separados a proposito: repartir los PIN es trabajo del dia a dia y se le puede encargar al operador del
  * mostrador, mientras que tocar el catalogo (la jornada, sobre todo) le mueve
  * la agenda a todo el hospital.
  */
 
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
-import { createElement, useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { z } from 'zod'
-import type { Icon } from '@phosphor-icons/react'
 import {
   Broom,
   CalendarX,
@@ -66,12 +64,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import Modal from '@/components/ui/Modal'
-import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import EmptyState from '@/components/ui/EmptyState'
 import { toast } from '@/components/ui/toast'
-import { Campo, Entrada, InterruptorConAyuda, Seleccion, Tabla, TablaSkeleton } from '@/components/admin/Campos'
+import { Entrada, Seleccion, Tabla, TablaSkeleton } from '@/components/admin/Campos'
 import { AvisoDeChoque, BotonesDeChoque, choqueDeLaRespuesta } from '@/components/citas/ChoqueDeConsultorio'
-import { fijoAlElegirConsultorio } from '@/lib/turnos/consultorio-fijo'
 import { ETIQUETA_CORTA_JORNADA } from '@/lib/turnos/tiempo'
 import { EtiquetaDeHoy } from '@/components/admin/EtiquetaDeHoy'
 import { TarjetasDeResumen } from '@/components/admin/TarjetasDeResumen'
@@ -116,11 +112,15 @@ import {
   profesionalesDesdeBackend,
 } from '@/lib/citas/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
-import ProgramasDelMedico from './ProgramasDelMedico'
+import FichaDelProfesional, {
+  formularioDe,
+  PASO_DE_LOS_DATOS,
+  PASO_DEL_CATALOGO,
+  pasosDeLaFicha,
+  type FormularioDoctor,
+} from './FichaDelProfesional'
 import { RecalcularJornadas } from './RecalcularJornadas'
-import EspecialidadesDelMedico from './EspecialidadesDelMedico'
 import { useEspecialidadesDeLaFicha } from './useEspecialidadesDeLaFicha'
-import GrupoDeLaFicha, { ProgramasYEspecialidadesDeLaFicha } from './GrupoDeLaFicha'
 import type {
   Jornada,
   JornadaDelDia,
@@ -153,17 +153,9 @@ async function leerProgramasDe(profesionalId: string): Promise<LecturaDeLaFicha>
   }
 }
 
-const COLUMNAS = ['Profesional', 'Servicio', 'Jornada', 'Horario', 'Consultorio', 'Estado']
-
-type FormularioDoctor = {
-  nombre: string
-  servicioId: string
-  jornada: Jornada
-  moduloId: string
-  consultorioFijo: boolean
-  jornadaFija: boolean
-  activo: boolean
-}
+/** El Backend aun no manda a que hora atiende cada uno: "Horario" sale solo si llega. */
+const COLUMNAS = ['Profesional', 'Servicio', 'Jornada de hoy', 'Consultorio', 'Estado']
+const COLUMNAS_CON_HORARIO = ['Profesional', 'Servicio', 'Jornada de hoy', 'Horario', 'Consultorio', 'Estado']
 
 const DOCTOR_VACIO: FormularioDoctor = {
   nombre: '',
@@ -189,45 +181,11 @@ const DOCTOR_VACIO: FormularioDoctor = {
  */
 const etiquetaJornada: Record<Jornada, string> = ETIQUETA_CORTA_JORNADA
 
-/** Los pasos de la ficha del medico (ver el modal de edicion). */
-type PasoDeLaFicha = 'datos' | 'consultorio' | 'catalogo' | 'estado'
-const TITULO_DEL_PASO_DE_LA_FICHA: Record<PasoDeLaFicha, string> = {
-  datos: 'Datos',
-  consultorio: 'Consultorio',
-  catalogo: 'Programas y especialidades',
-  estado: 'Estado',
-}
-
-/**
- * Como se ve cada jornada.
- *
- * El sol y la luna no son adorno: la jornada se busca recorriendo la columna
- * de arriba abajo, y a ese ritmo la forma del icono se reconoce antes que la
- * palabra. El dia completo lleva reloj porque no es "ni mañana ni tarde", es
- * las dos.
- */
-const estiloJornada: Record<Jornada, { icono: Icon; chip: string }> = {
-  MANANA: { icono: Sun, chip: 'bg-amber-50 text-amber-700 ring-amber-100' },
-  TARDE: { icono: MoonStars, chip: 'bg-brand-50 text-brand-700 ring-brand-100' },
-  COMPLETA: { icono: Clock, chip: 'bg-emerald-50 text-emerald-700 ring-emerald-100' },
-}
-
-/**
- * El icono de una jornada, ya pintado.
- *
- * Devuelve el elemento y no el componente: guardar un componente en una
- * variable durante el render es lo que prohibe la regla de React que vigila
- * este proyecto, porque un componente que nace en cada render pierde su estado.
- */
-function iconoDeJornada(jornada: Jornada, size: number) {
-  return createElement(estiloJornada[jornada].icono, { size, weight: 'fill' })
-}
-
 /** El chip de una jornada en la tabla; el fijo lo dice, para no confundirlo con lo deducido de hoy. */
 function ChipDeJornada({ jornada, fija = false }: { jornada: Jornada; fija?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-700">
-      {iconoDeJornada(jornada, 13)}
+      <IconoDeJornada jornada={jornada} />
       {etiquetaJornada[jornada]}
       {fija ? ' · fijo' : null}
     </span>
@@ -250,17 +208,17 @@ const COLORES_SERVICIO = [
   'bg-cyan-50 text-cyan-600',
 ]
 
-/** "07:00" → "07:00 a. m.", que es como se dice y como se lee en el horario. */
 /** El aviso al guardar: si se movio de consultorio, el mismo mensaje que en Citas. */
 function avisarEdicionHecha(respuesta: unknown, nombre: string) {
   const leida = edicionSchema.safeParse(respuesta)
   const mensaje = leida.success ? leida.data.mensaje : mensajeDelBackend(respuesta)
   toast.success(mensaje ? 'Consultorio cambiado' : 'Profesional actualizado', mensaje ?? nombre)
   if (leida.success && leida.data.conPacienteEnAtencion) {
-    toast.info('Tiene un paciente adentro', 'Termina con el; los proximos llamados salen con el consultorio nuevo.')
+    toast.info('Tiene un paciente adentro', 'Termina con él; los próximos llamados salen con el consultorio nuevo.')
   }
 }
 
+/** "07:00" → "07:00 a. m.", que es como se dice y como se lee en el horario. */
 function enDoceHoras(hhmm: string) {
   const [hora, minuto] = hhmm.split(':').map(Number)
   return new Intl.DateTimeFormat('es-CO', {
@@ -281,7 +239,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
 
   const [abierto, setAbierto] = useState(false)
   /** Paso visible de la ficha (1 = Datos). */
-  const [pasoDeLaFicha, setPasoDeLaFicha] = useState(1)
+  const [paso, setPaso] = useState(PASO_DE_LOS_DATOS)
   const [editando, setEditando] = useState<Profesional | null>(null)
   const [formulario, setFormulario] = useState<FormularioDoctor>(DOCTOR_VACIO)
   const [guardando, setGuardando] = useState(false)
@@ -538,6 +496,12 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     [modulos, formulario.servicioId, formulario.moduloId],
   )
 
+  /** Lo que ofrece el filtro: una ventanilla no tiene profesionales y daria una lista vacia. */
+  const serviciosConMedicos = useMemo(() => {
+    const conMedicos = new Set(profesionales.map((p) => p.servicioId))
+    return servicios.filter((s) => conMedicos.has(s.id))
+  }, [servicios, profesionales])
+
   const idEnEdicion = editando?.id ?? null
   const especialidades = useEspecialidadesDeLaFicha(idEnEdicion, formulario.servicioId)
   const estadoProgramas = estadoDeLaLectura(lecturaDeProgramas, idEnEdicion ?? '')
@@ -577,7 +541,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
       await pedir(rutaProgramasDelMedico(profesionalId), { method: 'PUT', body: JSON.stringify({ programIds: programaIds }) })
       setLecturaDeProgramas({ profesionalId, estado: 'lista', antes: programaIds, elegidos: programaIds })
     } catch (error) {
-      toast.error('La ficha se guardo, pero los programas no', mensajeDeError(error))
+      toast.error('La ficha se guardó, pero los programas no', mensajeDeError(error))
     }
   }
 
@@ -586,28 +550,22 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     setChoques(null)
     setLecturaDeProgramas(null)
     especialidades.olvidarLectura()
-    setFormulario({
-      nombre: profesional.nombre,
-      servicioId: profesional.servicioId,
-      jornada: profesional.jornada,
-      moduloId: profesional.moduloId ?? '',
-      consultorioFijo: profesional.consultorioFijo === true,
-      jornadaFija: profesional.jornadaFija === true,
-      activo: profesional.activo,
-    })
+    setPaso(PASO_DE_LOS_DATOS)
+    setFormulario(formularioDe(profesional))
     setAbierto(true)
   }
 
   /**
    * La misma ficha, vacia, para un doctor que no viene en el reporte de Salud
-   * Plus. Sale de una vez en PIN "Sin PIN". Programas y especialidades se le
-   * ponen despues desde su ficha: necesitan que el doctor ya exista.
+   * Plus. Sale de una vez en PIN "Sin PIN". Programas y especialidades
+   * necesitan que el doctor ya exista: la ficha sigue abierta al crearlo.
    */
   function abrirNuevo() {
     setEditando(null)
     setChoques(null)
     setLecturaDeProgramas(null)
     especialidades.olvidarLectura()
+    setPaso(PASO_DE_LOS_DATOS)
     setFormulario({ ...DOCTOR_VACIO, servicioId: servicioFiltro || serviciosConCita[0]?.id || '', jornada: jornadaActiva })
     setAbierto(true)
   }
@@ -625,7 +583,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
    * esta. Si fue un choque, la pregunta sigue abierta para decidir de nuevo.
    */
   async function avisarGuardadoAMedias(aviso: string, choquesNuevos: ChoqueDeConsultorio[] | null) {
-    toast.info('Se guardo solo una parte', aviso)
+    toast.info('Se guardó solo una parte', aviso)
     if (choquesNuevos?.length) setChoques(choquesNuevos)
     else {
       setAbierto(false)
@@ -641,11 +599,18 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     await Promise.all([avisarGuardadoAMedias(aviso, choquesNuevos), cargarProgramas(), especialidades.recargar()])
   }
 
+  /** El recien creado queda abierto como edicion, en sus programas y especialidades. */
+  function seguirConElCatalogo(creado: Profesional) {
+    setEditando(creado)
+    setPaso(PASO_DEL_CATALOGO)
+  }
+
   /**
    * Doctor nuevo: se crea con sus datos y, si se eligio consultorio, se le
    * asigna con la MISMA edicion de siempre, para que el aviso de consultorio
    * ocupado sea el de la ficha. Si ese paso choca, el doctor ya existe y la
-   * ventana sigue como edicion suya.
+   * ventana sigue como edicion suya. Si hay programas o especialidades que
+   * ofrecerle, la ficha no se cierra: se marcan de una vez.
    */
   async function crear(alChocar?: AlChocar) {
     setGuardando(true)
@@ -656,7 +621,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
         body: JSON.stringify(cuerpoNuevoProfesional(formulario)),
       })
       creado = profesionalDesdeBackend(respuesta)
-      if (!creado) throw new Error('El servidor creo el profesional, pero no lo devolvio completo. Recarga la pagina.')
+      if (!creado) throw new Error('El servidor creó el profesional, pero no lo devolvió completo. Recarga la página.')
       setEditando(creado)
       toast.success('Profesional creado', `${creado.nombre} ya aparece en PIN, sin PIN asignado.`)
       mostrarAlCreado(creado)
@@ -669,13 +634,14 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     if (!creado) return
     if (formulario.moduloId) await guardar(alChocar, creado)
     else {
-      setAbierto(false)
+      if (hayCatalogoQueOfrecer) seguirConElCatalogo(creado)
+      else setAbierto(false)
       await cargar()
     }
   }
 
-  async function guardar(alChocar?: AlChocar, recienCreado?: Profesional) {
-    const objetivo = recienCreado ?? editando
+  async function guardar(alChocar?: AlChocar, creado?: Profesional) {
+    const objetivo = creado ?? editando
     if (!objetivo) return void crear(alChocar)
 
     setGuardando(true)
@@ -689,7 +655,9 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
       avisarEdicionHecha(respuesta, formulario.nombre)
       await guardarProgramas(objetivo.id)
       await especialidades.guardar(objetivo.id)
-      setAbierto(false)
+      if (creado && hayCatalogoQueOfrecer) {
+        seguirConElCatalogo({ ...objetivo, moduloId: formulario.moduloId || null, consultorioFijo: formulario.consultorioFijo })
+      } else setAbierto(false)
       setChoques(null)
       await Promise.all([cargar(), cargarProgramas(), especialidades.recargar()])
     } catch (error) {
@@ -703,18 +671,31 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     }
   }
 
-  // Los pasos de la ficha: el catalogo solo si hay algo que ofrecer, y el
-  // estado solo al editar (igual que antes se mostraban esos bloques). Un
-  // doctor nuevo no tiene catalogo todavia: se le pone desde su ficha.
-  const pasosDeLaFicha: PasoDeLaFicha[] = [
-    'datos',
-    'consultorio',
-    ...(editando && (programasOfrecidos.length > 0 || especialidades.casillas.ofrecidos.length > 0) ? (['catalogo'] as const) : []),
-    ...(editando ? (['estado'] as const) : []),
-  ]
-  // Ventana cerrada: la proxima vez abre en "Datos". Se ajusta al pintar.
-  if (!abierto && pasoDeLaFicha !== 1) setPasoDeLaFicha(1)
-  const pasoVisible: PasoDeLaFicha = pasosDeLaFicha[Math.min(pasoDeLaFicha, pasosDeLaFicha.length) - 1] ?? 'datos'
+  const hayCatalogoQueOfrecer = programasOfrecidos.length > 0 || especialidades.casillas.ofrecidos.length > 0
+
+  /** Hay algo por guardar en la ficha abierta: si no, «Guardar cambios» solo la cierra. */
+  const sinGuardar =
+    editando === null ||
+    JSON.stringify(formulario) !== JSON.stringify(formularioDe(editando)) ||
+    programasAGuardar(programasOfrecidos, lecturaDeProgramas, editando.id) !== null ||
+    especialidades.sinGuardar
+
+  const pasos = pasosDeLaFicha(hayCatalogoQueOfrecer)
+  // Al cambiar a un servicio sin catalogo, el tercer paso deja de existir.
+  const pasoVisible = Math.min(paso, pasos.length)
+  /** Al nuevo se le crea en el segundo paso: el del catalogo necesita que ya exista. */
+  const ultimoPaso = editando ? pasos.length : PASO_DEL_CATALOGO - 1
+  const haySiguiente = pasoVisible < ultimoPaso
+
+  /** Enter o el boton principal: el nuevo avanza hasta crearse; al editar, guarda lo que cambio y sin cambios cierra. */
+  function enviarFicha() {
+    if (haySiguiente && !editando) setPaso(pasoVisible + 1)
+    else if (sinGuardar) void guardar()
+    else setAbierto(false)
+  }
+
+  const hayHorario = visibles.some((p) => jornadasDelDia.get(p.id)?.desde)
+  const columnas = hayHorario ? COLUMNAS_CON_HORARIO : COLUMNAS
 
   return (
     <>
@@ -723,65 +704,47 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
         detalles={{ total: 'Profesionales registrados', inactivos: 'No se les puede agendar' }}
       />
 
-      {/*
-        LA BARRA EN DOS FRANJAS, COMO LA DE CITAS.
-
-        Arriba el DIA (siempre hoy), que manda sobre todo lo demas de esta
-        pantalla: decide quien sale en la tabla, que jornada se le pone al lado
-        y que horario.
-        Abajo los FILTROS, cada uno con su etiqueta y del mismo alto, en una
-        sola linea que se parte ordenada cuando no cabe.
-      */}
+      {/* Un solo renglon, como en Citas: el dia, a quien se busca, la jornada y el servicio. */}
       <Card padded={false} className="mb-5 overflow-hidden rounded-xl">
-        <div className="flex flex-wrap items-center gap-2.5 px-4 py-4 md:px-5">
+        <div className="flex flex-wrap items-end gap-3 px-4 py-4 md:px-5">
           <EtiquetaDeHoy fecha={fecha} />
-        </div>
 
-        {/*
-          Cada filtro con el ancho de lo que dice: un desplegable que no deja
-          leer la opcion que tiene puesta no informa de nada. El ancho va en el
-          contenedor y no en el campo, porque las clases base de `Seleccion`
-          traen `w-full`.
-        */}
-        <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 md:px-5">
           <label className="block min-w-[15rem] flex-1">
-            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-              Profesional
-            </span>
-            <span className="relative block">
-              <Entrada
-                type="search"
-                value={busqueda}
-                onChange={(e) => {
-                  setBusqueda(e.target.value)
-                }}
-                placeholder="Nombre, servicio o consultorio"
-                aria-label="Buscar profesional"
-                className="pl-9"
-              />
-            </span>
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Buscar</span>
+            <Entrada
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Nombre, servicio o consultorio"
+              aria-label="Buscar profesional"
+            />
           </label>
 
-          <label className="block w-full sm:w-[16.5rem]">
-            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-              Servicio
+          <div className="w-full sm:w-auto">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700" aria-hidden="true">
+              Jornada
             </span>
+            <PestanasDeJornada
+              idBase="profesionales-jornada"
+              compacta
+              pestanas={pestanas}
+              activa={jornadaActiva}
+              alCambiar={setJornadaActiva}
+              queSeCuenta={MEDICOS_CONTADOS}
+            />
+          </div>
+
+          <label className="block w-full sm:w-56">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Servicio</span>
             <span className="relative block">
               <Faders
                 size={17}
                 weight="bold"
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
               />
-              <Seleccion
-                value={servicioFiltro}
-                onChange={(e) => {
-                  setServicioFiltro(e.target.value)
-                }}
-                aria-label="Servicio"
-                className="pl-9"
-              >
+              <Seleccion value={servicioFiltro} onChange={(e) => setServicioFiltro(e.target.value)} aria-label="Servicio" className="pl-9">
                 <option value="">Todos los servicios</option>
-                {servicios.map((servicio) => (
+                {serviciosConMedicos.map((servicio) => (
                   <option key={servicio.id} value={servicio.id}>
                     {servicio.nombre}
                   </option>
@@ -799,20 +762,6 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
         </div>
       </Card>
 
-      {/*
-        LAS DOS JORNADAS COMO EN CITAS: una pestaña por jornada, con su
-        horario y su cuenta. Quien hace el dia completo sale en las dos.
-      */}
-      <div className="mb-5">
-        <PestanasDeJornada
-          idBase="profesionales-jornada"
-          pestanas={pestanas}
-          activa={jornadaActiva}
-          alCambiar={setJornadaActiva}
-          queSeCuenta={MEDICOS_CONTADOS}
-        />
-      </div>
-
       <PanelDeJornada idBase="profesionales-jornada" activa={jornadaActiva}>
         <Card padded={false} className="rounded-xl">
           <CardHeader>
@@ -821,11 +770,14 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 <IdentificationCard size={20} weight="fill" />
               </span>
               <div className="min-w-0">
-                <CardTitle>Lista de profesionales ({deLaJornada.length})</CardTitle>
+                <CardTitle>
+                  {jornadaActiva === 'MANANA' ? 'Profesionales de la mañana' : 'Profesionales de la tarde'} ({deLaJornada.length})
+                </CardTitle>
                 <p className="mt-0.5 text-xs font-medium text-slate-500">
                   {verSinAgenda || !puedeFiltrarPorAgenda
-                    ? 'Todo el catalogo, con lo que cada uno trabaja hoy'
-                    : 'Solo quienes tienen citas hoy'}
+                    ? 'Todos los registrados, atiendan hoy o no.'
+                    : 'Solo los que tienen citas hoy.'}{' '}
+                  Toca uno para editar su ficha.
                 </p>
               </div>
             </div>
@@ -856,7 +808,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 ) : (
                   <Eye size={16} weight="bold" className="text-slate-500" />
                 )}
-                {verSinAgenda ? 'Ocultar' : 'Mostrar'} {ocultosSinAgenda} sin agenda
+                {verSinAgenda ? 'Ocultar' : 'Mostrar'} {ocultosSinAgenda} sin citas hoy
               </Button>
             ) : null}
             <RecalcularJornadas alTerminar={() => void cargar()} />
@@ -877,7 +829,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
               quien va rapido alcanza a creerse la lista equivocada.
             */}
             {cargando || cargandoJornadas ? (
-              <TablaSkeleton columnas={COLUMNAS} />
+              <TablaSkeleton columnas={columnas} />
             ) : profesionales.length === 0 ? (
               <div className="p-5">
                 <EmptyState
@@ -896,11 +848,11 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 */}
                 <EmptyState
                   icon={filtrando ? MagnifyingGlass : CalendarX}
-                  title={filtrando ? 'Ningun profesional coincide' : 'Hoy no atiende nadie'}
+                  title={filtrando ? 'Ningún profesional coincide' : 'Hoy no atiende nadie'}
                   description={
                     filtrando
-                      ? 'Prueba con otro nombre, otro servicio o quita algun filtro.'
-                      : 'No hay ni una cita cargada para hoy, asi que ningun doctor tiene jornada. Carga la agenda del dia en Citas, o mira el catalogo completo.'
+                      ? 'Prueba con otro nombre, otro servicio o quita algún filtro.'
+                      : 'No hay citas cargadas para hoy. Carga la agenda del día en Citas o mira todos los profesionales.'
                   }
                   action={
                     filtrando ? (
@@ -910,7 +862,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                     ) : ocultosSinAgenda > 0 ? (
                       <Button variant="secondary" onClick={() => setVerSinAgenda(true)}>
                         <Eye size={16} weight="bold" className="text-slate-500" />
-                        Ver el catalogo completo ({ocultosSinAgenda})
+                        Ver todos los profesionales ({ocultosSinAgenda})
                       </Button>
                     ) : undefined
                   }
@@ -926,7 +878,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
               </div>
             ) : (
               <>
-                <Tabla columnas={COLUMNAS}>
+                <Tabla columnas={columnas}>
                   {visibles.map((profesional) => {
                     const delDia = jornadasDelDia.get(profesional.id)
                     const consultorio = nombreModulo(profesional.moduloId)
@@ -948,7 +900,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                           }
                         }}
                         aria-label={`Editar ${profesional.nombre}`}
-                        className="cursor-pointer outline-none transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-50 focus-visible:bg-slate-50"
+                        className="group cursor-pointer outline-none transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-50 focus-visible:bg-slate-50"
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
@@ -960,18 +912,14 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                               <User size={16} />
                             </span>
                             <div className="min-w-0">
-                              <p className="truncate font-medium tracking-[-0.01em] text-slate-900">
-                                {profesional.nombre}
-                              </p>
-                              {/*
-                                Debajo del nombre va la jornada HABITUAL, que es
-                                el dato de su ficha. En la maqueta aqui se repetia
-                                la especialidad, que ya tiene su propia columna al
-                                lado; asi el hueco dice algo que no esta en
-                                ninguna otra parte de la fila.
-                              */}
-                              <p className="truncate text-xs font-medium text-slate-400">
-                                Habitual: {etiquetaJornada[profesional.jornada].toLowerCase()}
+                              <p className="flex items-center gap-1.5 font-medium tracking-[-0.01em] text-slate-900">
+                                <span className="truncate">{profesional.nombre}</span>
+                                <CaretRight
+                                  size={14}
+                                  weight="bold"
+                                  aria-hidden="true"
+                                  className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600 motion-reduce:transition-none"
+                                />
                               </p>
                             </div>
                           </div>
@@ -979,6 +927,8 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
 
                         <td className="px-4 py-3 text-slate-600">
                           {nombreServicio(profesional.servicioId)}
+                          <EtiquetasDelCatalogo elementos={programasVigentes[profesional.id]} />
+                          <EtiquetasDelCatalogo elementos={especialidades.vigentes[profesional.id]} />
                         </td>
 
                         <td className="px-4 py-3">
@@ -1002,23 +952,29 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                               No trabaja hoy
                             </Badge>
                           )}
+                          {/* La de su ficha, solo si hoy hace otra: repetirla en cada fila no decia nada. */}
+                          {!profesional.jornadaFija && jornada !== profesional.jornada ? (
+                            <p className="mt-1 text-xs font-medium text-slate-500">Habitual: {etiquetaJornada[profesional.jornada].toLowerCase()}</p>
+                          ) : null}
                         </td>
 
-                        <td className="px-4 py-3">
-                          {delDia?.desde && delDia.hasta ? (
-                            <>
-                              <p className="text-sm font-medium tabular-nums text-slate-700">
-                                <span className="whitespace-nowrap">{enDoceHoras(delDia.desde)}</span> –{' '}
-                                <span className="whitespace-nowrap">{enDoceHoras(delDia.hasta)}</span>
-                              </p>
-                              <p className="text-xs font-medium text-slate-400">
-                                {delDia.citas} {delDia.citas === 1 ? 'cita' : 'citas'}
-                              </p>
-                            </>
-                          ) : (
-                            <span className="text-sm text-slate-300">—</span>
-                          )}
-                        </td>
+                        {hayHorario ? (
+                          <td className="px-4 py-3">
+                            {delDia?.desde && delDia.hasta ? (
+                              <>
+                                <p className="text-sm font-medium tabular-nums text-slate-700">
+                                  <span className="whitespace-nowrap">{enDoceHoras(delDia.desde)}</span> –{' '}
+                                  <span className="whitespace-nowrap">{enDoceHoras(delDia.hasta)}</span>
+                                </p>
+                                <p className="text-xs font-medium text-slate-400">
+                                  {delDia.citas} {delDia.citas === 1 ? 'cita' : 'citas'}
+                                </p>
+                              </>
+                            ) : (
+                              <span className="text-sm text-slate-300">—</span>
+                            )}
+                          </td>
+                        ) : null}
 
                         <td className="px-4 py-3">
                           {consultorio ? (
@@ -1027,7 +983,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                               {consultorio}
                             </span>
                           ) : (
-                            <span className="text-sm text-slate-300">Sin asignar</span>
+                            <span className="text-sm text-slate-500">Sin asignar</span>
                           )}
                           {profesional.consultorioDelDia?.temporal ? (
                             <span className="mt-1 block text-xs font-medium text-amber-700">
@@ -1037,8 +993,6 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                                 : ''}
                             </span>
                           ) : null}
-                          <EtiquetasDelCatalogo elementos={programasVigentes[profesional.id]} />
-                          <EtiquetasDelCatalogo elementos={especialidades.vigentes[profesional.id]} />
                         </td>
 
                         <td className="px-4 py-3">
@@ -1069,12 +1023,8 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
       </PanelDeJornada>
 
       <p className="mt-4 text-sm leading-6 text-slate-500">
-        <strong className="font-semibold text-slate-600">Jornada</strong> y{' '}
-        <strong className="font-semibold text-slate-600">horario</strong> son lo que dicen las citas
-        de hoy; la jornada habitual de la ficha solo decide a que horas se le agenda el
-        primer paciente de un dia vacio, y la carga del reporte la reajusta sola. El enlace con el
-        que cada doctor entra a su consultorio se genera en{' '}
-        <strong className="font-semibold text-slate-600">Enlaces de consultorio</strong>.
+        La jornada de hoy sale de las citas cargadas. El PIN con el que cada profesional entra a su consultorio está en{' '}
+        <strong className="font-semibold text-slate-600">PIN de médicos</strong>.
       </p>
 
       <Modal
@@ -1086,196 +1036,72 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
         title={editando ? editando.nombre : 'Nuevo profesional'}
         description={
           editando
-            ? 'Los doctores entran solos con la carga del reporte; aqui se corrige su ficha.'
-            : 'Para un doctor que no viene en Salud Plus. Si despues llega en el reporte con el mismo nombre, se une a este.'
+            ? `${nombreServicio(editando.servicioId)} · ${nombreModulo(editando.moduloId) ?? 'Sin consultorio'}`
+            : 'Para quien no viene en la agenda que se carga. Si después llega con el mismo nombre, se une a este.'
         }
         footer={
           choques ? undefined : (
-            // Spec §6: atras/cancelar a la izquierda; siguiente y guardar a la
-            // derecha. Guardar esta en todos los pasos: es una ficha que se edita.
-            <div className="flex w-full flex-wrap items-center justify-between gap-2">
-              {pasoDeLaFicha > 1 ? (
-                <Button type="button" variant="secondary" onClick={() => setPasoDeLaFicha((paso) => paso - 1)} disabled={guardando}>
+            <>
+              {pasoVisible > 1 ? (
+                <Button type="button" variant="secondary" onClick={() => setPaso(pasoVisible - 1)} disabled={guardando}>
                   <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                  Atras
+                  Atrás
                 </Button>
               ) : (
                 <Button type="button" variant="secondary" onClick={() => setAbierto(false)} disabled={guardando}>
                   Cancelar
                 </Button>
               )}
-              <div className="flex flex-wrap items-center gap-2">
-                {pasoDeLaFicha < pasosDeLaFicha.length ? (
-                  <Button type="button" variant="ghost" onClick={() => setPasoDeLaFicha((paso) => paso + 1)}>
-                    Siguiente
-                    <CaretRight size={16} weight="bold" aria-hidden="true" />
-                  </Button>
-                ) : null}
-                <Button type="submit" form={idFormularioFicha} loading={guardando}>
-                  {editando ? 'Guardar cambios' : 'Crear profesional'}
+              {/* Al editar se guarda desde cualquier paso, sin llegar al ultimo. En el celular no caben tres botones: se avanza con los pasos de arriba. */}
+              {editando && haySiguiente ? (
+                <Button type="button" variant="secondary" className="max-sm:hidden" onClick={() => setPaso(pasoVisible + 1)} disabled={guardando}>
+                  Siguiente
+                  <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </Button>
-              </div>
-            </div>
+              ) : null}
+              <Button type="submit" form={idFormularioFicha} loading={guardando}>
+                {editando ? 'Guardar cambios' : haySiguiente ? 'Siguiente' : 'Crear profesional'}
+                {haySiguiente && !editando ? <CaretRight size={16} weight="bold" aria-hidden="true" /> : null}
+              </Button>
+            </>
           )
         }
       >
         {choques ? (
           <div className="space-y-4">
-            <AvisoDeChoque choques={choques} destino={nombreModulo(formulario.moduloId) ?? 'consultorio elegido'} plazo="de aqui en adelante" />
+            <AvisoDeChoque choques={choques} destino={nombreModulo(formulario.moduloId) ?? 'consultorio elegido'} plazo="de aquí en adelante" />
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <BotonesDeChoque enviando={guardando} onCancelar={() => setChoques(null)} onDecidir={(alChocar) => void guardar(alChocar)} />
             </div>
           </div>
         ) : (
-          <form
+          <FichaDelProfesional
             id={idFormularioFicha}
-            onSubmit={(evento) => {
-              evento.preventDefault()
-              void guardar()
+            editando={editando}
+            pasos={pasos}
+            paso={pasoVisible}
+            onPaso={setPaso}
+            formulario={formulario}
+            servicios={serviciosConCita}
+            consultorios={modulosDelServicio}
+            programas={{
+              ofrecidos: programasOfrecidos,
+              elegidos: programasElegidos,
+              estado: estadoProgramas,
+              onReintentar: () => setLecturaDeProgramas(null),
+              onChange: (elegidos) => setLecturaDeProgramas((f) => (f ? { ...f, elegidos } : f)),
             }}
-            // Los campos obligatorios viven en "Datos": si falta uno, se vuelve
-            // a ese paso para que el navegador lo pueda señalar.
-            onInvalidCapture={() => setPasoDeLaFicha(1)}
-            className="space-y-6"
-          >
-            <PasosDeVentana
-              pasos={pasosDeLaFicha.map((paso) => TITULO_DEL_PASO_DE_LA_FICHA[paso])}
-              actual={pasoDeLaFicha}
-              alElegir={setPasoDeLaFicha}
-            />
-            <div hidden={pasoVisible !== 'datos'}>
-            <GrupoDeLaFicha titulo="Datos del profesional">
-            <Campo etiqueta="Nombre">
-              <Entrada
-                value={formulario.nombre}
-                onChange={(e) => setFormulario((f) => ({ ...f, nombre: e.target.value }))}
-                placeholder="Dra. Maria Gomez"
-                required
-                minLength={3}
-              />
-            </Campo>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo etiqueta="Servicio">
-                <Seleccion
-                  value={formulario.servicioId}
-                  onChange={(e) =>
-                    // Al cambiar de servicio, el consultorio anterior puede no
-                    // pertenecerle: se limpia en vez de dejar una pareja invalida.
-                    setFormulario((f) => ({ ...f, servicioId: e.target.value, moduloId: '' }))
-                  }
-                  required
-                >
-                  {serviciosConCita.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nombre}
-                    </option>
-                  ))}
-                </Seleccion>
-              </Campo>
-
-              <Campo
-                etiqueta="Jornada habitual"
-                ayuda="En un día sin citas, solo se le puede agendar en esta jornada. Si atiende mañana y tarde, activa Siempre día completo."
-              >
-                <Seleccion
-                  value={formulario.jornadaFija ? 'COMPLETA' : formulario.jornada}
-                  onChange={(e) => setFormulario((f) => ({ ...f, jornada: e.target.value as Jornada }))}
-                  disabled={formulario.jornadaFija}
-                  required
-                >
-                  <option value="MANANA">{etiquetaJornada.MANANA}</option>
-                  <option value="TARDE">{etiquetaJornada.TARDE}</option>
-                  <option value="COMPLETA">{etiquetaJornada.COMPLETA}</option>
-                </Seleccion>
-              </Campo>
-            </div>
-
-            <InterruptorConAyuda
-              titulo="Siempre día completo"
-              ayuda="La carga de la agenda no le cambia la jornada."
-              activo={formulario.jornadaFija}
-              etiqueta="Siempre día completo"
-              onChange={(valor) =>
-                setFormulario((f) => ({ ...f, jornadaFija: valor, jornada: valor ? 'COMPLETA' : f.jornada }))
-              }
-            />
-            </GrupoDeLaFicha>
-            </div>
-
-            <div hidden={pasoVisible !== 'consultorio'}>
-            <GrupoDeLaFicha titulo="Consultorio">
-            <Campo etiqueta="Consultorio" ayuda="Opcional. El doctor puede cambiarlo al iniciar su jornada.">
-              <Seleccion
-                value={formulario.moduloId}
-                // Cambiarlo a mano es corregir al reporte: queda fijo por defecto
-                // (ver `fijoAlElegirConsultorio`); se puede desmarcar abajo.
-                onChange={(e) => {
-                  const elegido = e.target.value
-                  const consultorioFijo = fijoAlElegirConsultorio({
-                    elegido,
-                    original: editando?.moduloId ?? null,
-                    fijoOriginal: editando?.consultorioFijo === true,
-                  })
-                  setFormulario((f) => ({ ...f, moduloId: elegido, consultorioFijo }))
-                }}
-              >
-                <option value="">Sin asignar</option>
-                {modulosDelServicio.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nombre}
-                  </option>
-                ))}
-              </Seleccion>
-            </Campo>
-
-            {formulario.moduloId ? (
-              <InterruptorConAyuda
-                titulo="Consultorio fijo"
-                ayuda="La carga de Salud Plus no lo cambia."
-                activo={formulario.consultorioFijo}
-                etiqueta="Consultorio fijo"
-                onChange={(valor) => setFormulario((f) => ({ ...f, consultorioFijo: valor }))}
-              />
-            ) : null}
-            </GrupoDeLaFicha>
-            </div>
-
-            <div hidden={pasoVisible !== 'catalogo'}>
-            <ProgramasYEspecialidadesDeLaFicha hayAlgo={programasOfrecidos.length > 0 || especialidades.casillas.ofrecidos.length > 0}>
-            <ProgramasDelMedico
-              ofrecidos={programasOfrecidos}
-              elegidos={programasElegidos}
-              estado={estadoProgramas}
-              onReintentar={() => setLecturaDeProgramas(null)}
-              onChange={(elegidos) => setLecturaDeProgramas((f) => (f ? { ...f, elegidos } : f))}
-            />
-
-            <EspecialidadesDelMedico {...especialidades.casillas} />
-            </ProgramasYEspecialidadesDeLaFicha>
-            </div>
-
-            {editando ? (
-              <div hidden={pasoVisible !== 'estado'}>
-              <GrupoDeLaFicha titulo="Estado">
-              <InterruptorConAyuda
-                titulo="Activo"
-                ayuda="Al desactivarlo deja de aparecer para agendarle citas. No se borra: su nombre sigue en los turnos que ya llamo."
-                activo={formulario.activo}
-                onChange={(valor) => setFormulario((f) => ({ ...f, activo: valor }))}
-                etiqueta={`Activar ${formulario.nombre}`}
-              />
-              </GrupoDeLaFicha>
-              </div>
-            ) : null}
-          </form>
+            especialidades={especialidades.casillas}
+            onChange={(cambio) => setFormulario((f) => ({ ...f, ...cambio }))}
+            onSubmit={enviarFicha}
+          />
         )}
       </Modal>
     </>
   )
 }
 
-/** Sus programas o especialidades vigentes, discretos bajo su consultorio. Sin ninguno, nada. */
+/** Sus programas o especialidades vigentes, discretos bajo su servicio. Sin ninguno, nada. */
 function EtiquetasDelCatalogo({ elementos }: { elementos?: ElementoDelCatalogo[] }) {
   if (!elementos?.length) return null
   return (
@@ -1287,4 +1113,11 @@ function EtiquetasDelCatalogo({ elementos }: { elementos?: ElementoDelCatalogo[]
       ))}
     </span>
   )
+}
+
+/** El sol, la luna o el reloj: en la columna se reconocen antes que la palabra. */
+function IconoDeJornada({ jornada }: { jornada: Jornada }) {
+  if (jornada === 'MANANA') return <Sun size={13} weight="fill" aria-hidden="true" className="text-amber-500" />
+  if (jornada === 'TARDE') return <MoonStars size={13} weight="fill" aria-hidden="true" className="text-brand-500" />
+  return <Clock size={13} weight="fill" aria-hidden="true" className="text-emerald-600" />
 }

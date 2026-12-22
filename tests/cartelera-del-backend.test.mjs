@@ -25,10 +25,9 @@ const LLAMADO = {
   serviceName: 'C. EXT.',
   professionalId: 'pr-1',
   professionalName: 'ANA PÉREZ',
-  code: 'C-004',
+  ticketId: 't4',
   calledAt: '2026-12-09T15:02:11.000Z',
   timesCalled: 1,
-  nextCode: 'C-007',
   patientName: 'MARÍA GÓMEZ',
   documentLast4: '4321',
   program: 'PYM',
@@ -44,10 +43,9 @@ const LIBRE = {
   serviceName: 'Consulta externa',
   professionalId: 'pr-2',
   professionalName: 'LUIS DÍAZ',
-  code: null,
+  ticketId: null,
   calledAt: null,
   timesCalled: 0,
-  nextCode: 'C-002',
 }
 
 const FOTO = {
@@ -71,10 +69,9 @@ test('la foto trae una casilla por puesto, con el consultorio libre como libre',
   assert.equal(foto.casillas.length, 2)
   const [llamada, libre] = foto.casillas
   assert.equal(llamada.puesto, 'of-1:pr-1')
-  assert.equal(llamada.codigo, 'C-004')
-  assert.equal(llamada.siguienteCodigo, 'C-007')
+  assert.equal(llamada.turnoId, 't4')
   assert.equal(llamada.nombrePaciente, 'MARÍA GÓMEZ')
-  assert.equal(libre.codigo, null)
+  assert.equal(libre.turnoId, null)
   assert.equal(libre.puesto, 'of-2')
   assert.equal(foto.ahora, '2026-12-09T15:02:12.345Z')
 })
@@ -114,7 +111,7 @@ test('sin slots la foto no sirve', () => {
   assert.equal(fotoDesdeElBackend(null, CONFIGURACION_INICIAL), null)
 })
 
-test('ticket.called trae los datos del paciente solo si vienen, y exige el codigo', () => {
+test('ticket.called trae los datos del paciente solo si vienen, y exige el turno', () => {
   const mensaje = interpretarMensajeDelCanal(JSON.stringify({ type: 'ticket.called', slot: LLAMADO, repeated: true }))
   assert.equal(mensaje.tipo, 'evento')
   assert.equal(mensaje.evento.tipo, 'turno.llamado')
@@ -162,9 +159,9 @@ test('el PUT manda todo junto, ida y vuelta sin perder nada', () => {
 test('las columnas desconocidas o repetidas se descartan; el titulo vacio toma el de fabrica', () => {
   const columnas = columnasDesdeElBackend([
     { field: 'otra', title: 'X', active: true },
-    { field: 'code', title: '', active: true },
-    { field: 'code', title: 'Turno 2', active: true },
+    { field: 'document', title: '', active: true },
+    { field: 'document', title: 'Documento 2', active: true },
   ])
-  assert.deepEqual(columnas, [{ campo: 'turno', titulo: 'Turno', activa: true }])
-  assert.deepEqual(columnasParaElBackend(columnas), [{ field: 'code', title: 'Turno', active: true }])
+  assert.deepEqual(columnas, [{ campo: 'documento', titulo: 'Documento', activa: true }])
+  assert.deepEqual(columnasParaElBackend(columnas), [{ field: 'document', title: 'Documento', active: true }])
 })

@@ -306,11 +306,11 @@ test('no se puede cambiar de medico con cierres sin enviar (tambien los de una c
   assert.equal(puedeCambiarDeMedico({ duenio: DUENIO, cierres: [{ ...cierre('t1'), enRevision: true }] }), false)
 })
 
-test('el aviso de cierres de otra sesion nombra los turnos y no dice "tu sesion se cerro"', () => {
-  const aviso = avisoDeDescartados([cierre('t1'), cierre('t2')], 'otra-sesion')
-  assert.match(aviso.detalle, /C-t1/)
-  assert.match(aviso.detalle, /C-t2/)
+test('el aviso de cierres de otra sesion nombra a los pacientes y no dice "tu sesion se cerro"', () => {
+  const aviso = avisoDeDescartados([cierre('t1'), cierre('t2')], 'otra-sesion', ['Ana Pérez', 'Luis Gómez'])
+  assert.match(aviso.detalle, /Ana Pérez, Luis Gómez/)
+  assert.doesNotMatch(aviso.detalle, /C-t/)
   assert.match(aviso.detalle, /otra sesion/)
   assert.doesNotMatch(aviso.detalle, /tu sesion se cerro/)
-  assert.match(avisoDeDescartados([cierre('t1')], 'sesion-cerrada').detalle, /C-t1/)
+  assert.match(avisoDeDescartados([cierre('t1')], 'sesion-cerrada').detalle, /\(1 paciente\)/)
 })

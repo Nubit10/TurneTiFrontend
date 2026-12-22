@@ -29,10 +29,10 @@ const slot = {
   serviceName: 'Medicina general',
   professionalId: 'p1',
   professionalName: 'Dra. Ana',
-  code: 'C-007',
+  ticketId: 't7',
+  patientName: 'Ana Pérez',
   calledAt: '2026-12-08T14:00:00.000Z',
   timesCalled: 2,
-  nextCode: 'C-008',
 }
 
 test('traduce los eventos del Backend al formato interno', () => {
@@ -41,8 +41,8 @@ test('traduce los eventos del Backend al formato interno', () => {
   assert.equal(llamado.evento.tipo, 'turno.llamado')
   assert.equal(llamado.evento.repetido, true)
   assert.equal(llamado.evento.casilla.moduloId, 'o1')
-  assert.equal(llamado.evento.casilla.codigo, 'C-007')
-  assert.equal(llamado.evento.casilla.siguienteCodigo, 'C-008')
+  assert.equal(llamado.evento.casilla.turnoId, 't7')
+  assert.equal(llamado.evento.casilla.nombrePaciente, 'Ana Pérez')
 
   assert.deepEqual(interpretarMensajeDelCanal('{"type":"queue.changed","serviceId":"s1","professionalId":null}'), {
     tipo: 'evento',

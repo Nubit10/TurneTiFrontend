@@ -11,7 +11,8 @@ export type TipoDeCierreDelBackend = 'attended' | 'absent'
 
 export interface AvisoDeCierreSinRegistrar {
   ticketId: string
-  code: string
+  /** `null` en un turno viejo sin nombre. */
+  patientName: string | null
   type: TipoDeCierreDelBackend
   queuedAt: string
   professional: string

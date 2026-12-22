@@ -3,8 +3,9 @@
  * definitivo, cupo de consultorio y profesionales. NO CAMBIAR EL CONTRATO SOLO
  * AQUI (ver `docs/specs/SPEC-14-parrilla-y-consultorios.md` y SPEC-03).
  *
- *   GET  /api/appointments/schedule?date=YYYY-MM-DD&shift=&q=&serviceId=   (SPEC-16; seccion appointments o agenda)
- *   GET  /api/appointments/schedule/:professionalId?…&offset=&limit=        (SPEC-16, paginas de una tarjeta)
+ *   POST /api/appointments/schedule/search                  { date, shift?, q?, serviceId?, limit? } -> 200 (seccion appointments o agenda)
+ *   POST /api/appointments/schedule/:professionalId/search  { date, shift?, q?, serviceId?, limit?, offset? } -> 200, paginas de una tarjeta
+ *        Los GET de antes, con lo mismo en la direccion, solo para el Backend sin la fase 2 (SPEC-48).
  *   GET  /api/programs/by-professional | /api/specialties/by-professional
  *   POST /api/professionals/:id/temporary-office      { officeId, from, to, reason?, onConflict? } -> 201 { assignments, message }
  *   GET  /api/professionals/:id/usual-office           -> { temporaries: [...] }
@@ -18,6 +19,11 @@
  *   PUT  /api/professionals/:id/programs               { programIds }
  *   PUT  /api/professionals/:id/specialties            { specialtyIds }
  *   GET  /api/offices?all=true                         -> [consultorio]
+ *   POST /api/offices                                  { name, serviceId, isActive?, number?, roomId?, screenName? } -> 201; si algo es invalido, no crea nada
+ *   PATCH /api/offices/:id                             lo mismo, todo opcional; `screenName: null` lo quita; en una ventanilla de admision -> 400
+ *
+ * Un consultorio trae `screenName` (lo que ve y oye el paciente). Con el,
+ * `label` y `effectiveNumber` son los del paciente: el personal usa `name`.
  *
  * 409 del cupo: `{ conflicts: [{ id, name, shift, patients }] }`; se reenvia el
  * mismo cuerpo con `onConflict: 'swap' | 'continue'`. Errores

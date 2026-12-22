@@ -2,7 +2,7 @@
 
 /**
  * Registrar persona (SPEC-39): el portero (o la admisionista que tambien
- * registra) anota a quien llega sin cita y lo manda a su sala. Arriba el
+ * registra) anota a quien llega sin cita y lo manda a un modulo de admisiones. Arriba el
  * formulario; abajo "Mis registros de hoy" en vivo por el canal del personal
  * (`admissions.changed`), sin relecturas por reloj.
  */
@@ -65,7 +65,7 @@ export default function RegistrarClient() {
     return error ? (
       <EmptyState
         icon={WifiSlash}
-        title="No se pudieron cargar las salas"
+        title="No se pudieron cargar los módulos de admisiones"
         description={error}
         action={
           <Button variant="secondary" onClick={recargar}>

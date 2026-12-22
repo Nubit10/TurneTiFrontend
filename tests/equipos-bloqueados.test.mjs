@@ -74,29 +74,32 @@ test('un historial vacio (servidor reiniciado) no rompe nada', () => {
   assert.deepEqual(historialDesdeBackend({}), { hours: 72, history: [], attempts: [] })
 })
 
-test('el filtro de intentos busca por codigo o IP, sin mayusculas y con tope de largo', () => {
+test('el filtro de intentos busca por equipo, lugar, persona o IP, sin mayusculas ni tildes y con tope de largo', () => {
   const filas = [
-    { code: 'AB12CD', ip: '203.0.113.5' },
-    { code: 'ZX98YU', ip: '198.51.100.7' },
-    { code: 'QW34ER', ip: null },
+    { device: 'Windows 10 · Chrome 130', location: 'Probablemente del negocio', identification: 'ANA GÓMEZ', ip: '203.0.113.5' },
+    { device: 'Android · Chrome', location: 'De otra red', identification: null, ip: '198.51.100.7' },
+    { device: 'iPhone · Safari', location: 'No se sabe', identification: null, ip: null },
   ]
   assert.equal(filtrarIntentos(filas, '').length, 3)
-  assert.deepEqual(filtrarIntentos(filas, ' ab12 ').map((f) => f.code), ['AB12CD'])
-  assert.deepEqual(filtrarIntentos(filas, '198.51').map((f) => f.code), ['ZX98YU'])
-  assert.deepEqual(filtrarIntentos(filas, 'AB12CD' + 'x'.repeat(LARGO_MAXIMO_BUSQUEDA)), [])
+  assert.deepEqual(filtrarIntentos(filas, ' gomez ').map((f) => f.ip), ['203.0.113.5'])
+  assert.deepEqual(filtrarIntentos(filas, '198.51').map((f) => f.device), ['Android · Chrome'])
+  assert.deepEqual(filtrarIntentos(filas, 'iphone').map((f) => f.ip), [null])
+  assert.deepEqual(filtrarIntentos(filas, 'otra red').map((f) => f.ip), ['198.51.100.7'])
+  assert.deepEqual(filtrarIntentos(filas, 'ANA' + 'x'.repeat(LARGO_MAXIMO_BUSQUEDA)), [])
   assert.ok(LARGO_MAXIMO_BUSQUEDA >= 39, 'cabe una IPv6 completa')
 })
 
 test('los avisos de cierres sin ticketId o sin hora valida se descartan', () => {
   const avisos = avisosDesdeBackend({
     notices: [
-      { ticketId: 't1', code: 'C-007', type: 'attended', queuedAt: '2026-12-09T14:02:11.000Z', professional: 'ANA GÓMEZ', office: 'CONS 01' },
+      { ticketId: 't1', patientName: 'JUAN PÉREZ', type: 'attended', queuedAt: '2026-12-09T14:02:11.000Z', professional: 'ANA GÓMEZ', office: 'CONS 01' },
       { ticketId: 't2', code: 'C-008', type: 'absent', queuedAt: 'ayer' },
       { code: 'C-009', type: 'absent', queuedAt: '2026-12-09T14:02:11.000Z' },
     ],
   })
   assert.equal(avisos.length, 1)
   assert.equal(avisos[0].office, 'CONS 01')
+  assert.equal(avisos[0].patientName, 'JUAN PÉREZ')
   assert.equal(nombreDelCierre('attended'), 'atendido')
   assert.equal(nombreDelCierre('absent'), 'no se presentó')
 })

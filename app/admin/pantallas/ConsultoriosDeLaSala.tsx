@@ -55,7 +55,7 @@ export default function ConsultoriosDeLaSala({ sala, alAgregar, alCambiar }: { s
         </Button>
       </div>
       {sala.consultorios.length === 0 ? (
-        <p className="mt-2 text-sm text-tinta-suave">Sin consultorios. Los televisores de la sala que muestran «Los consultorios de su sala» no mostrarán turnos.</p>
+        <p className="mt-2 text-sm text-tinta-suave">Sin consultorios. Los televisores que muestran los consultorios de su sala no tendrán turnos de aquí.</p>
       ) : (
         <ul className="mt-2.5 flex flex-wrap gap-1.5">
           {sala.consultorios.map((c) => (
@@ -124,14 +124,14 @@ export function VentanaConsultoriosDeLaSala({
       onClose={onClose}
       size="xl"
       title={`Consultorios de ${sala.nombre}`}
-      description="Marca los consultorios que están en esta sala. Los puestos de admisión no van aquí."
+      description="Marca los consultorios que están en esta sala. Las ventanillas de admisiones no van aquí."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
           <Button type="submit" form={`${id}-form`} loading={guardando} disabled={sinCambios}>
-            Guardar
+            Guardar cambios
           </Button>
         </div>
       }

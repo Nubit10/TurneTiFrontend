@@ -99,7 +99,7 @@ export function motivoDeFalloPorEstado(status: number): MotivoDeFalloDeCarga {
  * las filas cambiaban de lugar: el paciente que ya habia ubicado a su doctor
  * lo perdia de vista, y la sala veia la tabla entera moverse. Ahora el orden
  * es por consultorio y doctor, que no cambia en toda la jornada: al llamar
- * solo cambia el numero de turno de ESA fila (y se resalta).
+ * solo cambia el paciente de ESA fila (y se resalta).
  *
  * `masReciente` es el ultimo llamado, para lo que la cabecera dice del servicio.
  */
@@ -107,7 +107,7 @@ export function filasDeCartelera(casillas: CasillaPantalla[]): {
   filas: CasillaPantalla[]
   masReciente: CasillaPantalla | null
 } {
-  const llamados = casillas.filter((casilla) => Boolean(casilla.codigo))
+  const llamados = casillas.filter((casilla) => Boolean(casilla.turnoId))
   const masReciente = llamados.reduce<CasillaPantalla | null>(
     (ultimo, c) => (!ultimo || (c.horaLlamado ?? '') > (ultimo.horaLlamado ?? '') ? c : ultimo),
     null,

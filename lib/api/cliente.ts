@@ -106,6 +106,8 @@ export type OpcionesPedir = RequestInit & {
    * reporte de citas). Por defecto `MS_LIMITE_PETICION`.
    */
   msLimite?: number
+  /** Un POST que solo consulta (una busqueda): no cuenta como datos guardados. */
+  soloLee?: boolean
 }
 
 /**
@@ -124,7 +126,7 @@ export type OpcionesPedir = RequestInit & {
  * registraron.
  */
 export async function pedir<T>(url: string, opciones?: OpcionesPedir): Promise<T> {
-  const { sinRedirigirAlLogin, msLimite = MS_LIMITE_PETICION, ...init } = opciones ?? {}
+  const { sinRedirigirAlLogin, msLimite = MS_LIMITE_PETICION, soloLee = false, ...init } = opciones ?? {}
   const { res, cuerpo } = await enviar(url, init, msLimite)
 
   if (!res.ok) {
@@ -138,14 +140,14 @@ export async function pedir<T>(url: string, opciones?: OpcionesPedir): Promise<T
   }
   // 204 (borrar el conector, SPEC-42) no trae cuerpo y es una respuesta buena.
   if (res.status === 204) {
-    if (esEscritura(init)) avisarDatosGuardados()
+    if (!soloLee && esEscritura(init)) avisarDatosGuardados()
     return undefined as T
   }
   // Un 200 que no es JSON no es una respuesta buena: es un portal cautivo o
   // una pagina intermedia. Antes se devolvia `{}` como si lo fuera, y la
   // pantalla se caia al leer `modulos` o `pendientes` de un objeto vacio.
   if (cuerpo === SIN_JSON) throw new Error(MENSAJE_SIN_CONEXION)
-  if (esEscritura(init)) avisarDatosGuardados()
+  if (!soloLee && esEscritura(init)) avisarDatosGuardados()
   return cuerpo as T
 }
 
@@ -350,7 +352,7 @@ function reenviarCancelacion(externa: AbortSignal | null | undefined, propia: Ab
 }
 
 function pareceTurno(valor: unknown): valor is Turno {
-  return typeof valor === 'object' && valor !== null && 'id' in valor && 'codigo' in valor
+  return typeof valor === 'object' && valor !== null && 'id' in valor && 'estado' in valor
 }
 
 /**

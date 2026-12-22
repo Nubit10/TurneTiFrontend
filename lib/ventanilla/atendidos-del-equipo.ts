@@ -4,7 +4,9 @@
  * fila y el turno abierto), asi que la pestaña "Atendidos" de la fila se arma
  * con lo que este equipo cerro: Atendido, No se presento o "Llamar
  * siguiente" (que cierra el abierto como atendido). Se guarda en el equipo,
- * por dia y ventanilla, para no perderla al recargar.
+ * por dia y ventanilla, para no perderla al recargar. SIN EL NOMBRE del
+ * paciente (SPEC-48): el equipo no es lugar para el; se tiene en memoria
+ * mientras la pagina esta abierta (`nombresDeCerrados` en `VentanillaClient`).
  *
  * TypeScript puro (regla 6): sin red, sin React, sin `localStorage` (lo usa
  * el componente con las funciones de aqui).
@@ -13,7 +15,7 @@
 export type ResultadoDelTurno = 'atendido' | 'no-vino'
 
 export interface TurnoCerrado {
-  codigo: string
+  turnoId: string
   resultado: ResultadoDelTurno
   /** ISO de cuando se cerro. */
   hora: string
@@ -42,7 +44,7 @@ export function leerCerrados(guardado: string | null): TurnoCerrado[] {
       (d): d is TurnoCerrado =>
         typeof d === 'object' &&
         d !== null &&
-        typeof (d as TurnoCerrado).codigo === 'string' &&
+        typeof (d as TurnoCerrado).turnoId === 'string' &&
         typeof (d as TurnoCerrado).hora === 'string' &&
         ((d as TurnoCerrado).resultado === 'atendido' || (d as TurnoCerrado).resultado === 'no-vino'),
     )
@@ -52,11 +54,11 @@ export function leerCerrados(guardado: string | null): TurnoCerrado[] {
 }
 
 /**
- * Agrega un cierre arriba. Si el codigo ya estaba (se marco dos veces, o
+ * Agrega un cierre arriba. Si el turno ya estaba (se marco dos veces, o
  * "Llamar siguiente" tras "Atendido"), queda una sola vez con lo ultimo.
  */
 export function agregarCerrado(lista: readonly TurnoCerrado[], nuevo: TurnoCerrado): TurnoCerrado[] {
-  return [nuevo, ...lista.filter((t) => t.codigo !== nuevo.codigo)].slice(0, MAXIMO_DE_CERRADOS)
+  return [nuevo, ...lista.filter((t) => t.turnoId !== nuevo.turnoId)].slice(0, MAXIMO_DE_CERRADOS)
 }
 
 /** Cuantos de cada resultado. */

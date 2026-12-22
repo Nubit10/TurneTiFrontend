@@ -109,6 +109,27 @@ export function partesDeConsultorio(nombre: string, servicio: string, numeroResu
   return { lugar: [delServicio, extra].filter(Boolean).join(' ') || 'CONSULTORIO', numero }
 }
 
+/**
+ * Lo que dice la franja azul de la cartelera: el nombre en la pantalla si
+ * tiene; si no, el lugar y el numero ("CONSULTA EXTERNA 2"), o el nombre tal
+ * cual si no hay numero ("Obstetricia"). Es el mismo orden del Backend.
+ */
+export function rotuloEnElTelevisor({
+  nombre,
+  servicio,
+  numero: resuelto,
+  nombreEnPantalla,
+}: {
+  nombre: string
+  servicio: string
+  numero?: number | null
+  nombreEnPantalla?: string | null
+}): string {
+  if (nombreEnPantalla) return nombreEnPantalla
+  const { lugar, numero } = partesDeConsultorio(nombre, servicio, resuelto)
+  return numero === null ? lugar : `${lugar} ${numero}`
+}
+
 export interface ModuloEnPantalla {
   nombre: string
   servicio: string
@@ -148,6 +169,9 @@ export function conNombresDePantalla<
   return casillas.map((c) => {
     // Un puesto de admision (SPEC-39) se lee tal cual: "Puesto 1".
     if (c.esAdmision) return c
+    // El servidor ya dijo que no lleva numero: el nombre va tal cual, aunque
+    // traiga una cifra ("Rayos X 2" puesto como nombre en la pantalla).
+    if (c.moduloNumero === null) return c
     if (diseno === 'cuadricula') {
       const enPantalla = { nombre: c.moduloNombre, servicio: c.servicioNombre, numero: c.moduloNumero, esVentanilla: c.esVentanilla }
       return { ...c, moduloNombre: nombreDeConsultorioEnPantalla(enPantalla) }
@@ -165,19 +189,61 @@ export function conNombresDePantalla<
 export function numeroDelFormulario(texto: string, nombre: string): { numero: number | null } | { error: string } {
   const limpio = texto.trim()
   if (!limpio) return { numero: null }
-  if (!/^\d{1,3}$/.test(limpio) || Number(limpio) < 1) return { error: 'El numero va de 1 a 999.' }
+  if (!/^\d{1,3}$/.test(limpio) || Number(limpio) < 1) return { error: 'El número va de 1 a 999.' }
   const numero = Number(limpio)
   return { numero: numero === numeroDelNombre(nombre) ? null : numero }
 }
 
-/** Los consultorios en uso (activos y de servicio activo) que no tienen numero para la pantalla. */
-export function consultoriosSinNumero<T extends { nombre: string; activo: boolean; servicioId?: string | null; numero?: number | null }>(
+export const LARGO_MAXIMO_EN_PANTALLA = 40
+
+/** Lo que se guarda del campo "Nombre en la pantalla", con las reglas y los mensajes del Backend. Vacio = quitarlo. */
+export function nombreEnPantallaDelFormulario(texto: string): { nombre: string | null } | { error: string } {
+  const limpio = texto.trim().replace(/\s+/g, ' ')
+  if (!limpio) return { nombre: null }
+  if (limpio.length > LARGO_MAXIMO_EN_PANTALLA) return { error: `El nombre en la pantalla no puede superar ${LARGO_MAXIMO_EN_PANTALLA} caracteres.` }
+  if (!/\p{L}/u.test(limpio)) return { error: 'El nombre en la pantalla debe tener al menos una letra.' }
+  return { nombre: limpio }
+}
+
+interface ConsultorioVisible {
+  id?: string
+  nombre: string
+  activo: boolean
+  servicioId?: string | null
+  numero?: number | null
+  nombreEnPantalla?: string | null
+}
+
+/**
+ * Otro consultorio activo que el paciente veria igual: el mismo nombre en
+ * cualquier servicio, o el mismo numero en el mismo servicio. Solo se avisa.
+ */
+export function consultorioQueSeConfunde<T extends ConsultorioVisible>(uno: Omit<ConsultorioVisible, 'activo'>, todos: readonly T[]): T | null {
+  const nombreVisible = (m: Omit<ConsultorioVisible, 'activo'>) =>
+    m.nombreEnPantalla || (numeroEfectivo(m) === null ? m.nombre : null)
+  const nombre = nombreVisible(uno)
+  return (
+    todos.find((otro) => {
+      if (!otro.activo || (uno.id !== undefined && otro.id === uno.id)) return false
+      const suNombre = nombreVisible(otro)
+      if (nombre !== null || suNombre !== null) {
+        return nombre !== null && suNombre !== null && normalizar(nombre).trim() === normalizar(suNombre).trim()
+      }
+      return (otro.servicioId ?? '') === (uno.servicioId ?? '') && numeroEfectivo(otro) === numeroEfectivo(uno)
+    }) ?? null
+  )
+}
+
+/** Los consultorios en uso (activos y de servicio activo) que no tienen numero ni nombre para la pantalla. */
+export function consultoriosSinNumero<
+  T extends { nombre: string; activo: boolean; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null },
+>(
   modulos: readonly T[],
   serviciosActivos: ReadonlySet<string>,
 ): T[] {
   return modulos.filter(
     (modulo) =>
-      modulo.activo && (!modulo.servicioId || serviciosActivos.has(modulo.servicioId)) && numeroEfectivo(modulo) === null,
+      modulo.activo && !modulo.nombreEnPantalla && (!modulo.servicioId || serviciosActivos.has(modulo.servicioId)) && numeroEfectivo(modulo) === null,
   )
 }
 
@@ -190,14 +256,15 @@ export interface NumeroRepetido {
 /**
  * Consultorios activos del mismo servicio con el mismo numero efectivo. Solo
  * se avisa, no se bloquea: el paciente veria dos "Consultorio 1" y no sabria a
- * cual entrar, pero puede ser un salon con dos puertas a proposito.
+ * cual entrar, pero puede ser un salon con dos puertas a proposito. Con nombre
+ * en la pantalla no cuenta: el paciente no ve su numero.
  */
 export function numerosRepetidos(
-  modulos: readonly { nombre: string; activo: boolean; servicioId?: string | null; numero?: number | null }[],
+  modulos: readonly { nombre: string; activo: boolean; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null }[],
 ): NumeroRepetido[] {
   const porClave = new Map<string, NumeroRepetido>()
   for (const modulo of modulos) {
-    const numero = modulo.activo ? numeroEfectivo(modulo) : null
+    const numero = modulo.activo && !modulo.nombreEnPantalla ? numeroEfectivo(modulo) : null
     if (numero === null) continue
     const clave = `${modulo.servicioId ?? ''}|${numero}`
     const grupo = porClave.get(clave) ?? { numero, servicioId: modulo.servicioId ?? null, nombres: [] }

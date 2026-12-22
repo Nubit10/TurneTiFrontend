@@ -96,7 +96,7 @@ export function useEspecialidadesDeLaFicha(profesionalId: string | null, servici
       await pedir(rutaDelMedico(idDelMedico), { method: 'PUT', body: JSON.stringify({ specialtyIds: especialidadIds }) })
       setLectura({ profesionalId: idDelMedico, estado: 'lista', antes: especialidadIds, elegidos: especialidadIds })
     } catch (error) {
-      toast.error('La ficha se guardo, pero las especialidades no', mensajeDeError(error))
+      toast.error('La ficha se guardó, pero las especialidades no', mensajeDeError(error))
     }
   }
 
@@ -104,6 +104,8 @@ export function useEspecialidadesDeLaFicha(profesionalId: string | null, servici
     vigentes,
     recargar,
     guardar,
+    /** La eleccion del medico abierto cambio y no se ha guardado. */
+    sinGuardar: idsAGuardar(ofrecidas, lectura, profesionalId ?? '') !== null,
     olvidarLectura: () => setLectura(null),
     casillas: {
       ofrecidos: ofrecidas,

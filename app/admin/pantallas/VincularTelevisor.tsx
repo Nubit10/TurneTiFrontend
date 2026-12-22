@@ -196,7 +196,7 @@ export function VentanaVincularTelevisor({
     try {
       const respuesta = await pedir<unknown>(rutaVincularEnLaSala(sala.id), {
         method: 'POST',
-        body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(muestra.muestra, muestra.consultorioIds), nombreDelAparato)),
+        body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(muestra.muestra, muestra.consultorioIds, muestra.admisiones), nombreDelAparato)),
       })
       const { televisor, aparato } = vinculacionRespondida(respuesta)
       setHecho({ televisor, aparato })
@@ -217,7 +217,7 @@ export function VentanaVincularTelevisor({
         title="Televisor vinculado"
         footer={
           <div className={`flex ${BOTONES_DEL_PIE}`}>
-            <Button onClick={onClose}>Listo</Button>
+            <Button onClick={onClose}>Cerrar</Button>
           </div>
         }
       >
@@ -372,7 +372,7 @@ export function VentanaAgregarAparato({
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           {hecho || lleno ? (
-            <Button onClick={onClose}>{hecho ? 'Listo' : 'Entendido'}</Button>
+            <Button onClick={onClose}>Cerrar</Button>
           ) : (
             <>
               <Button variant="secondary" onClick={onClose}>

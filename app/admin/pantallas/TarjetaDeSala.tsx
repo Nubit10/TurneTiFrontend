@@ -46,7 +46,7 @@ interface Props {
   alAgregarConsultorios: () => void
   /** Se quito un consultorio de la sala: relee. */
   alCambiarConsultorios: () => void | Promise<void>
-  /** Se creo, cambio o quito un puesto de admision: relee las salas. */
+  /** Se creo, cambio o quito una ventanilla de admisiones: relee las salas. */
   alCambiarPuestos: () => void | Promise<void>
 }
 
@@ -192,7 +192,7 @@ function TelevisorArrastrable({ televisor, sala, galeria, arrastrado, setArrastr
     >
       <TarjetaDelTelevisor
         televisor={televisor}
-        queMuestra={[loQueMuestraEnPalabras(televisor.muestra, televisor.consultorioIds, sala)]}
+        queMuestra={[loQueMuestraEnPalabras(televisor.muestra, televisor.consultorioIds, sala, televisor.admisiones)]}
         muestras={muestrasDe(televisor.contenido, galeria)}
         alAbrir={() => alAbrirTelevisor(televisor)}
         alVincularAparato={() => alVincularAparato(televisor)}

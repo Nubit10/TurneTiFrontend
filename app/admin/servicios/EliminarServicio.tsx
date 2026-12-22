@@ -1,14 +1,14 @@
 'use client'
 
 /**
- * Borrar el servicio, al final de su modal y separado de lo demas: es la unica
- * accion que no se deshace. Pide confirmacion, y si el servicio tiene
+ * Borrar el servicio, al final de sus datos y sin llamar la atencion: es raro
+ * hacerlo y es la unica accion que no se deshace. Pide confirmacion, y si el servicio tiene
  * programas o especialidades lo dice antes de intentarlo. El servidor sigue
  * siendo quien decide (rechaza tambien si ya opero) y su mensaje se muestra tal
  * cual, porque dice que hacer: desactivarlo en vez de borrarlo.
  */
 
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { Trash } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -24,11 +24,10 @@ interface Props {
   alEliminar: () => Promise<void>
 }
 
-export default function ZonaDePeligroDelServicio({ servicio, usos, alEliminar }: Props) {
+export default function EliminarServicio({ servicio, usos, alEliminar }: Props) {
   const [confirmando, setConfirmando] = useState(false)
   const [eliminando, setEliminando] = useState(false)
   const aviso = avisoAntesDeBorrarServicio(usos)
-  const idTitulo = useId()
 
   async function eliminar() {
     setEliminando(true)
@@ -48,16 +47,12 @@ export default function ZonaDePeligroDelServicio({ servicio, usos, alEliminar }:
   }
 
   return (
-    <section aria-labelledby={idTitulo} className="rounded-lg border border-red-200 bg-red-50/40 p-3.5">
-      <h3 id={idTitulo} className="text-sm font-semibold text-red-800">
-        Eliminar servicio
-      </h3>
-      <p className="mt-1 text-xs leading-5 text-slate-600">
-        Se borra del catalogo. Si ya genero turnos, citas o tiene profesionales no se puede borrar: desactivalo arriba.
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slate-100 pt-4">
+      <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-slate-500">
+        {aviso ?? 'Solo se puede eliminar si nunca se ha usado. Si ya tiene turnos, citas o profesionales, desactívalo.'}
       </p>
-      {aviso ? <p className="mt-2 text-xs font-semibold leading-5 text-red-800">{aviso}</p> : null}
-      <Button type="button" variant="danger" size="sm" className="mt-3" onClick={() => setConfirmando(true)}>
-        <Trash size={16} />
+      <Button type="button" variant="ghost" size="sm" className="text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setConfirmando(true)}>
+        <Trash size={16} aria-hidden="true" />
         Eliminar servicio
       </Button>
       <ConfirmModal
@@ -66,10 +61,10 @@ export default function ZonaDePeligroDelServicio({ servicio, usos, alEliminar }:
         onConfirm={() => void eliminar()}
         loading={eliminando}
         title={`Eliminar ${servicio.nombre}`}
-        description="Se borra del catalogo y deja de aparecer al crear modulos, profesionales y citas. Si el servicio ya genero turnos no se puede borrar: en ese caso desactivalo, asi deja de usarse sin perder el historico."
+        description="Se borra y no se puede deshacer. Si el servicio ya generó turnos no se puede borrar: desactívalo y así deja de usarse sin perder su historial."
         confirmLabel="Eliminar"
         danger
       />
-    </section>
+    </div>
   )
 }

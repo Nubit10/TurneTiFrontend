@@ -84,24 +84,40 @@ export interface AgendaDelDia {
 // Rutas
 // ---------------------------------------------------------------------------
 
-function parametros(filtros: FiltrosDeLaAgenda): URLSearchParams {
-  const p = new URLSearchParams({ date: filtros.fecha, shift: JORNADA_HACIA_BACKEND[filtros.jornada] })
-  const q = filtros.q.trim().slice(0, MAXIMO_BUSQUEDA)
-  if (q) p.set('q', q)
-  if (filtros.servicioId) p.set('serviceId', filtros.servicioId)
-  return p
+/** Una consulta de la agenda: va en el cuerpo de un POST (ver `lib/api/agenda-de-citas.ts`). */
+export interface ConsultaDeLaAgenda {
+  ruta: string
+  cuerpo: Record<string, string | number>
 }
 
-export function rutaDeLaAgenda(filtros: FiltrosDeLaAgenda): string {
-  return `${RUTA_HORARIO}?${parametros(filtros)}`
+const FIN_DE_LA_BUSQUEDA = '/search'
+
+function cuerpoDeLosFiltros(filtros: FiltrosDeLaAgenda): ConsultaDeLaAgenda['cuerpo'] {
+  const q = filtros.q.trim().slice(0, MAXIMO_BUSQUEDA)
+  return {
+    date: filtros.fecha,
+    shift: JORNADA_HACIA_BACKEND[filtros.jornada],
+    ...(q ? { q } : {}),
+    ...(filtros.servicioId ? { serviceId: filtros.servicioId } : {}),
+  }
+}
+
+export function consultaDeLaAgenda(filtros: FiltrosDeLaAgenda): ConsultaDeLaAgenda {
+  return { ruta: `${RUTA_HORARIO}${FIN_DE_LA_BUSQUEDA}`, cuerpo: cuerpoDeLosFiltros(filtros) }
 }
 
 /** La siguiente pagina de una tarjeta: desde las citas que ya tiene. */
-export function rutaDeLaPagina(filtros: FiltrosDeLaAgenda, profesionalId: string, cargadas: number): string {
-  const p = parametros(filtros)
-  p.set('offset', String(cargadas))
-  p.set('limit', String(CITAS_POR_PAGINA))
-  return `${RUTA_HORARIO}/${encodeURIComponent(profesionalId)}?${p}`
+export function consultaDeLaPagina(filtros: FiltrosDeLaAgenda, profesionalId: string, cargadas: number): ConsultaDeLaAgenda {
+  return {
+    ruta: `${RUTA_HORARIO}/${encodeURIComponent(profesionalId)}${FIN_DE_LA_BUSQUEDA}`,
+    cuerpo: { ...cuerpoDeLosFiltros(filtros), offset: cargadas, limit: CITAS_POR_PAGINA },
+  }
+}
+
+/** La misma consulta como el GET de antes, para el Backend que aun no tiene el POST. */
+export function rutaPorGet({ ruta, cuerpo }: ConsultaDeLaAgenda): string {
+  const parametros = new URLSearchParams(Object.entries(cuerpo).map(([clave, valor]) => [clave, String(valor)]))
+  return `${ruta.slice(0, -FIN_DE_LA_BUSQUEDA.length)}?${parametros}`
 }
 
 // ---------------------------------------------------------------------------
@@ -164,7 +180,7 @@ function tarjetaDesdeBackend(dto: unknown, fecha: string): TarjetaDeLaAgenda | n
   }
 }
 
-/** `GET /appointments/schedule` como la agenda de la pantalla. */
+/** `POST /appointments/schedule/search` como la agenda de la pantalla. */
 export function agendaDesdeBackend(cuerpo: unknown, pedida: FiltrosDeLaAgenda): AgendaDelDia {
   const datos = esObjeto(cuerpo) ? cuerpo : {}
   const fecha = texto(datos, 'date') ?? pedida.fecha
@@ -193,7 +209,7 @@ export interface PaginaDeTarjeta {
   hayMas: boolean
 }
 
-/** `GET /appointments/schedule/:professionalId`. */
+/** `POST /appointments/schedule/:professionalId/search`. */
 export function paginaDesdeBackend(cuerpo: unknown, profesionalId: string, fecha: string): PaginaDeTarjeta | null {
   if (!esObjeto(cuerpo)) return null
   const id = texto(cuerpo, 'professionalId') ?? profesionalId

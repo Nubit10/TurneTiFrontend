@@ -14,7 +14,7 @@ import type { EscritorioDelBackend } from '@/lib/contratos/consultorio-del-medic
 import type { NegocioDelMedico } from '@/lib/consultorio/pin-nuevo'
 import { CabeceraDelMedico, type ConexionDelMedico } from './CabeceraDelMedico'
 import { PacienteEnConsulta, type AccionesEnConsulta } from './PacienteEnConsulta'
-import { PacientesDeHoy, type AccionesDeLaFila } from './PacientesDeHoy'
+import { EnviadasPorAdmisiones, PacientesDeHoy, type AccionesDeLaFila } from './PacientesDeHoy'
 
 export type AccionesDelMedico = AccionesEnConsulta & AccionesDeLaFila & { salir: () => void }
 
@@ -83,9 +83,10 @@ export function VistaDelMedico({
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#F6F6F4' }}>
       <CabeceraDelMedico escritorio={escritorio} negocio={negocio} conexion={conexion} alSalir={acciones.salir} />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
         {avisos}
         <PacienteEnConsulta escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
+        <EnviadasPorAdmisiones escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
         <PacientesDeHoy escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
         <p className="pb-2 text-center text-xs text-slate-400">
           Atajos: <kbd className="font-sans font-semibold">S</kbd> llamar al siguiente · <kbd className="font-sans font-semibold">R</kbd> repetir llamado ·{' '}

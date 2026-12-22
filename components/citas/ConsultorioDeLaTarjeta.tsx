@@ -84,7 +84,7 @@ export default function ConsultorioDeLaTarjeta({ columna }: { columna: ColumnaHo
           setCambiando(false)
           toast.success('Consultorio cambiado', mensaje)
           if (conPacienteEnAtencion) {
-            toast.info('Tiene un paciente adentro', 'Termina con el; los proximos llamados salen con el consultorio nuevo.')
+            toast.info('Tiene un paciente adentro', 'Termina con él; los próximos llamados salen con el consultorio nuevo.')
           }
           alCambiar()
         }}
@@ -94,10 +94,10 @@ export default function ConsultorioDeLaTarjeta({ columna }: { columna: ColumnaHo
         onClose={() => setCancelando(false)}
         onConfirm={() => void cancelar()}
         loading={enviando}
-        title="Cancelar el cambio de consultorio"
+        title="Volver al consultorio habitual"
         message={`${columna.profesionalNombre} vuelve a su consultorio habitual desde ya.`}
-        confirmLabel="Si, cancelar"
-        cancelLabel="Volver"
+        confirmLabel="Volver al habitual"
+        cancelLabel="Dejar como está"
         danger
       />
     </div>

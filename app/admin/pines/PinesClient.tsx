@@ -369,7 +369,7 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
         }}
         title={sinPinDeLaJornada.length === 1 ? 'Generar el PIN que falta' : `Generar ${sinPinDeLaJornada.length} PIN`}
         description="El sistema crea un PIN para cada médico de esta jornada que no tiene. Al terminar verás la lista para entregárselos."
-        confirmLabel="Generar"
+        confirmLabel={sinPinDeLaJornada.length === 1 ? 'Generar PIN' : `Generar ${sinPinDeLaJornada.length} PIN`}
       />
 
       <Modal
@@ -401,7 +401,7 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
                 >
                   <Printer size={16} weight="bold" /> Imprimir
                 </Button>
-                <Button onClick={() => setGenerados(null)}>Listo</Button>
+                <Button onClick={() => setGenerados(null)}>Cerrar</Button>
               </div>
             </div>
           ) : null
@@ -444,15 +444,13 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
       <ConfirmModal
         open={nuevo !== null}
         onClose={() => setNuevo(null)}
-        onConfirm={() => setNuevo(null)}
+        onConfirm={() => nuevo && imprimirPines([nuevo])}
         title="PIN generado"
         description={nuevo ? `Entrégaselo a ${nuevo.nombre}. Lo podrás volver a ver en esta pantalla.` : undefined}
-        confirmLabel="Listo"
+        confirmLabel="Imprimir"
+        cancelLabel="Cerrar"
       >
         <p className="my-2 rounded-lg border border-slate-200 bg-slate-50 py-4 text-center font-mono text-4xl font-semibold tracking-[0.12em] text-slate-900">{nuevo?.pin}</p>
-        <Button variant="secondary" size="sm" className="w-full" onClick={() => nuevo && imprimirPines([nuevo])}>
-          <Printer size={16} weight="bold" /> Imprimir
-        </Button>
       </ConfirmModal>
 
       <ConfirmModal

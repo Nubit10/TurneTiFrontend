@@ -2,7 +2,7 @@
 
 /**
  * Los secretos recien creados o rotados (SPEC-37). No se cierra con clic
- * afuera ni con Escape: solo con "Listo", tras marcar "Ya los guarde". Los
+ * afuera ni con Escape: solo con "Cerrar", tras marcar "Ya los guarde". Los
  * valores viven solo en el estado de quien la abre, que los suelta al
  * cerrarla; nada va a `localStorage` ni a la consola.
  */
@@ -46,7 +46,7 @@ export default function VentanaDeSecretos({ secretos, motivo, onClose }: Props) 
       title={motivo === 'creada' ? `Conexión "${secretos.nombre}" creada` : `Nuevo secreto de "${secretos.nombre}"`}
       footer={
         <Button onClick={onClose} disabled={!guardados}>
-          Listo
+          Cerrar
         </Button>
       }
     >

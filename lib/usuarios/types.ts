@@ -35,6 +35,8 @@ export interface Usuario {
   fechaCreacion: string
   /** Sala fija (admisionista y portero); `null` = sin sala fija. */
   sala?: SalaDelUsuario | null
+  /** Consultorios a los que envia la admisionista (SPEC-47); vacio = no puede enviar. */
+  consultoriosQueEnvia?: { id: string; nombre: string }[]
   /** SPEC-44: `EXTERNAL` = entra con el usuario del sistema del negocio. */
   entraCon?: 'LOCAL' | 'EXTERNAL'
   /** SPEC-44: su usuario en el sistema del negocio, si no es el mismo. */

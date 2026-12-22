@@ -71,7 +71,7 @@ export function ListaDePiezas({ piezas, opciones, alCambiar }: { piezas: PiezaDe
         </div>
       ) : null}
       <p className="text-xs leading-5 text-tinta-suave">
-        Si falta el nombre se dice el turno; si el médico no tiene un solo programa (o especialidad), se dice el servicio.
+        Si el médico no tiene un solo programa (o especialidad), se dice el servicio.
       </p>
     </div>
   )

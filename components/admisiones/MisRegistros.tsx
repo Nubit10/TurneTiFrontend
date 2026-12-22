@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * "Mis registros de hoy" (SPEC-39): nombre, sala y estado en palabras
- * ("Esperando · 3.º", "Llamado al Puesto 1", "Atendido"...). Mientras la
- * persona espera: Editar (nombre o sala, en la misma fila) y Anular. Anular no
+ * "Mis registros de hoy" (SPEC-39): nombre, modulo y estado en palabras
+ * ("Esperando · 3.º", "Llamado a Ventanilla 1", "Atendido"...). Mientras la
+ * persona espera: Editar (nombre o modulo, en la misma fila) y Anular. Anular no
  * pregunta "¿Seguro?": solo se hace sobre quien espera y se puede volver a
  * registrar en segundos.
  *
@@ -81,8 +81,7 @@ export default function MisRegistros({
                   <div className="min-w-0 flex-1">
                     <p className={cn('truncate text-base font-semibold text-tinta', p.estado === 'anulada' && 'text-slate-400')}>{p.nombreCompleto}</p>
                     <p className="text-xs text-slate-500">
-                      {p.sala?.nombre ?? 'Sin sala'} · llegó {horaCorta(p.llegoEn)}
-                      {p.codigo ? ` · ${p.codigo}` : ''}
+                      {p.sala?.nombre ?? 'Sin módulo'} · llegó {horaCorta(p.llegoEn)}
                     </p>
                   </div>
                   <EstadoDePersona persona={p} />
@@ -158,7 +157,7 @@ export function EditarPersona({
     setError(null)
     try {
       await pedir(rutaDeLaPersona(persona.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
-      toast.success('Cambios guardados', cuerpo.roomId ? 'Conserva su hora de llegada en la sala nueva.' : undefined)
+      toast.success('Cambios guardados', cuerpo.roomId ? 'Conserva su hora de llegada en el módulo nuevo.' : undefined)
       onListo()
     } catch (err) {
       setError(mensajeDeError(err) ?? 'No se pudo guardar.')
@@ -185,7 +184,7 @@ export function EditarPersona({
         <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} className={clase} autoFocus />
         <input aria-label="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} className={clase} />
         {salas.length > 1 ? (
-          <select aria-label="Sala" value={salaId} onChange={(e) => setSalaId(e.target.value)} className={clase}>
+          <select aria-label="Módulo de admisiones" value={salaId} onChange={(e) => setSalaId(e.target.value)} className={clase}>
             {salas.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.nombre}

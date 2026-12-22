@@ -7,8 +7,8 @@
  *
  * SIN UN SOLO DATO DEL PACIENTE (requerimiento secc. 17). Lo guardado vive en
  * el almacenamiento del navegador del televisor, fuera del servidor: se quitan
- * el nombre y los digitos del documento, y la cartelera de respaldo muestra el
- * TURNO en lugar de las columnas personales. Solo numeros y consultorios.
+ * el nombre y los digitos del documento. Sin red, cada tarjeta dice "Paciente
+ * en atencion" con su consultorio, hasta que vuelve la conexion.
  *
  * SOLO DE HOY (dia de Colombia). La de ayer no se muestra: serian los turnos
  * de otra jornada presentados como si fueran los de ahora.
@@ -53,14 +53,13 @@ const casillaSchema = z.object({
   servicioId: z.string().max(100),
   servicioNombre: z.string().max(200),
   profesionalNombre: textoONulo,
-  codigo: textoONulo,
+  turnoId: textoONulo,
   horaLlamado: textoONulo,
   vecesLlamado: z.number().int().nonnegative().optional(),
-  siguienteCodigo: textoONulo,
 })
 
 const guardadaSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   guardadaEn: z.string().max(40),
   casillas: z.array(casillaSchema).max(200),
   cartelera: z.object({
@@ -77,13 +76,9 @@ function sinPaciente(casilla: CasillaPantalla): CasillaPantalla {
   return resto
 }
 
-/** Las columnas del administrador, sin las personales y con el turno a la vista. */
+/** Las columnas del administrador, con las personales apagadas. */
 export function columnasSinDatosPersonales(columnas: unknown): ColumnaCartelera[] {
-  const normalizadas = normalizarColumnas(columnas)
-  const conTurno = normalizadas.some((c) => c.campo === 'turno')
-    ? normalizadas
-    : [{ campo: 'turno' as const, titulo: CAMPOS.turno.titulo, activa: true }, ...normalizadas]
-  return conTurno.map((c) => ({ ...c, activa: c.campo === 'turno' || (c.activa && !CAMPOS[c.campo].datoPersonal) }))
+  return normalizarColumnas(columnas).map((c) => ({ ...c, activa: c.activa && !CAMPOS[c.campo].datoPersonal }))
 }
 
 /** Guarda la cartelera real, sin datos del paciente. Si no se puede, no pasa nada. */
@@ -93,7 +88,7 @@ export function guardarPantallaSinRed(
 ): void {
   const { columnasCartelera, abreviaturas, mensajePie, fondoPantalla } = foto.configuracion
   const guardada = {
-    version: 1,
+    version: 2,
     guardadaEn: (foto.ahora ?? new Date()).toISOString(),
     casillas: foto.casillas.map(sinPaciente),
     cartelera: { columnasCartelera: columnasSinDatosPersonales(columnasCartelera), abreviaturas, mensajePie, fondoPantalla },

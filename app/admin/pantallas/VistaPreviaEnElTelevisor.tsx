@@ -69,7 +69,7 @@ export default function VistaPreviaEnElTelevisor({ pantalla, onClose }: { pantal
   }, [onClose])
 
   const casillas = casillasDeEjemplo(cantidad, largos, false)
-  const ultimo = casillas.filter((c) => c.codigo).at(-1)?.moduloId ?? null
+  const ultimo = casillas.filter((c) => c.turnoId).at(-1)?.moduloId ?? null
   const resaltes: Resaltes = { ultimo, contador: 1, resaltados: new Set(ultimo ? [ultimo] : []), nuevos: new Set(ultimo ? [ultimo] : []) }
 
   return createPortal(

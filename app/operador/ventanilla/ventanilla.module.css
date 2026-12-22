@@ -1,7 +1,7 @@
 /*
  * Armado de la Ventanilla (SPEC-32, T-32.6). Va aqui y no en clases de
  * Tailwind: en el equipo del dueño la hoja de Tailwind llegaba sin las clases
- * nuevas (columnas, fila de botones, tamaño del codigo) y la pantalla se
+ * nuevas (columnas, fila de botones, tamaño del nombre) y la pantalla se
  * desarmaba. Un modulo CSS lo compila Next con el componente, siempre.
  */
 
@@ -37,7 +37,7 @@
 }
 
 
-/* El codigo (o "Ventanilla libre") en el centro del espacio que sobra. */
+/* El nombre (o "Ventanilla libre") en el centro del espacio que sobra. */
 .centro {
   flex: 1 1 auto;
   display: flex;
@@ -94,13 +94,13 @@
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 }
 
-.codigo {
-  /* Crece con el ancho y con el alto: se lee de lejos en un monitor grande sin desbordar uno chico. */
-  font-size: clamp(3rem, min(6.5vw, 12vh), 6.5rem);
-  line-height: 1;
+.nombre {
+  /* Crece con el ancho y con el alto: se lee de lejos en un monitor grande y un nombre largo cabe en dos renglones. */
+  font-size: clamp(1.875rem, min(4vw, 8vh), 3.5rem);
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
   text-align: center;
   color: #1e3a8a;
   overflow-wrap: anywhere;
@@ -113,7 +113,8 @@
 
 @media (min-width: 640px) {
   .acciones {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Tres en fila si caben con su texto entero; si no, bajan de renglón. */
+    grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
   }
 }
 

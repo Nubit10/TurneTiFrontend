@@ -34,15 +34,17 @@ test('cuenta lo marcado que sigue ofrecido, sin contar ids sueltos', () => {
 })
 
 test('en la ficha dice cuantos tiene el medico, concordando en genero y numero', () => {
-  const lista = { estado: 'lista', marcados: 2 }
-  assert.equal(resumenDeLaFicha({ nombre: 'Programas', genero: 'masculino', ...lista }), 'Programas · 2 activos')
-  assert.equal(resumenDeLaFicha({ nombre: 'Especialidades', genero: 'femenino', estado: 'lista', marcados: 1 }), 'Especialidades · 1 activa')
-  assert.equal(resumenDeLaFicha({ nombre: 'Especialidades', genero: 'femenino', estado: 'lista', marcados: 0 }), 'Especialidades · 0 activas')
+  const programas = { genero: 'masculino', estado: 'lista', total: 3, sinMarcar: 'consulta general' }
+  assert.equal(resumenDeLaFicha({ ...programas, marcados: 2 }), '2 de 3 marcados')
+  assert.equal(resumenDeLaFicha({ ...programas, marcados: 0 }), 'Ninguno marcado: consulta general')
+  const especialidades = { genero: 'femenino', estado: 'lista', total: 2 }
+  assert.equal(resumenDeLaFicha({ ...especialidades, marcados: 1 }), '1 de 2 marcada')
+  assert.equal(resumenDeLaFicha({ ...especialidades, marcados: 0 }), 'Ninguna marcada')
 })
 
 test('en la ficha avisa mientras lee y cuando la lectura fallo, sin inventar un numero', () => {
-  assert.equal(resumenDeLaFicha({ nombre: 'Programas', genero: 'masculino', estado: 'leyendo', marcados: 0 }), 'Programas · cargando')
-  assert.equal(resumenDeLaFicha({ nombre: 'Programas', genero: 'masculino', estado: 'fallida', marcados: 3 }), 'Programas · no se pudieron leer')
+  assert.equal(resumenDeLaFicha({ genero: 'masculino', estado: 'leyendo', marcados: 0, total: 3 }), 'Cargando…')
+  assert.equal(resumenDeLaFicha({ genero: 'masculino', estado: 'fallida', marcados: 3, total: 3 }), 'No se pudo leer')
 })
 
 test('en un grupo de TV resume cuantas casillas estan marcadas', () => {
@@ -60,10 +62,10 @@ test('antes de borrar un servicio avisa lo que lo impide, en singular o plural',
   assert.equal(avisoAntesDeBorrarServicio({ programas: 0, especialidades: 0 }), null)
   assert.equal(
     avisoAntesDeBorrarServicio({ programas: 2, especialidades: 1 }),
-    'Tiene 2 programas y 1 especialidad: no se puede borrar mientras los tenga. Borralos arriba o desactiva el servicio.',
+    'Tiene 2 programas y 1 especialidad: no se puede borrar mientras los tenga. Bórralos primero o desactiva el servicio.',
   )
   assert.equal(
     avisoAntesDeBorrarServicio({ programas: 1, especialidades: 0 }),
-    'Tiene 1 programa: no se puede borrar mientras los tenga. Borralos arriba o desactiva el servicio.',
+    'Tiene 1 programa: no se puede borrar mientras los tenga. Bórralos primero o desactiva el servicio.',
   )
 })

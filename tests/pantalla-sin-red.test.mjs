@@ -29,7 +29,7 @@ const CASILLA = {
   servicioId: 'srv-consulta-externa',
   servicioNombre: 'Consulta externa',
   profesionalNombre: 'Dra. Prueba',
-  codigo: 'C-014',
+  turnoId: 'turno-14',
   nombrePaciente: 'Juana Paciente Privada',
   documentoParcial: '4321',
   horaLlamado: '2026-10-25T14:00:00.000Z',
@@ -43,17 +43,17 @@ test('lo guardado no lleva el nombre ni el documento del paciente', () => {
   assert.ok(crudo)
   assert.ok(!crudo.includes('Juana'), 'el nombre no se guarda')
   assert.ok(!crudo.includes('4321'), 'ni los digitos del documento')
-  assert.ok(crudo.includes('C-014'), 'el turno si')
+  assert.ok(crudo.includes('turno-14'), 'el turno (su id) si')
 })
 
-test('al arrancar sin red se lee lo guardado, con el turno a la vista y sin columnas personales', () => {
+test('al arrancar sin red se lee lo guardado, con el turno y sin columnas personales', () => {
   const caja = almacen()
   guardarPantallaSinRed(caja, { casillas: [CASILLA], configuracion: CONFIGURACION_INICIAL })
   const leida = leerPantallaSinRed(caja)
-  assert.equal(leida.casillas[0].codigo, 'C-014')
+  assert.equal(leida.casillas[0].turnoId, 'turno-14')
   assert.equal(leida.casillas[0].nombrePaciente, undefined)
   const activas = leida.cartelera.columnasCartelera.filter((c) => c.activa).map((c) => c.campo)
-  assert.ok(activas.includes('turno'))
+  assert.ok(activas.includes('consultorio'))
   assert.ok(!activas.includes('paciente') && !activas.includes('documento'))
 })
 
@@ -64,7 +64,7 @@ test('las columnas personales se apagan aunque la configuracion las traiga activ
     { campo: 'consultorio', titulo: 'N.º', activa: true },
   ])
   const activas = columnas.filter((c) => c.activa).map((c) => c.campo)
-  assert.deepEqual(activas.sort(), ['consultorio', 'turno'])
+  assert.deepEqual(activas.sort(), ['consultorio'])
 })
 
 test('lo guardado roto, viejo o manipulado se descarta sin romper la pantalla', () => {

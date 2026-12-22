@@ -47,7 +47,6 @@ export function servicioDesdeBackend(dto: ServicioDelBackend): Servicio {
   return {
     id: dto.id,
     nombre: dto.name,
-    prefijo: dto.prefix,
     modoFila: MODO_DESDE_BACKEND[dto.queueMode] ?? 'COMPARTIDA',
     activo: dto.isActive,
   }
@@ -62,7 +61,6 @@ export function serviciosDesdeBackend(cuerpo: unknown): Servicio[] {
 
 export interface DatosDeServicio {
   nombre?: string
-  prefijo?: string
   modoFila?: ModoFila
   activo?: boolean
 }
@@ -71,7 +69,6 @@ export interface DatosDeServicio {
 export function cuerpoDeServicio(datos: DatosDeServicio): Partial<Omit<ServicioDelBackend, 'id'>> {
   const cuerpo: Partial<Omit<ServicioDelBackend, 'id'>> = {}
   if (datos.nombre !== undefined) cuerpo.name = datos.nombre.trim()
-  if (datos.prefijo !== undefined) cuerpo.prefix = datos.prefijo.trim().toUpperCase()
   if (datos.modoFila !== undefined) cuerpo.queueMode = MODO_HACIA_BACKEND[datos.modoFila]
   if (datos.activo !== undefined) cuerpo.isActive = datos.activo
   return cuerpo

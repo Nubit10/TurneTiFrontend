@@ -26,16 +26,50 @@ const PACIENTES: [string, string, string, string | null, GrupoDeLaAgendaDelMedic
   ['Gloria Inés Castaño Mejía', '1066778899', '12:45', null, 'NOT_ARRIVED'],
 ]
 
+/** Enviadas por admisiones (SPEC-47): sin cita ni documento. */
+const ENVIADAS: [string, string, GrupoDeLaAgendaDelMedico][] = [
+  ['Rosa Elena Pineda', '09:35', 'WAITING'],
+  ['Óscar Iván Lozano', '10:20', 'WAITING'],
+  ['Marta Cecilia Vides', '08:10', 'ATTENDED'],
+]
+
 const ESTADO: Record<GrupoDeLaAgendaDelMedico, string> = { IN_SERVICE: 'IN_ATTENTION', WAITING: 'WAITING', ATTENDED: 'ATTENDED', NO_ANSWER: 'ABSENT', NOT_ARRIVED: 'WAITING' }
 
 function inicial(sinNadie: boolean): FilaDeLaAgendaDelMedico[] {
   const hoy = hoyEnColombia()
-  return PACIENTES.map(([nombre, documento, cita, llegada, grupoOriginal], i) => {
+  const enviadas = ENVIADAS.map(([nombre, llegada, grupo], i): FilaDeLaAgendaDelMedico => ({
+    appointmentId: `e${i}`,
+    patientName: nombre,
+    document: '',
+    appointmentTime: '',
+    group: grupo,
+    queuePosition: null,
+    recoverable: false,
+    recallEndedAt: null,
+    ticket: {
+      id: `e${i}`,
+      status: ESTADO[grupo],
+      patientName: nombre,
+      appointmentId: null,
+      appointmentTime: null,
+      arrivedAt: `${hoy}T${llegada}:00-05:00`,
+      late: false,
+      timesCalled: grupo === 'WAITING' ? 0 : 1,
+      firstCalledAt: null,
+      calledAt: null,
+      servedAt: null,
+      closedAt: null,
+      autoClosed: false,
+      closedByEndOfDay: false,
+      officeId: 'o1',
+      fromAdmissions: true,
+    },
+  }))
+  const citas = PACIENTES.map(([nombre, documento, cita, llegada, grupoOriginal], i) => {
     const grupo = sinNadie && grupoOriginal === 'IN_SERVICE' ? 'ATTENDED' : grupoOriginal
     const ticket: TicketDelMedico | null = llegada
       ? {
           id: `t${i}`,
-          code: `MG-${String(i + 1).padStart(3, '0')}`,
           status: ESTADO[grupo],
           patientName: nombre,
           appointmentId: `a${i}`,
@@ -54,10 +88,15 @@ function inicial(sinNadie: boolean): FilaDeLaAgendaDelMedico[] {
       : null
     return { appointmentId: `a${i}`, patientName: nombre, document: documento, appointmentTime: cita, group: grupo, ticket, queuePosition: null, recoverable: grupo === 'NO_ANSWER', recallEndedAt: null }
   })
+  return [...citas, ...enviadas]
 }
 
 function escritorioDe(agenda: FilaDeLaAgendaDelMedico[]): EscritorioDelBackend {
-  const espera = agenda.filter((f) => f.group === 'WAITING').map((f, i) => ({ ...f, queuePosition: i + 1 }))
+  // Una sola fila, por hora de llegada: con cita o enviadas por admisiones.
+  const espera = agenda
+    .filter((f) => f.group === 'WAITING')
+    .sort((x, y) => (x.ticket?.arrivedAt ?? '').localeCompare(y.ticket?.arrivedAt ?? ''))
+    .map((f, i) => ({ ...f, queuePosition: i + 1 }))
   const conPuesto = agenda.map((f) => espera.find((e) => e.appointmentId === f.appointmentId) ?? f)
   return {
     professional: { id: 'p1', name: 'Dr. Carlos Ramón de León Castillo' },
@@ -67,7 +106,8 @@ function escritorioDe(agenda: FilaDeLaAgendaDelMedico[]): EscritorioDelBackend {
     date: hoyEnColombia(),
     currentTicket: conPuesto.find((f) => f.group === 'IN_SERVICE')?.ticket ?? null,
     queue: espera.map((f) => f.ticket).filter((t): t is TicketDelMedico => t !== null),
-    agenda: conPuesto,
+    agenda: conPuesto.filter((f) => !f.ticket?.fromAdmissions),
+    referred: conPuesto.flatMap((f) => (f.ticket?.fromAdmissions ? [{ ticket: f.ticket, group: f.group, queuePosition: f.queuePosition, recoverable: f.recoverable, recallEndedAt: f.recallEndedAt }] : [])),
   }
 }
 

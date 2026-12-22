@@ -135,7 +135,7 @@ function HoraEscrita({ valor, onCambio, jornada, id, descritoPor, invalido }: Se
           }}
           className="h-12 w-full min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-center text-2xl font-bold sm:text-3xl tabular-nums tracking-wide text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-rose-400"
         />
-        <BotonDeMinuto etiqueta="Un minuto despues" onClick={() => onCambio(moverMinutos(valor, 1, jornada))}>
+        <BotonDeMinuto etiqueta="Un minuto después" onClick={() => onCambio(moverMinutos(valor, 1, jornada))}>
           <Plus size={18} weight="bold" aria-hidden />
         </BotonDeMinuto>
       </div>

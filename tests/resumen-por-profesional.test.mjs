@@ -82,7 +82,7 @@ test('los turnos sin profesional van aparte, como Ventanilla y al final', () => 
     filas.map((f) => [f.nombre, f.profesionalId]),
     [
       ['Ana Ruiz', 'p-ana'],
-      ['Ventanilla', null],
+      ['Turnos por servicio', null],
     ],
   )
   assert.equal(filas[1].servicio, 'Admisiones')

@@ -45,15 +45,12 @@ function red(valor: unknown): RedDelIntento {
   return REDES.find((r) => r === valor) ?? 'unknown'
 }
 
-function equipo(o: Objeto): EquipoDelIntento | null {
-  const code = texto(o.code)
-  if (!code) return null
+function equipo(o: Objeto): EquipoDelIntento {
   const network = red(o.network)
   return {
     gate: texto(o.gate) ?? 'doctor',
     ip: texto(o.ip),
     device: texto(o.device) ?? 'Equipo desconocido',
-    code,
     network,
     location: texto(o.location) ?? NOMBRE_DE_RED[network],
     identification: texto(o.identification),
@@ -67,7 +64,7 @@ function bloqueo(valor: unknown): BloqueoDeEquipo | null {
   const from = fechaValida(valor.from)
   const until = fechaValida(valor.until)
   const base = equipo(valor)
-  if (!id || !from || !until || !base) return null
+  if (!id || !from || !until) return null
   return { ...base, id, from, until }
 }
 
@@ -100,7 +97,7 @@ function intentos(valor: unknown): IntentosDeUnEquipo | null {
   const key = texto(valor.key)
   const base = equipo(valor)
   const lastAttempt = fechaValida(valor.lastAttempt)
-  if (!key || !base || !lastAttempt) return null
+  if (!key || !lastAttempt) return null
   return {
     ...base,
     key,

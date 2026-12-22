@@ -237,12 +237,10 @@ export async function generarReportePdf(params: {
    * propio papel: el PDF circula sin la pantalla que lo advertia.
    */
   parcial?: boolean
-  /** Si se maneja el codigo de turno: sin el, el PDF no lleva la columna "Turno". */
-  conCodigo?: boolean
   /** Las tarjetas del resumen (SPEC-31): las del Backend, que cuentan todo el periodo. */
   resumen?: ResumenDeTurnos
 }) {
-  const { filas, fechaDesde, fechaHasta, parcial = false, conCodigo = false, filtrado = {}, resumenPorProfesional = [], resumen } = params
+  const { filas, fechaDesde, fechaHasta, parcial = false, filtrado = {}, resumenPorProfesional = [], resumen } = params
   const logo = await cargarLogo()
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
@@ -285,9 +283,8 @@ export async function generarReportePdf(params: {
   autoTable(doc, {
     startY: inicioDelDetalle,
     margin: { left: margen, right: margen },
-    // El PACIENTE primero: es lo que se busca en el reporte. El turno al final,
-    // como referencia.
-    head: [['Fecha', 'Paciente', 'Documento', 'Medico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atencion', 'Estado', ...(conCodigo ? ['Turno'] : [])]],
+    // El PACIENTE primero: es lo que se busca en el reporte.
+    head: [['Fecha', 'Paciente', 'Documento', 'Medico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atencion', 'Estado']],
     body: filas.map((fila) => [
       fechaCorta(fila.fecha),
       fila.paciente,
@@ -302,7 +299,6 @@ export async function generarReportePdf(params: {
       horaCorta(fila.atencion),
       // jsPDF con helvetica no lleva tildes sin fuente propia: se escriben sin ellas.
       estadoDeLaFila(fila).normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
-      ...(conCodigo ? [fila.codigo] : []),
     ]),
     styles: { fontSize: 7.5, cellPadding: 4, overflow: 'linebreak' },
     columnStyles: { 1: { cellWidth: 110, fontStyle: 'bold' }, 3: { cellWidth: 95 }, 6: { cellWidth: 90 } },

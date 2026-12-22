@@ -12,12 +12,12 @@ import { Tabla } from '@/components/admin/Campos'
 import { horaCorta } from '@/lib/api/cliente'
 import type { EstadoTurno, Turno } from '@/lib/turnos/types'
 
-export const COLUMNAS_DE_TURNOS = ['Turno', 'Servicio', 'Modulo', 'Generado', 'Llamado', 'Cierre', 'Llamadas', 'Estado']
+export const COLUMNAS_DE_TURNOS = ['Paciente', 'Servicio', 'Módulo', 'Generado', 'Llamado', 'Cierre', 'Llamadas', 'Estado']
 
 export const ETIQUETA_ESTADO_TURNO: Record<EstadoTurno, { texto: string; tono: 'blue' | 'green' | 'amber' | 'red' | 'slate' }> = {
   EN_ESPERA: { texto: 'En espera', tono: 'slate' },
   LLAMADO: { texto: 'Llamado', tono: 'blue' },
-  EN_ATENCION: { texto: 'En atencion', tono: 'blue' },
+  EN_ATENCION: { texto: 'En atención', tono: 'blue' },
   ATENDIDO: { texto: 'Atendido', tono: 'green' },
   AUSENTE: { texto: 'Ausente', tono: 'amber' },
   CANCELADO: { texto: 'Cancelado', tono: 'red' },
@@ -43,7 +43,7 @@ export function TablaDeTurnos({ turnos, servicios, modulos }: { turnos: Turno[];
     <Tabla columnas={COLUMNAS_DE_TURNOS}>
       {turnos.map((turno) => (
         <tr key={turno.id} className="hover:bg-slate-50">
-          <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">{turno.codigo}</td>
+          <td className="px-4 py-3 font-semibold text-slate-900">{turno.nombrePaciente ?? 'Sin nombre'}</td>
           <td className="px-4 py-3 text-slate-600">{nombreEnCatalogo(servicios, turno.servicioId)}</td>
           <td className="px-4 py-3 text-slate-600">{nombreDeModulo(modulos, turno.moduloId)}</td>
           <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{horaCorta(turno.fechaGeneracion)}</td>

@@ -18,13 +18,14 @@
 import { COLUMNAS_INICIALES } from '@/lib/turnos/columnas-cartelera'
 import { columnasParaElBackend } from '@/lib/cartelera/backend'
 import { AJUSTES_DE_PARTIDA, vozHaciaElBackend } from '@/lib/voz/backend'
+import { nombreEnPantallaDelFormulario, numeroDelNombre } from '@/lib/turnos/nombre-consultorio'
 
 type Objeto = Record<string, unknown>
 
 const CLAVE_DE_LOS_DATOS = 'turnos-modo-prueba-datos'
 const CLAVE_DEL_TELEVISOR = 'turnos-modo-prueba-televisor'
 /** Sube si cambia la forma de los datos: los guardados de antes se descartan. */
-const VERSION_DE_LOS_DATOS = 3
+const VERSION_DE_LOS_DATOS = 7
 
 const ahora = () => new Date().toISOString()
 const region = (visible: boolean, x: number, y: number, w: number, h: number) => ({ visible, x, y, w, h })
@@ -45,6 +46,7 @@ function televisor(id: string, roomId: string, name: string, position: number, e
     // SPEC-43: lo que muestra y sus aparatos (hasta 3).
     show: 'room',
     officeIds: [],
+    showAdmissions: true,
     devices: [],
     connectedDevices: 0,
     presentation: null,
@@ -72,9 +74,9 @@ const medio = (id: string, kind: 'image' | 'video', url: string, name: string, e
 })
 
 const SERVICIOS = [
-  { id: 'srv-1', name: 'Consulta externa', prefix: 'CE', queueMode: 'appointments', isActive: true },
-  { id: 'srv-2', name: 'Odontología', prefix: 'OD', queueMode: 'appointments', isActive: true },
-  { id: 'srv-3', name: 'Caja', prefix: 'CAJ', queueMode: 'walkIn', isActive: true },
+  { id: 'srv-1', name: 'Consulta externa', queueMode: 'BY_PROFESSIONAL', isActive: true },
+  { id: 'srv-2', name: 'Odontología', queueMode: 'BY_PROFESSIONAL', isActive: true },
+  { id: 'srv-3', name: 'Caja', queueMode: 'SHARED', isActive: true },
 ]
 
 const PACIENTES = [
@@ -95,6 +97,8 @@ function datosDeFabrica() {
         floor: 'Piso 1' as string | null,
         position: 0,
         createdAt: ahora(),
+        // Ventanillas de admisiones (SPEC-47).
+        desks: [1, 2, 3].map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null })) as Objeto[],
         screens: [
           televisor('tv-1', 'sala-1', 'Televisor 1', 0, {
             devices: [
@@ -109,7 +113,7 @@ function datosDeFabrica() {
           }),
         ] as Objeto[],
       },
-      { id: 'sala-2', name: 'Entrega de resultados', floor: 'Piso 1' as string | null, position: 1, createdAt: ahora(), screens: [] as Objeto[] },
+      { id: 'sala-2', name: 'Entrega de resultados', floor: 'Piso 1' as string | null, position: 1, createdAt: ahora(), desks: [] as Objeto[], screens: [] as Objeto[] },
     ],
     medios: [
       medio('vid-1', 'video', 'https://res.cloudinary.com/demo/video/upload/dog.mp4', 'Video institucional.mp4'),
@@ -148,8 +152,10 @@ function datosDeFabrica() {
       // Del 1 al 8 en la sala 1, del 12 al 14 en la 2; el 9, 10 y 11 sin sala (salen en el aviso).
       offices: NUMEROS.map((n) => ({
         id: `cons-${n}`,
-        name: `Consultorio ${n}`,
-        number: n,
+        // El 5 llega de la agenda con otro nombre y se muestra como «Obstetricia» (SPEC-07, T-07.15).
+        name: n === 5 ? 'CONS 05 - OBSTETRICIA' : `Consultorio ${n}`,
+        number: n === 5 ? null : n,
+        screenName: n === 5 ? 'Obstetricia' : null,
         serviceId: n > 11 ? 'srv-2' : 'srv-1',
         isActive: true,
         roomId: n <= 8 ? 'sala-1' : n >= 12 ? 'sala-2' : null,
@@ -160,12 +166,18 @@ function datosDeFabrica() {
         document: String(10_000_000 + n),
         serviceId: n > 11 ? 'srv-2' : 'srv-1',
         officeId: `cons-${n}`,
+        shift: (['MORNING', 'AFTERNOON', 'FULL_DAY'] as const)[n % 3],
         isActive: true,
-        programIds: [],
+        programIds: n === 2 ? ['prg-1'] : [],
         specialtyIds: [],
       })) as Objeto[],
-      programs: [{ id: 'prg-1', name: 'Control prenatal', isActive: true }] as Objeto[],
-      specialties: [{ id: 'esp-1', name: 'Pediatría', isActive: true }] as Objeto[],
+      programs: [
+        { id: 'prg-1', name: 'Control prenatal', serviceId: 'srv-1', isActive: true },
+        { id: 'prg-3', name: 'Crónicos', serviceId: 'srv-1', isActive: true },
+        // Una ventanilla con un programa de antes: el modal avisa y lo deja quitar.
+        { id: 'prg-2', name: 'PYM', serviceId: 'srv-3', isActive: true },
+      ] as Objeto[],
+      specialties: [{ id: 'esp-1', name: 'Pediatría', serviceId: 'srv-1', isActive: true }] as Objeto[],
       users: [{ id: 'usr-1', username: 'prueba', name: 'Administrador de prueba', role: 'ADMIN', isActive: true, sections: null }] as Objeto[],
     } as Record<string, Objeto[]>,
   }
@@ -292,7 +304,8 @@ const salasConConsultorios = () => datos.salas.map((s) => salaConConsultorios(s)
 function revisarLoQueMuestra(t: Objeto | null, cuerpo: Objeto): string | null {
   if ('showAll' in cuerpo || 'coverage' in cuerpo) return '"showAll" y "coverage" ya no existen: usa "show".'
   const show = (cuerpo.show as string | undefined) ?? (t?.show as string | undefined) ?? 'room'
-  if (!['room', 'offices', 'all'].includes(show)) return '"show" debe ser room, offices o all.'
+  if (!['room', 'offices', 'all', 'none'].includes(show)) return '"show" debe ser room, offices, all o none.'
+  if (show === 'none' && (cuerpo.showAdmissions ?? t?.showAdmissions ?? true) === false) return 'El televisor tiene que mostrar consultorios, admisiones o las dos cosas.'
   if ('officeIds' in cuerpo && show !== 'offices') return '"officeIds" solo va con "Elegir consultorios".'
   if (show === 'offices') {
     const ids = (cuerpo.officeIds as string[] | undefined) ?? (t?.show === 'offices' ? (t.officeIds as string[]) : undefined)
@@ -303,6 +316,7 @@ function revisarLoQueMuestra(t: Objeto | null, cuerpo: Objeto): string | null {
 
 function aplicarLoQueMuestra(t: Objeto, cuerpo: Objeto) {
   if (cuerpo.show) t.show = cuerpo.show
+  if (typeof cuerpo.showAdmissions === 'boolean') t.showAdmissions = cuerpo.showAdmissions
   if (t.show !== 'offices') t.officeIds = []
   else if (cuerpo.officeIds) t.officeIds = [...new Set(cuerpo.officeIds as string[])]
 }
@@ -349,17 +363,16 @@ function casillasDeLaSala(): Objeto[] {
       const libre = false
       return {
         officeId: o.id,
-        officeName: o.name,
-        officeNumber: o.number ?? null,
+        officeName: o.screenName ?? o.name,
+        officeNumber: o.screenName ? null : (o.number ?? numeroDelNombre(String(o.name))),
         seat: `${o.id}:${medico?.id ?? ''}`,
         serviceId: servicio.id,
         serviceName: nombreEnLaCartelera(String(servicio.name)),
         professionalId: medico?.id ?? null,
         professionalName: medico?.name ?? null,
-        code: libre ? null : `${servicio.prefix}-${String(10 + i).padStart(3, '0')}`,
+        ticketId: libre ? null : `turno-${i}`,
         calledAt: libre ? null : new Date(base + i * 3 * 60_000).toISOString(),
         timesCalled: libre ? 0 : 1,
-        nextCode: null,
         patientName: libre ? null : PACIENTES[i % PACIENTES.length],
         documentLast4: libre ? null : String(4100 + i * 37).slice(-4),
         program: null,
@@ -453,7 +466,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     }
     return responder(datos.cartelera)
   }
-  if (ruta === '/api/settings/voice/preview') return responder({ example: 'Turno C E cero doce, consultorio número 3.', byService: {}, byOffice: {} })
+  if (ruta === '/api/settings/voice/preview') return responder({ example: 'Ana Pérez, consultorio número 3.', byService: {}, byOffice: {} })
   if (ruta === '/api/settings/voice/test') return responder(null, 204)
   if (ruta === '/api/settings/voice/listen') return error(503, 'La voz del servidor no está en el modo de prueba: se usa la del navegador.')
   if (ruta === '/api/settings/voice') {
@@ -462,7 +475,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
       Object.assign(datos.voz, resto, { version: datos.voz.version + 1 })
       guardar()
     }
-    return responder({ ...datos.voz, pieceOptions: ['patient', 'code', 'office', 'service', 'professional', 'program', 'specialty'], previews: { example: 'Turno C E cero doce, consultorio número 3.', byService: {}, byOffice: {} } })
+    return responder({ ...datos.voz, pieceOptions: ['patient', 'office', 'service', 'professional', 'program', 'specialty'], previews: { example: 'Ana Pérez, consultorio número 3.', byService: {}, byOffice: {} } })
   }
 
   // Logo del negocio.
@@ -509,7 +522,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     for (const t of televisores) {
       if (t.show === 'all') datos.coleccion.offices.forEach((o) => cubiertos.add(String(o.id)))
       else if (t.show === 'offices') (t.officeIds as string[]).forEach((id) => cubiertos.add(id))
-      else datos.coleccion.offices.filter((o) => o.roomId === t.roomId).forEach((o) => cubiertos.add(String(o.id)))
+      else if (t.show !== 'none') datos.coleccion.offices.filter((o) => o.roomId === t.roomId).forEach((o) => cubiertos.add(String(o.id)))
     }
     return responder({
       applies: televisores.some((t) => (t.devices as Objeto[]).length > 0),
@@ -548,8 +561,8 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     const sala = datos.salas.find((s) => s.id === m![1])
     if (!sala) return error(404, 'La sala no existe.')
     const ids = (cuerpo.officeIds as string[]) ?? []
-    const puestos = new Set(datos.salas.flatMap((s) => ((s as Objeto).desks as Objeto[] | undefined)?.map((d) => d.id) ?? []))
-    if (ids.some((id) => puestos.has(id))) return error(400, 'Un puesto de admisión no se pone en la sala así.')
+    const puestos = new Set(datos.salas.flatMap((s) => s.desks.map((d) => d.id)))
+    if (ids.some((id) => puestos.has(id))) return error(400, 'Una ventanilla de admisiones no se pone en la sala así.')
     for (const o of datos.coleccion.offices) {
       if (ids.includes(String(o.id))) o.roomId = sala.id
       else if (o.roomId === sala.id) o.roomId = null
@@ -558,10 +571,29 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     return responder({ room: salaConConsultorios(sala) })
   }
 
+  // Ventanillas de admisiones de una sala.
+  if ((m = ruta.match(/^\/api\/rooms\/([^/]+)\/desks$/))) {
+    const sala = datos.salas.find((s) => s.id === m![1])
+    if (!sala) return error(404, 'La sala no existe.')
+    const n = Number(cuerpo.number)
+    if (sala.desks.some((d) => d.isActive && d.number === n)) return error(400, `Ya hay una ventanilla ${n} en esta sala.`)
+    sala.desks.push({ id: nuevoId('ven'), name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null })
+    guardar()
+    return responder({ room: salaConConsultorios(sala) }, 201)
+  }
+  if ((m = ruta.match(/^\/api\/desks\/([^/]+)$/))) {
+    const sala = datos.salas.find((s) => s.desks.some((d) => d.id === m![1]))
+    if (!sala) return error(404, 'La ventanilla no existe.')
+    if (metodo === 'DELETE') sala.desks = sala.desks.filter((d) => d.id !== m![1])
+    else Object.assign(sala.desks.find((d) => d.id === m![1]) as Objeto, cuerpo)
+    guardar()
+    return responder({ room: salaConConsultorios(sala) })
+  }
+
   // Salas y televisores (SPEC-34).
   if (ruta === '/api/rooms' && metodo === 'GET') return responder({ rooms: salasConConsultorios() })
   if (ruta === '/api/rooms' && metodo === 'POST') {
-    const sala = { id: nuevoId('sala'), name: String(cuerpo.name), floor: (cuerpo.floor as string) ?? null, position: datos.salas.length, createdAt: ahora(), screens: [] as Objeto[] }
+    const sala = { id: nuevoId('sala'), name: String(cuerpo.name), floor: (cuerpo.floor as string) ?? null, position: datos.salas.length, createdAt: ahora(), desks: [] as Objeto[], screens: [] as Objeto[] }
     datos.salas.push(sala)
     guardar()
     return responder({ room: sala }, 201)
@@ -705,7 +737,37 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     return responder(null, 204)
   }
 
+  // Profesionales: quien atiende hoy (el 7 y el 14 no) y sus programas y especialidades.
+  if (ruta === '/api/professionals/shifts-today') {
+    const shifts = datos.coleccion.professionals
+      .filter((p) => /^med-\d+$/.test(String(p.id)) && Number(String(p.id).slice(4)) % 7 !== 0)
+      // El 4 hace hoy una jornada distinta de la habitual.
+      .map((p) => ({ professionalId: p.id, shift: p.id === 'med-4' ? 'FULL_DAY' : p.shift }))
+    return responder({ date: ahora().slice(0, 10), shifts })
+  }
+  if ((m = ruta.match(/^\/api\/(programs|specialties)\/by-professional$/))) {
+    const [lista, campo] = m[1] === 'programs' ? [datos.coleccion.programs, 'programIds'] : [datos.coleccion.specialties, 'specialtyIds']
+    return responder(
+      Object.fromEntries(datos.coleccion.professionals.map((p) => [p.id, lista.filter((e) => (p[campo] as unknown[] | undefined)?.includes(e.id))])),
+    )
+  }
+  if ((m = ruta.match(/^\/api\/professionals\/([^/]+)\/(programs|specialties)$/))) {
+    const medico = datos.coleccion.professionals.find((p) => p.id === m![1])
+    if (!medico) return error(404, 'No existe.')
+    const campo = m[2] === 'programs' ? 'programIds' : 'specialtyIds'
+    if (cambia) {
+      medico[campo] = cuerpo[campo]
+      guardar()
+    }
+    return responder(datos.coleccion[m[2]].filter((e) => (medico[campo] as unknown[] | undefined)?.includes(e.id)))
+  }
+
   // Catalogos: servicios, consultorios, profesionales, programas, especialidades, usuarios.
+  if (cambia && /^\/api\/offices(\/|$)/.test(ruta) && typeof cuerpo.screenName === 'string') {
+    const leido = nombreEnPantallaDelFormulario(cuerpo.screenName)
+    if ('error' in leido) return responder({ statusCode: 400, message: [leido.error], error: 'Bad Request' }, 400)
+    cuerpo.screenName = leido.nombre
+  }
   const coleccion = COLECCIONES[ruta]
   if (coleccion) {
     if (metodo === 'POST') {

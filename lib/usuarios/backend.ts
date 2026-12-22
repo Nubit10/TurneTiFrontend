@@ -51,6 +51,9 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
     sala: rol === 'ADMINISTRADOR' ? null : sala,
     entraCon: v.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
     usuarioExterno: texto(v.externalUsername),
+    consultoriosQueEnvia: Array.isArray(v.referralOffices)
+      ? v.referralOffices.flatMap((c) => (esObjeto(c) && texto(c.id) ? [{ id: c.id as string, nombre: texto(c.name) ?? 'Consultorio' }] : []))
+      : [],
   }
 }
 
@@ -66,15 +69,17 @@ export interface RolDisponible {
   etiqueta: string
   descripcion: string
   usaSala: boolean
+  /** Se le eligen los consultorios a los que envia (SPEC-47). */
+  enviaAConsultorios: boolean
   /** En rutas del menu. */
   seccionesPorDefecto: string[]
 }
 
 /** Si el Backend no las da, las tres de siempre con textos propios. */
 export const ROLES_DE_RESPALDO: readonly RolDisponible[] = [
-  { rol: 'ADMINISTRADOR', etiqueta: 'Administrador', descripcion: 'Configura el negocio y ve todo el sistema.', usaSala: false, seccionesPorDefecto: [] },
-  { rol: 'ADMISIONISTA', etiqueta: 'Admisionista', descripcion: 'Llama desde un puesto de admisión a quien llega sin cita.', usaSala: true, seccionesPorDefecto: [] },
-  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y lo manda a su sala.', usaSala: true, seccionesPorDefecto: ['/operador/registrar'] },
+  { rol: 'ADMINISTRADOR', etiqueta: 'Administrador', descripcion: 'Configura el negocio y ve todo el sistema.', usaSala: false, enviaAConsultorios: false, seccionesPorDefecto: [] },
+  { rol: 'ADMISIONISTA', etiqueta: 'Admisionista', descripcion: 'Llama desde una ventanilla de admisiones a quien llega sin cita.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: [] },
+  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y lo manda a un módulo de admisiones.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: ['/operador/registrar'] },
 ]
 
 export function rolesDesdeBackend(v: unknown): RolDisponible[] {
@@ -90,6 +95,7 @@ export function rolesDesdeBackend(v: unknown): RolDisponible[] {
         etiqueta: texto(r.label) ?? respaldo.etiqueta,
         descripcion: texto(r.description) ?? respaldo.descripcion,
         usaSala: typeof r.usesRoom === 'boolean' ? r.usesRoom : respaldo.usaSala,
+        enviaAConsultorios: r.usesReferralOffices === true,
         seccionesPorDefecto: seccionesDesdeLlaves(r.defaultSections) ?? respaldo.seccionesPorDefecto,
       }
     })
@@ -108,6 +114,8 @@ export interface DatosDelFormulario {
   secciones: string[] | null
   /** `null` = sin sala fija. */
   salaId: string | null
+  /** La lista completa de consultorios a los que envia; sin ella, el Backend conserva los que tenia. */
+  consultorioIds?: string[]
   /** SPEC-44: de fabrica `LOCAL`. */
   entraCon?: 'LOCAL' | 'EXTERNAL'
   /** Solo con `EXTERNAL`; vacio = el mismo usuario de DigiTurno. */
@@ -129,6 +137,7 @@ export function cuerpoDeUsuario(datos: DatosDelFormulario, alCrear: boolean): Re
   }
   if (datos.rol === 'ADMISIONISTA') cuerpo.sections = datos.secciones ? datos.secciones.map(llaveDeLaSeccion) : null
   else if (!alCrear) cuerpo.sections = datos.rol === 'PORTERO' ? [] : null
+  if (datos.rol === 'ADMISIONISTA' && datos.consultorioIds) cuerpo.referralOfficeIds = [...new Set(datos.consultorioIds)]
   // SPEC-44: la cuenta EXTERNAL no lleva contrasena de DigiTurno; la LOCAL no
   // lleva `externalUsername` (el Backend lo rechaza).
   const entraCon = datos.entraCon ?? 'LOCAL'

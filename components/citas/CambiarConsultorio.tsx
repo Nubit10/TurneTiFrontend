@@ -161,7 +161,7 @@ export default function CambiarConsultorio({
         </p>
 
         {choques ? (
-          <AvisoDeChoque choques={choques} destino={nombreDestino} plazo={definitivo ? 'de aqui en adelante' : 'en esta jornada'} />
+          <AvisoDeChoque choques={choques} destino={nombreDestino} plazo={definitivo ? 'de aquí en adelante' : 'en esta jornada'} />
         ) : (
           <>
             <Campo etiqueta="Nuevo consultorio">
@@ -238,10 +238,10 @@ function Pie({
       ) : (
         <>
           <Button variant="secondary" onClick={onVolver} disabled={enviando}>
-            Volver
+            Cancelar
           </Button>
           <Button onClick={() => onGuardar()} loading={enviando} disabled={!listo}>
-            {definitivo ? 'Cambiar de aqui en adelante' : 'Cambiar consultorio'}
+            {definitivo ? 'Cambiar de aquí en adelante' : 'Cambiar consultorio'}
           </Button>
         </>
       )}
@@ -252,9 +252,9 @@ function Pie({
 function AvisoDefinitivo() {
   return (
     <div role="note" className="space-y-1 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-      <p className="font-semibold">Cambia su consultorio de aqui en adelante.</p>
+      <p className="font-semibold">Cambia su consultorio de aquí en adelante.</p>
       <p>
-        Es lo mismo que cambiarlo en su ficha de Profesionales: desde hoy y todos los dias siguientes, con sus pacientes.
+        Es lo mismo que cambiarlo en su ficha de Profesionales: desde hoy y todos los días siguientes, con sus pacientes.
       </p>
     </div>
   )
@@ -276,14 +276,14 @@ function ElegirDuracion({
   onHasta: (valor: string) => void
 }) {
   const todas: { valor: Duracion; texto: string }[] = [
-    { valor: 'dia', texto: 'Solo este dia' },
+    { valor: 'dia', texto: 'Solo este día' },
     { valor: 'hasta', texto: 'Hasta una fecha' },
     { valor: 'definitivo', texto: 'Definitivo' },
   ]
   const opciones = todas.filter((opcion) => puedeDefinitivo || opcion.valor !== 'definitivo')
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-semibold text-slate-700">Duracion</legend>
+      <legend className="text-sm font-semibold text-slate-700">Duración</legend>
       <div className="flex flex-wrap gap-2">
         {opciones.map((opcion) => (
           <button
@@ -301,7 +301,7 @@ function ElegirDuracion({
         ))}
       </div>
       {duracion === 'hasta' ? (
-        <Entrada type="date" value={hasta} min={fecha} onChange={(e) => onHasta(e.target.value)} aria-label="Hasta el dia (inclusive)" />
+        <Entrada type="date" value={hasta} min={fecha} onChange={(e) => onHasta(e.target.value)} aria-label="Hasta el día (inclusive)" />
       ) : null}
     </fieldset>
   )

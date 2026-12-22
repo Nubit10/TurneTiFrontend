@@ -5,10 +5,12 @@
  *
  * Servicios:
  *   GET    /api/services?all=true          -> 200, activos e inactivos
- *   POST   /api/services                   { name, prefix, queueMode, isActive? } -> 201
- *   PATCH  /api/services/:id               { name?, prefix?, queueMode?, isActive? } -> 200
+ *   POST   /api/services                   { name, queueMode, isActive? } -> 201
+ *   PATCH  /api/services/:id               { name?, queueMode?, isActive? } -> 200
  *   DELETE /api/services/:id               -> 204; 400 si tiene programas o
  *          especialidades (aunque esten inactivos): el mensaje se muestra tal cual.
+ *   `prefix` es interno del Backend: puede venir en la respuesta, no se lee
+ *   ni se manda (SPEC-48).
  *
  * Programas y especialidades (mismas reglas, solo cambia la ruta):
  *   GET    /api/programs[?serviceId=uuid]  -> 200, activos e inactivos, por nombre
@@ -29,7 +31,6 @@ export type ModoDeFilaDelBackend = 'SHARED' | 'BY_PROFESSIONAL'
 export interface ServicioDelBackend {
   id: string
   name: string
-  prefix: string
   queueMode: ModoDeFilaDelBackend
   isActive: boolean
   createdAt?: string

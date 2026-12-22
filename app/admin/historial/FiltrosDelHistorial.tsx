@@ -84,7 +84,7 @@ function FiltrosDeLaCita({ filtros, servicios, profesionales, alCambiar }: Props
   return (
     <div className="grid gap-3 sm:grid-cols-3 2xl:w-[40rem]">
       <SeleccionConBuscador
-        etiqueta="Medico"
+        etiqueta="Médico"
         valor={filtros.profesionalId}
         opciones={medicos}
         textoTodos="Todos los médicos"

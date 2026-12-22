@@ -6,8 +6,7 @@
  * `lib/informes/backend.ts`); `filaDeReporte` queda para un `Turno` suelto.
  *
  * El reporte es sobre PACIENTES: a quien se atendio, con que medico y a que
- * hora. El codigo del turno va al final, como referencia: por si solo no le
- * dice nada a quien lee el reporte.
+ * hora. Sin codigo de turno (SPEC-48).
  */
 import type { CierreSinConfirmar } from '@/lib/turnos/historial'
 import { diaColombia } from '@/lib/turnos/tiempo'
@@ -15,7 +14,6 @@ import type { EstadoTurno, Turno } from '@/lib/turnos/types'
 
 export interface FilaReporte {
   id: string
-  codigo: string
   estado: EstadoTurno
   /** Lo cerro el sistema y nadie lo confirmo. */
   sinConfirmar: CierreSinConfirmar | null
@@ -70,11 +68,10 @@ export function filaDeReporte(
     : '—'
   return {
     id: turno.id,
-    codigo: turno.codigo,
     estado: turno.estado,
     sinConfirmar: null,
     fecha: diaColombia(turno.fechaGeneracion),
-    paciente: turno.nombrePaciente?.trim() || 'Sin nombre (turno de ventanilla)',
+    paciente: turno.nombrePaciente?.trim() || 'Sin nombre',
     documento,
     medico: nombreEnCatalogo(catalogos.profesionales, turno.profesionalId),
     servicio: nombreEnCatalogo(catalogos.servicios, turno.servicioId),

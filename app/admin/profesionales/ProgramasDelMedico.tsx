@@ -6,13 +6,16 @@
  * `CasillasDelCatalogo`, compartida con las especialidades.
  */
 
+import { ClipboardText } from '@phosphor-icons/react/dist/ssr'
 import CasillasDelCatalogo, { type PropsDeLasCasillas, type TextosDeLasCasillas } from './CasillasDelCatalogo'
 
 const TEXTOS: TextosDeLasCasillas = {
   leyenda: 'Programas',
   genero: 'masculino',
-  ayuda: 'Opcional. Sin programa atiende consulta general de su servicio.',
-  leyendo: 'Cargando los programas del medico...',
+  icono: ClipboardText,
+  sinMarcar: 'consulta general',
+  buscar: 'Buscar programa',
+  leyendo: 'Cargando los programas...',
   fallo: 'No se pudieron leer sus programas. Si guardas ahora, no se cambian.',
 }
 

@@ -97,6 +97,75 @@ Adaptador puro `lib/ajustes-del-negocio/backend.ts` (pruebas en
   desactivados aparte, renombrar en la fila (Esc cancela), «Listo» en vez de
   «Guardar cambios» cuando no hay datos sin guardar. Muestra en
   `/muestra-servicios` (solo desarrollo).
+- [x] T-07.9 Ventana del servicio sin pasos (pedido del dueño, 21-dic-2026).
+  Primero «¿Cómo atiende este servicio?»: Ventanilla o Consultorio.
+  - Ventanilla: una sola pantalla, sin programas ni especialidades. Si los
+    tenía de antes, avisa y deja quitarlos («Ver y quitar»); no se borran solos.
+  - Consultorio: pestañas Datos, Programas y Especialidades. «Crear y
+    continuar» deja la ventana abierta en Programas.
+  - Prefijo propuesto con el nombre, ejemplo del turno y aviso si está repetido
+    (se quitó con SPEC-48: ya no hay prefijo).
+  - Eliminar queda al final de Datos, con su confirmación. Pie: «Listo» sin
+    cambios; «Cancelar» y «Guardar cambios» si los hay.
+- [x] T-07.10 Profesionales con el mismo criterio (pedido del dueño,
+  21-dic-2026). Muestra en `/muestra-profesionales` (solo desarrollo).
+  - Ficha en 3 pasos (`FichaDelProfesional.tsx`), antes 4: Datos (nombre,
+    servicio, activo), Consultorio y jornada, Programas y especialidades (a la
+    vista, sin desplegar). «Consultorio fijo» y «Siempre día completo» salen
+    solo cuando aplican. Se probó en una sola pantalla y el dueño la
+    descartó: todo junto se veía pesado.
+  - Al editar se salta a cualquier paso y «Guardar» sale en todos si hay
+    cambios. El nuevo se crea en el paso 2 y, si su servicio tiene catálogo,
+    sigue en el 3. Sin cambios, «Listo» no llama al servidor.
+  - Lista: filtros en un renglón como Citas, programas bajo el servicio, la
+    jornada habitual solo si hoy hace otra, y «Horario» solo si el Backend lo
+    manda (hoy no lo manda).
+- [x] T-07.11 Programas y especialidades del profesional en dos tarjetas lado a
+  lado (pedido del dueño, 21-dic-2026; las pastillas sueltas se veían
+  desordenadas). Cada una con ícono, cuenta («2 de 3 marcados», «Ninguno
+  marcado: consulta general») y una fila por opción que se marca tocándola
+  entera. Desde 8 opciones sale un buscador sin tildes. En celular, apiladas.
+- [x] T-07.12 Ventana del servicio (pedido del dueño, 21-dic-2026): las pestañas
+  ocupan todo el ancho y salen al elegir «Consultorio», sin esperar a guardar.
+  El botón es siempre «Guardar cambios» o «Crear servicio» (el dueño descartó
+  «Siguiente»). Mientras no esté guardado como consultorio, Programas y
+  Especialidades dicen que primero hay que guardar. Al guardar, la ventana sigue
+  abierta: el recién creado pasa a Programas; el que ya existía no se mueve. Si falta un dato, vuelve a Datos y lo señala. La ayuda del
+  prefijo explica qué es.
+- [x] T-07.13 Botones de todas las ventanas (pedido del dueño, 21-dic-2026): sin
+  «Listo» ni «Entendido». Al editar (servicio, profesional) el botón principal es
+  siempre «Guardar cambios»; sin cambios solo cierra, sin llamar al Backend. Las
+  ventanas que solo informan dicen «Cerrar». Al confirmar, el botón dice la acción
+  («Borrar conexión», «Generar PIN», «Cargar agenda»), no «Sí, …». «Siguiente» y
+  «Atrás» quedan solo en las ventanas por pasos.
+- [x] T-07.14 Ventana del consultorio (pedido del dueño, 21-dic-2026),
+  `app/admin/modulos/ModalDelConsultorio.tsx`: Nombre y «Número (opcional)» en
+  un renglón, muestra de la franja del televisor en vivo (`rotuloEnElTelevisor`,
+  la regla de la cartelera), Servicio y Sala lado a lado, y al final quién lo
+  ocupa hoy (no sale si no hay dato). El Backend usa `number` (escrito); si es
+  `null`, el del nombre (`effectiveNumber`); si tampoco hay, el televisor
+  muestra el nombre («Obstetricia»). Un consultorio sin número deja de tratarse
+  como error. Límite: si el nombre trae un número, el televisor siempre lo usa;
+  mostrar solo el nombre en ese caso pide un campo nuevo del Backend.
+  Muestra en `/muestra-consultorios`.
+- [x] T-07.15 Campo «Nombre en la pantalla» (`screenName`, SPEC-43 del Backend,
+  21-dic-2026).
+  - Lo que ve y oye el paciente, en este orden: `screenName`, `number`, el número
+    del nombre, el nombre. La muestra de la ventana usa la misma regla
+    (`rotuloEnElTelevisor`). El personal sigue viendo `name`; en la lista, debajo,
+    sale «En la pantalla: Obstetricia».
+  - Validación local con los mensajes del Backend: 40 caracteres y al menos una
+    letra. Vacío lo quita (`null`). No sale en las ventanillas de admisión (400).
+  - Aviso si el paciente vería dos iguales: el mismo nombre en cualquier servicio,
+    o el mismo número en el mismo servicio (`consultorioQueSeConfunde`). No bloquea.
+  - Con nombre en la pantalla no se pide el número ni cuenta como repetido.
+  - Crear va en un solo `POST` con `number`, `roomId` y `screenName`.
+  - Televisor: con `officeNumber: null` el nombre va tal cual. Antes se volvía a
+    leer el número del nombre, y «Rayos X 2» habría salido como «IMÁGENES 2».
+  - La ayuda de «Nombre» recomienda escribirlo igual que en la agenda, para que la
+    carga no cree otro consultorio.
+- [ ] T-07.16 Prueba de «Nombre en la pantalla» por el túnel (8 pasos de la guía).
+  **Falta:** la contraseña de `admin`.
 
 ## Criterios de aceptación
 

@@ -144,7 +144,7 @@ export default function MuestraCliente({ abrir }: { abrir: string }) {
           </label>
         </div>
         <PanelDeJornada idBase="muestra-jornada" activa={jornada} className="px-5 py-3 text-sm text-slate-500">
-          Jornada elegida: {jornada === 'MANANA' ? 'mañana' : 'tarde'} · Busqueda: “{busqueda}”
+          Jornada elegida: {jornada === 'MANANA' ? 'mañana' : 'tarde'} · Búsqueda: “{busqueda}”
         </PanelDeJornada>
       </Card>
 

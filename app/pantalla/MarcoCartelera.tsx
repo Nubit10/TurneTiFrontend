@@ -173,14 +173,25 @@ export function CabeceraCartelera({ hora, conectada, conexion, controles }: { ho
 export function TarjetaDeTurnos({ children, className = 'flex-[2.3]' }: { children: ReactNode; /** En la cuadricula del televisor (SPEC-34): `h-full`. */ className?: string }) {
   return (
     <section className={`${className} flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.6vmin] bg-white shadow-[0_2px_6px_rgba(11,59,122,.06),0_18px_40px_rgba(11,59,122,.12)]`}>
+      {/*
+        Tercera imagen del dueño: el título al centro, con su ícono y una línea a
+        cada lado. Medidas en `style`: un `next dev` abierto antes no genera las
+        clases nuevas de Tailwind y el título salía diminuto.
+      */}
       <div
-        className="flex shrink-0 items-center gap-[2vmin] px-[2.6vmin] py-[1.1vmin] text-white"
+        className="flex shrink-0 items-center justify-center text-white"
         style={{
-          background: `linear-gradient(90deg, ${AZUL_PROFUNDO} 0%, #12509F 100%)`,
+          gap: '3vmin',
+          padding: '1.6vmin 3.4vmin',
+          background: `linear-gradient(90deg, #0F3F86 0%, ${AZUL_PROFUNDO} 50%, #082F66 100%)`,
         }}
       >
-        <UsersThree weight="fill" className="shrink-0" style={{ width: '4.8vmin', height: '4.8vmin' }} aria-hidden />
-        <h2 className="min-w-0 flex-1 truncate text-[clamp(1.2rem,3.6vmin,2.7rem)] font-extrabold leading-none tracking-[-0.02em]">Turnos en atención</h2>
+        <span aria-hidden className="shrink rounded-full" style={{ width: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
+        <UsersThree weight="fill" className="shrink-0" style={{ width: '5.4vmin', height: '5.4vmin' }} aria-hidden />
+        <h2 className="min-w-0 truncate font-extrabold" style={{ fontSize: 'clamp(1.2rem, 4.2vmin, 3.2rem)', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+          Turnos en atención
+        </h2>
+        <span aria-hidden className="shrink rounded-full" style={{ width: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
       </div>
       <div className="relative min-h-0 flex-1">{children}</div>
     </section>

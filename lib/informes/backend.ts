@@ -87,7 +87,6 @@ export interface FiltrosDelReporteParaElBackend {
   moduloId?: string
   profesionalId?: string
   estado?: string
-  codigo?: string
 }
 
 export function consultaDelReporte(f: FiltrosDelReporteParaElBackend): string {
@@ -99,7 +98,6 @@ export function consultaDelReporte(f: FiltrosDelReporteParaElBackend): string {
     officeId: f.moduloId,
     professionalId: f.profesionalId,
     status: estado,
-    code: f.codigo?.trim().slice(0, 20) || undefined,
   })
 }
 
@@ -120,7 +118,6 @@ function filaDelHistorial(fila: Objeto): FilaHistorialCita | null {
     servicioId: texto(fila.serviceId),
     moduloId: textoONulo(fila.officeId),
     estado,
-    codigoTurno: textoONulo(fila.ticketCode),
     horaLlegada: textoONulo(fila.arrivedAt),
     horaLlamado: textoONulo(fila.firstCalledAt),
     rellamados: textoONulo(fila.recalls),
@@ -164,7 +161,6 @@ function filaDelReporte(fila: Objeto): FilaReporte | null {
   if (!estado || typeof fila.ticketId !== 'string') return null
   return {
     id: fila.ticketId,
-    codigo: texto(fila.code),
     estado,
     sinConfirmar: cierre(fila.unconfirmedClose),
     fecha: texto(fila.date),

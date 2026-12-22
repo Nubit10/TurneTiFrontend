@@ -33,8 +33,7 @@ function FilaDeBloqueo({ bloqueo, ahora, alDesbloquear }: { bloqueo: BloqueoDeEq
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/70 px-3 py-2">
       <div className="space-y-1">
         <p>
-          <span className="font-semibold">{bloqueo.device}</span> · Navegador <span className="font-mono">{bloqueo.code}</span>:
-          bloqueado hasta las {horaColombiana(new Date(bloqueo.until))} ({cuentaRegresiva(bloqueo.until, ahora)}).
+          <span className="font-semibold">{bloqueo.device}</span>: bloqueado hasta las {horaColombiana(new Date(bloqueo.until))} ({cuentaRegresiva(bloqueo.until, ahora)}).
         </p>
         <p className="flex flex-wrap items-center gap-2 text-xs">
           <Badge tone={TONO_DE_RED[bloqueo.network]}>{bloqueo.location}</Badge>

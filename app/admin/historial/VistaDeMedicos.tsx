@@ -31,7 +31,7 @@ type Agrupacion = 'dia' | 'periodo'
 type Columna = keyof Omit<ConteosDelHistorial, 'movidos'>
 
 const OPCIONES_AGRUPACION = [
-  { valor: 'dia', texto: 'Por dia' },
+  { valor: 'dia', texto: 'Por día' },
   { valor: 'periodo', texto: 'Total del periodo' },
 ] as const
 
@@ -43,8 +43,8 @@ const CIFRAS: readonly { columna: Columna; titulo: string }[] = [
   { columna: 'sinCerrar', titulo: 'Sin cerrar' },
 ]
 
-const COLUMNAS_POR_DIA = ['Fecha', 'Medico', 'Jornada', ...CIFRAS.map((c) => c.titulo), '% atendidos']
-const COLUMNAS_PERIODO = ['Medico', 'Dias', ...CIFRAS.map((c) => c.titulo), '% atendidos']
+const COLUMNAS_POR_DIA = ['Fecha', 'Médico', 'Jornada', ...CIFRAS.map((c) => c.titulo), '% atendidos']
+const COLUMNAS_PERIODO = ['Médico', 'Días', ...CIFRAS.map((c) => c.titulo), '% atendidos']
 
 type FilaDeMedico = ConteosDelHistorial & { clave: string; profesionalId: string; fecha?: string; detalle: string | null }
 
@@ -71,7 +71,7 @@ export function VistaDeMedicos({ medicos, cargando, reinicio, medico, estado }: 
     <div className="space-y-4 p-4 sm:p-5">
       <TotalesDelPeriodo medicos={medicos} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <ControlSegmentado opciones={OPCIONES_AGRUPACION} valor={agrupacion} alElegir={setAgrupacion} etiqueta="Como agrupar a los medicos" />
+        <ControlSegmentado opciones={OPCIONES_AGRUPACION} valor={agrupacion} alElegir={setAgrupacion} etiqueta="Cómo agrupar a los médicos" />
         <Leyenda />
       </div>
       <TablaDeMedicos filas={filas} agrupacion={agrupacion} cargando={cargando} reinicio={[reinicio, agrupacion]} medico={medico} resaltada={estado ? CONTADOR_DEL_ESTADO[estado] : null} />
@@ -96,8 +96,8 @@ function TotalesDelPeriodo({ medicos }: { medicos: MedicoEnElDia[] }) {
 function Leyenda() {
   return (
     <p className="text-xs leading-relaxed text-slate-500 sm:max-w-md sm:text-right">
-      <strong className="font-semibold text-slate-700">Sin cerrar:</strong> llego y su turno quedo en espera, llamado o en atencion.{' '}
-      <strong className="font-semibold text-slate-700">No llego:</strong> tenia cita y no registro llegada en admisiones.
+      <strong className="font-semibold text-slate-700">Sin cerrar:</strong> llegó y su turno quedó en espera, llamado o en atención.{' '}
+      <strong className="font-semibold text-slate-700">No llegó:</strong> tenía cita y no registró llegada en admisiones.
     </p>
   )
 }
@@ -109,7 +109,7 @@ function TablaDeMedicos({ filas, agrupacion, cargando, reinicio, medico, resalta
   const columnas = agrupacion === 'dia' ? COLUMNAS_POR_DIA : COLUMNAS_PERIODO
   if (cargando) return <TablaSkeleton columnas={columnas} />
   if (filas.length === 0) {
-    return <EmptyState icon={UsersThree} title="Ningun medico en este periodo" description="No hay registros con el periodo y los filtros elegidos." />
+    return <EmptyState icon={UsersThree} title="Ningún médico en este periodo" description="No hay registros con el periodo y los filtros elegidos." />
   }
   return (
     <>

@@ -22,8 +22,8 @@ export interface ColumnaAMedir {
   titulo: string
   /**
    * Los textos de la columna en las filas de referencia. En `cajita` y `cifra`
-   * conviene pasar su FORMA estable ("00", "W-000"): si se midiera el valor del
-   * momento, pasar de "C-011" a "M-010" podria cambiar la tabla entera.
+   * conviene pasar su FORMA estable ("00"): si se midiera el valor del
+   * momento, pasar de "11" a "20" podria cambiar la tabla entera.
    */
   textos: string[]
   /** Solo `nombre`: el hueco que se le reserva en dos lineas (em). Sin el, `RESERVA_NOMBRE_EM`. */

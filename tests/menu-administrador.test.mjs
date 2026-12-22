@@ -21,7 +21,7 @@ test('el menu del administrador sale en los seis grupos pedidos, en orden', () =
     { grupo: 'Informes y registros', items: ['Reportes', 'Historial de turnos', 'Estadísticas'] },
     { grupo: 'Sistema', items: ['Ajustes', 'Integraciones'] },
     // SPEC-32: las filas por orden de llegada, que el administrador tiene siempre.
-    { grupo: 'Atención', items: ['Entregar turno', 'Ventanilla'] },
+    { grupo: 'Atención', items: ['Entregar turno', 'Turnos por servicio'] },
   ])
 })
 

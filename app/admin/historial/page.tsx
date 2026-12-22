@@ -9,7 +9,7 @@ export default function HistorialPage() {
       rol="ADMINISTRADOR"
       seccion="/admin/historial"
       title="Historial de turnos"
-      description="Lo de dias anteriores en un solo lugar: las citas con su llegada y su llamado, y lo que trabajo cada medico cada dia. Solo consulta."
+      description="Lo de días anteriores en un solo lugar: las citas con su llegada y su llamado, y lo que trabajo cada médico cada día. Solo consulta."
     >
       <HistorialClient />
     </RoleShell>

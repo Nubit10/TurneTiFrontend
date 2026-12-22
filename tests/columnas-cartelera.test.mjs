@@ -120,9 +120,9 @@ test('lo guardado se valida al leerlo: invalido o vacio, las de partida', () => 
   assert.deepEqual(normalizarColumnas([{ campo: 'paciente', titulo: 'x', activa: false }]), COLUMNAS_INICIALES, 'ninguna activa')
   // Un campo que ya no existe se descarta; lo demas se respeta, con su orden.
   assert.deepEqual(
-    normalizarColumnas([{ campo: 'inventado' }, { campo: 'turno', titulo: ' Turno ', activa: true }, { campo: 'medico', activa: false }]),
+    normalizarColumnas([{ campo: 'inventado' }, { campo: 'turno', titulo: 'Turno', activa: true }, { campo: 'documento', titulo: ' Documento ', activa: true }, { campo: 'medico', activa: false }]),
     [
-      { campo: 'turno', titulo: 'Turno', activa: true },
+      { campo: 'documento', titulo: 'Documento', activa: true },
       { campo: 'medico', titulo: 'Medico', activa: false },
     ],
   )
@@ -142,10 +142,9 @@ test('solo cuentan las activas, en su orden', () => {
 
 // --- El dato de cada celda ----------------------------------------------------------
 
-test('el N.º es el numero del consultorio, no el del turno', () => {
-  const casilla = { moduloNombre: 'CONS 07 - CONSULTA EXTERNA', codigo: 'C-015', nombrePaciente: 'Juan' }
+test('el N.º es el numero del consultorio', () => {
+  const casilla = { moduloNombre: 'CONS 07 - CONSULTA EXTERNA', turnoId: 't15', nombrePaciente: 'Juan' }
   assert.equal(celda('consultorio', casilla), '7')
-  assert.equal(celda('turno', casilla), 'C-015')
 })
 
 test('un consultorio sin numero en su nombre deja el N.º en blanco: no se inventa', () => {
@@ -160,13 +159,12 @@ test('cada campo sale de su dato real', () => {
     nombrePaciente: '  Ana Ruiz  ',
     profesionalNombre: 'Dr. Salas',
     documentoParcial: '6789',
-    codigo: 'O-003',
+    turnoId: 't3',
     horaLlamado: '2026-10-01T13:30:00.000Z', // 08:30 en Colombia
   }
   assert.equal(celda('paciente', casilla), 'Ana Ruiz')
   assert.equal(celda('medico', casilla), 'Dr. Salas')
   assert.equal(celda('documento', casilla), '•••6789')
-  assert.equal(celda('turno', casilla), 'O-003')
   assert.match(celda('horaLlamado', casilla), /^08:30/)
   assert.equal(celda('consultorio', casilla), '2')
 })

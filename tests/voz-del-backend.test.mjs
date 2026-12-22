@@ -19,7 +19,7 @@ const { casillaDesdeSlot } = await import('@/lib/cartelera/backend')
 
 const GET = {
   enabled: true,
-  pieces: ['code', 'office', 'service', 'code', 'otra'],
+  pieces: ['patient', 'office', 'service', 'patient', 'otra'],
   nameFormat: 'full',
   speed: 3,
   volume: 0.5,
@@ -29,26 +29,26 @@ const GET = {
   officePhraseByService: { s1: 'consultorio número {number}, odontología' },
   officeSaidAs: { o1: 'sala rosa' },
   version: 4,
-  pieceOptions: ['patient', 'code', 'office', 'service', 'professional', 'program', 'specialty'],
-  previews: { example: 'A-001, consultorio número 3.', byService: { s1: 'Odontología: ...' }, byOffice: { o1: 'sala rosa' } },
+  pieceOptions: ['patient', 'office', 'service', 'professional', 'program', 'specialty'],
+  previews: { example: 'Ana Ruiz, consultorio número 3.', byService: { s1: 'Odontología: ...' }, byOffice: { o1: 'sala rosa' } },
 }
 
 test('GET /settings/voice queda en español, sin piezas repetidas ni desconocidas', () => {
   const { ajustes, version, opciones, vistas } = vozDesdeElBackend(GET)
-  assert.deepEqual(ajustes.piezas, ['codigo', 'consultorio', 'servicio'])
+  assert.deepEqual(ajustes.piezas, ['nombre', 'consultorio', 'servicio'])
   assert.equal(ajustes.formatoNombre, 'completo')
   assert.equal(ajustes.velocidad, 1.6)
   assert.equal(ajustes.genero, 'hombre')
   assert.equal(ajustes.consultorioDicho.o1, 'sala rosa')
   assert.equal(version, 4)
-  assert.equal(opciones.length, 7)
-  assert.equal(vistas.ejemplo, 'A-001, consultorio número 3.')
+  assert.equal(opciones.length, 6)
+  assert.equal(vistas.ejemplo, 'Ana Ruiz, consultorio número 3.')
   assert.deepEqual(vozDesdeElBackend(null).ajustes.piezas, ['nombre', 'consultorio'])
 })
 
 test('el cuerpo que se manda va en ingles y sin frases vacias', () => {
   const cuerpo = vozHaciaElBackend({ ...vozDesdeElBackend(GET).ajustes, frasePorServicio: { s1: '  ', s2: ' x {number} ' }, consultorioDicho: { o1: '7' } })
-  assert.deepEqual(cuerpo.pieces, ['code', 'office', 'service'])
+  assert.deepEqual(cuerpo.pieces, ['patient', 'office', 'service'])
   assert.equal(cuerpo.nameFormat, 'full')
   assert.equal(cuerpo.gender, 'male')
   assert.deepEqual(cuerpo.officePhraseByService, { s2: 'x {number}' })
@@ -56,11 +56,11 @@ test('el cuerpo que se manda va en ingles y sin frases vacias', () => {
 })
 
 test('piezas: subir, bajar, quitar (nunca la ultima) y las que faltan', () => {
-  assert.deepEqual(moverPieza(['nombre', 'consultorio', 'codigo'], 2, -1), ['nombre', 'codigo', 'consultorio'])
+  assert.deepEqual(moverPieza(['nombre', 'consultorio', 'medico'], 2, -1), ['nombre', 'medico', 'consultorio'])
   assert.deepEqual(moverPieza(['nombre', 'consultorio'], 0, -1), ['nombre', 'consultorio'])
   assert.deepEqual(quitarPieza(['nombre', 'consultorio'], 'nombre'), ['consultorio'])
   assert.deepEqual(quitarPieza(['nombre'], 'nombre'), ['nombre'])
-  assert.deepEqual(piezasQueFaltan(['nombre'], ['nombre', 'codigo']), ['codigo'])
+  assert.deepEqual(piezasQueFaltan(['nombre'], ['nombre', 'medico']), ['medico'])
 })
 
 test('errores antes de enviar', () => {
@@ -83,10 +83,10 @@ test('lo que se dice: sin id o sin texto, nada', () => {
   assert.equal(vozDelServidorDesde({ text: 'hola' }), null)
 })
 
-const SLOT = { officeId: 'o1', officeName: 'Consultorio 3', officeNumber: 3, serviceId: 's1', serviceName: 'C. EXT.', code: 'A-001', calledAt: '2026-12-09T15:00:00.000Z', voiceId: 'v0' }
+const SLOT = { officeId: 'o1', officeName: 'Consultorio 3', officeNumber: 3, serviceId: 's1', serviceName: 'C. EXT.', ticketId: 't1', calledAt: '2026-12-09T15:00:00.000Z', voiceId: 'v0' }
 
 test('ticket.called con voz: la casilla lleva el id de la voz; sin voz, la casilla de siempre', () => {
-  const conVoz = interpretarMensajeDelCanal(JSON.stringify({ type: 'ticket.called', slot: SLOT, repeated: false, voice: { id: 'v9', text: 'A uno, consultorio número 3.' } }))
+  const conVoz = interpretarMensajeDelCanal(JSON.stringify({ type: 'ticket.called', slot: SLOT, repeated: false, voice: { id: 'v9', text: 'Ana Ruiz, consultorio número 3.' } }))
   assert.equal(conVoz.evento.voz.id, 'v9')
   assert.equal(conVoz.evento.casilla.vozId, 'v9')
   const sinVoz = interpretarMensajeDelCanal(JSON.stringify({ type: 'ticket.called', slot: SLOT, repeated: true }))

@@ -28,7 +28,7 @@
  *   { type: 'ticket.called', slot, repeated, voice?: CallVoice }  voice solo con la voz encendida
  *   { type: 'voice.test', voice: CallVoice }
  *
- * Foto (`/screens/board`, `/tickets/board`): cada casilla con codigo trae
+ * Foto (`/screens/board`, `/tickets/board`): cada casilla ocupada trae
  * `voiceId` (sin texto), el `voice.id` de su ultimo llamado.
  *
  * Privacidad: `voice.text` puede traer el nombre del paciente. No se guarda
@@ -44,12 +44,12 @@ export const rutaAudioDeLaCartelera = (vozId: string) => `/api/tickets/board/voi
 /** Lo que se espera el audio antes de decirlo con la voz del equipo. */
 export const MS_ESPERA_DEL_AUDIO = 9000
 
-export const PIEZAS_DE_VOZ_DEL_BACKEND = ['patient', 'code', 'office', 'service', 'professional', 'program', 'specialty'] as const
+export const PIEZAS_DE_VOZ_DEL_BACKEND = ['patient', 'office', 'service', 'professional', 'program', 'specialty'] as const
 export type PiezaDeVozDelBackend = (typeof PIEZAS_DE_VOZ_DEL_BACKEND)[number]
 
 export interface AjustesDeVozDelBackend {
   enabled: boolean
-  /** En orden, sin repetir, al menos 1. */
+  /** En orden, sin repetir, al menos 1. `code` y `number` no se mandan (400 desde la fase 2; SPEC-48). */
   pieces: PiezaDeVozDelBackend[]
   /** short = primer nombre + primer apellido. */
   nameFormat: 'short' | 'full'

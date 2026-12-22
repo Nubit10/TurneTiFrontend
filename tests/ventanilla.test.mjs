@@ -9,14 +9,14 @@ const { rutaDelEscritorio, rutaDeAccion } = await import('@/lib/contratos/ventan
 
 test('servicios de entrega y turno entregado con su comprobante', () => {
   assert.deepEqual(v.serviciosDeEntregaDesdeBackend([{ id: 's1', name: 'Caja', prefix: 'CAJ', waiting: 3 }, { id: 'x' }]), [
-    { id: 's1', nombre: 'Caja', prefijo: 'CAJ', esperando: 3 },
+    { id: 's1', nombre: 'Caja', esperando: 3 },
   ])
   const t = v.turnoEntregadoDesdeBackend({
     ticket: { id: 't4', code: 'CAJ-004', status: 'WAITING' },
-    receipt: { code: 'CAJ-004', service: 'Caja', professional: null, office: null, officeNumber: null, appointmentTime: null, patientName: null, ahead: 3 },
+    receipt: { code: 'CAJ-004', service: 'Caja', professional: null, office: null, officeNumber: null, appointmentTime: null, patientName: 'Ana Pérez', ahead: 3 },
   })
   assert.equal(t.turnoId, 't4')
-  assert.equal(t.comprobante.codigo, 'CAJ-004')
+  assert.equal(t.comprobante.paciente, 'Ana Pérez')
   assert.equal(t.comprobante.profesional, null)
   assert.equal(t.comprobante.horaCita, null)
   assert.equal(t.comprobante.antes, 3)
@@ -33,22 +33,23 @@ test('opciones y escritorio de la ventanilla', () => {
   const e = v.escritorioDesdeBackend({
     service: { id: 's1', name: 'Caja', prefix: 'CAJ' },
     office: { id: 'o1', name: 'Ventanilla 1', number: 1 },
-    waiting: [{ id: 't2', code: 'CAJ-002', arrivedAt: '2026-12-10T13:00:00Z', waitingMinutes: 7 }],
-    open: { id: 't1', code: 'CAJ-001', timesCalled: 2, calledAt: '2026-12-10T13:05:00Z' },
+    waiting: [{ id: 't2', patientName: 'Luis Gómez', arrivedAt: '2026-12-10T13:00:00Z', waitingMinutes: 7 }],
+    open: { id: 't1', code: 'CAJ-001', patientName: 'Ana Pérez', timesCalled: 2, calledAt: '2026-12-10T13:05:00Z' },
   })
   assert.equal(e.fila[0].minutosEsperando, 7)
-  assert.equal(e.abierto.codigo, 'CAJ-001')
+  assert.equal(e.fila[0].nombre, 'Luis Gómez')
+  assert.equal(e.abierto.nombre, 'Ana Pérez')
   assert.equal(e.abierto.vecesLlamado, 2)
   assert.equal(v.escritorioDesdeBackend({ service: {} }), null)
-  assert.equal(v.resultadoDesdeBackend({ ticket: { id: 't2', code: 'CAJ-002', timesCalled: 1 }, closed: { id: 't1', code: 'CAJ-001' } }).cerrado, 'CAJ-001')
+  assert.equal(v.resultadoDesdeBackend({ ticket: { id: 't2', code: 'CAJ-002', timesCalled: 1 }, closed: { id: 't1', patientName: 'Ana Pérez' } }).cerrado.nombre, 'Ana Pérez')
   assert.equal(v.resultadoDesdeBackend({ ticket: { id: 't2', code: 'CAJ-002' }, alreadyApplied: true }).yaHecho, true)
 })
 
 test('errores: fila vacia, pantalla vieja, ventanilla ocupada', () => {
   assert.deepEqual(v.clasificarErrorDeVentanilla(404, { message: 'No hay pacientes en espera.' }, true), { tipo: 'fila-vacia' })
-  const vieja = v.clasificarErrorDeVentanilla(409, { code: 'stale_screen', openTicket: { id: 't3', code: 'CAJ-003' } }, true)
+  const vieja = v.clasificarErrorDeVentanilla(409, { code: 'stale_screen', openTicket: { id: 't3', patientName: 'Rosa Díaz' } }, true)
   assert.equal(vieja.tipo, 'pantalla-vieja')
-  assert.equal(vieja.abierto.codigo, 'CAJ-003')
+  assert.equal(vieja.abierto.nombre, 'Rosa Díaz')
   assert.deepEqual(v.clasificarErrorDeVentanilla(409, { code: 'stale_screen', openTicket: null }, false), { tipo: 'pantalla-vieja', abierto: null })
   assert.deepEqual(v.clasificarErrorDeVentanilla(409, { message: 'Ventanilla 1 lo está usando Ana' }, true), { tipo: 'ventanilla-ocupada' })
   assert.deepEqual(v.clasificarErrorDeVentanilla(409, { message: 'ya cerrado' }, false), { tipo: 'otro' })
@@ -66,7 +67,7 @@ test('que eventos releen la ventanilla', () => {
 
 test('la ventanilla guardada vale solo si sigue entre las opciones', () => {
   const guardada = v.leerVentanillaGuardada(JSON.stringify({ servicioId: 's1', ventanillaId: 'o1' }))
-  const opciones = [{ id: 's1', nombre: 'Caja', prefijo: 'CAJ', esperando: 0, ventanillas: [{ id: 'o1', nombre: 'Ventanilla 1', numero: 1, generica: false }] }]
+  const opciones = [{ id: 's1', nombre: 'Caja', esperando: 0, ventanillas: [{ id: 'o1', nombre: 'Ventanilla 1', numero: 1, generica: false }] }]
   assert.deepEqual(v.eleccionVigente(guardada, opciones), { servicioId: 's1', ventanillaId: 'o1' })
   assert.equal(v.eleccionVigente({ servicioId: 's1', ventanillaId: 'o2' }, opciones), null)
   assert.equal(v.leerVentanillaGuardada('{roto'), null)

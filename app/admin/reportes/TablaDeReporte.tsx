@@ -2,8 +2,7 @@
 
 /**
  * La tabla del reporte: el PACIENTE primero (nombre y documento), despues con
- * quien y cuando, y el turno al final como referencia. Es lo mismo que sale
- * en el PDF (ver `filaDeReporte`). La tabla va por paginas; el PDF, entero.
+ * quien y cuando, y como termino. Es lo mismo que sale en el PDF (ver `filaDeReporte`). La tabla va por paginas; el PDF, entero.
  */
 import { Badge } from '@/components/ui/Badge'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
@@ -14,8 +13,7 @@ import { estadoDeLaFila, type FilaReporte } from '@/lib/reportes/filas'
 
 /**
  * Seis columnas y no diez: lo que va junto se lee junto (medico con su
- * consultorio, las tres horas del recorrido una debajo de otra, el turno con
- * su estado). Asi la tabla cabe entera en un portatil sin desplazarse de lado.
+ * consultorio, las tres horas del recorrido una debajo de otra). Asi la tabla cabe entera en un portatil sin desplazarse de lado.
  * El PDF, que es apaisado, si lleva cada dato en su columna.
  */
 export const COLUMNAS_DEL_REPORTE = ['Paciente', 'Médico', 'Procedimiento', 'Recorrido', 'Rellamados', 'Estado']
@@ -37,10 +35,7 @@ export function TablaDeReporte({
   filas,
   variosDias,
   reinicio,
-  conCodigo,
 }: {
-  /** Si se maneja el codigo de turno (ver `muestraCodigoDeTurno`). */
-  conCodigo: boolean
   filas: FilaReporte[]
   variosDias: boolean
   /** Los filtros de la consulta: una busqueda nueva vuelve a la primera pagina. */
@@ -76,9 +71,6 @@ export function TablaDeReporte({
               <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{fila.rellamados}</td>
               <td className="px-4 py-3">
                 <Badge tone={fila.sinConfirmar ? 'slate' : estado.tono}>{estadoDeLaFila(fila)}</Badge>
-                {conCodigo ? (
-                  <p className="mt-1 whitespace-nowrap text-xs font-semibold tabular-nums text-slate-500">Turno {fila.codigo}</p>
-                ) : null}
               </td>
             </tr>
           )

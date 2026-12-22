@@ -6,7 +6,7 @@ import test from 'node:test'
 const { pinesDesdeBackend, pinSorteadoDesdeBackend, rutaPinDelMedico, RUTA_PINES_DE_MEDICOS } = await import(
   '@/lib/consultorio/pines-del-backend'
 )
-const { cuerpoDeConsultorio, idDelConsultorioCreado } = await import('@/lib/citas/backend')
+const { cuerpoDeConsultorio, modulosDesdeBackend } = await import('@/lib/citas/backend')
 
 test('PIN: rutas en ingles y por recurso', () => {
   assert.equal(RUTA_PINES_DE_MEDICOS, '/api/professional-pins')
@@ -56,18 +56,38 @@ test('PIN: el sorteo devuelve el PIN', () => {
   assert.equal(pinSorteadoDesdeBackend(null), null)
 })
 
-test('Consultorio: el alta no lleva number y la edicion si', () => {
-  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 01', servicioId: null, numero: 1, activo: true }, true), {
+test('Consultorio: el alta va en una sola peticion, con numero, sala y nombre en la pantalla', () => {
+  const datos = { nombre: 'CONS 12', servicioId: 's-1', numero: 21, salaId: 'r-1', nombreEnPantalla: 'Rayos X', activo: true }
+  assert.deepEqual(cuerpoDeConsultorio(datos, true), {
+    name: 'CONS 12',
+    serviceId: 's-1',
+    isActive: true,
+    roomId: 'r-1',
+    number: 21,
+    screenName: 'Rayos X',
+  })
+  // Lo que se deja vacio no se manda.
+  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 01', servicioId: null, numero: null, salaId: null, nombreEnPantalla: null }, true), {
     name: 'CONS 01',
     serviceId: null,
-    isActive: true,
   })
-  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 02', servicioId: 's-1', numero: null }, false), {
+})
+
+test('Consultorio: al editar, null quita y lo que no viene no se toca', () => {
+  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 02', servicioId: 's-1', numero: null, nombreEnPantalla: null }, false), {
     name: 'CONS 02',
     serviceId: 's-1',
     number: null,
+    screenName: null,
   })
   assert.deepEqual(cuerpoDeConsultorio({ activo: false }, false), { isActive: false })
-  assert.equal(idDelConsultorioCreado({ id: 'o-1' }), 'o-1')
-  assert.equal(idDelConsultorioCreado({ office: { id: 'o-2' } }), 'o-2')
+})
+
+test('Consultorio: el personal ve name aunque label traiga lo del paciente', () => {
+  const [m] = modulosDesdeBackend([
+    { id: 'o-1', name: 'CONS 05 - OBSTETRICIA', screenName: 'Obstetricia', number: null, effectiveNumber: null, label: 'Obstetricia', serviceId: 's-1', isActive: true },
+  ])
+  assert.equal(m.nombre, 'CONS 05 - OBSTETRICIA')
+  assert.equal(m.nombreEnPantalla, 'Obstetricia')
+  assert.equal(modulosDesdeBackend([{ id: 'o-2', name: 'CONS 06', screenName: null }])[0].nombreEnPantalla, null)
 })

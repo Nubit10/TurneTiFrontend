@@ -20,12 +20,11 @@ const numero = (valor: unknown, min: number, max: number, siNo: number) =>
 
 // --- Piezas ----------------------------------------------------------------------------
 
-export const PIEZAS_DE_VOZ = ['nombre', 'codigo', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad'] as const
+export const PIEZAS_DE_VOZ = ['nombre', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad'] as const
 export type PiezaDeVoz = (typeof PIEZAS_DE_VOZ)[number]
 
 const PIEZA_DESDE: Record<PiezaDeVozDelBackend, PiezaDeVoz> = {
   patient: 'nombre',
-  code: 'codigo',
   office: 'consultorio',
   service: 'servicio',
   professional: 'medico',
@@ -36,7 +35,6 @@ const PIEZA_HACIA = Object.fromEntries(Object.entries(PIEZA_DESDE).map(([fuera, 
 
 export const NOMBRE_DE_LA_PIEZA: Record<PiezaDeVoz, string> = {
   nombre: 'Nombre del paciente',
-  codigo: 'Turno',
   consultorio: 'Consultorio',
   servicio: 'Servicio',
   medico: 'Médico',
@@ -44,12 +42,16 @@ export const NOMBRE_DE_LA_PIEZA: Record<PiezaDeVoz, string> = {
   especialidad: 'Especialidad',
 }
 
+/** Las del codigo del turno (SPEC-48): en su lugar se dice el nombre, como hace el Backend desde su fase 2. */
+const PIEZAS_DEL_CODIGO: readonly unknown[] = ['code', 'number']
+
 /** En orden y sin repetir; lo desconocido se descarta. */
 function piezasDesde(valor: unknown): PiezaDeVoz[] {
   if (!Array.isArray(valor)) return []
   const leidas: PiezaDeVoz[] = []
   for (const crudo of valor) {
-    const pieza = typeof crudo === 'string' && crudo in PIEZA_DESDE ? PIEZA_DESDE[crudo as PiezaDeVozDelBackend] : null
+    const conocida = typeof crudo === 'string' && crudo in PIEZA_DESDE ? PIEZA_DESDE[crudo as PiezaDeVozDelBackend] : null
+    const pieza = PIEZAS_DEL_CODIGO.includes(crudo) ? 'nombre' : conocida
     if (pieza && !leidas.includes(pieza)) leidas.push(pieza)
   }
   return leidas

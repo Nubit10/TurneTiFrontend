@@ -208,7 +208,7 @@ export function TablaDeVentanilla({
     <Card padded={false} className={cn(cargando && "opacity-60")}>
       <CardHeader>
         <div>
-          <CardTitle>Ventanilla</CardTitle>
+          <CardTitle>Turnos por servicio</CardTitle>
           <p className="mt-1 text-sm font-medium text-slate-500">
             Quién cerró cada turno de las filas por orden de llegada.
           </p>

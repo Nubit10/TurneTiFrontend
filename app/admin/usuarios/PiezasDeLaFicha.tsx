@@ -12,6 +12,7 @@ import type { Icon } from '@phosphor-icons/react'
 import { InterruptorConAyuda } from '@/components/admin/Campos'
 import { Casilla } from '@/components/ui/casilla'
 import { cn } from '@/lib/ui'
+import SelectorDeConsultorios, { type ConsultorioElegible } from '@/app/admin/pantallas/SelectorDeConsultorios'
 import type { RolDisponible } from '@/lib/usuarios/backend'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
@@ -112,6 +113,41 @@ export function SalasParaElegir({
       {salas !== null && salas.length === 0 && !error ? (
         <p className="mt-2 text-xs text-slate-500">Aún no hay salas. Créalas en Salas y televisores.</p>
       ) : null}
+    </fieldset>
+  )
+}
+
+/** "Consultorios a los que envía" (SPEC-47): casillas por servicio, con buscador y «Marcar todos». */
+export function ConsultoriosParaEnviar({
+  consultorios,
+  error,
+  elegidos,
+  onChange,
+}: {
+  /** null = todavia no cargan. */
+  consultorios: readonly ConsultorioElegible[] | null
+  error: string | null
+  elegidos: readonly string[]
+  onChange: (ids: string[]) => void
+}) {
+  return (
+    <fieldset>
+      <legend className="text-sm font-semibold text-tinta">Consultorios a los que envía</legend>
+      <p className="mb-3 mt-1 text-xs leading-5 text-slate-500">Después de atender a una persona, puede mandarla a la fila de estos consultorios.</p>
+      {elegidos.length === 0 ? (
+        <p role="note" className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+          Sin consultorios asignados no podrá enviar personas a un médico.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-sm text-amber-700">
+          {error}
+        </p>
+      ) : consultorios ? (
+        <SelectorDeConsultorios consultorios={consultorios} elegidos={elegidos} onChange={onChange} />
+      ) : (
+        <p className="text-sm text-slate-500">Cargando los consultorios…</p>
+      )}
     </fieldset>
   )
 }

@@ -1,8 +1,12 @@
 /**
- * Admisiones sin cita (SPEC-39, SPEC-36 del Backend): traduccion de lo que
+ * Admisiones sin cita (SPEC-39) y envio al consultorio (SPEC-47): traduccion de lo que
  * responde el Backend y las reglas pequeñas de las pantallas. TypeScript puro
  * (sin red ni React); pruebas en `tests/admisiones.test.mjs`.
+ *
+ * `puesto` es una VENTANILLA de admisiones (`desk` en la API): en pantalla
+ * siempre se dice "ventanilla".
  */
+import { horaLegible } from '@/lib/consultorio/vista-del-medico'
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 
 type Objeto = Record<string, unknown>
@@ -40,7 +44,6 @@ export interface PuestoDeAdmision {
 
 export interface PersonaEnAdmision {
   id: string
-  codigo: string
   nombre: string
   apellido: string
   nombreCompleto: string
@@ -54,6 +57,42 @@ export interface PersonaEnAdmision {
   vecesLlamada: number
   llamadaEn: string | null
   registradaPor: { id: string; nombre: string; rol: string } | null
+  /** El consultorio al que la enviaron; null = no la han enviado. */
+  envio: EnvioAlConsultorio | null
+}
+
+/** En que va una persona enviada a un consultorio. */
+export type EstadoDelEnvio = 'en-fila' | 'llamada' | 'en-consulta' | 'atendida' | 'no-vino'
+
+export interface EnvioAlConsultorio {
+  turnoId: string
+  estado: EstadoDelEnvio
+  consultorio: { id: string; nombre: string } | null
+  medico: { id: string; nombre: string } | null
+}
+
+const ESTADOS_DEL_ENVIO: Readonly<Record<string, EstadoDelEnvio>> = {
+  WAITING: 'en-fila',
+  CALLED: 'llamada',
+  IN_SERVICE: 'en-consulta',
+  ATTENDED: 'atendida',
+  ABSENT: 'no-vino',
+}
+
+function conNombre(v: unknown): { id: string; nombre: string } | null {
+  if (!esObjeto(v)) return null
+  const id = texto(v.id)
+  const nombre = texto(v.name)
+  return id && nombre ? { id, nombre } : null
+}
+
+/** `referral`: a que consultorio la enviaron y en que va. */
+export function envioDesdeBackend(v: unknown): EnvioAlConsultorio | null {
+  if (!esObjeto(v)) return null
+  const turnoId = texto(v.ticketId)
+  const estado = typeof v.status === 'string' ? ESTADOS_DEL_ENVIO[v.status] : undefined
+  if (!turnoId || !estado) return null
+  return { turnoId, estado, consultorio: conNombre(v.office), medico: conNombre(v.professional) }
 }
 
 function lugarDesdeBackend(v: unknown): LugarDeAdmision | null {
@@ -68,10 +107,10 @@ function puestoDesdeBackend(v: unknown): PuestoDeAdmision | null {
   const id = texto(v.id)
   const numero = entero(v.number)
   if (!id || numero === null) return null
-  return { id, numero, nombre: texto(v.name) ?? `Puesto ${numero}` }
+  return { id, numero, nombre: texto(v.name) ?? `Ventanilla ${numero}` }
 }
 
-/** Un `AdmissionTicket`; sin id, codigo o estado conocido se descarta. */
+/** Un `AdmissionTicket`; sin id o estado conocido se descarta. */
 export function personaDesdeBackend(v: unknown): PersonaEnAdmision | null {
   if (!esObjeto(v)) return null
   const id = texto(v.id)
@@ -82,7 +121,6 @@ export function personaDesdeBackend(v: unknown): PersonaEnAdmision | null {
   const registro = esObjeto(v.registeredBy) ? v.registeredBy : null
   return {
     id,
-    codigo: texto(v.code) ?? '',
     nombre,
     apellido,
     nombreCompleto: texto(v.name) ?? `${nombre} ${apellido}`.trim(),
@@ -98,6 +136,7 @@ export function personaDesdeBackend(v: unknown): PersonaEnAdmision | null {
       registro && texto(registro.id) && texto(registro.name)
         ? { id: registro.id as string, nombre: registro.name as string, rol: texto(registro.role) ?? '' }
         : null,
+    envio: envioDesdeBackend(v.referral),
   }
 }
 
@@ -120,7 +159,7 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
       return p.posicion ? `Esperando · ${p.posicion}.º` : 'Esperando'
     case 'llamada':
     case 'en-atencion':
-      return p.puesto ? `Llamado al ${p.puesto.nombre}` : 'Llamado'
+      return p.puesto ? `Llamado a ${p.puesto.nombre}` : 'Llamado'
     case 'atendida':
       return 'Atendido'
     case 'no-vino':
@@ -130,15 +169,13 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
   }
 }
 
-export function lugarEnPalabras(sala: LugarDeAdmision | null): string {
-  if (!sala) return 'Sin sala'
-  return sala.piso ? `${sala.nombre} (${sala.piso})` : sala.nombre
-}
+/** "Módulo 1 · Piso 1": a donde quedo, para decirlo en grande. */
+export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin módulo')
 
-/** "Juan Pérez → Laboratorio (Piso 2). Hay 3 antes." */
-export function avisoDeRegistro(p: PersonaEnAdmision, antes: number): string {
-  const cola = antes <= 0 ? 'Es la siguiente.' : antes === 1 ? 'Hay 1 antes.' : `Hay ${antes} antes.`
-  return `${p.nombreCompleto} → ${lugarEnPalabras(p.sala)}. ${cola}`
+/** Cuantas personas tiene delante quien se acaba de registrar. */
+export function colaEnPalabras(antes: number): string {
+  if (antes <= 0) return 'Es la siguiente.'
+  return antes === 1 ? 'Hay 1 persona antes.' : `Hay ${antes} personas antes.`
 }
 
 /** "9:12 a. m." en la hora de Colombia. */
@@ -195,30 +232,47 @@ export function conMayusculaInicial(valor: string): string {
 export interface SalaParaRegistrar extends LugarDeAdmision {
   esperando: number
   puestosActivos: number
+  /** Ventanillas que atienden ahora. */
+  puestosAtendiendo: number
   /** La sala de la cuenta. */
   mia: boolean
+  /** La que conviene, segun la API: la de la cuenta o la menos llena. */
+  sugerida: boolean
 }
 
 export function salasParaRegistrarDesdeBackend(v: unknown): SalaParaRegistrar[] {
   return lista(v, (x) => {
     const lugar = lugarDesdeBackend(x)
     if (!lugar || !esObjeto(x)) return null
-    return { ...lugar, esperando: Math.max(0, entero(x.waiting) ?? 0), puestosActivos: Math.max(0, entero(x.desksActive) ?? 0), mia: x.mine === true }
+    return {
+      ...lugar,
+      esperando: Math.max(0, entero(x.waiting) ?? 0),
+      puestosActivos: Math.max(0, entero(x.desksActive) ?? 0),
+      puestosAtendiendo: Math.max(0, entero(x.desksInUse) ?? 0),
+      mia: x.mine === true,
+      sugerida: x.suggested === true,
+    }
   })
 }
 
-export const LLAVE_ULTIMA_SALA_DE_REGISTRO = 'turnos-admisiones-ultima-sala'
-
-/** La sala que se preselecciona: la de la cuenta, si no la ultima usada, y si hay una sola, esa. */
-export function salaPreseleccionada(salas: readonly SalaParaRegistrar[], ultimaUsada: string | null): string | null {
-  const mia = salas.find((s) => s.mia)
-  if (mia) return mia.id
-  if (ultimaUsada && salas.some((s) => s.id === ultimaUsada)) return ultimaUsada
-  return salas.length === 1 ? salas[0].id : null
+/** El modulo que llega elegido: el sugerido; sin sugerencia, el de la cuenta o el unico. */
+export function salaPreseleccionada(salas: readonly SalaParaRegistrar[]): string | null {
+  const elegida = salas.find((s) => s.sugerida) ?? salas.find((s) => s.mia) ?? (salas.length === 1 ? salas[0] : undefined)
+  return elegida?.id ?? null
 }
 
-export function cuerpoDeRegistro(nombre: string, apellido: string, salaId: string, confirmarRepetido = false): Record<string, unknown> {
-  const cuerpo: Record<string, unknown> = { firstName: nombre.trim(), lastName: apellido.trim(), roomId: salaId }
+/** "4 esperando · 2 ventanillas atendiendo". */
+export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'puestosActivos' | 'puestosAtendiendo'>): string {
+  const fila = s.esperando === 0 ? 'Nadie esperando' : `${s.esperando} esperando`
+  if (s.puestosActivos === 0) return `${fila} · sin ventanillas`
+  if (s.puestosAtendiendo === 0) return `${fila} · ninguna ventanilla atendiendo`
+  return `${fila} · ${s.puestosAtendiendo === 1 ? '1 ventanilla' : `${s.puestosAtendiendo} ventanillas`} atendiendo`
+}
+
+/** `salaId: null` = nadie eligio modulo: no se manda y la API usa el menos lleno en ese momento. */
+export function cuerpoDeRegistro(nombre: string, apellido: string, salaId: string | null, confirmarRepetido = false): Record<string, unknown> {
+  const cuerpo: Record<string, unknown> = { firstName: nombre.trim(), lastName: apellido.trim() }
+  if (salaId) cuerpo.roomId = salaId
   if (confirmarRepetido) cuerpo.confirmDuplicate = true
   return cuerpo
 }
@@ -245,7 +299,7 @@ export function personaRespondida(v: unknown): PersonaEnAdmision | null {
 }
 
 // ---------------------------------------------------------------------------
-// Llamar desde un puesto
+// Llamar desde una ventanilla
 // ---------------------------------------------------------------------------
 
 export interface PuestoParaElegir extends PuestoDeAdmision {
@@ -279,6 +333,8 @@ export interface EscritorioDeAdmision {
   abierta: PersonaEnAdmision | null
   fila: PersonaEnAdmision[]
   atendidasHoy: number
+  /** Las ultimas que atendio esta cuenta aqui, para enviarlas o cambiarles el destino. */
+  recientes: PersonaEnAdmision[]
   puedeRegistrar: boolean
   ordenLibre: boolean
 }
@@ -294,12 +350,13 @@ export function escritorioDeAdmisionDesdeBackend(v: unknown): EscritorioDeAdmisi
     abierta: personaDesdeBackend(v.open),
     fila: lista(v.waiting, personaDesdeBackend),
     atendidasHoy: Math.max(0, entero(v.attendedToday) ?? 0),
+    recientes: lista(v.recent, personaDesdeBackend),
     puedeRegistrar: v.canRegister === true,
     ordenLibre: v.freeOrder === true,
   }
 }
 
-/** "Laboratorio · Puesto 1" */
+/** "Laboratorio · Ventanilla 1" */
 export const rotuloDelPuesto = (sala: LugarDeAdmision, puesto: PuestoDeAdmision) => `${sala.nombre} · ${puesto.nombre}`
 
 export interface ResultadoDeAccion {
@@ -373,7 +430,181 @@ export function interesaAAdmisiones(evento: EventoTurno, salaIds: readonly strin
 }
 
 // ---------------------------------------------------------------------------
-// Puestos de una sala (Salas y televisores)
+// Enviar a un consultorio (SPEC-47)
+// ---------------------------------------------------------------------------
+
+/** Una tarjeta: un medico en su consultorio (o un consultorio sin medico hoy). */
+export interface DestinoParaEnviar {
+  clave: string
+  consultorioId: string
+  consultorio: string
+  /** "Sala de espera · Piso 1", o null. */
+  lugar: string | null
+  medicoId: string | null
+  medico: string | null
+  servicio: string | null
+  esperando: number
+  /** Entro hoy con su PIN. */
+  entroHoy: boolean
+  /** "7:00 a. m. a 12:00 p. m.", o null. */
+  horario: string | null
+  disponible: boolean
+  /** Por que no se puede enviar ahi. */
+  motivo: string | null
+}
+
+/** `GET /admissions/destinations`: una tarjeta por medico; las que no se pueden usar, al final. */
+export function destinosDesdeBackend(v: unknown): DestinoParaEnviar[] {
+  const todos = lista(v, (x): DestinoParaEnviar[] | null => {
+    if (!esObjeto(x) || !esObjeto(x.office)) return null
+    const oficina = conNombre(x.office)
+    if (!oficina) return null
+    const lugar = [texto(x.office.roomName), texto(x.office.floor)].filter(Boolean).join(' · ') || null
+    const disponible = x.available === true
+    const comun = { consultorioId: oficina.id, consultorio: oficina.nombre, lugar, disponible, motivo: disponible ? null : (texto(x.reason) ?? 'No disponible ahora') }
+    const medicos = lista(x.doctors, (d): DestinoParaEnviar | null => {
+      const medico = conNombre(d)
+      if (!medico || !esObjeto(d)) return null
+      const desde = esObjeto(d.hours) ? horaLegible(texto(d.hours.from)) : null
+      const hasta = esObjeto(d.hours) ? horaLegible(texto(d.hours.to)) : null
+      return {
+        ...comun,
+        clave: `${oficina.id}:${medico.id}`,
+        medicoId: medico.id,
+        medico: medico.nombre,
+        servicio: texto(d.serviceName),
+        esperando: Math.max(0, entero(d.waiting) ?? 0),
+        entroHoy: d.here === true,
+        horario: desde && hasta ? `${desde} a ${hasta}` : null,
+      }
+    })
+    if (medicos.length) return medicos
+    return [{ ...comun, clave: oficina.id, medicoId: null, medico: null, servicio: null, esperando: 0, entroHoy: true, horario: null }]
+  }).flat()
+  return [...todos.filter((d) => d.disponible), ...todos.filter((d) => !d.disponible)]
+}
+
+/** Desde cuantos destinos sale el buscador. */
+export const DESTINOS_SIN_BUSCADOR = 8
+
+const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** Cada palabra buscada tiene que estar en el consultorio, el medico, el servicio o el lugar. */
+export function filtrarDestinos(destinos: readonly DestinoParaEnviar[], buscado: string): DestinoParaEnviar[] {
+  const palabras = sinTildes(buscado).split(/\s+/).filter(Boolean)
+  return destinos.filter((d) => {
+    const donde = sinTildes([d.consultorio, d.medico, d.servicio, d.lugar].filter(Boolean).join(' '))
+    return palabras.every((p) => donde.includes(p))
+  })
+}
+
+/** "con la Dra. Ruiz", "con el Dr. Mora", "con Laura Ruiz": el articulo solo si el titulo lo dice. */
+export function conElMedico(medico: string | null): string {
+  if (!medico) return ''
+  if (/^(dra\.?|doctora)\s/i.test(medico)) return `con la ${medico}`
+  if (/^(dr\.?|doctor)\s/i.test(medico)) return `con el ${medico}`
+  return `con ${medico}`
+}
+
+/** "CONS 02 · Dra. Ruiz". */
+export const destinoEnPalabras = (e: Pick<EnvioAlConsultorio, 'consultorio' | 'medico'>): string =>
+  [e.consultorio?.nombre, e.medico?.nombre].filter(Boolean).join(' · ') || 'Consultorio'
+
+/** "Ana Pérez va para CONS 02 con la Dra. Ruiz". */
+export function avisoDeEnvio(nombre: string, envio: Pick<EnvioAlConsultorio, 'consultorio' | 'medico'>): string {
+  return [`${nombre} va para ${envio.consultorio?.nombre ?? 'el consultorio'}`, conElMedico(envio.medico?.nombre ?? null)].filter(Boolean).join(' ')
+}
+
+const ENVIO_EN_PALABRAS: Record<EstadoDelEnvio, string> = {
+  'en-fila': 'En la fila',
+  llamada: 'Llamada',
+  'en-consulta': 'En consulta',
+  atendida: 'Atendida',
+  'no-vino': 'No se presentó',
+}
+export const estadoDelEnvio = (envio: EnvioAlConsultorio): string => ENVIO_EN_PALABRAS[envio.estado]
+
+/** Lo que se ofrece en "Atendidos hace poco": sin envio, enviarla; en la fila, cambiar; ya llamada, nada. */
+export function accionDeEnvio(p: Pick<PersonaEnAdmision, 'envio'>): 'enviar' | 'cambiar' | null {
+  if (!p.envio) return 'enviar'
+  return p.envio.estado === 'en-fila' ? 'cambiar' : null
+}
+
+/** Lo que la admisionista ya confirmo en un dialogo. Se acumulan: el ultimo intento lleva los dos. */
+export interface PermisosDeEnvio {
+  sinEntrar?: boolean
+  repetida?: boolean
+}
+
+export function cuerpoDeEnvio(destino: Pick<DestinoParaEnviar, 'consultorioId' | 'medicoId'>, permisos: PermisosDeEnvio = {}): Record<string, unknown> {
+  return {
+    officeId: destino.consultorioId,
+    ...(destino.medicoId ? { professionalId: destino.medicoId } : {}),
+    ...(permisos.sinEntrar ? { confirmNotHere: true } : {}),
+    ...(permisos.repetida ? { confirmDuplicate: true } : {}),
+  }
+}
+
+/** `POST /admissions/direct`: registrar y enviar sin pasar por la fila. */
+export function cuerpoDeRegistrarYEnviar(
+  puestoId: string,
+  nombre: string,
+  apellido: string,
+  destino: Pick<DestinoParaEnviar, 'consultorioId' | 'medicoId'>,
+  permisos: PermisosDeEnvio = {},
+): Record<string, unknown> {
+  return { deskId: puestoId, firstName: nombre.trim(), lastName: apellido.trim(), ...cuerpoDeEnvio(destino, permisos) }
+}
+
+/** `{ ticket, referral }` de enviar y de registrar y enviar. */
+export function envioRespondido(v: unknown): { persona: PersonaEnAdmision; envio: EnvioAlConsultorio | null } | null {
+  if (!esObjeto(v)) return null
+  const persona = personaDesdeBackend(v.ticket)
+  if (!persona) return null
+  const envio = envioDesdeBackend(v.referral) ?? persona.envio
+  return { persona: { ...persona, envio }, envio }
+}
+
+export type ErrorDeEnvio =
+  /** El medico no ha entrado hoy: se pregunta y se repite con `sinEntrar`. */
+  | { tipo: 'no-ha-entrado' }
+  /** Ya espera a ese medico: se pregunta y se repite con `repetida`. */
+  | { tipo: 'ya-espera' }
+  /** Tiene cita hoy: registrar su llegada en Citas, o enviarla sin cita (`repetida`). */
+  | { tipo: 'tiene-cita'; hora: string | null }
+  /** El destino ya no sirve: se vuelven a pedir los destinos. */
+  | { tipo: 'destino-invalido' }
+  /** La pantalla quedo vieja o no se puede: se muestra y se relee. */
+  | { tipo: 'releer' }
+  | { tipo: 'otro' }
+
+export function clasificarErrorDeEnvio(status: number, cuerpo: unknown): ErrorDeEnvio {
+  if (status === 400) return { tipo: 'destino-invalido' }
+  if (status === 403 || status === 404) return { tipo: 'releer' }
+  if (status !== 409) return { tipo: 'otro' }
+  const codigo = esObjeto(cuerpo) ? cuerpo.code : null
+  if (codigo === 'doctor_not_here') return { tipo: 'no-ha-entrado' }
+  if (codigo === 'already_waiting') return { tipo: 'ya-espera' }
+  if (codigo === 'has_appointment') {
+    const cita = esObjeto(cuerpo) && esObjeto(cuerpo.appointment) ? cuerpo.appointment : null
+    return { tipo: 'tiene-cita', hora: cita ? horaLegible(texto(cita.time)) : null }
+  }
+  return { tipo: 'releer' }
+}
+
+/** El permiso que falta para repetir el envio tras ese error; null = no es de confirmar. */
+export function permisoQueFalta(error: ErrorDeEnvio): keyof PermisosDeEnvio | null {
+  if (error.tipo === 'no-ha-entrado') return 'sinEntrar'
+  return error.tipo === 'ya-espera' || error.tipo === 'tiene-cita' ? 'repetida' : null
+}
+
+/** Si cambian las tarjetas de destino: una fila (`queue.changed`) o la cartelera (`board.changed`). */
+export function interesaALosDestinos(evento: EventoTurno): boolean {
+  return ['fila.cambiada', 'cartelera.cambiada', 'dia.cambiado', 'datos.reiniciados'].includes(evento.tipo)
+}
+
+// ---------------------------------------------------------------------------
+// Ventanillas de una sala (Salas y televisores)
 // ---------------------------------------------------------------------------
 
 export interface PuestoDeLaSala extends PuestoDeAdmision {
@@ -390,7 +621,7 @@ export function puestosDeLaSalaDesdeBackend(v: unknown): PuestoDeLaSala[] {
   }).sort((a, b) => a.numero - b.numero)
 }
 
-/** El numero mas pequeño que no usa ningun puesto activo. */
+/** El numero mas pequeño que no usa ninguna ventanilla activa. */
 export function siguienteNumeroLibre(puestos: readonly Pick<PuestoDeLaSala, 'numero' | 'activo'>[]): number {
   const usados = new Set(puestos.filter((p) => p.activo).map((p) => p.numero))
   let n = 1
@@ -398,8 +629,8 @@ export function siguienteNumeroLibre(puestos: readonly Pick<PuestoDeLaSala, 'num
   return n
 }
 
-/** "Puesto 1 · Ana" o "Puesto 2 · libre". */
+/** "Ventanilla 1 · Ana" o "Ventanilla 2 · libre". */
 export function chipDelPuesto(p: PuestoDeLaSala): string {
-  if (!p.activo) return `${p.nombre} · desactivado`
+  if (!p.activo) return `${p.nombre} · desactivada`
   return `${p.nombre} · ${p.ocupadoPor ?? 'libre'}`
 }

@@ -9,22 +9,22 @@ const { VOZ_INICIAL } = await import('@/lib/turnos/voz-del-llamado')
 test('la vista previa usa la casilla de ejemplo y sigue el orden elegido', () => {
   assert.equal(vistaPreviaDelAla(VOZ_INICIAL, 'consultaExterna'), 'María López, consultorio número 3.')
   assert.equal(
-    vistaPreviaDelAla({ ...VOZ_INICIAL, campos: ['codigo', 'consultorio', 'servicio'] }, 'consultaExterna'),
-    'Turno C 12, consultorio número 3, Consulta Externa.',
+    vistaPreviaDelAla({ ...VOZ_INICIAL, campos: ['nombre', 'consultorio', 'servicio'] }, 'consultaExterna'),
+    'María López, consultorio número 3, Consulta Externa.',
   )
   assert.equal(vistaPreviaDelAla({ ...VOZ_INICIAL, formatoNombre: 'completo' }, 'consultaExterna'), 'María Fernanda López Díaz, consultorio número 3.')
 })
 
 test('alternar un campo lo agrega al final o lo quita, sin dejar la lista vacia', () => {
-  assert.deepEqual(alternarCampo(['nombre'], 'codigo'), ['nombre', 'codigo'])
-  assert.deepEqual(alternarCampo(['nombre', 'codigo'], 'nombre'), ['codigo'])
+  assert.deepEqual(alternarCampo(['nombre'], 'medico'), ['nombre', 'medico'])
+  assert.deepEqual(alternarCampo(['nombre', 'medico'], 'nombre'), ['medico'])
   assert.deepEqual(alternarCampo(['nombre'], 'nombre'), ['nombre'])
 })
 
 test('mover un campo cambia el orden y respeta los bordes', () => {
-  assert.deepEqual(moverCampo(['nombre', 'codigo', 'consultorio'], 'consultorio', -1), ['nombre', 'consultorio', 'codigo'])
-  assert.deepEqual(moverCampo(['nombre', 'codigo'], 'nombre', -1), ['nombre', 'codigo'])
-  assert.deepEqual(moverCampo(['nombre', 'codigo'], 'codigo', 1), ['nombre', 'codigo'])
+  assert.deepEqual(moverCampo(['nombre', 'medico', 'consultorio'], 'consultorio', -1), ['nombre', 'consultorio', 'medico'])
+  assert.deepEqual(moverCampo(['nombre', 'medico'], 'nombre', -1), ['nombre', 'medico'])
+  assert.deepEqual(moverCampo(['nombre', 'medico'], 'medico', 1), ['nombre', 'medico'])
 })
 
 test('reconoce el aviso de que falta migrar la voz', () => {
@@ -38,15 +38,15 @@ test('reconoce el aviso de que falta migrar la voz', () => {
 test('el resumen dice si esta apagada o que se dice', () => {
   assert.equal(resumenDeLaVoz({ ...VOZ_INICIAL, activa: false }), 'Voz apagada · sin sonido de aviso')
   assert.match(resumenDeLaVoz({ ...VOZ_INICIAL, genero: 'mujer', campos: ['nombre', 'consultorio'] }), /^Voz de mujer · nombre \+ consultorio$/)
-  assert.match(resumenDeLaVoz({ ...VOZ_INICIAL, genero: 'hombre', campos: ['codigo', 'consultorio'] }), /^Voz de hombre · turno \+ consultorio$/)
+  assert.match(resumenDeLaVoz({ ...VOZ_INICIAL, genero: 'hombre', campos: ['servicio', 'consultorio'] }), /^Voz de hombre · servicio \+ consultorio$/)
 })
 
 // ---------- La frase por piezas de cada ala (pantalla nueva) ----------
 
 test('los botones "+" ofrecen solo las piezas que faltan, en el orden de siempre', async () => {
   const { piezasQueFaltan } = await import('@/lib/turnos/ajustes-de-voz')
-  assert.deepEqual(piezasQueFaltan(['especialidad', 'nombre', 'consultorio']), ['codigo', 'servicio', 'medico', 'programa'])
-  assert.deepEqual(piezasQueFaltan(['nombre', 'codigo', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad']), [])
+  assert.deepEqual(piezasQueFaltan(['especialidad', 'nombre', 'consultorio']), ['servicio', 'medico', 'programa'])
+  assert.deepEqual(piezasQueFaltan(['nombre', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad']), [])
 })
 
 test('usar en odontologia la frase de consulta externa copia las piezas, no la frase del consultorio', async () => {
@@ -68,7 +68,7 @@ test('"Escuchar" de cada ala usa el ejemplo de su ala; un ala desconocida cae a 
 
 test('"Cómo se dice el nombre" se habilita si alguna ala dice el nombre', async () => {
   const { algunaAlaDice, conPiezasDelAla } = await import('@/lib/turnos/voz-del-llamado')
-  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['codigo']), 'odontologia', ['nombre'])
+  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['servicio']), 'odontologia', ['nombre'])
   assert.equal(algunaAlaDice({ ...voz, activa: false }, 'nombre'), true)
   assert.equal(algunaAlaDice(voz, 'medico'), false)
 })
@@ -78,5 +78,5 @@ test('al quitar una pieza, el foco va a la que ocupa su lugar, o a la anterior s
   assert.equal(vecinaTrasQuitar(['nombre', 'consultorio', 'medico'], 'consultorio'), 'medico')
   assert.equal(vecinaTrasQuitar(['nombre', 'consultorio', 'medico'], 'medico'), 'consultorio')
   assert.equal(vecinaTrasQuitar(['nombre'], 'nombre'), null)
-  assert.equal(vecinaTrasQuitar(['nombre'], 'codigo'), null)
+  assert.equal(vecinaTrasQuitar(['nombre'], 'medico'), null)
 })

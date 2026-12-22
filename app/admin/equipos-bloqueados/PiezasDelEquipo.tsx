@@ -14,9 +14,7 @@ export function NombreDelEquipo({ equipo }: { equipo: EquipoDelIntento }) {
   return (
     <div className="min-w-0">
       <p className="font-medium text-tinta">{equipo.device}</p>
-      <p className="text-xs text-tinta-suave">
-        {nombreDeLaPuerta(equipo.gate)} <span className="font-mono font-semibold text-tinta">{equipo.code}</span>
-      </p>
+      <p className="text-xs text-tinta-suave">{nombreDeLaPuerta(equipo.gate)}</p>
     </div>
   )
 }

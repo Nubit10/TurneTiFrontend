@@ -1,30 +1,39 @@
 'use client'
 
 /**
- * El modal de un servicio, que se abre al hacer clic en su fila: sus datos,
- * sus programas y especialidades (plegados: se abren cuando se necesitan) y,
- * al final y aparte, eliminarlo. Sin servicio es el alta: solo los datos.
+ * El modal de un servicio, que se abre al hacer clic en su fila; sin servicio
+ * es el alta (SPEC-07 T-07.9).
+ *
+ * - Ventanilla: una sola pantalla con sus datos. No tiene programas ni
+ *   especialidades: atiende por orden de llegada.
+ * - Consultorio: pestañas Datos, Programas y Especialidades, que salen al
+ *   elegirlo (T-07.12). Mientras no este guardado como consultorio, las otras
+ *   dos pestañas piden guardar primero; al guardar, la ventana sigue abierta.
  *
  * Programas y especialidades se guardan solos, cada cambio al momento; los
  * datos del servicio, con el boton del pie.
  */
 
 import { useId, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { CheckCircle, FirstAidKit, Info, SlidersHorizontal, Stack } from '@phosphor-icons/react/dist/ssr'
 import Modal from '@/components/ui/Modal'
-import { PasosDeVentana, SeccionDeVentana } from '@/components/ui/PasosDeVentana'
-import { CaretLeft, CaretRight } from '@phosphor-icons/react/dist/ssr'
+import { idDePanel, idDePestana, PanelDePestana, Pestanas } from '@/components/ui/Pestanas'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { contarDelServicio } from '@/lib/ui/resumen-plegable'
+import { contarDelServicio, cuantosDelCatalogo } from '@/lib/ui/resumen-plegable'
 import { cambiosDelServicio } from '@/lib/turnos/cambios-del-servicio'
 import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
-import { cuerpoDeServicio } from '@/lib/catalogo-del-medico/backend'
+import { cuerpoDeServicio, serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import type { Servicio } from '@/lib/turnos/types'
-import CatalogosDelServicio from './CatalogosDelServicio'
-import FormularioDelServicio, { DATOS_VACIOS, type DatosDelServicio } from './FormularioDelServicio'
-import ZonaDePeligroDelServicio from './ZonaDePeligroDelServicio'
+import EliminarServicio from './EliminarServicio'
+import EspecialidadesDelServicio from './EspecialidadesDelServicio'
+import FormularioDelServicio, { DATOS_VACIOS, ETIQUETA_MODO, type DatosDelServicio } from './FormularioDelServicio'
+import ProgramasDelServicio from './ProgramasDelServicio'
+
+type Pestana = 'datos' | 'programas' | 'especialidades'
 
 interface Props {
   /** `null`: servicio nuevo. */
@@ -39,40 +48,57 @@ interface Props {
 
 function datosDe(servicio: Servicio | null): DatosDelServicio {
   if (!servicio) return DATOS_VACIOS
-  return { nombre: servicio.nombre, prefijo: servicio.prefijo, modoFila: servicio.modoFila, activo: servicio.activo }
+  return { nombre: servicio.nombre, modoFila: servicio.modoFila, activo: servicio.activo }
 }
 
-async function enviarDatos(servicio: Servicio | null, datos: DatosDelServicio) {
-  if (servicio) return enviarCambios(servicio.id, cambiosDelServicio(servicio, datos))
-  return pedir(RUTA_SERVICIOS, { method: 'POST', body: JSON.stringify(cuerpoDeServicio({ ...datos, activo: true })) })
+/** Guarda y devuelve el servicio como quedo; `null` si la respuesta del alta no lo trae. */
+async function enviarDatos(servicio: Servicio | null, datos: DatosDelServicio): Promise<Servicio | null> {
+  if (!servicio) {
+    const creado = await pedir<unknown>(RUTA_SERVICIOS, { method: 'POST', body: JSON.stringify(cuerpoDeServicio({ ...datos, activo: true })) })
+    return serviciosDesdeBackend([creado])[0] ?? null
+  }
+  const cambios = cambiosDelServicio(servicio, datos)
+  // Sin cambios no se llama al servidor: no hay nada que guardar ni que auditar.
+  if (Object.keys(cambios).length > 0) {
+    await pedir(`${RUTA_SERVICIOS}/${servicio.id}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeServicio(cambios)) })
+  }
+  return { ...servicio, ...datos }
 }
 
-/** Sin cambios no se llama al servidor: no hay nada que guardar ni que auditar. */
-async function enviarCambios(servicioId: string, cambios: Partial<DatosDelServicio>) {
-  if (Object.keys(cambios).length === 0) return null
-  return pedir(`${RUTA_SERVICIOS}/${servicioId}`, { method: 'PATCH', body: JSON.stringify(cuerpoDeServicio(cambios)) })
-}
-
-export default function ModalDelServicio({ servicio, programas, especialidades, puedeEditar, onClose, recargar }: Props) {
-  const [datos, setDatos] = useState<DatosDelServicio>(() => datosDe(servicio))
+export default function ModalDelServicio({ servicio: inicial, programas, especialidades, puedeEditar, onClose, recargar }: Props) {
+  /** Como esta guardado. Cambia sin cerrar la ventana al crear un consultorio. */
+  const [servicio, setServicio] = useState(inicial)
+  const [datos, setDatos] = useState<DatosDelServicio>(() => datosDe(inicial))
   const [guardando, setGuardando] = useState(false)
+  const [pestana, setPestana] = useState<Pestana>('datos')
   const idFormulario = useId()
-  /** Al editar, la ficha va en pasos: 1 datos, 2 programas y especialidades, 3 zona de peligro. */
-  const [paso, setPaso] = useState(1)
-  const pasos = !servicio ? PASOS_DEL_SERVICIO.slice(0, 1) : puedeEditar ? PASOS_DEL_SERVICIO : PASOS_DEL_SERVICIO.slice(0, 2)
-  /**
-   * Fuera de "Datos" lo de cada paso se guarda solo: "Guardar cambios" solo
-   * sale si quedaron datos sin guardar; si no, "Listo" cierra (T-07.8).
-   */
-  const datosSinGuardar = !servicio || Object.keys(cambiosDelServicio(servicio, datos)).length > 0
-  const mostrarListo = Boolean(servicio) && paso > 1 && !datosSinGuardar
+  const idPestanas = useId()
+
+  const eraConsultorio = servicio?.modoFila === 'POR_PROFESIONAL'
+  const esConsultorio = datos.modoFila === 'POR_PROFESIONAL'
+  /** Los programas solo se agregan a un consultorio ya guardado: al guardar, la ventana sigue abierta para agregarlos. */
+  const sigueConProgramas = esConsultorio && !eraConsultorio
+  const sinGuardar = !servicio || Object.keys(cambiosDelServicio(servicio, datos)).length > 0
+  const usos = {
+    programas: servicio ? contarDelServicio(programas, servicio.id) : 0,
+    especialidades: servicio ? contarDelServicio(especialidades, servicio.id) : 0,
+  }
 
   async function guardar() {
+    // Los programas y las especialidades ya se guardaron solos: no hay nada que enviar.
+    if (!sinGuardar) return onClose()
     setGuardando(true)
     try {
-      await enviarDatos(servicio, datos)
+      const guardado = await enviarDatos(servicio, datos)
       toast.success(servicio ? 'Servicio actualizado' : 'Servicio creado', datos.nombre)
-      onClose()
+      if (guardado && sigueConProgramas) {
+        setServicio(guardado)
+        setDatos(datosDe(guardado))
+        // Recien creado sigue en Programas; al cambiar uno que ya existia, se queda donde estaba.
+        if (!servicio) setPestana((actual) => (actual === 'datos' ? 'programas' : actual))
+      } else {
+        onClose()
+      }
       await recargar.servicios()
     } catch (error) {
       toast.error('No se pudo guardar', mensajeDeError(error))
@@ -81,91 +107,189 @@ export default function ModalDelServicio({ servicio, programas, especialidades, 
     }
   }
 
-  return (
-    <Modal
-      open
-      onClose={() => {
-        if (!guardando) onClose()
-      }}
-      size={servicio ? 'xl' : 'lg'}
-      title={servicio ? servicio.nombre : 'Nuevo servicio'}
-      description="El prefijo forma el código del turno, por ejemplo A-025 para Admisiones."
-      footer={
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          {paso > 1 ? (
-            <Button type="button" variant="secondary" onClick={() => setPaso((actual) => actual - 1)} disabled={guardando}>
-              <CaretLeft size={16} weight="bold" aria-hidden="true" />
-              Atrás
-            </Button>
-          ) : (
-            <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
-              Cancelar
-            </Button>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {paso < pasos.length ? (
-              <Button type="button" variant="ghost" onClick={() => setPaso((actual) => actual + 1)}>
-                Siguiente
-                <CaretRight size={16} weight="bold" aria-hidden="true" />
-              </Button>
-            ) : null}
-            {mostrarListo || !puedeEditar ? (
-              <Button type="button" variant={puedeEditar ? 'primary' : 'secondary'} onClick={onClose}>
-                Listo
-              </Button>
-            ) : (
-              <Button type="submit" form={idFormulario} loading={guardando}>
-                {servicio ? 'Guardar cambios' : 'Crear servicio'}
-              </Button>
-            )}
-          </div>
-        </div>
-      }
-    >
-      <div className="space-y-5">
-        {servicio ? <PasosDeVentana pasos={pasos} actual={paso} alElegir={setPaso} /> : null}
-        {/* Los campos obligatorios estan en "Datos": si falta uno, se vuelve ahi. */}
-        <div hidden={paso !== 1} onInvalidCapture={() => setPaso(1)}>
-        <SeccionDeVentana titulo="Datos del servicio" descripcion="Nombre, prefijo del turno y como se forma su fila.">
-          <fieldset disabled={!puedeEditar} className="contents">
-          <FormularioDelServicio
-            id={idFormulario}
-            datos={datos}
-            esNuevo={!servicio}
-            onChange={(cambio) => setDatos((previos) => ({ ...previos, ...cambio }))}
-            onSubmit={() => void guardar()}
-          />
-          </fieldset>
-        </SeccionDeVentana>
-        </div>
-        {servicio ? (
-          <CatalogosYPeligro paso={paso} servicio={servicio} programas={programas} especialidades={especialidades} puedeEditar={puedeEditar} onClose={onClose} recargar={recargar} />
-        ) : null}
-      </div>
-    </Modal>
-  )
-}
-
-const PASOS_DEL_SERVICIO = ['Datos', 'Programas y especialidades', 'Zona de peligro']
-
-function CatalogosYPeligro({ paso, servicio, programas, especialidades, puedeEditar, onClose, recargar }: Props & { paso: number; servicio: Servicio }) {
-  const usos = { programas: contarDelServicio(programas, servicio.id), especialidades: contarDelServicio(especialidades, servicio.id) }
+  /**
+   * Antes de enviar: si falta un dato, muestra Datos ya mismo. El navegador no
+   * puede señalar un campo que esta en una pestaña oculta.
+   */
+  function mostrarLoQueFalta(formulario: HTMLFormElement | null) {
+    if (formulario && !formulario.checkValidity()) flushSync(() => setPestana('datos'))
+  }
 
   async function alEliminar() {
     onClose()
     await recargar.servicios()
   }
 
-  return (
-    <>
-      <SeccionDeVentana className={paso === 2 ? 'border-t-0 pt-0' : 'hidden'} titulo="Programas y especialidades" descripcion="Lo que se atiende dentro de este servicio. Luego se asignan a cada médico.">
-        <CatalogosDelServicio servicio={servicio} programas={programas} especialidades={especialidades} puedeEditar={puedeEditar} recargar={recargar} />
-      </SeccionDeVentana>
-      {puedeEditar ? (
-        <SeccionDeVentana className={paso === 3 ? 'border-t-0 pt-0' : 'hidden'} titulo="Zona de peligro" descripcion="Eliminar el servicio no se puede deshacer.">
-          <ZonaDePeligroDelServicio servicio={servicio} usos={usos} alEliminar={alEliminar} />
-        </SeccionDeVentana>
+  const formulario = (
+    <div className="space-y-5">
+      <fieldset disabled={!puedeEditar} className="contents">
+        <FormularioDelServicio
+          id={idFormulario}
+          datos={datos}
+          esNuevo={servicio === null}
+          onChange={(cambio) => setDatos((previos) => ({ ...previos, ...cambio }))}
+          onSubmit={() => void guardar()}
+        />
+      </fieldset>
+      {servicio && !esConsultorio ? (
+        <CatalogoSobrante
+          servicio={servicio}
+          usos={usos}
+          programas={programas}
+          especialidades={especialidades}
+          puedeQuitar={puedeEditar && !eraConsultorio}
+          recargar={recargar}
+        />
       ) : null}
-    </>
+      {servicio && puedeEditar ? <EliminarServicio servicio={servicio} usos={usos} alEliminar={alEliminar} /> : null}
+    </div>
+  )
+
+  return (
+    <Modal
+      open
+      onClose={() => {
+        if (!guardando) onClose()
+      }}
+      size="xl"
+      title={servicio ? servicio.nombre : 'Nuevo servicio'}
+      description={servicio ? ETIQUETA_MODO[servicio.modoFila] : 'Elige cómo atiende y ponle un nombre.'}
+      footer={
+        puedeEditar ? (
+          <>
+            <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
+              {sinGuardar ? 'Cancelar' : 'Cerrar'}
+            </Button>
+            <Button type="submit" form={idFormulario} loading={guardando} onClick={(evento) => mostrarLoQueFalta(evento.currentTarget.form)}>
+              {servicio ? 'Guardar cambios' : 'Crear servicio'}
+            </Button>
+          </>
+        ) : (
+          <Button type="button" onClick={onClose}>
+            Cerrar
+          </Button>
+        )
+      }
+    >
+      {esConsultorio ? (
+        <Pestanas<Pestana>
+          anchoCompleto
+          idBase={idPestanas}
+          etiqueta="Partes del servicio"
+          activa={pestana}
+          alCambiar={setPestana}
+          pestanas={[
+            { id: 'datos', etiqueta: 'Datos', icono: SlidersHorizontal },
+            { id: 'programas', etiqueta: 'Programas', icono: Stack, contador: usos.programas },
+            { id: 'especialidades', etiqueta: 'Especialidades', icono: FirstAidKit, contador: usos.especialidades },
+          ]}
+        />
+      ) : null}
+      {/* Siempre el mismo elemento: si cambiara al elegir Consultorio, el
+          formulario se volveria a montar y perderia el foco. */}
+      <div
+        {...(esConsultorio ? { role: 'tabpanel', id: idDePanel(idPestanas, 'datos'), 'aria-labelledby': idDePestana(idPestanas, 'datos'), tabIndex: 0 } : {})}
+        hidden={esConsultorio && pestana !== 'datos'}
+        className={esConsultorio ? 'pt-5' : undefined}
+      >
+        {formulario}
+      </div>
+      {esConsultorio ? (
+        <>
+          <PanelDePestana idBase={idPestanas} id="programas" activa={pestana}>
+            {servicio && eraConsultorio ? (
+              <>
+                <ProgramasDelServicio servicio={servicio} programas={programas} puedeEditar={puedeEditar} alCambiar={recargar.programas} />
+                {puedeEditar ? <SeGuardaSolo /> : null}
+              </>
+            ) : (
+              <FaltaGuardar que="programas" esNuevo={!servicio} />
+            )}
+          </PanelDePestana>
+          <PanelDePestana idBase={idPestanas} id="especialidades" activa={pestana}>
+            {servicio && eraConsultorio ? (
+              <>
+                <EspecialidadesDelServicio servicio={servicio} especialidades={especialidades} puedeEditar={puedeEditar} alCambiar={recargar.especialidades} />
+                {puedeEditar ? <SeGuardaSolo /> : null}
+              </>
+            ) : (
+              <FaltaGuardar que="especialidades" esNuevo={!servicio} />
+            )}
+          </PanelDePestana>
+        </>
+      ) : null}
+    </Modal>
+  )
+}
+
+function Nota({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-600">
+      <Info size={15} weight="fill" className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+/** En Programas y Especialidades, mientras el servicio no este guardado como consultorio. */
+function FaltaGuardar({ que, esNuevo }: { que: 'programas' | 'especialidades'; esNuevo: boolean }) {
+  return (
+    <Nota>
+      {esNuevo ? `Primero crea el servicio con el botón «Crear servicio». Aquí mismo podrás agregar sus ${que}.` : `Primero guarda el cambio a consultorio con el botón «Guardar cambios». Aquí mismo podrás agregar sus ${que}.`}
+    </Nota>
+  )
+}
+
+function SeGuardaSolo() {
+  return (
+    <p className="mt-4 flex items-center gap-1.5 text-xs text-slate-500">
+      <CheckCircle size={14} weight="fill" className="shrink-0 text-emerald-500" aria-hidden="true" />
+      Cada cambio de esta lista se guarda al momento.
+    </p>
+  )
+}
+
+/**
+ * Una ventanilla no usa programas ni especialidades, pero puede tenerlos de
+ * antes. No se borran solos: se avisa y se dejan quitar, porque mientras los
+ * tenga el servidor no deja eliminar el servicio.
+ */
+function CatalogoSobrante({
+  servicio,
+  usos,
+  programas,
+  especialidades,
+  puedeQuitar,
+  recargar,
+}: {
+  servicio: Servicio
+  usos: { programas: number; especialidades: number }
+  programas: ElementoDelCatalogo[]
+  especialidades: ElementoDelCatalogo[]
+  puedeQuitar: boolean
+  recargar: Props['recargar']
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const cuantos = cuantosDelCatalogo(usos)
+  if (!cuantos) return null
+  return (
+    <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-amber-900">
+          <strong className="font-semibold">Tiene {cuantos}.</strong> Una ventanilla no usa programas ni especialidades.{puedeQuitar ? '' : ' Si guardas el cambio, no se borran, pero dejan de usarse.'}
+        </p>
+        {puedeQuitar ? (
+          <Button type="button" size="sm" variant="secondary" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+            {abierto ? 'Ocultar' : 'Ver y quitar'}
+          </Button>
+        ) : null}
+      </div>
+      {abierto && puedeQuitar ? (
+        <>
+          <ProgramasDelServicio soloQuitar servicio={servicio} programas={programas} puedeEditar alCambiar={recargar.programas} />
+          <EspecialidadesDelServicio soloQuitar servicio={servicio} especialidades={especialidades} puedeEditar alCambiar={recargar.especialidades} />
+        </>
+      ) : null}
+    </div>
   )
 }

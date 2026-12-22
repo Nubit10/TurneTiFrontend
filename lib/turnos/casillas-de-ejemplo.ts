@@ -58,7 +58,7 @@ export function casillasDeEjemplo(cantidad: number, nombresLargos = false, conLi
       profesionalNombre: MEDICOS[i % MEDICOS.length],
       nombrePaciente: nombres[i % nombres.length],
       documentoParcial: String(4100 + i * 37).slice(-4),
-      codigo: libre ? null : `${odontologia ? 'O' : 'C'}-${String(10 + i).padStart(3, '0')}`,
+      turnoId: libre ? null : `turno-${i}`,
       horaLlamado: libre ? null : new Date(base + i * 60_000).toISOString(),
       vecesLlamado: 1,
     }

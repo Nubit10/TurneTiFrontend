@@ -17,9 +17,9 @@ function almacen() {
   return { leer: () => guardado, escribir: (v) => (guardado = v) }
 }
 
-const casilla = (moduloId, codigo, horaLlamado) => ({
+const casilla = (moduloId, turnoId, horaLlamado) => ({
   moduloId, moduloNombre: 'CONS 01', moduloNumero: 1, servicioId: 's', servicioNombre: 'CONSULTA EXTERNA',
-  codigo, vecesLlamado: 1, horaLlamado,
+  turnoId, vecesLlamado: 1, horaLlamado,
 })
 
 /** Lo que hace la pantalla sin la voz: decide `callar` y apunta lo que llego. */
@@ -36,7 +36,7 @@ test('dice lo que callo en vivo, del mas viejo al mas nuevo, una sola vez', () =
   recibirSinLaVoz(sinDecir, anunciados, 'en-vivo', casillas[0])
   recibirSinLaVoz(sinDecir, anunciados, 'en-vivo', casillas[1])
   const primera = sinDecir.tomar({ casillas, anunciados, ahora: AHORA })
-  assert.deepEqual(primera.map((p) => p.casilla.codigo), ['C-1', 'C-2'])
+  assert.deepEqual(primera.map((p) => p.casilla.turnoId), ['C-1', 'C-2'])
   assert.equal(sinDecir.tomar({ casillas, anunciados, ahora: AHORA }).length, 0)
 })
 

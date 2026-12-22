@@ -28,7 +28,6 @@ son del sistema viejo y responden 404.
 | `/api/turnos/agenda` (crear), `/api/turnos/agenda/:id` (cancelar) | `POST /api/appointments`, `POST /api/appointments/:id/cancel` | Citas |
 | `/api/turnos/agenda/medicos-destino`, `/api/turnos/citas/:id/profesional` | `GET /api/appointments/target-professionals`, `POST /api/appointments/:id/change-professional` | Cambiar profesional |
 | `/api/turnos/configuracion` (servidor) | `GET /api/settings` | `lib/backend/configuracion.ts` |
-| `/api/turnos/pantalla` | `GET /api/settings/board` | `lib/api/diseno-sala.ts` |
 
 ## Sin equivalente: preguntar al dueño
 

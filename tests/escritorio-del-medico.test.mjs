@@ -62,6 +62,8 @@ test('panel: en espera llama; sin confirmar pregunta; volver a llamar solo con r
   assert.deepEqual(panelDeLaFila(sinConfirmar, true).acciones, ['si-vino', 'no-vino'])
   const ausente = fila({ group: 'NO_ANSWER', ticket: ticket({ status: 'ABSENT' }) })
   assert.deepEqual(panelDeLaFila(ausente), { pregunta: null, acciones: [], plazo: null })
+  // No se presentó: «Volver a llamar» mientras el Backend lo permita (`recoverable`).
+  assert.deepEqual(panelDeLaFila({ ...ausente, recoverable: true }).acciones, ['volver-a-llamar'])
   assert.equal(panelDeLaFila({ ...ausente, recoverable: true }).pregunta, '¿Quieres volverlo a llamar?')
   const atendido = fila({ group: 'ATTENDED', ticket: ticket({ status: 'ATTENDED' }), recoverable: true })
   assert.equal(panelDeLaFila(atendido).pregunta, 'Ya lo atendiste. ¿Quieres volver a llamarlo?')

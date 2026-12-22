@@ -20,6 +20,7 @@ import type {
 } from '@/lib/contratos/cartelera'
 import {
   CAMPOS,
+  MAXIMO_COLUMNAS_ACTIVAS,
   type Abreviatura,
   type CampoCartelera,
   type ColumnaCartelera,
@@ -43,7 +44,6 @@ const CAMPO_INTERNO: Record<CampoDelBackend, CampoCartelera> = {
   service: 'especialidad',
   office: 'consultorio',
   professional: 'medico',
-  code: 'turno',
   calledAt: 'horaLlamado',
   program: 'programa',
   specialty: 'especialidadMedico',
@@ -78,14 +78,14 @@ function consultorioEnLaSala(slot: Objeto): string {
 }
 
 /**
- * Una casilla del Backend. `codigoObligatorio` para `ticket.called` (siempre
- * trae `code`); en la foto, `code: null` es un consultorio libre. Mal formada,
- * `null`. Los datos del paciente solo se copian si vienen.
+ * Una casilla del Backend. `turnoObligatorio` para `ticket.called` (siempre
+ * trae `ticketId`); en la foto, `ticketId: null` es un consultorio libre. Mal
+ * formada, `null`. Los datos del paciente solo se copian si vienen.
  */
-export function casillaDesdeSlot(slot: unknown, codigoObligatorio = false): CasillaPantalla | null {
+export function casillaDesdeSlot(slot: unknown, turnoObligatorio = false): CasillaPantalla | null {
   if (!esObjeto(slot)) return null
   if (![slot.officeId, slot.officeName, slot.serviceId, slot.serviceName].every(esTexto)) return null
-  if (codigoObligatorio ? !esTexto(slot.code) : !(slot.code === null || slot.code === undefined || esTexto(slot.code))) return null
+  if (turnoObligatorio ? !esTexto(slot.ticketId) : !(slot.ticketId === null || slot.ticketId === undefined || esTexto(slot.ticketId))) return null
   const casilla: CasillaPantalla = {
     moduloId: slot.officeId as string,
     moduloNombre: slot.officeName as string,
@@ -96,14 +96,13 @@ export function casillaDesdeSlot(slot: unknown, codigoObligatorio = false): Casi
     servicioEnLaSala: slot.serviceName as string,
     consultorioEnLaSala: consultorioEnLaSala(slot),
     profesionalNombre: textoONulo(slot.professionalName),
-    codigo: textoONulo(slot.code),
+    turnoId: textoONulo(slot.ticketId) || null,
     horaLlamado: textoONulo(slot.calledAt),
-    vecesLlamado: typeof slot.timesCalled === 'number' ? slot.timesCalled : esTexto(slot.code) ? 1 : 0,
-    siguienteCodigo: textoONulo(slot.nextCode),
+    vecesLlamado: typeof slot.timesCalled === 'number' ? slot.timesCalled : esTexto(slot.ticketId) ? 1 : 0,
   }
   if (esTexto(slot.voiceId) && slot.voiceId) casilla.vozId = slot.voiceId
   if ('patientName' in slot) casilla.nombrePaciente = textoONulo(slot.patientName)
-  // Puesto de admision (SPEC-39): trae su sala y, con alguien llamado, el nombre siempre.
+  // Ventanilla de admisiones (SPEC-39): trae su sala.
   if (esTexto(slot.roomId) && slot.roomId) {
     casilla.salaId = slot.roomId
     casilla.esAdmision = true
@@ -229,9 +228,21 @@ export interface AjustesDeCartelera {
   version: number
 }
 
+/**
+ * Donde se mostraba el codigo del turno va el nombre (SPEC-48): si esa columna
+ * estaba encendida, se enciende Paciente, salvo que ya haya el maximo. Es lo que
+ * hace el Backend desde su fase 2; antes de ella la columna aun puede llegar.
+ */
+function conPacienteEnVezDelCodigo(columnas: ColumnaCartelera[], crudas: unknown): ColumnaCartelera[] {
+  const mostrabaElCodigo = Array.isArray(crudas) && crudas.some((c) => esObjeto(c) && c.field === 'code' && c.active !== false)
+  if (!mostrabaElCodigo || columnas.filter((c) => c.activa).length >= MAXIMO_COLUMNAS_ACTIVAS) return columnas
+  if (!columnas.some((c) => c.campo === 'paciente')) return [{ campo: 'paciente', titulo: CAMPOS.paciente.titulo, activa: true }, ...columnas]
+  return columnas.map((c) => (c.campo === 'paciente' ? { ...c, activa: true } : c))
+}
+
 export function ajustesDeCarteleraDesdeElBackend(respuesta: AjustesDeCarteleraDelBackend): AjustesDeCartelera {
   return {
-    columnas: columnasDesdeElBackend(respuesta.columns),
+    columnas: conPacienteEnVezDelCodigo(columnasDesdeElBackend(respuesta.columns), respuesta.columns),
     abreviaturas: abreviaturasDesdeElBackend(respuesta.abbreviations),
     fondo: fondoDesdeElBackend(respuesta.background),
     version: respuesta.version,

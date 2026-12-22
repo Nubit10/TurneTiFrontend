@@ -78,7 +78,7 @@ function ContenidoDeLaSeccion({ fallo, reintentar, borrador, cambiar, faltaMigra
     return (
       <EmptyState
         icon={WarningCircle}
-        title="No se pudo cargar el cierre automatico"
+        title="No se pudo cargar el cierre automático"
         description={fallo}
         action={<Button variant="secondary" onClick={reintentar}>Reintentar</Button>}
       />

@@ -69,14 +69,13 @@ export const normalizar = (texto: string) =>
     .toLowerCase()
     .trim()
 
-/** Busca por nombre, documento (con o sin puntos) o turno. */
+/** Busca por nombre o documento (con o sin puntos). */
 export function filtrarPorTexto(filas: readonly FilaDeLaAgendaDelMedico[], consulta: string): FilaDeLaAgendaDelMedico[] {
   const q = normalizar(consulta)
   if (!q) return [...filas]
   const qDigitos = q.replace(/[^\d]/g, '')
   return filas.filter((fila) => {
     if (normalizar(fila.patientName).includes(q)) return true
-    if (fila.ticket && normalizar(fila.ticket.code).includes(q)) return true
     return qDigitos.length > 0 && qDigitos === q.replace(/[\s.]/g, '') && fila.document.replace(/[^\d]/g, '').includes(qDigitos)
   })
 }
@@ -98,6 +97,20 @@ export function pestanasDelMedico(agenda: readonly FilaDeLaAgendaDelMedico[]): P
   const sinLlegar = agenda.filter((f) => f.group === 'NOT_ARRIVED')
   return { espera, atendidos, sinLlegar, porConfirmar: atendidos.filter((f) => estadoDeLaFila(f) === 'sin-confirmar').length }
 }
+
+/**
+ * Las enviadas por admisiones (`referred`, SPEC-47) como filas de la tabla:
+ * sin cita ni documento. La que esta en consulta va arriba, no en la lista.
+ */
+export function filasEnviadas(escritorio: Pick<EscritorioDelBackend, 'referred'>): FilaDeLaAgendaDelMedico[] {
+  return (escritorio.referred ?? [])
+    .filter((e) => e.group !== 'IN_SERVICE')
+    .map((e) => ({ ...e, appointmentId: e.ticket.id, patientName: e.ticket.patientName, document: '', appointmentTime: '' }))
+}
+
+/** Si es a quien llama «Llamar siguiente»: el primero de la fila, tenga cita o la envie admisiones. */
+export const esQuienSigue = (escritorio: Pick<EscritorioDelBackend, 'queue'>, fila: FilaDeLaAgendaDelMedico): boolean =>
+  fila.group === 'WAITING' && fila.ticket !== null && fila.ticket.id === escritorio.queue[0]?.id
 
 /** Quien sigue: el primero de la fila del Backend (`queue`) con su fila de la agenda, si la hay. */
 export function quienSigue(escritorio: Pick<EscritorioDelBackend, 'queue' | 'agenda'>): { ticket: TicketDelMedico; fila: FilaDeLaAgendaDelMedico | null } | null {

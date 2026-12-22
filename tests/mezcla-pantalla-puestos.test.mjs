@@ -14,12 +14,12 @@ const AHORA = Date.parse('2026-09-22T15:00:00.000Z')
 const hace = (ms) => new Date(AHORA - ms).toISOString()
 
 function libre(moduloId) {
-  return { moduloId, moduloNombre: moduloId, servicioId: 's', servicioNombre: 'CE', codigo: null, horaLlamado: null, vecesLlamado: 0 }
+  return { moduloId, moduloNombre: moduloId, servicioId: 's', servicioNombre: 'CE', turnoId: null, horaLlamado: null, vecesLlamado: 0 }
 }
-function ocupada(moduloId, doctor, codigo, msAtras = 20_000) {
-  return { ...libre(moduloId), puesto: `${moduloId}~${doctor}`, codigo, horaLlamado: hace(msAtras), vecesLlamado: 1 }
+function ocupada(moduloId, doctor, turnoId, msAtras = 20_000) {
+  return { ...libre(moduloId), puesto: `${moduloId}~${doctor}`, turnoId, horaLlamado: hace(msAtras), vecesLlamado: 1 }
 }
-const codigos = (casillas) => casillas.map((c) => [c.puesto ?? c.moduloId, c.codigo])
+const codigos = (casillas) => casillas.map((c) => [c.puesto ?? c.moduloId, c.turnoId])
 
 test('un llamado perdido en un consultorio que estaba Libre suena y se resalta', () => {
   const { casillas, llamadosNuevos } = mezclarFotoDePantalla([libre('c1')], [ocupada('c1', 'p1', 'A-002')], new Set(), AHORA)

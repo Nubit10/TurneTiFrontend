@@ -29,8 +29,8 @@ export function AvisoDeChoque({ choques, destino, plazo }: { choques: ChoqueDeCo
         </p>
       ))}
       <p>
-        <strong>Intercambiar</strong> pasa a ese medico al consultorio que se deja, por el mismo plazo. <strong>Moverlo igual</strong> deja a
-        los dos en la misma puerta (maximo dos medicos por jornada).
+        <strong>Intercambiar</strong> pasa a ese médico al consultorio que se deja, por el mismo plazo. <strong>Moverlo igual</strong> deja a
+        los dos en la misma puerta (máximo dos médicos por jornada).
       </p>
     </div>
   )

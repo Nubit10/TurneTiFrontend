@@ -47,7 +47,7 @@ function useDestinos(fecha: string, abierta: boolean): Destinos {
     setDestinos({ estado: 'cargando' })
     pedir<{ grupos: GrupoDeDestino[] }>(`/api/turnos/agenda/medicos-destino?fecha=${fecha}`)
       .then(({ grupos }) => vigente && setDestinos({ estado: 'listo', grupos }))
-      .catch((error: unknown) => vigente && setDestinos({ estado: 'error', mensaje: mensajeDeError(error) ?? 'No se pudo cargar la lista de medicos.' }))
+      .catch((error: unknown) => vigente && setDestinos({ estado: 'error', mensaje: mensajeDeError(error) ?? 'No se pudo cargar la lista de médicos.' }))
     return () => {
       vigente = false
     }
@@ -115,7 +115,7 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
           {paso === 1 ? (
             <>
               <Button variant="secondary" onClick={onClose} disabled={enviando}>
-                Volver
+                Cancelar
               </Button>
               <Button onClick={() => setPaso(2)} disabled={!elegido}>
                 Siguiente
@@ -126,7 +126,7 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
             <>
               <Button variant="secondary" onClick={() => setPaso(1)} disabled={enviando}>
                 <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                Atras
+                Atrás
               </Button>
               <Button onClick={() => void mover()} loading={enviando} disabled={!elegido || !motivo}>
                 Mover paciente
@@ -137,7 +137,7 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
       }
     >
       <div className="space-y-4">
-        <PasosDeVentana pasos={['Nuevo profesional', 'Motivo y confirmacion']} actual={paso} className="mb-1" />
+        <PasosDeVentana pasos={['Nuevo profesional', 'Motivo y confirmación']} actual={paso} className="mb-1" />
         {paso === 1 ? (
         <>
         <dl className="grid gap-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
@@ -160,8 +160,8 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar medico o consultorio…"
-              aria-label="Buscar medico o consultorio"
+              placeholder="Buscar médico o consultorio…"
+              aria-label="Buscar médico o consultorio"
               className="pl-9"
             />
           </div>
@@ -220,7 +220,7 @@ function ListaDeDestinos({
   if (grupos.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-600">
-        Ningun medico que atienda coincide con lo buscado.
+        Ningún médico que atienda coincide con lo buscado.
       </p>
     )
   }
@@ -303,7 +303,7 @@ function MotivoDelCambio({
           value={otro}
           onChange={(e) => onOtro(e.target.value)}
           maxLength={200}
-          placeholder="Escribe el motivo (minimo 3 letras)"
+          placeholder="Escribe el motivo (mínimo 3 letras)"
           aria-label="Motivo del cambio"
           autoFocus
         />

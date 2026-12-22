@@ -90,7 +90,7 @@ export function VentanaDelComprobante({
   enPantalla: EnPantalla | null
   onCerrar: () => void
   titulo?: string
-  /** Botones antes de "Listo" (p. ej. "Imprimir otra vez"). */
+  /** Botones antes de "Cerrar" (p. ej. "Imprimir otra vez"). */
   acciones?: React.ReactNode
 }) {
   const c = enPantalla?.comprobante
@@ -100,11 +100,10 @@ export function VentanaDelComprobante({
       open={!!enPantalla}
       onClose={onCerrar}
       title={titulo ?? (enPantalla?.recienRegistrada ? 'Llegada registrada' : 'Comprobante de llegada')}
-      description={c?.paciente ?? undefined}
       footer={
         <>
           {acciones}
-          <Button onClick={onCerrar}>Listo</Button>
+          <Button onClick={onCerrar}>Cerrar</Button>
         </>
       }
     >
@@ -117,13 +116,15 @@ export function VentanaDelComprobante({
             </p>
           ) : null}
 
-          {/* Lo que se dicta, en el orden en que se dice: el codigo primero y en grande. */}
+          {/* A la persona se le llama por su nombre: es lo que va en grande (SPEC-48). */}
           <div className="rounded-xl border border-slate-200 px-5 py-5 text-center">
             <p className="flex items-center justify-center gap-1.5 text-[13px] font-medium text-emerald-700">
               <CheckCircle size={16} weight="fill" aria-hidden="true" />
-              Su turno es
+              Lo llamarán por su nombre
             </p>
-            <p className="mt-1 text-5xl font-semibold tabular-nums tracking-[-0.03em] text-slate-900">{c.codigo}</p>
+            <p className="mt-1.5 text-balance break-words text-3xl font-semibold leading-tight tracking-[-0.02em] text-slate-900 sm:text-4xl">
+              {c.paciente ?? 'Sin nombre'}
+            </p>
             {c.tarde ? (
               <Badge tone="amber" className="mt-3">
                 <Warning size={13} weight="fill" aria-hidden="true" className="mr-1" />
@@ -133,7 +134,7 @@ export function VentanaDelComprobante({
           </div>
 
           <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
-            <Fila icono={MapPin} etiqueta="Consultorio" valor={consultorio ?? 'Se indica en la pantalla'} />
+            {consultorio || c.profesional ? <Fila icono={MapPin} etiqueta="Consultorio" valor={consultorio ?? 'Se indica en la pantalla'} /> : null}
             {c.profesional ? (
               <Fila icono={Stethoscope} etiqueta="Médico" valor={c.profesional} detalle={c.servicio} />
             ) : (

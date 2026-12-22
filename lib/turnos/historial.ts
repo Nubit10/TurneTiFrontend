@@ -68,7 +68,6 @@ export interface FilaHistorialCita {
   /** Donde la llamaron; si no la llamaron, el consultorio del doctor. */
   moduloId: string | null
   estado: EstadoEnHistorial
-  codigoTurno: string | null
   /** Cuando registro su llegada en admisiones (se genera su turno). */
   horaLlegada: string | null
   /** El PRIMER llamado: repetirlo no cambia la hora en que lo llamaron. */
@@ -134,7 +133,6 @@ function filaDeCita(cita: Cita, turno: Turno | undefined, moduloDelDoctor: strin
     servicioId: cita.servicioId,
     moduloId: turno?.moduloId ?? moduloDelDoctor,
     estado: estadoEnHistorial(cita, turno),
-    codigoTurno: turno?.codigo ?? null,
     horaLlegada: turno?.fechaGeneracion ?? null,
     horaLlamado: turno?.horaPrimerLlamado ?? null,
     rellamados: null,

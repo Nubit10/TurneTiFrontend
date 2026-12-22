@@ -259,35 +259,52 @@ export default function FormularioDelConector({ formulario: f, cambiar, errores,
         </div>
       </Bloque>
 
-      <Bloque numero={4} titulo="Calendario" descripcion="Cuándo la pide sola. Probar y Sincronizar ahora funcionan siempre.">
-        <div className="grid gap-4 md:grid-cols-4">
-          <Dato campo="schedule.everyMinutes" etiqueta="Cada (minutos)" errores={errores} ayuda="De 5 a 60.">
-            <Entrada inputMode="numeric" value={f.cadaMinutos} onChange={(e) => cambiar({ cadaMinutos: e.target.value })} />
-          </Dato>
-          <Dato campo="schedule.from" etiqueta="Desde" errores={errores}>
-            <Entrada type="time" value={f.desde} onChange={(e) => cambiar({ desde: e.target.value })} />
-          </Dato>
-          <Dato campo="schedule.to" etiqueta="Hasta" errores={errores}>
-            <Entrada type="time" value={f.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} />
-          </Dato>
-          <Dato campo="schedule.days" etiqueta="Qué días trae" errores={errores}>
-            <Seleccion value={f.dias} onChange={(e) => cambiar({ dias: e.target.value as FormularioDelConector['dias'] })}>
-              <option value="today">Solo hoy</option>
-              <option value="todayAndTomorrow">Hoy y mañana</option>
-            </Seleccion>
-          </Dato>
-        </div>
-        <div className="mt-4" data-campo="isActive">
-          <InterruptorConAyuda
-            titulo={f.encendido ? 'Encendido' : 'Apagado'}
-            ayuda={f.encendido ? 'Trae la agenda sola en el horario de arriba.' : 'No corre solo; Probar y Sincronizar ahora sí funcionan.'}
-            activo={f.encendido}
-            onChange={(encendido) => cambiar({ encendido })}
-            etiqueta="Traer la agenda sola"
-          />
-        </div>
-      </Bloque>
+      <BloqueDelCalendario numero={4} formulario={f} cambiar={cambiar} errores={errores} />
     </div>
+  )
+}
+
+/** Cuándo la pide sola: el mismo en los dos sistemas (SPEC-42 y SPEC-46). */
+export function BloqueDelCalendario({
+  numero,
+  formulario: f,
+  cambiar,
+  errores,
+}: {
+  numero: number
+  formulario: FormularioDelConector
+  cambiar: (cambios: Partial<FormularioDelConector>) => void
+  errores: ErroresDelFormulario
+}) {
+  return (
+    <Bloque numero={numero} titulo="Calendario" descripcion="Cuándo la pide sola. Probar y Sincronizar ahora funcionan siempre.">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Dato campo="schedule.everyMinutes" etiqueta="Cada (minutos)" errores={errores} ayuda="De 5 a 60.">
+          <Entrada inputMode="numeric" value={f.cadaMinutos} onChange={(e) => cambiar({ cadaMinutos: e.target.value })} />
+        </Dato>
+        <Dato campo="schedule.from" etiqueta="Desde" errores={errores}>
+          <Entrada type="time" value={f.desde} onChange={(e) => cambiar({ desde: e.target.value })} />
+        </Dato>
+        <Dato campo="schedule.to" etiqueta="Hasta" errores={errores}>
+          <Entrada type="time" value={f.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} />
+        </Dato>
+        <Dato campo="schedule.days" etiqueta="Qué días trae" errores={errores}>
+          <Seleccion value={f.dias} onChange={(e) => cambiar({ dias: e.target.value as FormularioDelConector['dias'] })}>
+            <option value="today">Solo hoy</option>
+            <option value="todayAndTomorrow">Hoy y mañana</option>
+          </Seleccion>
+        </Dato>
+      </div>
+      <div className="mt-4" data-campo="isActive">
+        <InterruptorConAyuda
+          titulo={f.encendido ? 'Encendido' : 'Apagado'}
+          ayuda={f.encendido ? 'Trae la agenda sola en el horario de arriba.' : 'No corre solo; Probar y Sincronizar ahora sí funcionan.'}
+          activo={f.encendido}
+          onChange={(encendido) => cambiar({ encendido })}
+          etiqueta="Traer la agenda sola"
+        />
+      </div>
+    </Bloque>
   )
 }
 

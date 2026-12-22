@@ -6,13 +6,20 @@
  * Los errores se guardan con la ruta del campo del Backend
  * (`mapping.listPath`): así el 400 `{ field, message }` y la revisión local
  * caen en el mismo lugar del formulario.
+ *
+ * SPEC-46: el conector tiene adaptadores. `generic` es el formulario de
+ * SPEC-42; `saludplus` pide solo ambiente, Client ID, secreto e institución.
  */
 import type {
+  Adaptador,
+  AmbienteDeSaludPlus,
   CamposDeLaCita,
   Conector,
   CuerpoDelConector,
+  CuerpoGenerico,
   EstadoDeCita,
   FormatoDeFecha,
+  MedicoSinEnlazar,
   NombreDeSecreto,
   ResumenDelDia,
   TipoDeCredencial,
@@ -34,6 +41,8 @@ export interface FilaDeEstado {
 export type CampoDeLaCita = keyof CamposDeLaCita
 
 export interface FormularioDelConector {
+  /** SPEC-46: `null` = todavía no eligió (conector nuevo). */
+  sistema: Adaptador | null
   integracionId: string
   encendido: boolean
   credencial: TipoDeCredencial
@@ -65,7 +74,24 @@ export interface FormularioDelConector {
   desde: string
   hasta: string
   dias: 'today' | 'todayAndTomorrow'
+  /** Salud Plus (SPEC-46); su secreto va en `secretos.clientSecret`. */
+  ambiente: AmbienteDeSaludPlus
+  clienteDeSaludPlus: string
+  institucion: string
 }
+
+export const SISTEMAS: ReadonlyArray<{ sistema: Adaptador; texto: string; ayuda: string }> = [
+  { sistema: 'saludplus', texto: 'Salud Plus', ayuda: 'DigiTurno ya sabe hablar con Salud Plus: solo pide el ambiente y las credenciales.' },
+  { sistema: 'generic', texto: 'Otro sistema', ayuda: 'Se configura a mano: credenciales, dirección y dónde viene cada dato.' },
+]
+
+export const AMBIENTES_DE_SALUD_PLUS: ReadonlyArray<{ ambiente: AmbienteDeSaludPlus; texto: string }> = [
+  { ambiente: 'pruebas', texto: 'Pruebas' },
+  { ambiente: 'preprod', texto: 'Preproducción' },
+  { ambiente: 'produccion', texto: 'Producción' },
+]
+
+const esAmbiente = (valor: string | undefined): valor is AmbienteDeSaludPlus => AMBIENTES_DE_SALUD_PLUS.some((a) => a.ambiente === valor)
 
 export const TIPOS_DE_CREDENCIAL: ReadonlyArray<{ tipo: TipoDeCredencial; texto: string; ayuda: string }> = [
   { tipo: 'none', texto: 'Sin credenciales', ayuda: 'La dirección responde sin pedir nada.' },
@@ -132,8 +158,9 @@ export function campoObligatorio(campo: CampoDeLaCita, formato: FormatoDeFecha):
 const CAMPOS_VACIOS = Object.fromEntries(CAMPOS_DE_LA_CITA.map((c) => [c.campo, ''])) as Record<CampoDeLaCita, string>
 const SECRETOS_VACIOS: Record<NombreDeSecreto, string> = { password: '', token: '', headerValue: '', clientSecret: '' }
 
-export function formularioVacio(integracionId = ''): FormularioDelConector {
+export function formularioVacio(integracionId = '', sistema: Adaptador | null = null): FormularioDelConector {
   return {
+    sistema,
     integracionId,
     encendido: true,
     credencial: 'none',
@@ -164,7 +191,24 @@ export function formularioVacio(integracionId = ''): FormularioDelConector {
     desde: '06:00',
     hasta: '20:00',
     dias: 'today',
+    ambiente: 'pruebas',
+    clienteDeSaludPlus: '',
+    institucion: '',
   }
+}
+
+/** El sistema del conector guardado (un Backend anterior a SPEC-46 no lo dice: genérico). */
+export function sistemaDelConector(c: Pick<Conector, 'adapter'>): Adaptador {
+  return c.adapter === 'saludplus' ? 'saludplus' : 'generic'
+}
+
+/**
+ * Los secretos guardados que sirven para el sistema elegido. Pasarse de
+ * sistema los borra al guardar: entonces no hay ninguno.
+ */
+export function secretosQueSirven(c: Pick<Conector, 'adapter' | 'secretsSet'> | null, sistema: Adaptador | null): Record<NombreDeSecreto, boolean> | null {
+  if (!c || !sistema || sistemaDelConector(c) !== sistema) return null
+  return c.secretsSet
 }
 
 const filas = (registro: Record<string, string> | undefined): FilaClaveValor[] =>
@@ -172,35 +216,41 @@ const filas = (registro: Record<string, string> | undefined): FilaClaveValor[] =
 
 /** El formulario con lo que ya está guardado. Los secretos quedan vacíos: nunca vuelven. */
 export function formularioDesdeConector(c: Conector): FormularioDelConector {
-  const base = formularioVacio(c.integrationId)
+  const base = formularioVacio(c.integrationId, sistemaDelConector(c))
   const campos = { ...CAMPOS_VACIOS }
-  for (const { campo } of CAMPOS_DE_LA_CITA) campos[campo] = c.mapping.fields[campo] ?? ''
+  for (const { campo } of CAMPOS_DE_LA_CITA) campos[campo] = c.mapping?.fields[campo] ?? ''
+  const auth = c.auth ?? { type: 'none' as const }
+  const request = c.request
+  const mapping = c.mapping
   return {
     ...base,
     encendido: c.isActive !== false,
-    credencial: c.auth.type,
-    usuario: c.auth.username ?? '',
-    nombreDeCabecera: c.auth.headerName ?? base.nombreDeCabecera,
-    urlDeIngreso: c.auth.loginUrl ?? '',
-    cuerpoDeIngreso: c.auth.loginBody ?? base.cuerpoDeIngreso,
-    rutaDelToken: c.auth.tokenPath ?? base.rutaDelToken,
-    minutosDelToken: c.auth.tokenTtlMinutes !== undefined ? String(c.auth.tokenTtlMinutes) : base.minutosDelToken,
-    urlDelToken: c.auth.tokenUrl ?? '',
-    clienteId: c.auth.clientId ?? '',
-    alcance: c.auth.scope ?? '',
-    metodo: c.request.method ?? 'GET',
-    url: c.request.url,
-    cabeceras: filas(c.request.headers),
-    cuerpo: c.request.body ?? '',
-    variables: filas(c.request.variables),
-    paginacion: c.request.pagination?.type ?? 'none',
-    empiezaEn: c.request.pagination?.startAt ?? 1,
-    rutaDelCursor: c.request.pagination?.cursorPath ?? '',
-    maxPaginas: c.request.pagination?.maxPages !== undefined ? String(c.request.pagination.maxPages) : base.maxPaginas,
-    rutaDeLaLista: c.mapping.listPath,
-    formatoDeFecha: c.mapping.dateFormat ?? 'YYYY-MM-DD',
+    credencial: auth.type,
+    usuario: auth.username ?? '',
+    nombreDeCabecera: auth.headerName ?? base.nombreDeCabecera,
+    urlDeIngreso: auth.loginUrl ?? '',
+    cuerpoDeIngreso: auth.loginBody ?? base.cuerpoDeIngreso,
+    rutaDelToken: auth.tokenPath ?? base.rutaDelToken,
+    minutosDelToken: auth.tokenTtlMinutes !== undefined ? String(auth.tokenTtlMinutes) : base.minutosDelToken,
+    urlDelToken: auth.tokenUrl ?? '',
+    clienteId: auth.clientId ?? '',
+    alcance: auth.scope ?? '',
+    metodo: request?.method ?? 'GET',
+    url: request?.url ?? '',
+    cabeceras: filas(request?.headers),
+    cuerpo: request?.body ?? '',
+    variables: filas(request?.variables),
+    paginacion: request?.pagination?.type ?? 'none',
+    empiezaEn: request?.pagination?.startAt ?? 1,
+    rutaDelCursor: request?.pagination?.cursorPath ?? '',
+    maxPaginas: request?.pagination?.maxPages !== undefined ? String(request.pagination.maxPages) : base.maxPaginas,
+    rutaDeLaLista: mapping?.listPath ?? '',
+    formatoDeFecha: mapping?.dateFormat ?? 'YYYY-MM-DD',
     campos,
-    estados: Object.entries(c.mapping.statusMap ?? {}).map(([valor, estado]) => ({ valor, estado })),
+    estados: Object.entries(mapping?.statusMap ?? {}).map(([valor, estado]) => ({ valor, estado })),
+    ambiente: esAmbiente(c.saludplus?.environment) ? c.saludplus.environment : base.ambiente,
+    clienteDeSaludPlus: c.saludplus?.clientId ?? '',
+    institucion: c.saludplus?.idInstitucion != null ? String(c.saludplus.idInstitucion) : '',
     cadaMinutos: c.schedule?.everyMinutes !== undefined ? String(c.schedule.everyMinutes) : base.cadaMinutos,
     desde: c.schedule?.from ?? base.desde,
     hasta: c.schedule?.to ?? base.hasta,
@@ -230,7 +280,19 @@ const texto = (valor: string): string | undefined => {
  * conserva el guardado), cuerpo solo con POST.
  */
 export function cuerpoDelFormulario(f: FormularioDelConector): CuerpoDelConector {
-  const auth: CuerpoDelConector['auth'] = { type: f.credencial }
+  const schedule = { everyMinutes: numero(f.cadaMinutos), from: f.desde, to: f.hasta, days: f.dias }
+  if (f.sistema === 'saludplus') {
+    const secreto = f.secretos.clientSecret
+    return quitarIndefinidos({
+      adapter: 'saludplus' as const,
+      integrationId: f.integracionId,
+      isActive: f.encendido,
+      saludplus: { environment: f.ambiente, clientId: f.clienteDeSaludPlus.trim(), idInstitucion: numero(f.institucion) ?? null },
+      secrets: secreto !== '' ? { clientSecret: secreto } : undefined,
+      schedule,
+    })
+  }
+  const auth: CuerpoGenerico['auth'] = { type: f.credencial }
   if (f.credencial === 'basic' || f.credencial === 'login') auth.username = f.usuario.trim()
   if (f.credencial === 'header') auth.headerName = f.nombreDeCabecera.trim()
   if (f.credencial === 'login') {
@@ -248,7 +310,7 @@ export function cuerpoDelFormulario(f: FormularioDelConector): CuerpoDelConector
   const secreto = SECRETO_DEL_TIPO[f.credencial]
   const valorDelSecreto = secreto ? f.secretos[secreto] : ''
 
-  const pagination: NonNullable<CuerpoDelConector['request']['pagination']> = { type: f.paginacion }
+  const pagination: NonNullable<CuerpoGenerico['request']['pagination']> = { type: f.paginacion }
   if (f.paginacion === 'page') pagination.startAt = f.empiezaEn
   if (f.paginacion === 'cursor') pagination.cursorPath = f.rutaDelCursor.trim()
   if (f.paginacion !== 'none') pagination.maxPages = numero(f.maxPaginas)
@@ -261,6 +323,7 @@ export function cuerpoDelFormulario(f: FormularioDelConector): CuerpoDelConector
 
   const estados = f.estados.filter((e) => e.valor.trim() !== '')
   return quitarIndefinidos({
+    adapter: 'generic' as const,
     integrationId: f.integracionId,
     isActive: f.encendido,
     auth,
@@ -279,7 +342,7 @@ export function cuerpoDelFormulario(f: FormularioDelConector): CuerpoDelConector
       fields,
       statusMap: estados.length ? Object.fromEntries(estados.map((e) => [e.valor.trim(), e.estado])) : undefined,
     },
-    schedule: { everyMinutes: numero(f.cadaMinutos), from: f.desde, to: f.hasta, days: f.dias },
+    schedule,
   })
 }
 
@@ -309,10 +372,24 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
  * Lo que se puede ver sin preguntar al servidor: obligatorios y forma de las
  * rutas. Con la ruta del campo del Backend como llave. Vacío = se puede mandar.
  */
-export function revisarFormulario(f: FormularioDelConector): ErroresDelFormulario {
+export function revisarFormulario(f: FormularioDelConector, secretosGuardados: Record<NombreDeSecreto, boolean> | null = null): ErroresDelFormulario {
   const errores: ErroresDelFormulario = {}
   const falta = (ruta: string, valor: string, mensaje = 'Falta este dato.') => {
     if (valor.trim() === '') errores[ruta] = mensaje
+  }
+  if (!f.sistema) {
+    errores.adapter = 'Elige qué sistema usa el negocio.'
+    return errores
+  }
+  if (f.sistema === 'saludplus') {
+    falta('integrationId', f.integracionId, 'Elige la conexión con la que entra la agenda.')
+    falta('saludplus.clientId', f.clienteDeSaludPlus)
+    if (f.clienteDeSaludPlus.trim().length > 200) errores['saludplus.clientId'] = 'Máximo 200 caracteres.'
+    if (f.secretos.clientSecret === '' && secretosGuardados?.clientSecret !== true) errores['secrets.clientSecret'] = 'Falta el secreto.'
+    const institucion = f.institucion.trim()
+    if (institucion !== '' && (numero(institucion) === undefined || Number(institucion) < 1)) errores['saludplus.idInstitucion'] = 'Un número entero desde 1, o vacío.'
+    revisarCalendario(f, errores)
+    return errores
   }
   const ruta = (llave: string, valor: string) => {
     if (valor.trim() !== '' && !esRutaJson(valor)) errores[llave] = RUTA_NO_VALIDA
@@ -354,12 +431,16 @@ export function revisarFormulario(f: FormularioDelConector): ErroresDelFormulari
   const valores = f.estados.map((e) => e.valor.trim()).filter(Boolean)
   if (new Set(valores).size !== valores.length) errores['mapping.statusMap'] = 'Hay un estado repetido.'
 
+  revisarCalendario(f, errores)
+  return errores
+}
+
+function revisarCalendario(f: FormularioDelConector, errores: ErroresDelFormulario) {
   const minutos = numero(f.cadaMinutos)
   if (minutos === undefined || minutos < 5 || minutos > 60) errores['schedule.everyMinutes'] = 'Entre 5 y 60 minutos.'
   if (!HORA.test(f.desde)) errores['schedule.from'] = 'Hora como 06:00.'
   if (!HORA.test(f.hasta)) errores['schedule.to'] = 'Hora como 20:00.'
   else if (HORA.test(f.desde) && f.desde >= f.hasta) errores['schedule.to'] = 'Tiene que ser después de «Desde».'
-  return errores
 }
 
 /** El 400 del Backend: `{ field, message }`. Sin `field`, `null`. */
@@ -375,7 +456,7 @@ export function errorDelCampo(cuerpo: unknown): { campo: string; mensaje: string
 export type BloqueDelFormulario = 'credenciales' | 'peticion' | 'lectura' | 'calendario' | 'conexion'
 
 export function bloqueDelCampo(campo: string): BloqueDelFormulario {
-  if (campo.startsWith('auth') || campo.startsWith('secrets')) return 'credenciales'
+  if (campo.startsWith('auth') || campo.startsWith('secrets') || campo.startsWith('saludplus')) return 'credenciales'
   if (campo.startsWith('request')) return 'peticion'
   if (campo.startsWith('mapping')) return 'lectura'
   if (campo.startsWith('schedule')) return 'calendario'
@@ -461,4 +542,72 @@ export function cifrasDelDia(d: ResumenDelDia): Array<{ texto: string; valor: nu
     { texto: 'canceladas', valor: d.cancelled, tono: 'amber' },
     { texto: 'con error', valor: d.failed + d.mappingErrors, tono: 'red' },
   ]
+}
+
+/** «1 cita espera…» / «N citas esperan…» (SPEC-46). `null` sin pendientes. */
+export function textoDePacientesPendientes(pendientes: number | undefined): string | null {
+  if (!pendientes || pendientes < 1) return null
+  return pendientes === 1
+    ? '1 cita espera los datos del paciente; se carga en los próximos ciclos.'
+    : `${pendientes} citas esperan los datos del paciente; se cargan en los próximos ciclos.`
+}
+
+/** El campo de un error de lectura, en palabras («paciente» de Salud Plus). */
+export function textoDelCampoConError(campo: string | null): string | null {
+  if (campo === 'paciente') return 'Paciente'
+  return campo
+}
+
+/**
+ * Los médicos de Salud Plus sin enlazar (SPEC-46): de la prueba o de los días
+ * del último resumen, una vez cada uno (sumando sus citas) y sin los que ya se
+ * enlazaron después de esa lectura. Los de más citas primero.
+ */
+export function medicosSinEnlazar(
+  listas: ReadonlyArray<readonly MedicoSinEnlazar[] | undefined>,
+  enlaces: Record<string, string> | undefined,
+): MedicoSinEnlazar[] {
+  const porId = new Map<string, MedicoSinEnlazar>()
+  for (const lista of listas) {
+    for (const m of lista ?? []) {
+      if (enlaces?.[m.externalUserId]) continue
+      const antes = porId.get(m.externalUserId)
+      porId.set(m.externalUserId, antes ? { ...antes, appointments: antes.appointments + m.appointments } : { ...m })
+    }
+  }
+  return [...porId.values()].sort((a, b) => b.appointments - a.appointments || a.name.localeCompare(b.name, 'es'))
+}
+
+/** «2 médicos de Salud Plus sin enlazar (14 citas sin cargar)». */
+export function textoDeSinEnlazar(medicos: readonly MedicoSinEnlazar[]): string {
+  const citas = medicos.reduce((suma, m) => suma + m.appointments, 0)
+  const quienes = medicos.length === 1 ? '1 médico de Salud Plus sin enlazar' : `${medicos.length} médicos de Salud Plus sin enlazar`
+  return `${quienes} (${citas === 1 ? '1 cita sin cargar' : `${citas} citas sin cargar`})`
+}
+
+export interface EnlaceDeMedico {
+  externalUserId: string
+  /** El nombre en Salud Plus, si alguna lectura lo trajo. */
+  nombreEnSaludPlus: string | null
+  professionalId: string
+  /** `null` si ese médico ya no está en la lista de DigiTurno. */
+  nombreEnDigiTurno: string | null
+}
+
+/** Los enlaces guardados con los nombres a la vista, por nombre en DigiTurno. */
+export function enlacesConNombre(
+  enlaces: Record<string, string> | undefined,
+  medicos: ReadonlyArray<{ id: string; nombre: string }>,
+  conocidos: readonly MedicoSinEnlazar[] = [],
+): EnlaceDeMedico[] {
+  const nombres = new Map(medicos.map((m) => [m.id, m.nombre]))
+  const deSaludPlus = new Map(conocidos.map((m) => [m.externalUserId, m.name]))
+  return Object.entries(enlaces ?? {})
+    .map(([externalUserId, professionalId]) => ({
+      externalUserId,
+      nombreEnSaludPlus: deSaludPlus.get(externalUserId) ?? null,
+      professionalId,
+      nombreEnDigiTurno: nombres.get(professionalId) ?? null,
+    }))
+    .sort((a, b) => (a.nombreEnDigiTurno ?? '￿').localeCompare(b.nombreEnDigiTurno ?? '￿', 'es'))
 }

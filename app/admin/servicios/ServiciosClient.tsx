@@ -3,12 +3,11 @@
 /**
  * Administracion de servicios (requerimiento secciones 15 y RF-002).
  *
- * El prefijo es lo que forma el codigo del turno (A-025), asi que es unico por
- * servicio y solo admite letras. El modo de fila decide si el servicio atiende
+ * El modo de fila decide si el servicio atiende
  * por orden de llegada o por cita asignada a un profesional.
  *
- * Cada fila abre el modal del servicio (`ModalDelServicio`): sus datos, sus
- * programas y especialidades, y eliminarlo. En la fila solo queda el
+ * Cada fila abre el modal del servicio (`ModalDelServicio`): sus datos,
+ * eliminarlo y, solo si es de consultorio, sus programas y especialidades. En la fila solo queda el
  * interruptor de activo, que es lo que se toca a diario.
  *
  * SOLO HOY (nov. 2026), con el mismo diseno que Profesionales: las cuatro
@@ -37,7 +36,7 @@ import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import { ETIQUETA_MODO } from './FormularioDelServicio'
 import ModalDelServicio from './ModalDelServicio'
 
-const COLUMNAS = ['Servicio', 'Prefijo', 'Modo de fila', 'Hoy', 'Estado']
+const COLUMNAS = ['Servicio', 'Cómo atiende', 'Hoy', 'Estado']
 
 /** Que modal esta abierto: ninguno, el alta, o el de un servicio. */
 type Abierto = { servicio: Servicio | null } | null
@@ -136,8 +135,8 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
       <Card padded={false}>
         <CardHeader>
           <div className="min-w-0">
-            <CardTitle>Servicios de atencion ({servicios.length})</CardTitle>
-            <CardDescription>Toca un servicio para editarlo, ver sus programas y especialidades o eliminarlo</CardDescription>
+            <CardTitle>Servicios de atención ({servicios.length})</CardTitle>
+            <CardDescription>Toca un servicio para editarlo</CardDescription>
           </div>
           {puedeEditar ? (
             <Button size="sm" onClick={() => setAbierto({ servicio: null })}>
@@ -154,7 +153,7 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
               <EmptyState
                 icon={Stack}
                 title="Sin servicios"
-                description="Crea el primer servicio de atencion para empezar a generar turnos."
+                description="Crea el primer servicio de atención para empezar a generar turnos."
               />
             </div>
           ) : (
@@ -220,9 +219,6 @@ function FilaDelServicio({ servicio, actividadDelDia, puedeEditar, onAbrir, onCa
           {servicio.nombre}
           <CaretRight size={14} weight="bold" aria-hidden="true" className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600 motion-reduce:transition-none" />
         </button>
-      </td>
-      <td className="px-4 py-3">
-        <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700">{servicio.prefijo}</span>
       </td>
       <td className="px-4 py-3 text-slate-600">{ETIQUETA_MODO[servicio.modoFila]}</td>
       <td className="px-4 py-3">

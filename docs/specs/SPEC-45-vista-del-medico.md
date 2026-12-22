@@ -104,3 +104,30 @@ de fecha junto a las pestañas, sin acciones).
 
 - [x] T-45.7 Sin selector de fecha (pedido del dueño): el médico solo ve y llama a los pacientes de hoy; `GET /doctor/desk` sin `?date=`.
 
+
+## Tercera vuelta (18-dic-2026, imagen del dueño)
+
+- [x] T-45.8 Como la segunda imagen: «Paciente en atención» con título y
+  franja azul clara (persona, nombre, «Documento:», «Turno:», «Consulta:»,
+  pastilla «En consulta» y las cajitas «Hora de la cita» / «Hora de
+  llegada»); sin nadie, la misma franja con «Sin paciente en atención» y
+  «Consultorio libre». Cuatro botones de una línea en fila: «Llamar
+  siguiente paciente» (azul), «Marcar como atendido» (verde claro),
+  «Repetir llamado» (blanco) y «No se presentó» (rojo claro). Tabla de
+  «Pacientes de hoy» con filas separadas por una línea (sin tarjetas) e
+  ícono de persona. Edad y observación siguen sin mostrarse (el Backend no
+  las da); la columna «Consulta / Programa» tampoco (la cita no trae
+  programa): queda «Turno».
+- [x] T-45.9 Tras «No se presentó» o «Atendido» ya no hay «Volver a llamar»
+  ni el texto del plazo, aunque el Backend diga `recoverable`. Solo queda en
+  «Por confirmar» (cerrada sola al llamar a otro).
+
+## Cuarta vuelta (19-dic-2026)
+
+- [x] T-45.10 Vuelve «Volver a llamar» tras «No se presentó» (y tras
+  «Atendido»), como en SPEC-19: lo decide el Backend con `recoverable` en
+  cada fila de `GET /doctor/desk` y se hace con
+  `POST /doctor/tickets/:id/recall { openTicketId }`. Vencido el plazo, la
+  fila dice hasta qué hora se podía (`recallEndedAt`). Se deshace el corte de
+  T-45.9, que lo quitaba aunque el Backend lo permitiera. Visto en
+  `/muestra-consultorio` (No se presentó → pestaña Atendidos con el botón).

@@ -18,7 +18,7 @@ import { conTildeDeNombre } from './tildes-de-nombres'
 import type { CasillaPantalla } from './types'
 
 // "programa" y "especialidad" van al final: una voz guardada antes no los trae, asi que nacen sin decirse.
-export const CAMPOS_VOZ = ['nombre', 'codigo', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad'] as const
+export const CAMPOS_VOZ = ['nombre', 'consultorio', 'servicio', 'medico', 'programa', 'especialidad'] as const
 export type CampoVoz = (typeof CAMPOS_VOZ)[number]
 
 export const FORMATOS_NOMBRE = ['corto', 'completo'] as const
@@ -118,7 +118,7 @@ const vozGuardadaSchema = z.object({
  * Si se revierte, una `campos` con otro dato no valida y TODA la voz cae a la
  * inicial: por eso la copia de respaldo solo lleva estos.
  */
-const CAMPOS_DE_LA_VERSION_ANTERIOR: readonly CampoVoz[] = ['nombre', 'codigo', 'consultorio', 'servicio', 'medico']
+const CAMPOS_DE_LA_VERSION_ANTERIOR: readonly CampoVoz[] = ['nombre', 'consultorio', 'servicio', 'medico']
 const CAMPOS_DE_RESPALDO: CampoVoz[] = ['nombre', 'consultorio']
 
 /** Las piezas de consulta externa que la version anterior sabe decir, en su orden. */
@@ -226,15 +226,6 @@ export function nombreParaLaVoz(nombre: string, formato: FormatoNombre): string 
   return elegidas.map(nombrePropio).join(' ')
 }
 
-/** "C-007" -> "C 7": la letra y el numero sin ceros, que el TTS lee bien. */
-function codigoHablado(codigo: string): string {
-  return codigo
-    .split(/[^A-Za-z0-9]+|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])/)
-    .filter(Boolean)
-    .map((parte) => (/^\d+$/.test(parte) ? String(Number(parte)) : parte.toUpperCase()))
-    .join(' ')
-}
-
 function frase(texto: string): string {
   return texto
     .split(/\s+/)
@@ -259,6 +250,8 @@ function alaDeLaCasilla(casilla: CasillaPantalla): AlaDelConsultorio {
 }
 
 function lugarDeLaCasilla(casilla: CasillaPantalla): ReturnType<typeof partesDeConsultorio> {
+  // Sin numero segun el servidor: el nombre se dice tal cual, aunque traiga una cifra.
+  if (casilla.moduloNumero === null) return { lugar: casilla.moduloNombre, numero: null }
   return partesDeConsultorio(casilla.moduloNombre, casilla.servicioNombre, casilla.moduloNumero)
 }
 
@@ -357,8 +350,7 @@ type Pieza = (casilla: CasillaPantalla, voz: VozDelLlamado) => string | null
 
 /** Una pieza por campo: agregar un campo es una linea aqui (OCP). */
 const PIEZAS: Record<CampoVoz, Pieza> = {
-  nombre: (c, voz) => (c.nombrePaciente?.trim() ? nombreParaLaVoz(c.nombrePaciente, voz.formatoNombre) : null),
-  codigo: (c) => (c.codigo ? `turno ${codigoHablado(c.codigo)}` : null),
+  nombre: (c, voz) => (c.nombrePaciente?.trim() ? nombreParaLaVoz(c.nombrePaciente, voz.formatoNombre) : 'Paciente'),
   consultorio: destinoHablado,
   servicio: servicioHablado,
   medico: (c) => (c.profesionalNombre?.trim() ? `con ${frase(c.profesionalNombre)}` : null),
@@ -367,14 +359,12 @@ const PIEZAS: Record<CampoVoz, Pieza> = {
 }
 
 /**
- * Lo que se dice en lugar de un dato que la casilla no trae. Sin nombre (no
- * viajo, o es una ventanilla sin paciente identificado), el turno: sin nombre
- * ni turno nadie en la sala sabria a quien llaman. Sin programa unico (el
+ * Lo que se dice en lugar de un dato que la casilla no trae. Sin nombre (un
+ * turno viejo) se dice "Paciente": nunca un codigo (SPEC-48). Sin programa unico (el
  * medico tiene varios o ninguno), el servicio, como antes de los programas;
  * lo mismo sin especialidad unica.
  */
 function campoQueSeDice(campo: CampoVoz, casilla: CasillaPantalla): CampoVoz {
-  if (campo === 'nombre' && !casilla.nombrePaciente?.trim()) return 'codigo'
   if (campo === 'programa' && !casilla.programa?.trim()) return 'servicio'
   if (campo === 'especialidad' && !casilla.especialidad?.trim()) return 'servicio'
   return campo
@@ -402,7 +392,7 @@ export const CASILLA_DE_EJEMPLO: CasillaPantalla = {
   moduloNumero: 3,
   servicioId: 'ejemplo',
   servicioNombre: 'CONSULTA EXTERNA',
-  codigo: 'C-012',
+  turnoId: 'ejemplo',
   nombrePaciente: 'MARIA FERNANDA LOPEZ DIAZ',
   profesionalNombre: 'CARLOS RAMIREZ',
   // Solo se oyen si el administrador elige decir el programa o la especialidad.
@@ -417,7 +407,7 @@ export const CASILLA_DE_EJEMPLO_ODONTOLOGIA: CasillaPantalla = {
   moduloNombre: 'CONS 02 - ODONTOLOGIA',
   moduloNumero: 2,
   servicioNombre: 'ODONTOLOGIA',
-  codigo: 'O-004',
+  turnoId: 'ejemplo-odontologia',
 }
 
 /** FNV-1a de 32 bits: corre igual en el servidor y en el televisor. */
@@ -436,9 +426,9 @@ function fnv1a(texto: string, semilla: number): string {
  * trae la misma identidad y no se vuelve a leer.
  *
  * Va resumida en un hash porque viaja en la URL del audio: no lleva el nombre
- * ni el codigo legibles.
+ * legible.
  */
-export function identidadDelLlamado(casilla: Pick<CasillaPantalla, 'moduloId' | 'puesto' | 'codigo' | 'vecesLlamado' | 'horaLlamado'>): string {
-  const base = [claveDeCasilla(casilla), casilla.codigo ?? '', casilla.vecesLlamado ?? 0, casilla.horaLlamado ?? ''].join('|')
+export function identidadDelLlamado(casilla: Pick<CasillaPantalla, 'moduloId' | 'puesto' | 'turnoId' | 'vecesLlamado' | 'horaLlamado'>): string {
+  const base = [claveDeCasilla(casilla), casilla.turnoId ?? '', casilla.vecesLlamado ?? 0, casilla.horaLlamado ?? ''].join('|')
   return `l${fnv1a(base, 0x811c9dc5)}${fnv1a(base, 0x01234567)}`
 }

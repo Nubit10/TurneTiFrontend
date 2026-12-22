@@ -46,7 +46,7 @@ function FilaDeAviso({ aviso, alDescartar }: { aviso: AvisoDeCierreSinRegistrar;
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white/70 px-3 py-2">
       <p>
-        {aviso.office} · {aviso.professional}: el turno <span className="font-semibold">{aviso.code}</span> se marcó como{' '}
+        {aviso.office} · {aviso.professional}: <span className="font-semibold">{aviso.patientName ?? 'Un paciente sin nombre'}</span> se marcó como{' '}
         {nombreDelCierre(aviso.type)} a las {horaColombiana(new Date(aviso.queuedAt))}, pero el cierre no llegó por un corte de
         conexión. Revísalo con el médico.
       </p>

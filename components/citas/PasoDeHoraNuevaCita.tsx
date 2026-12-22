@@ -84,7 +84,7 @@ export function PasoDeHora(props: Props) {
       {propuesta ? null : (
         <AvisoQueNoBloquea>
           A {medico.profesionalNombre} no le quedan franjas libres hoy desde las {horaEn12(ahora)}. Puedes escribir cualquier minuto
-          de su jornada; el paciente que llega tarde tambien se agenda.
+          de su jornada; el paciente que llega tarde también se agenda.
         </AvisoQueNoBloquea>
       )}
       {jornada.sinFranja ? (
@@ -115,12 +115,12 @@ export function PasoDeHora(props: Props) {
         ) : null}
       </div>
       <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-500">
-        Al agendar se pregunta si el paciente ya llego: si ya esta aqui, entra a la fila de su medico.
+        Al agendar se pregunta si el paciente ya llegó: si ya está aquí, entra a la fila de su médico.
       </p>
       <PieDeVentana>
         <Button type="button" variant="secondary" onClick={props.onAtras}>
           <ArrowLeft size={16} weight="bold" aria-hidden />
-          Atras
+          Atrás
         </Button>
         <Button id={ID_AGENDAR} type="submit" loading={props.guardando} disabled={!!problema}>
           Agendar cita
@@ -172,7 +172,7 @@ function ResumenDeLaCita({ medico, paciente }: Pick<Props, 'medico' | 'paciente'
       </div>
       <div className="flex items-start gap-3 px-4 py-3">
         <Stethoscope size={18} aria-hidden className="mt-0.5 shrink-0 text-brand-500" />
-        <dt className="sr-only">Medico</dt>
+        <dt className="sr-only">Médico</dt>
         <dd className="min-w-0">
           <span className="block truncate font-semibold text-slate-900">{medico.profesionalNombre}</span>
           <span className="block truncate text-slate-500">{lugarDelMedico(medico)}</span>

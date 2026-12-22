@@ -6,7 +6,7 @@ import test from 'node:test'
 
 const { cambiosDelServicio } = await import('@/lib/turnos/cambios-del-servicio')
 
-const CARGADO = { nombre: 'Admisiones', prefijo: 'A', modoFila: 'COMPARTIDA', activo: true }
+const CARGADO = { nombre: 'Admisiones', modoFila: 'COMPARTIDA', activo: true }
 
 test('solo renombrar manda solo el nombre, sin activo', () => {
   assert.deepEqual(cambiosDelServicio(CARGADO, { ...CARGADO, nombre: 'Admision central' }), { nombre: 'Admision central' })
@@ -17,8 +17,8 @@ test('desactivar manda solo activo', () => {
 })
 
 test('cada campo que cambio va, y ninguno que no cambio', () => {
-  const cambiado = { nombre: 'Caja', prefijo: 'C', modoFila: 'POR_PROFESIONAL', activo: true }
-  assert.deepEqual(cambiosDelServicio(CARGADO, cambiado), { nombre: 'Caja', prefijo: 'C', modoFila: 'POR_PROFESIONAL' })
+  const cambiado = { nombre: 'Caja', modoFila: 'POR_PROFESIONAL', activo: true }
+  assert.deepEqual(cambiosDelServicio(CARGADO, cambiado), { nombre: 'Caja', modoFila: 'POR_PROFESIONAL' })
 })
 
 test('sin cambios el cuerpo queda vacio', () => {

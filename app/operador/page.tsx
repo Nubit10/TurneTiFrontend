@@ -9,7 +9,7 @@ export default function OperadorPage() {
       rol="ADMISIONISTA"
       seccion="/operador"
       title="Llamado de turnos"
-      description="Selecciona el servicio y el modulo desde el que atiendes, llama el siguiente turno y registra el resultado de la atencion."
+      description="Selecciona el servicio y el módulo desde el que atiendes, llama el siguiente turno y registra el resultado de la atención."
     >
       <OperadorClient />
     </RoleShell>

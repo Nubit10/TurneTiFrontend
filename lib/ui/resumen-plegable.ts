@@ -23,26 +23,25 @@ export function contarMarcados(ofrecidos: { id: string }[], marcados: string[]):
 }
 
 export interface DeLaFicha {
-  nombre: string
   genero: Genero
   estado: EstadoDeLaLectura
   marcados: number
+  total: number
+  /** Lo que pasa sin marcar nada: "consulta general". */
+  sinMarcar?: string
 }
 
 const ESTADO_SIN_NUMERO: Record<Exclude<EstadoDeLaLectura, 'lista'>, string> = {
-  leyendo: 'cargando',
-  fallida: 'no se pudieron leer',
+  leyendo: 'Cargando…',
+  fallida: 'No se pudo leer',
 }
 
-/** "Programas · 2 activos". Sin la lectura hecha no se inventa un numero. */
-export function resumenDeLaFicha({ nombre, genero, estado, marcados }: DeLaFicha): string {
-  const detalle = estado === 'lista' ? activos(marcados, genero) : ESTADO_SIN_NUMERO[estado]
-  return `${nombre}${SEPARADOR}${detalle}`
-}
-
-function activos(cantidad: number, genero: Genero): string {
-  const raiz = genero === 'femenino' ? 'activa' : 'activo'
-  return `${cantidad} ${cantidad === 1 ? raiz : `${raiz}s`}`
+/** "2 de 3 marcados" bajo el titulo de la lista. Sin la lectura hecha no se inventa un numero. */
+export function resumenDeLaFicha({ genero, estado, marcados, total, sinMarcar }: DeLaFicha): string {
+  if (estado !== 'lista') return ESTADO_SIN_NUMERO[estado]
+  const letra = genero === 'femenino' ? 'a' : 'o'
+  if (marcados === 0) return `Ningun${letra} marcad${letra}${sinMarcar ? `: ${sinMarcar}` : ''}`
+  return `${marcados} de ${total} marcad${letra}${marcados === 1 ? '' : 's'}`
 }
 
 export interface DeLasMarcadas {
@@ -64,11 +63,17 @@ export interface UsosDelServicio {
 }
 
 /** Lo que impide borrar un servicio, dicho antes de intentarlo; null si nada lo impide. */
-export function avisoAntesDeBorrarServicio({ programas, especialidades }: UsosDelServicio): string | null {
+export function avisoAntesDeBorrarServicio(usos: UsosDelServicio): string | null {
+  const cuantos = cuantosDelCatalogo(usos)
+  if (!cuantos) return null
+  return `Tiene ${cuantos}: no se puede borrar mientras los tenga. Bórralos primero o desactiva el servicio.`
+}
+
+/** "2 programas y 1 especialidad"; null si no tiene nada. */
+export function cuantosDelCatalogo({ programas, especialidades }: UsosDelServicio): string | null {
   const partes = [cantidadCon(programas, 'programa', 'programas'), cantidadCon(especialidades, 'especialidad', 'especialidades')]
   const presentes = partes.filter((parte): parte is string => parte !== null)
-  if (presentes.length === 0) return null
-  return `Tiene ${presentes.join(' y ')}: no se puede borrar mientras los tenga. Borralos arriba o desactiva el servicio.`
+  return presentes.length === 0 ? null : presentes.join(' y ')
 }
 
 function cantidadCon(cantidad: number, singular: string, plural: string): string | null {

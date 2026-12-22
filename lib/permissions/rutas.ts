@@ -169,14 +169,14 @@ export const secciones: SeccionSistema[] = [
     label: 'Admisiones',
     grupo: 'Atención',
     rol: 'ADMISIONISTA',
-    descripcion: 'Llama desde un puesto de admisión a las personas que llegan sin cita.',
+    descripcion: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.',
   },
   {
     href: SECCION_REGISTRAR_PERSONA,
     label: 'Registrar persona',
     grupo: 'Atención',
     rol: 'PORTERO',
-    descripcion: 'Registra con nombre y apellido a quien llega sin cita y lo manda a su sala.',
+    descripcion: 'Registra con nombre y apellido a quien llega sin cita y lo manda a un módulo de admisiones.',
   },
   { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA' },
   { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA' },
@@ -198,10 +198,10 @@ export const secciones: SeccionSistema[] = [
   },
   {
     href: '/operador/ventanilla',
-    label: 'Ventanilla',
+    label: 'Turnos por servicio',
     grupo: 'Atención',
     rol: 'ADMINISTRADOR',
-    descripcion: 'Atiende una ventanilla: llama, repite y cierra los turnos de su fila.',
+    descripcion: 'Atiende la fila de un servicio (caja, facturación…): llama, repite y cierra sus turnos.',
   },
 
   // --- Llaves de accion ---

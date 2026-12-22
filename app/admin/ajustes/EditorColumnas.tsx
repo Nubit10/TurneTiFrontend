@@ -66,8 +66,8 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
   return (
     <div className="space-y-5">
       <p className="text-sm leading-6 text-slate-600">
-        Elige que se ve en la tabla del televisor, en que orden y con que titulo. Hasta {MAXIMO_COLUMNAS_ACTIVAS} columnas
-        activas: con mas, no se leen desde el fondo de la sala.
+        Elige que se ve en la tabla del televisor, en que orden y con que título. Hasta {MAXIMO_COLUMNAS_ACTIVAS} columnas
+        activas: con más, no se leen desde el fondo de la sala.
       </p>
 
       {/* Asi quedaria el encabezado, en el orden de la lista. */}
@@ -77,7 +77,7 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
             {activas.map((columna, i) => (
               <span key={columna.campo} className="flex items-center gap-4">
                 {i > 0 ? <span aria-hidden className="h-3.5 w-px bg-white/30" /> : null}
-                {columna.titulo.trim() || '(sin titulo)'}
+                {columna.titulo.trim() || '(sin título)'}
               </span>
             ))}
           </div>
@@ -100,7 +100,7 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
                   />
                 </div>
                 <label className="min-w-0 flex-1">
-                  <span className="sr-only">Titulo de la columna de {definicion.titulo.toLowerCase()}</span>
+                  <span className="sr-only">Título de la columna de {definicion.titulo.toLowerCase()}</span>
                   <Entrada
                     value={columna.titulo}
                     maxLength={MAXIMO_TITULO}
@@ -159,15 +159,16 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
 
       {activas.length > 3 ? (
         <p className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600">
-          Con {activas.length} columnas la letra de la tabla sale mas pequeña, sobre todo en televisores 4:3 o puestos en
-          vertical. Los titulos cortos (&quot;N.º&quot;, &quot;Turno&quot;) dejan mas espacio a los datos.
+          Con {activas.length} columnas la letra de la tabla sale más pequeña, sobre todo en televisores 4:3 o puestos en
+          vertical. Los títulos cortos (&quot;N.º&quot;, &quot;Hora&quot;) dejan más espacio a los datos.
         </p>
       ) : null}
 
       {conDatosPersonales.length ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
-          La sala vera {conDatosPersonales.map((columna) => CAMPOS[columna.campo].titulo.toLowerCase()).join(' y ')} de cada paciente
-          que se llama. Si quitas la columna, ese dato deja de enviarse al televisor.
+          La sala verá {conDatosPersonales.map((columna) => CAMPOS[columna.campo].titulo.toLowerCase()).join(' y ')} de cada paciente
+          que se llama. El nombre sale siempre, aunque quites su columna: así se sabe a quién
+          llaman. El documento deja de enviarse al televisor si quitas la suya.
         </p>
       ) : null}
 

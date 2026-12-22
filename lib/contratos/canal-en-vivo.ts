@@ -25,12 +25,13 @@ export interface SlotDelCanal {
   serviceName: string
   professionalId: string | null
   professionalName: string | null
-  code: string
+  /** El turno llamado: con `timesCalled` dice si es el mismo llamado (SPEC-48). */
+  ticketId: string
   calledAt: string
   timesCalled: number
-  nextCode: string | null
+  /** Siempre; `null` en un turno viejo sin nombre. */
+  patientName: string | null
   /** SPEC-19 del Backend: solo si una columna activa de la cartelera los pide. */
-  patientName?: string | null
   documentLast4?: string | null
   program?: string | null
   specialty?: string | null

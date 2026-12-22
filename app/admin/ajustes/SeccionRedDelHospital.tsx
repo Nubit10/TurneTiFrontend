@@ -52,7 +52,7 @@ export default function SeccionRedDelHospital() {
         danger
         title="¿Quitar esta red?"
         message={porQuitar ? `Los bloqueos desde ${porQuitar.ip} (${porQuitar.nombre}) dejarán de decir "Red del hospital".` : undefined}
-        confirmLabel="Quitar"
+        confirmLabel="Quitar red"
       />
     </>
   )

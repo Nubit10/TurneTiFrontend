@@ -66,3 +66,18 @@ Las columnas siguen siendo las de Ajustes (hasta 5) y el reparto
   pantalla completa, no en el panel.
 
 - [x] T-24.7 Con una sola columna la cajita del consultorio mide lo que lleva dentro (mín. 5 em, máx. 16 em); el nombre toma el resto.
+
+## Tercera imagen del dueño (19-dic-2026)
+
+- [x] T-24.8 Cada turno es una tarjeta: franja azul arriba con el consultorio
+  («Consultorio 1»: lugar y número; sin número, su nombre) y, en blanco, el
+  nombre del paciente grande y centrado; las demás columnas elegidas en
+  Ajustes van en una línea debajo («C. EXT.»). Un puesto de admisión:
+  «Admisiones» en la franja y el puesto bajo el nombre. Las tarjetas llenan
+  el ancho de su columna (una o dos, como antes decide `planDeCartelera`).
+  La barra «Turnos en atención» lleva el título al centro con una línea a
+  cada lado. La recién llamada: azul claro con la franja más oscura. Visto
+  en `/pantalla/muestra` (1 + admisión, 12 con nombres largos) a 1920×1080.
+- [x] T-24.9 El título «Turnos en atención» y las tarjetas con sus medidas en
+  `style`: en un `next dev` abierto antes las clases nuevas de Tailwind no
+  existían y el título salía diminuto en el televisor.

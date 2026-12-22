@@ -153,7 +153,7 @@ export function useEscritorio() {
       } catch (falla) {
         if (peticion.cierre && seGuardaSinRed(falla) && encolar(peticion.cierre)) {
           toast.warning(
-            `${NOMBRE_DEL_CIERRE[peticion.cierre.tipo]} de ${peticion.cierre.codigo} quedó guardado`,
+            `${NOMBRE_DEL_CIERRE[peticion.cierre.tipo]} de ${peticion.cierre.nombre} quedó guardado`,
             'No hubo conexión. Se enviará solo cuando vuelva la red.',
           )
           return false

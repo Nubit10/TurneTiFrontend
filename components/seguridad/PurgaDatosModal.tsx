@@ -135,16 +135,16 @@ export default function PurgaDatosModal({
       open={abierto}
       onClose={onCerrar}
       title="Anonimizar datos de pacientes"
-      description="Los dias anteriores al limite pierden el nombre y el documento del paciente. Conservan la fecha, la hora, el doctor, el servicio y el estado, que es lo que sostiene las estadisticas y las jornadas."
+      description="Los días anteriores al límite pierden el nombre y el documento del paciente. Conservan la fecha, la hora, el doctor, el servicio y el estado, que es lo que sostiene las estadísticas y las jornadas."
     >
       <div className="space-y-4">
-        <PasosDeVentana pasos={['Fecha limite', 'Confirmar']} actual={pasoVisible} />
+        <PasosDeVentana pasos={['Fecha límite', 'Confirmar']} actual={pasoVisible} />
 
         {pasoVisible === 1 ? (
         <>
         <Campo
           etiqueta="Anonimizar lo anterior a"
-          ayuda="Ese dia no se toca; se anonimiza lo de antes. Nunca hoy ni fechas futuras."
+          ayuda="Ese día no se toca; se anonimiza lo de antes. Nunca hoy ni fechas futuras."
           className="max-w-[220px]"
         >
           <Entrada
@@ -194,7 +194,7 @@ export default function PurgaDatosModal({
             <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
               <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
               <p className="text-sm leading-6 text-amber-900">
-                Esto no se puede deshacer. Los datos del paciente estan en SaludPlus; aqui no
+                Esto no se puede deshacer. Los datos del paciente están en SaludPlus; aquí no
                 vuelven.
               </p>
             </div>
@@ -228,10 +228,10 @@ export default function PurgaDatosModal({
             <>
               <Button variant="secondary" onClick={() => setPaso(1)} disabled={purgando}>
                 <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                Atras
+                Atrás
               </Button>
               <Button variant="danger" onClick={purgar} loading={purgando} disabled={!puedePurgar}>
-                Anonimizar
+                Anonimizar datos
               </Button>
             </>
           )}

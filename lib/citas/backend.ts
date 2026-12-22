@@ -431,31 +431,27 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
       const id = texto(o, ['id'])
       const nombre = texto(o, ['name'])
       if (!id || !nombre) return []
-      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), salaId: texto(o, ['roomId']) }]
+      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), salaId: texto(o, ['roomId']) }]
     })
 }
 
 /**
- * Cuerpo de `POST /api/offices` (nuevo) o `PATCH /api/offices/:id`. Al crear,
- * el Backend no recibe `number`: se manda despues con un PATCH.
+ * Cuerpo de `POST /api/offices` (nuevo) o `PATCH /api/offices/:id`: los mismos
+ * campos. Al crear, lo vacio no se manda; al editar, `null` lo quita.
  */
 export function cuerpoDeConsultorio(
-  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; activo?: boolean; salaId?: string | null },
+  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null; activo?: boolean; salaId?: string | null },
   nuevo: boolean,
 ): Objeto {
   const cuerpo: Objeto = {}
+  const va = (valor: unknown) => valor !== undefined && !(nuevo && valor === null)
   if (datos.nombre !== undefined) cuerpo.name = datos.nombre
   if (datos.servicioId !== undefined) cuerpo.serviceId = datos.servicioId
   if (datos.activo !== undefined) cuerpo.isActive = datos.activo
-  if (!nuevo && datos.salaId !== undefined) cuerpo.roomId = datos.salaId
-  if (!nuevo && datos.numero !== undefined) cuerpo.number = datos.numero
+  if (va(datos.salaId)) cuerpo.roomId = datos.salaId
+  if (va(datos.numero)) cuerpo.number = datos.numero
+  if (va(datos.nombreEnPantalla)) cuerpo.screenName = datos.nombreEnPantalla
   return cuerpo
-}
-
-/** El id del consultorio que devuelve `POST /api/offices`. */
-export function idDelConsultorioCreado(cuerpo: unknown): string | null {
-  if (!esObjeto(cuerpo)) return null
-  return texto(cuerpo, ['id']) ?? (esObjeto(cuerpo.office) ? texto(cuerpo.office, ['id']) : null)
 }
 
 export function profesionalDesdeBackend(dto: unknown): Profesional | null {

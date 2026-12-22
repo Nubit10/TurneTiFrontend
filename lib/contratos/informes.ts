@@ -3,10 +3,13 @@
  * Backend; SPEC-31 del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
  *   GET /api/history          ?from&to&professionalId&serviceId&status   (seccion `history`)
- *   GET /api/reports/tickets  ?from&to&serviceId&officeId&professionalId&status&code   (seccion `reports`)
+ *   GET /api/reports/tickets  ?from&to&serviceId&officeId&professionalId&status   (seccion `reports`)
  *
  * Fechas AAAA-MM-DD, hasta 92 dias. Sin fechas: historial = ayer, reportes =
  * hoy. Errores con `message`: 400, 403, 429 (`Retry-After`).
+ *
+ * Sin codigo de turno (SPEC-48): `code` y `ticketCode` pueden seguir llegando
+ * hasta la fase 2 del Backend, pero no se leen, y el filtro `code` ya no se manda.
  */
 export type HistoryStatus = 'NOT_ARRIVED' | 'UNCLOSED' | 'ATTENDED' | 'ABSENT'
 export type CierreSinConfirmarDelBackend = 'NEXT' | 'END_OF_DAY'
@@ -24,7 +27,6 @@ export interface HistoryRow {
   serviceId: string
   officeId: string | null
   status: HistoryStatus
-  ticketCode: string | null
   arrivedAt: string | null
   firstCalledAt: string | null
   recalls: string | null
@@ -58,7 +60,6 @@ export type TicketStatus = 'WAITING' | 'CALLED' | 'IN_SERVICE' | 'ATTENDED' | 'A
 
 export interface ReportRow {
   ticketId: string
-  code: string
   date: string
   status: TicketStatus
   arrivedAt: string

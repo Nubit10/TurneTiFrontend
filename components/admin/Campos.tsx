@@ -134,7 +134,7 @@ export function TablaSkeleton({ columnas, filas = 6 }: { columnas: string[]; fil
   const anchos = ['w-24', 'w-36', 'w-28', 'w-20', 'w-32', 'w-16']
 
   return (
-    <div aria-busy="true" aria-label="Cargando informacion">
+    <div aria-busy="true" aria-label="Cargando información">
       <Tabla columnas={columnas}>
         {Array.from({ length: filas }).map((_, fila) => (
           <tr key={fila}>

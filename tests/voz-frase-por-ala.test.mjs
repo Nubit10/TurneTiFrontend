@@ -29,14 +29,14 @@ const externa = {
   moduloNumero: 1,
   servicioId: 'srv-1',
   servicioNombre: 'CONSULTA EXTERNA',
-  codigo: 'C-007',
+  turnoId: 't7',
   nombrePaciente: 'MARIA FERNANDA LOPEZ DIAZ',
   profesionalNombre: 'CARLOS RAMIREZ',
   especialidad: 'PEDIATRÍA',
   programa: 'PYM',
   vecesLlamado: 1,
 }
-const odontologia = { ...externa, moduloId: 'mod-2', moduloNombre: 'CONS 02 - ODONTOLOGIA', moduloNumero: 2, servicioNombre: 'ODONTOLOGIA', codigo: 'O-003' }
+const odontologia = { ...externa, moduloId: 'mod-2', moduloNombre: 'CONS 02 - ODONTOLOGIA', moduloNumero: 2, servicioNombre: 'ODONTOLOGIA', turnoId: 't3' }
 const ventanilla = { ...externa, moduloId: 'mod-3', moduloNombre: 'VENTANILLA 2', moduloNumero: 2, servicioNombre: 'ADMISIONES', esVentanilla: true }
 
 const CASILLAS = {
@@ -55,7 +55,7 @@ const VOCES_VIEJAS = {
   porDefecto: VOZ_INICIAL,
   odontologiaConSuAla: { ...VOZ_INICIAL, plantillaOdontologia: 'consultorio {numero}, odontología' },
   conProgramaYEspecialidad: { ...VOZ_INICIAL, campos: ['nombre', 'consultorio', 'programa', 'especialidad'] },
-  conServicio: { ...VOZ_INICIAL, campos: ['codigo', 'consultorio', 'servicio', 'medico'] },
+  conServicio: { ...VOZ_INICIAL, campos: ['nombre', 'consultorio', 'servicio', 'medico'] },
   sinServicioConPrograma: { ...VOZ_INICIAL, campos: ['nombre', 'programa', 'consultorio'] },
   frasesEditadas: { ...VOZ_INICIAL, campos: ['nombre', 'consultorio', 'servicio'], plantillaConsultaExterna: 'puerta {numero}', plantillaOdontologia: 'odontología, sala {numero}' },
   sinFrases: (() => {
@@ -78,8 +78,8 @@ test('una voz vieja traducida a piezas por ala dice exactamente lo mismo en toda
 test('la traduccion pone en cada ala la lista vieja, en su orden', () => {
   const traducida = conPiezasPorAla(normalizarVoz(VOCES_VIEJAS.conServicio))
   assert.deepEqual(traducida.piezasPorAla, {
-    consultaExterna: ['codigo', 'consultorio', 'servicio', 'medico'],
-    odontologia: ['codigo', 'consultorio', 'servicio', 'medico'],
+    consultaExterna: ['nombre', 'consultorio', 'servicio', 'medico'],
+    odontologia: ['nombre', 'consultorio', 'servicio', 'medico'],
   })
 })
 
@@ -91,9 +91,9 @@ test('el ejemplo del hospital: nombre, consultorio y especialidad en consulta ex
 
 test('cada ala dice sus piezas en el orden elegido', () => {
   let voz = conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['consultorio', 'nombre'])
-  voz = conPiezasDelAla(voz, 'odontologia', ['codigo', 'medico', 'consultorio'])
+  voz = conPiezasDelAla(voz, 'odontologia', ['nombre', 'medico', 'consultorio'])
   assert.equal(textoDelLlamado(voz, externa), 'Consultorio número 1, María López.')
-  assert.equal(textoDelLlamado(voz, odontologia), 'Turno O 3, con Carlos Ramírez, consultorio número 2, odontología.')
+  assert.equal(textoDelLlamado(voz, odontologia), 'María López, con Carlos Ramírez, consultorio número 2, odontología.')
 })
 
 test('editar un ala no toca la otra ni la frase de su consultorio', () => {
@@ -123,12 +123,12 @@ test('una ventanilla usa las piezas de consulta externa y dice "ventanilla núme
 })
 
 test('al guardar con piezas, la lista vieja copia la de consulta externa (por si se revierte el despliegue)', () => {
-  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['codigo', 'consultorio']), 'consultaExterna', ['consultorio', 'nombre', 'medico'])
+  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['medico', 'consultorio']), 'consultaExterna', ['consultorio', 'nombre', 'medico'])
   const guardada = vozDelLlamadoSchema.parse({ ...voz, campos: ['nombre'] })
   assert.deepEqual(guardada.campos, ['consultorio', 'nombre', 'medico'])
   const { piezasPorAla: _piezas, ...comoLaLeeLaVersionAnterior } = guardada
   assert.equal(textoDelLlamado(comoLaLeeLaVersionAnterior, externa), textoDelLlamado(guardada, externa))
-  assert.equal(normalizarVoz(JSON.parse(JSON.stringify(guardada))).piezasPorAla.odontologia.join(), 'codigo,consultorio')
+  assert.equal(normalizarVoz(JSON.parse(JSON.stringify(guardada))).piezasPorAla.odontologia.join(), 'medico,consultorio')
 })
 
 // El schema de la voz en la version desplegada antes de las piezas por ala
@@ -164,7 +164,7 @@ test('si se revierte el despliegue, la version anterior acepta la voz guardada e
   const voces = [
     conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['especialidad', 'nombre', 'programa', 'consultorio']),
     conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['programa']),
-    conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['especialidad', 'codigo']), 'consultaExterna', ['codigo', 'servicio']),
+    conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['especialidad', 'medico']), 'consultaExterna', ['medico', 'servicio']),
   ]
   for (const voz of voces) {
     const json = JSON.parse(JSON.stringify(vozDelLlamadoSchema.parse({ ...voz, velocidad: 1.3, genero: 'hombre' })))
@@ -176,7 +176,7 @@ test('si se revierte el despliegue, la version anterior acepta la voz guardada e
 })
 
 test('la voz pide el programa, la especialidad o el nombre si alguna de las dos alas los dice', () => {
-  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['codigo', 'consultorio']), 'odontologia', ['nombre', 'programa', 'especialidad'])
+  const voz = conPiezasDelAla(conPiezasDelAla(VOZ_INICIAL, 'consultaExterna', ['servicio', 'consultorio']), 'odontologia', ['nombre', 'programa', 'especialidad'])
   assert.equal(vozNombraAlPaciente(voz), true)
   assert.equal(vozDiceElCampo(voz, 'programa'), true)
   assert.equal(vozDiceElCampo(voz, 'especialidad'), true)
@@ -212,6 +212,6 @@ test('vista previa de cada ala con su ejemplo', () => {
 
 test('el resumen nombra las piezas de cada ala solo si difieren', () => {
   assert.equal(resumenDeLaVoz(conPiezasPorAla(VOZ_INICIAL)), 'Voz de mujer · nombre + consultorio')
-  const distinta = conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['codigo', 'consultorio'])
-  assert.equal(resumenDeLaVoz(distinta), 'Voz de mujer · consulta externa: nombre + consultorio · odontología: turno + consultorio')
+  const distinta = conPiezasDelAla(VOZ_INICIAL, 'odontologia', ['servicio', 'consultorio'])
+  assert.equal(resumenDeLaVoz(distinta), 'Voz de mujer · consulta externa: nombre + consultorio · odontología: servicio + consultorio')
 })

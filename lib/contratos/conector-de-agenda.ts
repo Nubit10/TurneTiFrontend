@@ -12,6 +12,16 @@
  */
 
 export const RUTA_DEL_CONECTOR = '/api/integration-connector'
+/** SPEC-46: `PUT { externalUserId, professionalId | null }` → `{ connector }`. */
+export const RUTA_DE_ENLACES_DE_MEDICOS = '/api/integration-connector/professional-links'
+
+/**
+ * SPEC-46 (SPEC-40 del Backend): `generic` es el formulario de SPEC-42;
+ * `saludplus` pide solo ambiente, clientId, secreto e institución.
+ */
+export type Adaptador = 'generic' | 'saludplus'
+/** `local` existe solo en el desarrollo del Backend: no se muestra. */
+export type AmbienteDeSaludPlus = 'pruebas' | 'preprod' | 'produccion'
 
 export type TipoDeCredencial = 'none' | 'basic' | 'bearer' | 'header' | 'login' | 'oauth2'
 export type FormatoDeFecha = 'YYYY-MM-DD' | 'DD/MM/YYYY' | 'MM/DD/YYYY' | 'DD-MM-YYYY' | 'YYYYMMDD' | 'ISO'
@@ -93,8 +103,9 @@ export interface CalendarioDelConector {
   days?: 'today' | 'todayAndTomorrow'
 }
 
-/** Lo que va en `PUT` (y en `test`, opcional). */
-export interface CuerpoDelConector {
+/** Lo que va en `PUT` (y en `test`, opcional) con el formulario de SPEC-42. */
+export interface CuerpoGenerico {
+  adapter?: 'generic'
   /** Conexión de SPEC-37 con `appointments:write`. */
   integrationId: string
   /** `false` = no corre solo (Probar y Sincronizar sí). */
@@ -105,6 +116,34 @@ export interface CuerpoDelConector {
   request: PeticionDelConector
   mapping: LecturaDelConector
   schedule?: CalendarioDelConector
+}
+
+export interface DatosDeSaludPlus {
+  environment: AmbienteDeSaludPlus
+  /** ≤ 200. */
+  clientId: string
+  /** Entero ≥ 1; `null` = el del cliente. */
+  idInstitucion?: number | null
+}
+
+/** SPEC-46: el cuerpo con Salud Plus. */
+export interface CuerpoDeSaludPlus {
+  adapter: 'saludplus'
+  integrationId: string
+  isActive?: boolean
+  saludplus: DatosDeSaludPlus
+  /** Obligatorio la primera vez (y al pasarse desde otro sistema); después, solo si cambia. */
+  secrets?: { clientSecret?: string }
+  schedule?: CalendarioDelConector
+}
+
+export type CuerpoDelConector = CuerpoGenerico | CuerpoDeSaludPlus
+
+/** Un médico de Salud Plus que DigiTurno no pudo enlazar solo: sus citas no se cargan. */
+export interface MedicoSinEnlazar {
+  externalUserId: string
+  name: string
+  appointments: number
 }
 
 export interface ResumenDelDia {
@@ -120,13 +159,30 @@ export interface ResumenDelDia {
   mappingErrors: number
   /** Hasta 20. */
   errors: { externalId: string | null; field: string | null; message: string }[]
+  /** SPEC-46, Salud Plus. */
+  unlinked?: MedicoSinEnlazar[]
+  /** SPEC-46: citas que esperan el detalle del paciente (siguiente ciclo). */
+  pendingPatient?: number
 }
 
 export type EstadoDeSincronizacion = 'ok' | 'failed' | 'stopped'
 
-export interface Conector extends Omit<CuerpoDelConector, 'secrets'> {
+export interface Conector {
   id: string
+  /** Ausente en un Backend anterior a SPEC-46: `generic`. */
+  adapter?: Adaptador
+  integrationId: string
   integrationName: string | null
+  isActive?: boolean
+  /** `null` con el genérico. */
+  saludplus?: { environment: string; clientId: string; idInstitucion: number | null } | null
+  /** `null` con Salud Plus. */
+  auth: CredencialesDelConector | null
+  request: PeticionDelConector | null
+  mapping: LecturaDelConector | null
+  schedule?: CalendarioDelConector
+  /** idUsuario de Salud Plus → professionalId de DigiTurno. */
+  professionalLinks?: Record<string, string>
   secretsSet: Record<NombreDeSecreto, boolean>
   state: {
     running: boolean
@@ -161,6 +217,9 @@ export type ResultadoDeLaPruebaDelConector =
       otherDay: number
       errors: { index: number; externalId: string | null; field: string; message: string }[]
       preview: CitaEntendida[]
+      /** SPEC-46, Salud Plus. */
+      unlinked?: MedicoSinEnlazar[]
+      pendingPatient?: number
     }
   | { ok: false; date: string; error: string }
 

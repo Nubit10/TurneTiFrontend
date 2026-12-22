@@ -21,8 +21,8 @@ export default function AvisoFrenoGlobal({ freno }: { freno: FrenoGlobal }) {
         <p className="font-semibold">Hay demasiados PIN equivocados: la entrada desde equipos nuevos esta frenada.</p>
         <p>
           Hasta las {horaColombiana(new Date(freno.hasta))}, solo pueden entrar los
-          medicos desde equipos donde ya entraron antes. Si nadie del hospital esta probando PIN, alguien de fuera
-          lo esta intentando: revisa el registro de actividad.
+          médicos desde equipos donde ya entraron antes. Si nadie del hospital está probando PIN, alguien de fuera
+          lo está intentando: revisa el registro de actividad.
         </p>
       </div>
     </div>

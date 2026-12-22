@@ -93,14 +93,14 @@ export function ContenidoDeSeccion({ clave, region, muestra, detallado = false }
   if (clave === 'turnos') {
     const filas = Math.max(2, Math.min(detallado ? 6 : 4, Math.round(region.h / 2.2)))
     if (detallado) {
-      const ejemplos = ['A-012', 'B-004', 'C-021', 'A-013', 'D-002', 'B-005']
+      const ejemplos = ['Ana Torres', 'Luis Pérez', 'María Gómez', 'José Díaz', 'Sofía Parra', 'Juan Mora']
       return (
         <div aria-hidden className="flex h-full w-full flex-col gap-[3%] bg-white/95 px-[4%] pb-[4%] pt-9">
           <p className="truncate text-[11px] font-bold uppercase tracking-wide text-sky-900">Turnos en atención</p>
-          {ejemplos.slice(0, filas).map((codigo, i) => (
-            <div key={codigo} className={cn('flex min-h-0 flex-1 items-center gap-3 overflow-hidden rounded-md px-[3%]', i === 0 ? 'bg-sky-100' : 'bg-slate-50')}>
-              <span className="rounded bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white">{codigo}</span>
-              <span className="truncate text-[11px] font-semibold text-slate-600">Consultorio {i + 2}</span>
+          {ejemplos.slice(0, filas).map((nombre, i) => (
+            <div key={nombre} className={cn('flex min-h-0 flex-1 items-center gap-3 overflow-hidden rounded-md px-[3%]', i === 0 ? 'bg-sky-100' : 'bg-slate-50')}>
+              <span className="shrink-0 rounded bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white">Cons. {i + 2}</span>
+              <span className="truncate text-[11px] font-semibold text-slate-700">{nombre}</span>
             </div>
           ))}
         </div>
@@ -184,7 +184,7 @@ export function MarcoDeTelevisor({ children, className }: { children: React.Reac
 
 interface PropsDeTarjeta {
   televisor: TelevisorDeLaSala
-  /** "Los consultorios de su sala (3)" / "2 consultorios elegidos" / "Todo el negocio". */
+  /** "Consultorios y admisiones" / "2 consultorios elegidos" / "Admisiones". */
   queMuestra: string[]
   muestras: MuestrasDelContenido
   alAbrir: () => void

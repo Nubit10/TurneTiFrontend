@@ -6,9 +6,13 @@
  *   GET /api/settings/board    columnas, abreviaturas y fondo (settings)
  *   PUT /api/settings/board    todo junto con la `version` vista (400, 409)
  *
- * Los datos del paciente (`patientName`, `documentLast4`, `program`,
- * `specialty`) SOLO vienen si una columna activa los pide: si la clave no
- * viene, no se busca en otro lado. El documento son siempre 4 digitos.
+ * `patientName` viene siempre que haya alguien llamado (SPEC-42 del Backend).
+ * `documentLast4`, `program` y `specialty` SOLO vienen si una columna activa
+ * los pide: si la clave no viene, no se busca en otro lado. El documento son
+ * siempre 4 digitos.
+ *
+ * SIN CODIGO DE TURNO (SPEC-48): `code`, `nextCode` y `nextNumber` no se leen, y
+ * la columna `code` no se manda nunca (400 desde la fase 2 del Backend).
  */
 
 import type { TipoDeFondoDelBackend } from '@/lib/contratos/galeria'
@@ -22,7 +26,6 @@ export const CAMPOS_DEL_BACKEND = [
   'service',
   'office',
   'professional',
-  'code',
   'calledAt',
   'program',
   'specialty',
@@ -35,7 +38,7 @@ export type MuestraDelBackend = 'program' | 'specialty' | 'programOrSpecialty'
 /** En una excepcion por consultorio tambien se puede volver al servicio. */
 export type MuestraPorConsultorioDelBackend = 'service' | MuestraDelBackend
 
-/** Una casilla de la foto (o el `slot` de `ticket.called`, con `code` siempre). */
+/** Una casilla de la foto (o el `slot` de `ticket.called`, con `ticketId` siempre). */
 export interface SlotDeLaCartelera {
   officeId: string
   officeName: string
@@ -48,11 +51,10 @@ export interface SlotDeLaCartelera {
   professionalId: string | null
   professionalName: string | null
   /** `null` = consultorio libre. */
-  code: string | null
+  ticketId: string | null
   calledAt: string | null
   timesCalled: number
-  /** Prevision, no promesa. */
-  nextCode: string | null
+  /** Falta en un consultorio libre; `null` en un turno viejo sin nombre. */
   patientName?: string | null
   documentLast4?: string | null
   program?: string | null

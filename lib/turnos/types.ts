@@ -55,8 +55,6 @@ export type ModoFila = 'COMPARTIDA' | 'POR_PROFESIONAL'
 export interface Servicio {
   id: string
   nombre: string
-  /** Prefijo configurable del turno, ej: "O" para Odontologia (RF-002). */
-  prefijo: string
   modoFila: ModoFila
   activo: boolean
 }
@@ -73,6 +71,11 @@ export interface Modulo {
    * `numeroEfectivo` en `nombre-consultorio.ts`). La carga nunca lo pisa.
    */
   numero?: number | null
+  /**
+   * Nombre que ve y oye el paciente ("Obstetricia"); manda sobre el numero.
+   * null = sale el numero o el nombre. El personal sigue viendo `nombre`.
+   */
+  nombreEnPantalla?: string | null
   /** Sala del consultorio (SPEC-43); null = sin sala. */
   salaId?: string | null
 }
@@ -299,13 +302,6 @@ export interface Cita {
   motivoReasignacion?: string | null
 
   /**
-   * Codigo del turno que genero la llegada, si ya la registro. Solo lo trae la
-   * busqueda de admisiones: sin el, una cita PRESENTADO no le decia al
-   * funcionario que turno dictarle al paciente que pregunta otra vez.
-   */
-  codigoTurno?: string | null
-
-  /**
    * Por que esta cita no se puede admisionar (medico, consultorio o servicio
    * desactivado; ver `profesional-atiende.ts`), o `null` si se puede. Solo lo
    * trae la busqueda de admisiones, para no ofrecer un boton que el servidor
@@ -329,11 +325,10 @@ export interface Cita {
 // reglas del dominio y no de la vista.
 // ---------------------------------------------------------------------------
 
-/** El turno de una cita que ya llego (SPEC-18): codigo, estado y si llego tarde. */
+/** El turno de una cita que ya llego (SPEC-18): estado y si llego tarde. */
 export interface TurnoDeLaCita {
   /** Para volver a pedir el comprobante; la agenda puede no traerlo. */
   id: string | null
-  codigo: string
   estado: EstadoTurno | null
   tarde: boolean
 }
@@ -719,9 +714,8 @@ export interface FiltroHistorico {
  * quitarlo del tipo convierte esa regla en algo que el codigo no puede
  * saltarse por descuido, en vez de una norma que hay que recordar.
  *
- * Al paciente se le identifica por su TURNO, que es justo para lo que sirve:
- * se lo entrega admisiones al registrar su llegada, junto con el consultorio y
- * el nombre del doctor (requerimiento secciones 6.3 y 17).
+ * Al paciente se le llama por su NOMBRE (SPEC-48): ya no hay codigo ni numero
+ * de turno.
  */
 export interface CasillaPantalla {
   moduloId: string
@@ -754,17 +748,15 @@ export interface CasillaPantalla {
   /** Lo que va en la columna "N.º" segun el Backend (numero, o nombre si no tiene). */
   consultorioEnLaSala?: string
   profesionalNombre?: string | null
-  // NO lleva `turnoId`: esta ruta no tiene sesion (la abre el televisor de la
-  // sala de espera) y la pantalla identifica cada casilla por su `moduloId`.
-  // Mandar el identificador interno del turno era exponer sin necesidad la
-  // unica pieza que permite encadenar lo que se ve en el televisor con un
-  // paciente concreto (minimizacion de datos, requerimiento seccion 17).
-  codigo?: string | null
   /**
-   * Nombre completo del paciente en atencion. SOLO viaja si la columna
-   * "Paciente" de la cartelera esta activa (ver `datosDelPacienteParaPantalla`):
-   * si no, la clave ni aparece, para que el nombre no salga por la ruta publica
-   * cuando la pantalla no lo va a mostrar.
+   * El turno en atencion (`ticketId`, SPEC-48); `null` = consultorio libre.
+   * Con `vecesLlamado` dice si un llamado es el mismo o uno nuevo. No se pinta.
+   */
+  turnoId?: string | null
+  /**
+   * Nombre completo del paciente en atencion. Viaja siempre que haya alguien
+   * llamado, aunque la columna "Paciente" este apagada (SPEC-48): es la unica
+   * forma de saber a quien llaman. `null` en un turno viejo sin nombre.
    */
   nombrePaciente?: string | null
   /**
@@ -790,24 +782,6 @@ export interface CasillaPantalla {
   /** Cuantas veces se llamo; la pantalla lo usa para repetir la animacion. */
   vecesLlamado?: number
 
-  /**
-   * El turno que este consultorio llamara DESPUES del que esta atendiendo, para
-   * que ese paciente se vaya acercando.
-   *
-   * ES UNA PREVISION, NO UNA PROMESA, y la pantalla tiene que decirlo asi. Sale
-   * de aplicar el mismo criterio que usa `llamarSiguiente` —el primero de la
-   * cola de ESE profesional, prioritarios delante (ver `ordenAtencion`)—, pero
-   * la cola se mueve: si entretanto llega un paciente prioritario, se cuela
-   * delante y el que se habia preparado ya no es el siguiente.
-   *
-   * SOLO VIENE EN LAS CASILLAS DE UN PROFESIONAL. En una ventanilla de fila
-   * compartida, el que esta primero en la cola se lo puede llevar cualquiera de
-   * las ventanillas que pulse antes, asi que anunciarlo en una casilla concreta
-   * seria mandar al paciente a la ventanilla equivocada. Ahi viaja `null`.
-   *
-   * Es el codigo del turno, como `codigo`: ningun dato del paciente.
-   */
-  siguienteCodigo?: string | null
   /**
    * El `voice.id` del ultimo llamado de la casilla (SPEC-26, `voiceId` de la
    * foto): para no volver a decirlo al recargar. Sin texto.
@@ -979,7 +953,6 @@ export interface LlegadaRegistrada {
 
 export interface ComprobanteLlegada {
   turnoId: string
-  codigo: string
   servicioNombre: string
   profesionalNombre: string | null
   /**

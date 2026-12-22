@@ -57,7 +57,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
       setVolumenElegido(null)
       if (resultado === 'conflicto') return
       alGuardar?.(resultado)
-      toast.success('Volumen guardado', 'La pantalla toma el cambio en su proximo llamado.')
+      toast.success('Volumen guardado', 'La pantalla toma el cambio en su próximo llamado.')
     } catch (error) {
       toast.error('No se pudo guardar', mensajeDeError(error))
     } finally {
@@ -67,7 +67,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
 
   if (!configuracion) {
     return (
-      <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" aria-busy="true" aria-label="Cargando configuracion">
+      <div className="grid max-w-6xl gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start" aria-busy="true" aria-label="Cargando configuración">
         {[1, 2].map((campos, tarjeta) => (
           <Card key={tarjeta} padded={false}>
             <CardHeader>
@@ -101,16 +101,16 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm leading-6 text-slate-600">
-            Los televisores de la sala usan la app Turnos TV, que abre esta direccion y se vincula con el PIN de
+            Los televisores de la sala usan la app Turnos TV, que abre esta dirección y se vincula con el PIN de
             {nombreDeSeccion('/admin/pantallas', configuracion.nombresSecciones)} (en{' '}
-            {nombreDeSeccion('/admin/ajustes', configuracion.nombresSecciones)}). Aqui puedes ver la misma cartelera en otra pestana, con tu sesion: sin sesion no
+            {nombreDeSeccion('/admin/ajustes', configuracion.nombresSecciones)}). Aquí puedes ver la misma cartelera en otra pestaña, con tu sesión: sin sesión no
             muestra nada, porque lleva nombres de pacientes.
           </p>
           <p className="rounded-xl bg-slate-100 px-4 py-3 font-mono text-sm text-slate-700">/tv</p>
           <Link href="/pantalla" target="_blank" rel="noopener">
             <Button variant="secondary" size="sm">
               <MonitorPlay size={17} weight="bold" />
-              Abrir en otra pestana
+              Abrir en otra pestaña
               <ArrowSquareOut size={15} />
             </Button>
           </Link>

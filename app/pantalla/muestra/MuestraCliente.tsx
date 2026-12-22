@@ -13,7 +13,7 @@ type MuestraProps = {
   /** Resalta el ultimo llamado, como si acabara de sonar. */
   resaltar: boolean
   columnas: ColumnaCartelera[]
-  /** Puestos de admision de ejemplo (SPEC-39) al final de la cartelera. */
+  /** Ventanillas de admisiones de ejemplo (SPEC-39) al final de la cartelera. */
   puestosDeAdmision?: number
 }
 
@@ -24,10 +24,10 @@ export default function MuestraCliente({ cantidad, nombresLargos, resaltar, colu
     ...casillasDeEjemplo(cantidad, nombresLargos),
     ...NOMBRES_DE_ADMISION.slice(0, puestosDeAdmision).map((nombre, i) => ({
       moduloId: `puesto-${i + 1}`,
-      moduloNombre: `Puesto ${i + 1}`,
+      moduloNombre: `Ventanilla ${i + 1}`,
       servicioId: 'adm',
       servicioNombre: 'Admisiones',
-      codigo: `ADM-00${i + 1}`,
+      turnoId: `admision-${i + 1}`,
       nombrePaciente: nombre,
       horaLlamado: new Date().toISOString(),
       vecesLlamado: 1,
@@ -36,7 +36,7 @@ export default function MuestraCliente({ cantidad, nombresLargos, resaltar, colu
     })),
   ]
   // Como si acabaran de llamar los dos ultimos: los dos resaltados y "NUEVO".
-  const llamados = casillas.filter((casilla) => casilla.codigo).slice(-2).map((casilla) => casilla.moduloId)
+  const llamados = casillas.filter((casilla) => casilla.turnoId).slice(-2).map((casilla) => casilla.moduloId)
   const resaltes: Resaltes = resaltar
     ? { ultimo: llamados.at(-1) ?? null, contador: 1, resaltados: new Set(llamados), nuevos: new Set(llamados) }
     : SIN_RESALTES

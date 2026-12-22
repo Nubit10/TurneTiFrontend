@@ -17,7 +17,7 @@ export default async function CitasPage() {
       rol="ADMINISTRADOR"
       seccion="/admin/citas"
       title="Citas"
-      description="Quien tiene cita, con que doctor y a que hora. Aqui se crean las citas y se les asigna profesional; el turno se genera cuando el paciente llega."
+      description="Quien tiene cita, con que doctor y a que hora. Aquí se crean las citas y se les asigna profesional; el turno se genera cuando el paciente llega."
     >
       <AgendaCitasClient
         puedeCambiarProfesional={puedeCambiarProfesional}

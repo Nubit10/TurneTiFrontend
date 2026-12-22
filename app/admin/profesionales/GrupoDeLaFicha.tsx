@@ -1,25 +1,21 @@
 /**
- * Un bloque con titulo dentro de la ficha del medico (Datos, Consultorio,
- * Programas y especialidades, Estado): la ficha es larga y, sin rotulos, se
- * leia como una sola lista de campos.
+ * El contenido de un paso de la ficha del profesional: su titulo, una linea
+ * que dice para que sirve y sus campos.
  */
 
 import { useId } from 'react'
 
-export default function GrupoDeLaFicha({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+export default function GrupoDeLaFicha({ titulo, descripcion, children }: { titulo: string; descripcion?: string; children: React.ReactNode }) {
   const idTitulo = useId()
   return (
-    <section aria-labelledby={idTitulo} className="space-y-3">
-      <h3 id={idTitulo} className="text-sm font-semibold text-slate-900">
-        {titulo}
-      </h3>
+    <section aria-labelledby={idTitulo} className="space-y-4">
+      <div>
+        <h3 id={idTitulo} className="text-sm font-semibold text-tinta">
+          {titulo}
+        </h3>
+        {descripcion ? <p className="mt-0.5 text-xs leading-5 text-slate-500">{descripcion}</p> : null}
+      </div>
       {children}
     </section>
   )
-}
-
-/** Sin programas ni especialidades que ofrecer, el bloque entero no sale. */
-export function ProgramasYEspecialidadesDeLaFicha({ hayAlgo, children }: { hayAlgo: boolean; children: React.ReactNode }) {
-  if (!hayAlgo) return null
-  return <GrupoDeLaFicha titulo="Programas y especialidades">{children}</GrupoDeLaFicha>
 }

@@ -1,10 +1,12 @@
 'use client'
 
 /**
- * "Puestos de admisión" de una sala (SPEC-39, SPEC-36 del Backend): chips
- * `Puesto 1 · Ana` / `Puesto 2 · libre`, "+ Puesto" con el siguiente numero
+ * "Ventanillas de admisiones" de una sala (SPEC-39, SPEC-47): chips
+ * `Ventanilla 1 · Ana` / `Ventanilla 2 · libre`, "+ Ventanilla" con el siguiente numero
  * libre ya puesto, y en cada chip un menu para renombrar, desactivar o
- * quitar. Los desactivados, en gris, con "Activar".
+ * quitar. Las desactivadas, en gris, con "Activar". Sin ninguna, solo el
+ * botón "Agregar ventanillas". En el código y la API siguen siendo `puesto` y
+ * `desk`.
  *
  * Cada cambio responde `{ room }`; se relee la lista de salas para que el
  * panel quede igual a lo que guardo el servidor.
@@ -25,10 +27,19 @@ export default function PuestosDeAdmision({ sala, alCambiar }: { sala: Sala; alC
   const activos = sala.puestos.filter((p) => p.activo)
   const inactivos = sala.puestos.filter((p) => !p.activo)
 
+  if (sala.puestos.length === 0) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 border-t border-borde px-5 py-3">
+        <NuevoPuesto sala={sala} alCambiar={alCambiar} etiqueta="Agregar ventanillas" />
+        <span className="text-xs text-tinta-suave">Para atender aquí a quien llega sin cita.</span>
+      </div>
+    )
+  }
+
   return (
     <div className="border-t border-borde px-5 py-4">
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-semibold text-tinta">Puestos de admisión</h4>
+        <h4 className="text-sm font-semibold text-tinta">Ventanillas de admisiones</h4>
         <span className="text-xs text-tinta-suave">Donde la admisionista llama a quien llega sin cita.</span>
       </div>
       <ul className="flex flex-wrap items-center gap-2">
@@ -46,7 +57,7 @@ export default function PuestosDeAdmision({ sala, alCambiar }: { sala: Sala; alC
   )
 }
 
-function NuevoPuesto({ sala, alCambiar }: { sala: Sala; alCambiar: () => void | Promise<void> }) {
+function NuevoPuesto({ sala, alCambiar, etiqueta = 'Ventanilla' }: { sala: Sala; alCambiar: () => void | Promise<void>; etiqueta?: string }) {
   const [abierto, setAbierto] = useState(false)
   const [numero, setNumero] = useState('')
   const [nombre, setNombre] = useState('')
@@ -73,12 +84,12 @@ function NuevoPuesto({ sala, alCambiar }: { sala: Sala; alCambiar: () => void | 
     setError(null)
     try {
       await pedir(rutaDePuestosDeLaSala(sala.id), { method: 'POST', body: JSON.stringify({ number: n, name: nombre.trim() || undefined }) })
-      toast.success(`${nombre.trim() || `Puesto ${n}`} creado`, sala.nombre)
+      toast.success(`${nombre.trim() || `Ventanilla ${n}`} creada`, sala.nombre)
       setAbierto(false)
       await alCambiar()
     } catch (err) {
       // Lo escrito se queda: solo se dice que fallo, junto al campo.
-      setError(mensajeDeError(err) ?? 'No se pudo crear el puesto.')
+      setError(mensajeDeError(err) ?? 'No se pudo crear la ventanilla.')
     } finally {
       setGuardando(false)
     }
@@ -92,12 +103,12 @@ function NuevoPuesto({ sala, alCambiar }: { sala: Sala; alCambiar: () => void | 
           className="inline-flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-slate-300 px-3.5 text-sm font-semibold text-slate-600 hover:border-brand-400 hover:bg-brand-50/50 hover:text-brand-800"
         >
           <Plus size={15} weight="bold" aria-hidden="true" />
-          Puesto
+          {etiqueta}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-4">
         <form onSubmit={crear} noValidate className="space-y-3">
-          <p className="text-sm font-semibold text-tinta">Nuevo puesto en {sala.nombre}</p>
+          <p className="text-sm font-semibold text-tinta">Nueva ventanilla en {sala.nombre}</p>
           <label className="block text-sm">
             <span className="mb-1 block font-medium text-slate-700">Número</span>
             <input
@@ -117,7 +128,7 @@ function NuevoPuesto({ sala, alCambiar }: { sala: Sala; alCambiar: () => void | 
             <input
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              placeholder={`Puesto ${numero || '1'}`}
+              placeholder={`Ventanilla ${numero || '1'}`}
               className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
             />
           </label>
@@ -131,7 +142,7 @@ function NuevoPuesto({ sala, alCambiar }: { sala: Sala; alCambiar: () => void | 
               Cancelar
             </Button>
             <Button type="submit" size="sm" loading={guardando}>
-              Crear puesto
+              Crear ventanilla
             </Button>
           </div>
         </form>
@@ -155,7 +166,7 @@ function ChipDelPuesto({ puesto, alCambiar }: { puesto: PuestoDeLaSala; alCambia
       setRenombrando(false)
       await alCambiar()
     } catch (err) {
-      toast.error('No se pudo cambiar el puesto', mensajeDeError(err))
+      toast.error('No se pudo cambiar la ventanilla', mensajeDeError(err))
     } finally {
       setOcupado(false)
     }
@@ -186,7 +197,7 @@ function ChipDelPuesto({ puesto, alCambiar }: { puesto: PuestoDeLaSala; alCambia
             {puesto.activo && puesto.ocupadoPor ? <UserCircle size={16} weight="fill" aria-hidden="true" /> : null}
             {puesto.nombre}
             <span className={cn('font-normal', puesto.activo ? 'text-slate-500' : 'text-slate-400')}>
-              · {!puesto.activo ? 'desactivado' : (puesto.ocupadoPor ?? 'libre')}
+              · {!puesto.activo ? 'desactivada' : (puesto.ocupadoPor ?? 'libre')}
             </span>
             <DotsThree size={16} weight="bold" aria-hidden="true" className="opacity-60" />
           </button>
@@ -204,7 +215,7 @@ function ChipDelPuesto({ puesto, alCambiar }: { puesto: PuestoDeLaSala; alCambia
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
                 autoFocus
-                aria-label="Nombre del puesto"
+                aria-label="Nombre de la ventanilla"
                 className="h-11 w-full rounded-lg border border-slate-300 px-3 text-base focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
               />
               <div className="flex justify-end gap-2">
@@ -224,22 +235,22 @@ function ChipDelPuesto({ puesto, alCambiar }: { puesto: PuestoDeLaSala; alCambia
                   <OpcionDelMenu onClick={() => setRenombrando(true)} disabled={ocupado}>
                     Cambiar nombre
                   </OpcionDelMenu>
-                  <OpcionDelMenu onClick={() => void cambiar({ isActive: false }, `${puesto.nombre} desactivado`)} disabled={ocupado || Boolean(puesto.ocupadoPor)}>
+                  <OpcionDelMenu onClick={() => void cambiar({ isActive: false }, `${puesto.nombre} desactivada`)} disabled={ocupado || Boolean(puesto.ocupadoPor)}>
                     Desactivar
                   </OpcionDelMenu>
                 </>
               ) : (
-                <OpcionDelMenu onClick={() => void cambiar({ isActive: true }, `${puesto.nombre} activado`)} disabled={ocupado}>
+                <OpcionDelMenu onClick={() => void cambiar({ isActive: true }, `${puesto.nombre} activada`)} disabled={ocupado}>
                   Activar
                 </OpcionDelMenu>
               )}
-              <OpcionDelMenu peligro onClick={() => void cambiar(null, `${puesto.nombre} quitado`)} disabled={ocupado || Boolean(puesto.ocupadoPor)}>
-                Quitar puesto
+              <OpcionDelMenu peligro onClick={() => void cambiar(null, `${puesto.nombre} quitada`)} disabled={ocupado || Boolean(puesto.ocupadoPor)}>
+                Quitar ventanilla
               </OpcionDelMenu>
               <p className="px-3 pb-2 pt-1 text-xs leading-5 text-tinta-suave">
                 {puesto.ocupadoPor
-                  ? `Lo está usando ${puesto.ocupadoPor}: no se puede quitar ahora.`
-                  : 'Si ya atendió a alguien, quitarlo lo desactiva para no perder su historial.'}
+                  ? `La está usando ${puesto.ocupadoPor}: no se puede quitar ahora.`
+                  : 'Si ya atendió a alguien, quitarla la desactiva para no perder su historial.'}
               </p>
             </>
           )}

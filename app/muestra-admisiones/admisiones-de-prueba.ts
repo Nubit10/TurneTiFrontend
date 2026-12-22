@@ -2,15 +2,22 @@
  * Backend de mentira de Admisiones (SPEC-39), solo para `/muestra-admisiones`
  * en desarrollo. Va encima de `instalarBackendDePrueba`: responde
  * `/api/admissions/*`, `/api/users*`, `/api/desks/*`, `POST /api/rooms/:id/desks`
- * y le agrega los puestos a `GET /api/rooms`. Vive en memoria; se reinicia al
+ * y le agrega las ventanillas a `GET /api/rooms`. Vive en memoria; se reinicia al
  * recargar. Un registro nuevo llega solo cada 30 s para ver la fila moverse.
  */
+
+/** Una persona enviada a un consultorio (SPEC-47). */
+interface Envio {
+  ticketId: string
+  status: 'WAITING' | 'CALLED' | 'IN_SERVICE' | 'ATTENDED' | 'ABSENT'
+  office: { id: string; name: string }
+  professional: { id: string; name: string } | null
+}
 
 type Estado = 'WAITING' | 'CALLED' | 'ATTENDED' | 'ABSENT' | 'CANCELLED'
 
 interface Persona {
   id: string
-  code: string
   firstName: string
   lastName: string
   status: Estado
@@ -20,6 +27,8 @@ interface Persona {
   calledAt: string | null
   timesCalled: number
   registeredBy: { id: string; name: string; role: 'PORTER' | 'ADMISSIONS' }
+  referral?: Envio | null
+  closedAt?: string
 }
 
 interface Puesto {
@@ -37,9 +46,9 @@ const SALAS = [
 ]
 
 let puestos: Puesto[] = [
-  { id: 'p-1', roomId: 'sala-lab', name: 'Puesto 1', number: 1, isActive: true, busyBy: null },
-  { id: 'p-2', roomId: 'sala-lab', name: 'Puesto 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' } },
-  { id: 'p-3', roomId: 'sala-rx', name: 'Puesto 1', number: 1, isActive: true, busyBy: null },
+  { id: 'p-1', roomId: 'sala-lab', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
+  { id: 'p-2', roomId: 'sala-lab', name: 'Ventanilla 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' } },
+  { id: 'p-3', roomId: 'sala-rx', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
 ]
 
 const PORTERO = { id: 'u-pedro', name: 'Pedro', role: 'PORTER' as const }
@@ -53,7 +62,6 @@ let personas: Persona[] = [
   ['Andrés', 'López', 4],
 ].map(([firstName, lastName, m], i) => ({
   id: `a-${i + 3}`,
-  code: `ADM-00${i + 3}`,
   firstName: firstName as string,
   lastName: lastName as string,
   status: 'WAITING' as Estado,
@@ -65,9 +73,48 @@ let personas: Persona[] = [
   registeredBy: PORTERO,
 }))
 personas.unshift({
-  id: 'a-2', code: 'ADM-002', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-lab', deskId: 'p-1',
+  id: 'a-2', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-lab', deskId: 'p-1',
   arrivedAt: minutos(19), calledAt: minutos(2), timesCalled: 1, registeredBy: PORTERO,
 })
+
+personas.push(
+  { id: 'a-90', firstName: 'Elena', lastName: 'Mora', status: 'ATTENDED', roomId: 'sala-lab', deskId: 'p-1', arrivedAt: minutos(50), calledAt: minutos(30), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(25), referral: { ticketId: 'c-90', status: 'CALLED', office: { id: 'of-1', name: 'CONS 01' }, professional: { id: 'd-1', name: 'Dr. Mora' } } },
+  { id: 'a-91', firstName: 'Raúl', lastName: 'Pineda', status: 'ATTENDED', roomId: 'sala-lab', deskId: 'p-1', arrivedAt: minutos(45), calledAt: minutos(22), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(18), referral: null },
+)
+
+/**
+ * Los consultorios de la admisionista (SPEC-47). Para ver cada caso: la Dra. Ríos
+ * no ha entrado; CONS 05 esta fuera de uso; quien se llame "José" tiene cita y
+ * quien se llame "Luisa" ya espera. `?destinos=0` ninguno, `?destinos=12` con buscador.
+ */
+const CONSULTORIOS = [
+  { id: 'of-1', name: 'CONS 01', available: true, reason: null, doctors: [{ id: 'd-1', name: 'Dr. Mora', serviceName: 'Consulta externa', waiting: 3, here: true, hours: { from: '07:00', to: '12:00' } }] },
+  { id: 'of-2', name: 'CONS 02', available: true, reason: null, doctors: [{ id: 'd-2', name: 'Dra. Ruiz', serviceName: 'Consulta externa', waiting: 0, here: true, hours: { from: '07:00', to: '12:00' } }, { id: 'd-3', name: 'Dra. Ríos', serviceName: 'Consulta externa', waiting: 1, here: false, hours: { from: '13:00', to: '17:00' } }] },
+  { id: 'of-3', name: 'Obstetricia', available: true, reason: null, doctors: [{ id: 'd-4', name: 'Dra. Vega', serviceName: 'Ginecología', waiting: 2, here: true, hours: null }] },
+  { id: 'of-5', name: 'CONS 05', available: false, reason: 'Fuera de uso', doctors: [] },
+]
+
+function destinos() {
+  const cuantos = Number(new URL(window.location.href).searchParams.get('destinos') ?? CONSULTORIOS.length)
+  const extra = Array.from({ length: Math.max(0, cuantos - CONSULTORIOS.length) }, (_, i) => ({
+    id: `of-x${i}`, name: `CONS ${10 + i}`, available: true, reason: null,
+    doctors: [{ id: `d-x${i}`, name: `Dr. Prueba ${i + 1}`, serviceName: 'Odontología', waiting: i % 4, here: i % 3 !== 0, hours: null }],
+  }))
+  return [...CONSULTORIOS, ...extra].slice(0, cuantos).map(({ id, name, ...resto }) => ({ office: { id, name, number: null, roomName: 'Sala de espera', floor: 'Piso 1' }, ...resto }))
+}
+
+/** El envio, o el error que pide confirmar, como lo da el Backend. */
+function enviarA(cuerpo: Record<string, unknown>, nombreDeQuien: string): Envio | Response {
+  const destino = destinos().find((d) => d.office.id === cuerpo.officeId)
+  const medico = destino?.doctors.find((d) => d.id === cuerpo.professionalId)
+  if (!destino || !medico) return error(400, 'Ese consultorio ya no está disponible.')
+  if (!medico.here && !cuerpo.confirmNotHere) return error(409, `${medico.name} no ha entrado hoy. ¿Enviarla de todos modos?`, { code: 'doctor_not_here' })
+  if (!cuerpo.confirmDuplicate) {
+    if (nombreDeQuien.startsWith('José')) return error(409, `${nombreDeQuien} tiene cita hoy a las 10:30 con ${medico.name}.`, { code: 'has_appointment', appointment: { id: 'cita-1', time: '10:30' } })
+    if (nombreDeQuien.startsWith('Luisa')) return error(409, `${nombreDeQuien} ya está esperando a ${medico.name}. ¿Enviarla otra vez?`, { code: 'already_waiting' })
+  }
+  return { ticketId: `c-${Date.now()}`, status: 'WAITING', office: { id: destino.office.id, name: destino.office.name }, professional: { id: medico.id, name: medico.name } }
+}
 
 type UsuarioDePrueba = Record<string, unknown> & { id: string; roomId: string | null }
 
@@ -88,7 +135,6 @@ function ticket(p: Persona) {
   const hasta = p.calledAt ?? new Date().toISOString()
   return {
     id: p.id,
-    code: p.code,
     firstName: p.firstName,
     lastName: p.lastName,
     name: nombre(p),
@@ -100,9 +146,10 @@ function ticket(p: Persona) {
     position: p.status === 'WAITING' ? fila.findIndex((x) => x.id === p.id) + 1 : null,
     timesCalled: p.timesCalled,
     calledAt: p.calledAt,
-    closedAt: null,
+    closedAt: p.closedAt ?? null,
     registeredBy: p.registeredBy,
     calledBy: null,
+    referral: p.referral ?? null,
   }
 }
 
@@ -115,6 +162,9 @@ const error = (status: number, message: string, extra: Record<string, unknown> =
 function capitalizar(t: string) {
   return t.trim().replace(/\s+/g, ' ').toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, a: string, l: string) => a + l.toUpperCase())
 }
+
+/** La sala que sugiere la API: la que tiene menos personas esperando. */
+const menosLlena = () => [...SALAS].sort((a, b) => enEspera(a.id).length - enEspera(b.id).length)[0].id
 
 function abiertaDe(deskId: string) {
   return personas.find((p) => p.deskId === deskId && p.status === 'CALLED') ?? null
@@ -129,6 +179,11 @@ function escritorio(deskId: string, url: URL) {
     open: abiertaDe(deskId) ? ticket(abiertaDe(deskId)!) : null,
     waiting: enEspera(desk.roomId).map(ticket),
     attendedToday: personas.filter((p) => p.roomId === desk.roomId && p.status === 'ATTENDED').length + 11,
+    recent: personas
+      .filter((p) => p.deskId === deskId && p.status === 'ATTENDED')
+      .sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? ''))
+      .slice(0, 10)
+      .map(ticket),
     canRegister: true,
     freeOrder: libre,
   }
@@ -138,7 +193,7 @@ function llamar(deskId: string, persona: Persona | undefined, openTicketId: stri
   const abierta = abiertaDe(deskId)
   if ((abierta?.id ?? null) !== openTicketId) return error(409, 'La pantalla no estaba al día.', { code: 'stale_screen', openTicket: abierta ? ticket(abierta) : null })
   if (!persona) return error(404, 'No hay personas en espera.')
-  if (abierta) abierta.status = 'ATTENDED'
+  if (abierta) Object.assign(abierta, { status: 'ATTENDED', closedAt: new Date().toISOString() })
   persona.status = 'CALLED'
   persona.deskId = deskId
   persona.calledAt = new Date().toISOString()
@@ -163,7 +218,7 @@ export function instalarAdmisionesDePrueba() {
   window.setInterval(() => {
     const [firstName, lastName] = nuevos[consecutivo % nuevos.length]
     personas.push({
-      id: `a-${consecutivo}`, code: `ADM-${String(consecutivo).padStart(3, '0')}`, firstName, lastName, status: 'WAITING', roomId: 'sala-lab',
+      id: `a-${consecutivo}`, firstName, lastName, status: 'WAITING', roomId: 'sala-lab',
       deskId: null, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
     })
     consecutivo += 1
@@ -199,15 +254,15 @@ export function instalarAdmisionesDePrueba() {
 
     if (deskDeSala && metodo === 'POST') {
       const number = Number(cuerpo.number)
-      if (puestos.some((d) => d.isActive && d.number === number)) return error(400, `Ya hay un puesto con el número ${number}. Elige otro.`)
-      puestos.push({ id: `p-${Date.now()}`, roomId: 'sala-lab', name: (cuerpo.name as string) || `Puesto ${number}`, number, isActive: true, busyBy: null })
+      if (puestos.some((d) => d.isActive && d.number === number)) return error(400, `Ya hay una ventanilla con el número ${number}. Elige otro.`)
+      puestos.push({ id: `p-${Date.now()}`, roomId: 'sala-lab', name: (cuerpo.name as string) || `Ventanilla ${number}`, number, isActive: true, busyBy: null })
       return json({ room: {} }, 201)
     }
     if (puestoId) {
       const d = puestos.find((x) => x.id === puestoId)
-      if (!d) return error(404, 'Ese puesto no existe.')
+      if (!d) return error(404, 'Esa ventanilla no existe.')
       if (metodo === 'DELETE') {
-        if (d.busyBy) return error(409, 'Ese puesto está atendiendo a alguien.')
+        if (d.busyBy) return error(409, 'Esa ventanilla está atendiendo a alguien.')
         puestos = puestos.filter((x) => x.id !== puestoId)
       } else Object.assign(d, cuerpo)
       return json({ room: {} })
@@ -215,9 +270,9 @@ export function instalarAdmisionesDePrueba() {
 
     if (ruta === '/api/users/roles') {
       return json([
-        { role: 'ADMIN', label: 'Administrador', description: 'Configura el negocio y ve todo el sistema.', usesRoom: false, defaultSections: [] },
-        { role: 'ADMISSIONS', label: 'Admisionista', description: 'Llama desde un puesto de admisión a quien llega sin cita.', usesRoom: true, defaultSections: ['admissions', 'agenda'] },
-        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y lo manda a su sala.', usesRoom: true, defaultSections: ['admission-register'] },
+        { role: 'ADMIN', label: 'Administrador', description: 'Configura el negocio y ve todo el sistema.', usesRoom: false, usesReferralOffices: false, defaultSections: [] },
+        { role: 'ADMISSIONS', label: 'Admisionista', description: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.', usesRoom: true, usesReferralOffices: true, defaultSections: ['admissions', 'agenda'] },
+        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y lo manda a un módulo de admisiones.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
       ])
     }
     if (ruta === '/api/users' && metodo === 'GET') return json(usuarios)
@@ -229,12 +284,16 @@ export function instalarAdmisionesDePrueba() {
     }
     const usuarioId = ruta.match(/^\/api\/users\/([^/]+)$/)?.[1]
     if (usuarioId) {
-      usuarios = usuarios.map((u) => (u.id === usuarioId ? { ...u, ...cuerpo, room: SALAS.find((s) => s.id === (cuerpo.roomId ?? u.roomId)) ?? null } : u))
+      usuarios = usuarios.map((u) => (u.id === usuarioId ? { ...u, ...cuerpo, ...(Array.isArray(cuerpo.referralOfficeIds) ? { referralOffices: cuerpo.referralOfficeIds.map((id) => ({ id, name: String(id), number: null })) } : {}), room: SALAS.find((s) => s.id === (cuerpo.roomId ?? u.roomId)) ?? null } : u))
       return json(usuarios.find((u) => u.id === usuarioId))
     }
 
     if (ruta === '/api/admissions/rooms') {
-      return json(SALAS.map((s) => ({ ...s, waiting: enEspera(s.id).length, desksActive: puestos.filter((d) => d.roomId === s.id && d.isActive).length, mine: false })))
+      const lista = SALAS.map((s) => {
+        const suyas = puestos.filter((d) => d.roomId === s.id && d.isActive)
+        return { ...s, waiting: enEspera(s.id).length, desksActive: suyas.length, desksInUse: suyas.filter((d) => d.busyBy).length, mine: false }
+      })
+      return json(lista.map((s) => ({ ...s, suggested: s.id === menosLlena() })))
     }
     if (ruta === '/api/admissions/options') {
       return json(
@@ -246,16 +305,31 @@ export function instalarAdmisionesDePrueba() {
         })),
       )
     }
+    if (ruta === '/api/admissions/destinations') return json(destinos())
+    if (ruta === '/api/admissions/direct') {
+      const firstName = capitalizar(String(cuerpo.firstName ?? ''))
+      const lastName = capitalizar(String(cuerpo.lastName ?? ''))
+      const referral = enviarA(cuerpo, `${firstName} ${lastName}`)
+      if (referral instanceof Response) return referral
+      const ahora = new Date().toISOString()
+      const p: Persona = {
+        id: `a-${consecutivo++}`, firstName, lastName, status: 'ATTENDED', roomId: 'sala-lab', deskId: String(cuerpo.deskId),
+        arrivedAt: ahora, calledAt: ahora, timesCalled: 0, registeredBy: PORTERO, referral, closedAt: ahora,
+      }
+      personas.push(p)
+      return json({ ticket: ticket(p), referral }, 201)
+    }
     if (ruta === '/api/admissions/desk') return json(escritorio(url.searchParams.get('officeId') ?? 'p-1', new URL(window.location.href)))
     if (ruta === '/api/admissions/tickets/mine') return json([...personas].reverse().slice(0, 30).map(ticket))
     if (ruta === '/api/admissions/tickets' && metodo === 'POST') {
       const firstName = capitalizar(String(cuerpo.firstName ?? ''))
       const lastName = capitalizar(String(cuerpo.lastName ?? ''))
       if (!firstName) return error(400, 'Escribe el nombre.')
-      const ya = personas.find((p) => p.roomId === cuerpo.roomId && ['WAITING', 'CALLED'].includes(p.status) && nombre(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase())
+      const roomId = typeof cuerpo.roomId === 'string' ? cuerpo.roomId : menosLlena()
+      const ya = personas.find((p) => p.roomId === roomId && ['WAITING', 'CALLED'].includes(p.status) && nombre(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase())
       if (ya && !cuerpo.confirmDuplicate) return error(409, `${nombre(ya)} ya está esperando.`, { code: 'already_waiting', ticket: ticket(ya) })
       const p: Persona = {
-        id: `a-${consecutivo}`, code: `ADM-${String(consecutivo++).padStart(3, '0')}`, firstName, lastName, status: 'WAITING', roomId: String(cuerpo.roomId),
+        id: `a-${consecutivo++}`, firstName, lastName, status: 'WAITING', roomId,
         deskId: null, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
       }
       personas.push(p)
@@ -274,9 +348,17 @@ export function instalarAdmisionesDePrueba() {
           p.timesCalled += 1
           p.calledAt = new Date().toISOString()
           return json({ ticket: ticket(p), alreadyApplied: false })
+        case 'refer': {
+          if (p.referral && p.referral.status !== 'WAITING') return error(409, 'El médico ya la llamó: no se puede cambiar.')
+          const referral = enviarA(cuerpo, nombre(p))
+          if (referral instanceof Response) return referral
+          Object.assign(p, { status: 'ATTENDED', referral, closedAt: p.closedAt ?? new Date().toISOString() })
+          return json({ ticket: ticket(p), referral, alreadyApplied: false })
+        }
         case 'attended':
         case 'absent':
           p.status = accion[2] === 'attended' ? 'ATTENDED' : 'ABSENT'
+          p.closedAt = new Date().toISOString()
           return json({ ticket: ticket(p), alreadyApplied: false })
         case 'cancel':
           if (p.status !== 'WAITING') return error(409, 'Esta persona ya fue llamada: no se puede cambiar.')

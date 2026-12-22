@@ -41,11 +41,11 @@ test('iniciales: sin el titulo ni "de"', () => {
   assert.equal(iniciales(''), '?')
 })
 
-test('filtrarPorTexto: nombre sin tildes, documento con puntos y turno', () => {
+test('filtrarPorTexto: nombre sin tildes, documento con puntos; el codigo ya no', () => {
   const filas = [fila(), fila({ appointmentId: 'a2', patientName: 'Ana Gómez', document: '1123456789', ticket: ticket({ id: 't2', code: 'C-010' }) })]
   assert.deepEqual(filtrarPorTexto(filas, 'perez').map((f) => f.appointmentId), ['a1'])
   assert.deepEqual(filtrarPorTexto(filas, '1.123.456').map((f) => f.appointmentId), ['a2'])
-  assert.deepEqual(filtrarPorTexto(filas, 'c-010').map((f) => f.appointmentId), ['a2'])
+  assert.deepEqual(filtrarPorTexto(filas, 'c-010'), [])
   assert.equal(filtrarPorTexto(filas, '  ').length, 2)
 })
 
@@ -82,4 +82,28 @@ test('tiempoEsperando y vecesLlamado', () => {
   assert.equal(vecesLlamado(0), null)
   assert.equal(vecesLlamado(1), 'Llamado 1 vez')
   assert.equal(vecesLlamado(3), 'Llamado 3 veces')
+})
+
+test('las enviadas por admisiones: filas sin cita y quien sigue entre todos (SPEC-47)', async () => {
+  const { filasEnviadas, esQuienSigue } = await import('@/lib/consultorio/vista-del-medico')
+  const { escritorioDesdeBackend, panelDeLaFila } = await import('@/lib/consultorio/escritorio')
+  const enviada = { id: 't5', status: 'WAITING', patientName: 'Ana Pérez', appointmentTime: null, fromAdmissions: true }
+  const e = escritorioDesdeBackend({
+    professional: { id: 'm', name: 'Dra. Ruiz' },
+    queue: [enviada, ticket({ id: 't1' })],
+    agenda: [fila({ queuePosition: 2 })],
+    referred: [
+      { group: 'WAITING', ticket: enviada, queuePosition: 1, recoverable: false, recallEndedAt: null },
+      { group: 'IN_SERVICE', ticket: { id: 't6' }, queuePosition: null },
+      { group: 'WAITING', ticket: null },
+    ],
+  })
+  assert.equal(e.queue[0].fromAdmissions, true)
+  assert.equal(e.queue[1].fromAdmissions, false)
+  const filas = filasEnviadas(e)
+  assert.deepEqual(filas.map((f) => f.patientName), ['Ana Pérez'], 'la que esta en consulta va arriba')
+  assert.equal(esQuienSigue(e, filas[0]), true)
+  assert.equal(esQuienSigue(e, e.agenda[0]), false)
+  assert.deepEqual(panelDeLaFila(filas[0]).acciones, ['llamar'])
+  assert.deepEqual(filasEnviadas({}), [])
 })

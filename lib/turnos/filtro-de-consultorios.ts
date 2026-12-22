@@ -30,7 +30,7 @@ export interface OpcionDeServicio {
   nombre: string
 }
 
-type ModuloFiltrable = { id: string; nombre: string; servicioId?: string | null }
+type ModuloFiltrable = { id: string; nombre: string; nombreEnPantalla?: string | null; servicioId?: string | null }
 type ServicioDeLaLista = { id: string; nombre: string; activo: boolean }
 
 export function hayFiltro(filtro: FiltroDeConsultorios): boolean {
@@ -68,5 +68,5 @@ function textoBuscable({ nombreServicio, ocupantes }: ContextoDelFiltro): (modul
   const medicosDe = new Map<string, string[]>()
   for (const { moduloId, nombre } of ocupantes) medicosDe.set(moduloId, [...(medicosDe.get(moduloId) ?? []), nombre])
   return (modulo) =>
-    sinTildesNiMayusculas([modulo.nombre, nombreServicio(modulo.servicioId), ...(medicosDe.get(modulo.id) ?? [])].join(' '))
+    sinTildesNiMayusculas([modulo.nombre, modulo.nombreEnPantalla ?? '', nombreServicio(modulo.servicioId), ...(medicosDe.get(modulo.id) ?? [])].join(' '))
 }

@@ -111,14 +111,14 @@ export default function SeccionHorarios({ ajustes, guardar }: Props) {
         <div className="rounded-xl bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
           {cupos.total > 0 ? (
             <>
-              Un medico de jornada completa tiene <strong className="font-semibold text-brand-800">{cupos.total} cupos</strong>{' '}
-              al dia: {cupos.manana} en la mañana y {cupos.tarde} en la tarde. La ultima cita de cada jornada es la que
-              alcanza a terminar antes del cierre. En que jornada trabaja cada medico se define en{' '}
+              Un médico de jornada completa tiene <strong className="font-semibold text-brand-800">{cupos.total} cupos</strong>{' '}
+              al día: {cupos.manana} en la mañana y {cupos.tarde} en la tarde. La última cita de cada jornada es la que
+              alcanza a terminar antes del cierre. En qué jornada trabaja cada médico se define en{' '}
               <strong className="font-semibold">{nombreDeSeccion('/admin/profesionales', ajustes.nombresSecciones)}</strong>.
             </>
           ) : (
             <span className="font-semibold text-red-600">
-              Con estas horas no cabe ninguna consulta. Revisa que cada jornada termine despues de empezar y que dure al
+              Con estas horas no cabe ninguna consulta. Revisa que cada jornada termine después de empezar y que dure al
               menos lo que dura una consulta.
             </span>
           )}
@@ -142,11 +142,11 @@ function DuracionDeLaConsulta({ minutos, cambiar }: { minutos: number; cambiar: 
 
   return (
     <Campo
-      etiqueta="Duracion de cada consulta (minutos)"
+      etiqueta="Duración de cada consulta (minutos)"
       ayuda={
         invalida
-          ? `Escribe un numero entero de ${DURACION_DE_CITA_MINIMA} a ${DURACION_DE_CITA_MAXIMA}.`
-          : 'Es el alto de cada franja del horario. De aqui sale cuantos pacientes caben por medico.'
+          ? `Escribe un número entero de ${DURACION_DE_CITA_MINIMA} a ${DURACION_DE_CITA_MAXIMA}.`
+          : 'Es el alto de cada franja del horario. De aquí sale cuántos pacientes caben por médico.'
       }
     >
       <Entrada

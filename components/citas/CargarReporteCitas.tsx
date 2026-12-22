@@ -271,14 +271,14 @@ export default function CargarReporteCitas({
                   Cancelar
                 </Button>
                 <Button onClick={() => setPaso(2)}>
-                  Entendido, subir archivo
+                  Siguiente
                   <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </Button>
               </>
             ) : (
               <Button variant="secondary" onClick={() => setPaso(1)} disabled={subiendo}>
                 <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                Atras
+                Atrás
               </Button>
             )}
           </div>
@@ -300,15 +300,15 @@ export default function CargarReporteCitas({
             </p>
             <p className="mt-1.5 text-sm leading-6 text-brand-900/80">
               En el servidor de informes, exporta el <strong className="font-semibold">Reporte de citas
-              asignadas</strong> con la opcion <strong className="font-semibold">XML</strong>. Si el informe lo
+              asignadas</strong> con la opción <strong className="font-semibold">XML</strong>. Si el informe lo
               descarga con nombre <strong className="font-semibold">.xls</strong>, sirve igual: por dentro es
               ese mismo XML. El mismo reporte exportado a{' '}
-              <strong className="font-semibold">Excel (.xlsx)</strong> tambien se puede subir, aunque el XML
-              es mas limpio y da menos problemas.
+              <strong className="font-semibold">Excel (.xlsx)</strong> también se puede subir, aunque el XML
+              es más limpio y da menos problemas.
             </p>
             <p className="mt-2 flex items-start gap-2 text-sm font-medium leading-6 text-brand-900/80">
               <Prohibit size={17} weight="bold" className="mt-0.5 shrink-0" />
-              No sirve ningun otro informe, ni PDF ni CSV: tiene que ser el Reporte de citas asignadas.
+              No sirve ningún otro informe, ni PDF ni CSV: tiene que ser el Reporte de citas asignadas.
             </p>
           </div>
 
@@ -323,9 +323,9 @@ export default function CargarReporteCitas({
               ))}
             </ul>
             <p className="mt-3 text-xs leading-5 text-slate-500">
-              Del reporte solo se guarda eso. La edad, el sexo, el telefono, la EPS y las observaciones no
+              Del reporte solo se guarda eso. La edad, el sexo, el teléfono, la EPS y las observaciones no
               entran al sistema. Subir dos veces el mismo archivo no duplica pacientes, y las citas de quien
-              ya registro su llegada se dejan como estan.
+              ya registró su llegada se dejan como están.
             </p>
           </div>
 
@@ -355,9 +355,9 @@ export default function CargarReporteCitas({
               <FileCode size={22} />
             </span>
             <div>
-              <p className="text-sm font-semibold text-slate-900">Arrastra aqui el archivo</p>
+              <p className="text-sm font-semibold text-slate-900">Arrastra aquí el archivo</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                o eligelo desde el equipo · maximo 10 MB
+                o elígelo desde el equipo · máximo 10 MB
               </p>
             </div>
             <Button loading={subiendo} onClick={() => entrada.current?.click()}>
@@ -373,7 +373,7 @@ export default function CargarReporteCitas({
         open={diaPasado !== null}
         onClose={() => setDiaPasado(null)}
         onConfirm={confirmarDiaPasado}
-        title="¿Cargar un dia que ya paso?"
+        title="¿Cargar un día que ya pasó?"
         message={
           diaPasado
             ? diaPasado.fechas.length > 0
@@ -381,7 +381,7 @@ export default function CargarReporteCitas({
               : diaPasado.mensaje
             : undefined
         }
-        confirmLabel="Si, cargar"
+        confirmLabel="Cargar agenda"
       />
 
       <Modal
@@ -391,7 +391,7 @@ export default function CargarReporteCitas({
         title={desenlace?.resultado.titulo ?? ''}
         description={desenlace?.archivo}
         headerIcon={desenlace ? <IconoDeTono tono={desenlace.resultado.tono} /> : null}
-        footer={<Button onClick={cerrarDesenlace}>Entendido</Button>}
+        footer={<Button onClick={cerrarDesenlace}>Cerrar</Button>}
       >
         {desenlace ? (
           <>
@@ -470,7 +470,7 @@ function Rechazos({ rechazos }: { rechazos: readonly RechazoDeFila[] }) {
         ))}
       </ul>
       {rechazos.length > ERRORES_VISIBLES ? (
-        <p className="mt-2 font-semibold text-red-700">y {rechazos.length - ERRORES_VISIBLES} mas.</p>
+        <p className="mt-2 font-semibold text-red-700">y {rechazos.length - ERRORES_VISIBLES} más.</p>
       ) : null}
     </div>
   )

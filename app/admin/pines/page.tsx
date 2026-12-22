@@ -18,7 +18,7 @@ export default async function PinesPage() {
       rol="ADMINISTRADOR"
       seccion="/admin/pines"
       title="PIN de médicos"
-      description="El PIN de 6 digitos con que cada medico entra a su consultorio, sin enlaces. Lo sortea el sistema o lo escribes tu, lo entregas tu, y lo puedes cambiar o desactivar cuando quieras."
+      description="El PIN de 6 dígitos con que cada médico entra a su consultorio, sin enlaces. Lo sortea el sistema o lo escribes tu, lo entregas tu, y lo puedes cambiar o desactivar cuando quieras."
     >
       <PinesClient puedeGestionar={puedeGestionar} jornadas={jornadas} />
     </RoleShell>

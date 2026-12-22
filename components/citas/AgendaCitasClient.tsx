@@ -86,14 +86,15 @@ import {
   horarioDeLaAgenda,
   otraJornadaConResultados,
   paginaDesdeBackend,
-  rutaDeLaAgenda,
-  rutaDeLaPagina,
+  consultaDeLaAgenda,
+  consultaDeLaPagina,
   separarPorCoincidencia,
   serviciosDeLaAgenda,
   type AgendaDelDia,
   type FiltrosDeLaAgenda,
   type TarjetaDeLaAgenda,
 } from '@/lib/citas/agenda-por-tarjetas'
+import { pedirAgenda } from '@/lib/api/agenda-de-citas'
 import { rotuloDeConsultorio } from '@/lib/turnos/nombre-consultorio'
 import { rotuloDeLoQueAtiende } from '@/lib/catalogo-del-medico/lo-que-atiende'
 import {
@@ -313,7 +314,7 @@ export default function AgendaCitasClient({
     // pestaña si, porque lo de antes ya no es lo que se pidio.
     if (!mostrada || mostrada.fecha !== pedido.fecha || mostrada.jornada !== pedido.jornada) setCargando(true)
     try {
-      const datos = agendaDesdeBackend(await pedir<unknown>(rutaDeLaAgenda(pedido)), pedido)
+      const datos = agendaDesdeBackend(await pedirAgenda(consultaDeLaAgenda(pedido)), pedido)
       if (generacion !== generacionRef.current) return 'reemplazada'
       // Las paginas de todas las tarjetas vuelven a empezar.
       paginasEnCursoRef.current = new Set()
@@ -366,12 +367,12 @@ export default function AgendaCitasClient({
     paginasEnCursoRef.current.add(profesionalId)
     setCargandoMas(new Set(paginasEnCursoRef.current))
     try {
-      const cuerpo = await pedir<unknown>(rutaDeLaPagina(pedido, profesionalId, tarjeta.citas.length))
+      const cuerpo = await pedirAgenda(consultaDeLaPagina(pedido, profesionalId, tarjeta.citas.length))
       const pagina = paginaDesdeBackend(cuerpo, profesionalId, actual.fecha)
       if (generacion !== generacionRef.current || !pagina) return
       setAgenda((previa) => (previa ? conPagina(previa, pagina) : previa))
     } catch (error) {
-      if (generacion === generacionRef.current) toast.error('No se pudieron cargar mas citas', mensajeDeError(error))
+      if (generacion === generacionRef.current) toast.error('No se pudieron cargar más citas', mensajeDeError(error))
     } finally {
       if (generacion === generacionRef.current) {
         paginasEnCursoRef.current.delete(profesionalId)
@@ -668,7 +669,7 @@ export default function AgendaCitasClient({
               <button
                 type="button"
                 onClick={() => moverDia(-1)}
-                aria-label="Dia anterior"
+                aria-label="Día anterior"
                 className="grid h-full w-9 place-items-center rounded-l-lg text-slate-400 transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-brand-50 hover:text-brand-600 active:scale-95 active:transition-transform active:duration-[var(--toque)]"
               >
                 <CaretLeft size={16} weight="bold" />
@@ -681,14 +682,14 @@ export default function AgendaCitasClient({
                   onChange={(e) => {
                     if (esFechaValida(e.target.value)) setFecha(e.target.value)
                   }}
-                  aria-label="Dia de la agenda"
+                  aria-label="Día de la agenda"
                   className="h-full w-[11.75rem] rounded-none border-0 bg-transparent shadow-none hover:bg-slate-50"
                 />
               </span>
               <button
                 type="button"
                 onClick={() => moverDia(1)}
-                aria-label="Dia siguiente"
+                aria-label="Día siguiente"
                 className="grid h-full w-9 place-items-center rounded-r-lg text-slate-400 transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-brand-50 hover:text-brand-600 active:scale-95 active:transition-transform active:duration-[var(--toque)]"
               >
                 <CaretRight size={16} weight="bold" />
@@ -708,7 +709,7 @@ export default function AgendaCitasClient({
                 {fechaLarga(fecha)}
               </span>
               {esPasado ? (
-                <span className="block text-xs font-medium text-amber-600">Dia pasado: solo consulta</span>
+                <span className="block text-xs font-medium text-amber-600">Día pasado: solo consulta</span>
               ) : fecha === hoyEnColombia() ? (
                 <span className="block text-xs font-medium text-emerald-600">Agenda de hoy</span>
               ) : null}
@@ -732,7 +733,7 @@ export default function AgendaCitasClient({
               <Button
                 variant="secondary"
                 onClick={() => setPurgaAbierta(true)}
-                title="Quitar nombre y documento de los pacientes de dias viejos"
+                title="Quitar nombre y documento de los pacientes de días viejos"
                 className="w-full sm:w-auto"
               >
                 <Eraser size={18} weight="bold" aria-hidden="true" />
@@ -888,7 +889,7 @@ export default function AgendaCitasClient({
             <EmptyState
               icon={Warning}
               title="No se pudo cargar el horario"
-              description={errorDeCarga ?? 'Revisa la conexion. Se sigue intentando solo; tambien puedes reintentar ahora.'}
+              description={errorDeCarga ?? 'Revisa la conexión. Se sigue intentando solo; también puedes reintentar ahora.'}
               action={
                 <Button variant="secondary" onClick={() => void recargarAgenda()}>
                   Reintentar
@@ -904,7 +905,7 @@ export default function AgendaCitasClient({
             <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <Warning size={20} weight="fill" className="mt-0.5 shrink-0" />
               <span>
-                Este dia ya paso: la agenda se puede consultar, pero no se pueden agendar citas. Una cita en
+                Este día ya pasó: la agenda se puede consultar, pero no se pueden agendar citas. Una cita en
                 una fecha pasada no la va a registrar nadie en admisiones y solo ensucia la agenda.
               </span>
             </div>
@@ -1038,8 +1039,8 @@ export default function AgendaCitasClient({
               </div>
 
               <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-xs leading-5 text-slate-500">
-                El turno no se genera todavia: sale cuando se confirma la llegada del paciente. Si la cita es para
-                hoy, al agendarla se pregunta si ya llego.
+                El turno no se genera todavía: sale cuando se confirma la llegada del paciente. Si la cita es para
+                hoy, al agendarla se pregunta si ya llegó.
               </p>
             </>
           )}
@@ -1059,7 +1060,7 @@ export default function AgendaCitasClient({
               <>
                 <Button type="button" variant="secondary" onClick={() => setPasoDelAlta(1)}>
                   <CaretLeft size={16} weight="bold" aria-hidden="true" />
-                  Atras
+                  Atrás
                 </Button>
                 <Button type="submit" loading={guardando} disabled={!!problemaDeLaHora}>
                   Agendar cita
@@ -1196,13 +1197,13 @@ export default function AgendaCitasClient({
 
             {detalle.estado === 'PROGRAMADA' ? (
               <p className="text-sm leading-6 text-slate-600">
-                Todavia no ha llegado. Si el paciente cancelo o cambio de fecha en Salud Plus, cancela la cita
-                aqui para liberar el cupo: la nueva fecha llega sola con la carga de ese dia. Si solo hay que
-                pasarlo a otro medico, no la canceles: se cambia el profesional.
+                Todavía no ha llegado. Si el paciente canceló o cambió de fecha en Salud Plus, cancela la cita
+                aquí para liberar el cupo: la nueva fecha llega sola con la carga de ese día. Si solo hay que
+                pasarlo a otro médico, no la canceles: se cambia el profesional.
               </p>
             ) : (
               <p className="text-sm leading-6 text-slate-600">
-                El paciente ya registro su llegada, asi que la cita no se puede cancelar: su turno ya esta
+                El paciente ya registró su llegada, así que la cita no se puede cancelar: su turno ya está
                 en la fila del doctor.
               </p>
             )}
@@ -1252,14 +1253,14 @@ export default function AgendaCitasClient({
       >
         <div className="space-y-3">
           <p className="text-sm leading-6 text-slate-600">
-            Cancela tambien aqui la cita que el paciente cancelo o reprogramo en Salud Plus: el cupo queda
-            libre y, si reprogramo, su nueva cita llega con la carga de ese dia.
+            Cancela también aquí la cita que el paciente canceló o reprogramó en Salud Plus: el cupo queda
+            libre y, si reprogramó, su nueva cita llega con la carga de ese día.
           </p>
-          <Campo etiqueta="Motivo" ayuda="Queda guardado junto con quien cancela y a que hora.">
+          <Campo etiqueta="Motivo" ayuda="Queda guardado junto con quien cancela y a qué hora.">
             <Entrada
               value={motivoCancelar}
               onChange={(e) => setMotivoCancelar(e.target.value)}
-              placeholder="El paciente aviso que no puede venir"
+              placeholder="El paciente avisó que no puede venir"
               maxLength={200}
             />
           </Campo>
@@ -1270,7 +1271,7 @@ export default function AgendaCitasClient({
       <Modal
         open={!!confirmacion}
         onClose={() => {
-          if (confirmacion) toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
+          if (confirmacion) toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando esté aquí.`)
           setConfirmacion(null)
         }}
         title="Registrar la llegada"
@@ -1285,13 +1286,13 @@ export default function AgendaCitasClient({
               <Button
                 variant="secondary"
                 onClick={() => {
-                  toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando este aqui.`)
+                  toast.info('Cita programada', `Registra la llegada de ${confirmacion.nombrePaciente} cuando esté aquí.`)
                   setConfirmacion(null)
                 }}
               >
-                Todavia no ha llegado
+                Todavía no ha llegado
               </Button>
-              <Button onClick={confirmarLlegada}>Si, registrar llegada</Button>
+              <Button onClick={confirmarLlegada}>Registrar llegada</Button>
             </div>
           ) : undefined
         }
@@ -1300,8 +1301,8 @@ export default function AgendaCitasClient({
           <div className="space-y-5">
             <PasosDeVentana pasos={['Cita agendada', 'Llegada registrada']} actual={2} />
             <p className="text-sm leading-6 text-slate-600">
-              <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya esta en el hospital?</strong>{' '}
-              Al registrar la llegada entra a la fila de su medico y sale el comprobante para dictarselo.
+              <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya está en el hospital?</strong>{' '}
+              Al registrar la llegada entra a la fila de su médico y sale el comprobante para dictárselo.
             </p>
           </div>
         ) : null}
@@ -1402,11 +1403,11 @@ function JornadaEnColumnas({
             <p className="mt-0.5 text-sm leading-6 text-slate-500">
               {filtrando
                   ? otraJornada
-                    ? `En esta jornada no hay nada que coincida, pero si en la jornada de ${nombreDeJornada(otraJornada)}.`
-                    : 'En esta jornada no hay pacientes, medicos ni consultorios que coincidan con lo que buscas. Prueba con otro texto o quita el filtro.'
+                    ? `En esta jornada no hay nada que coincida, pero sí en la jornada de ${nombreDeJornada(otraJornada)}.`
+                    : 'En esta jornada no hay pacientes, médicos ni consultorios que coincidan con lo que buscas. Prueba con otro texto o quita el filtro.'
                   : soloLectura
-                    ? 'Ese dia ningun medico tuvo pacientes agendados en esta jornada.'
-                    : 'Ningun medico tiene pacientes agendados aqui. Las citas llegan con el reporte del hospital: usa "Cargar agenda del hospital", arriba.'}
+                    ? 'Ese día ningún médico tuvo pacientes agendados en esta jornada.'
+                    : 'Ningún médico tiene pacientes agendados aquí. Las citas llegan con el reporte del hospital: usa "Cargar agenda del hospital", arriba.'}
             </p>
           </div>
           {filtrando && otraJornada ? (
@@ -1875,7 +1876,7 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
         {cargandoMas ? (
           <p className="flex items-center justify-center gap-2 py-2 text-xs font-medium text-slate-400" role="status">
             <CircleNotch size={14} className="animate-spin" aria-hidden="true" />
-            Cargando mas citas…
+            Cargando más citas…
           </p>
         ) : null}
       </div>
@@ -1940,15 +1941,12 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
   )
 })
 
-/** "C-007 · En espera": el codigo del turno y como va (SPEC-18). */
+/** "En espera", "Llamado"...: en que va quien ya llego (SPEC-18). */
 function TurnoDeLaCita({ turno }: { turno: NonNullable<CitaEnHorario['turno']> }) {
-  const estado = turno.estado ? ETIQUETA_DEL_TURNO[turno.estado] : null
+  const estado = turno.estado ? ETIQUETA_DEL_TURNO[turno.estado] : 'Ya llegó'
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold tabular-nums">
-      <span className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-slate-900">{turno.codigo}</span>
-      {estado ? (
-        <span className={cn('font-medium', turno.estado === 'LLAMADO' ? 'text-brand-700' : 'text-slate-500')}>{estado}</span>
-      ) : null}
+      <span className={cn('rounded-md border bg-white px-1.5 py-0.5', turno.estado === 'LLAMADO' ? 'border-brand-200 text-brand-700' : 'border-slate-200 text-slate-700')}>{estado}</span>
       {turno.tarde ? <span className="font-medium text-amber-700">· Llegó tarde</span> : null}
     </span>
   )

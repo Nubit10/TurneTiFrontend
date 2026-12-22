@@ -28,7 +28,6 @@ type Filtros = {
   servicioId: string
   moduloId: string
   estado: string
-  codigo: string
 }
 
 export default function HistoricoTurnos({ completo }: { completo: boolean }) {
@@ -37,7 +36,6 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
     servicioId: '',
     moduloId: '',
     estado: '',
-    codigo: '',
   })
   const [turnos, setTurnos] = useState<Turno[]>([])
   // Con reintento, y con aviso si todavia no se pudieron cargar (ver el hook).
@@ -74,13 +72,13 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
       // Se vacia: la tabla vieja bajo el filtro nuevo se leia como su resultado.
       setTurnos([])
       setTruncado(false)
-      toast.error('No se pudo consultar el historico', mensajeDeError(error))
+      toast.error('No se pudo consultar el histórico', mensajeDeError(error))
     } finally {
       if (consulta.esVigente()) setBuscando(false)
     }
   }, [consultas])
 
-  // El retraso evita lanzar una consulta con cada tecla del campo de turno.
+  // El retraso evita lanzar una consulta con cada cambio seguido de los filtros.
   const filtrosDiferidos = useValorConRetraso(filtros)
   useEffect(() => {
     buscar(filtrosDiferidos)
@@ -95,7 +93,7 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
         </p>
       ) : null}
       <Card>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Campo etiqueta="Fecha">
             <Entrada
               type="date"
@@ -121,7 +119,7 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
           </Campo>
 
           {completo ? (
-            <Campo etiqueta="Modulo">
+            <Campo etiqueta="Módulo">
               <Seleccion
                 value={filtros.moduloId}
                 onChange={(e) => setFiltros((f) => ({ ...f, moduloId: e.target.value }))}
@@ -150,14 +148,6 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
             </Seleccion>
           </Campo>
 
-          <Campo etiqueta="Turno">
-            <Entrada
-              value={filtros.codigo}
-              onChange={(e) => setFiltros((f) => ({ ...f, codigo: e.target.value.toUpperCase() }))}
-              placeholder="A-025"
-              maxLength={20}
-            />
-          </Campo>
         </div>
       </Card>
 
@@ -167,7 +157,7 @@ export default function HistoricoTurnos({ completo }: { completo: boolean }) {
         </CardHeader>
         {truncado ? (
           <p role="status" className="mx-5 mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-            Hay mas turnos de los que se muestran. Acota las fechas o los filtros para verlos todos.
+            Hay más turnos de los que se muestran. Acota las fechas o los filtros para verlos todos.
           </p>
         ) : null}
         <CardContent padded={false}>

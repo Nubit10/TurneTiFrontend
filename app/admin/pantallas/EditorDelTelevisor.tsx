@@ -90,7 +90,7 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
   {
     nombre: 'Turnos',
     pestanas: [
-      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Elige de qué consultorios salen los turnos en este televisor.' },
+      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Consultorios, ventanillas de admisiones o las dos cosas.' },
       { id: 'columna', etiqueta: 'Columna Servicio', icono: Columns, titulo: 'Columna Servicio', descripcion: 'Qué se lee junto a cada turno. Solo cambia lo que se ve; la voz no cambia.' },
     ],
   },
@@ -118,13 +118,13 @@ interface Borradores {
 const borradoresDe = (t: TelevisorDeLaSala): Borradores => ({
   nombre: t.nombre,
   salaId: t.salaId,
-  muestra: { muestra: t.muestra, consultorioIds: [...t.consultorioIds] },
+  muestra: { muestra: t.muestra, consultorioIds: [...t.consultorioIds], admisiones: t.admisiones },
   columna: borradorDe(t.presentacion),
   diseno: copiarDiseno(t.diseno),
   contenido: { ...t.contenido },
 })
 
-const firmaDeMuestra = (m: LoQueMuestra) => JSON.stringify(m.muestra === 'consultorios' ? [...m.consultorioIds].sort() : m.muestra)
+const firmaDeMuestra = (m: LoQueMuestra) => JSON.stringify([m.admisiones, m.muestra === 'consultorios' ? [...m.consultorioIds].sort() : m.muestra])
 const firmaDeColumna = (c: BorradorDeColumna) => JSON.stringify(presentacionDe(c))
 
 /** Que pestañas tienen cambios sin guardar. */
@@ -158,7 +158,9 @@ function conBorradores(t: TelevisorDeLaSala, b: Borradores, pestanas: Set<IdDePe
   return {
     ...t,
     ...(pestanas.has('general') ? { nombre: b.nombre.trim(), salaId: b.salaId } : {}),
-    ...(pestanas.has('muestra') ? { muestra: b.muestra.muestra, consultorioIds: b.muestra.muestra === 'consultorios' ? [...b.muestra.consultorioIds] : [] } : {}),
+    ...(pestanas.has('muestra') 
+      ? { muestra: b.muestra.muestra, consultorioIds: b.muestra.muestra === 'consultorios' ? [...b.muestra.consultorioIds] : [], admisiones: b.muestra.admisiones }
+      : {}),
     ...(pestanas.has('columna') ? { presentacion: presentacionDe(b.columna) } : {}),
     ...(pestanas.has('diseno') ? { diseno: copiarDiseno(b.diseno), publicidad: esDePublicidad(b.diseno) } : {}),
     ...(pestanas.has('contenido') ? { contenido: { ...b.contenido } } : {}),
@@ -179,7 +181,7 @@ interface Props {
   televisor: TelevisorDeLaSala
   salas: Sala[]
   servicios: Servicio[]
-  /** Los consultorios que se pueden elegir (sin los puestos de admision). */
+  /** Los consultorios que se pueden elegir (sin las ventanillas de admisiones). */
   consultorios: readonly ConsultorioElegible[]
   codigoDelNegocio: string
   /** «Cambiar los consultorios de la sala» desde «Qué muestra». */
@@ -270,7 +272,7 @@ export default function EditorDelTelevisor({
           if (borradores.nombre.trim() !== base.nombre) cuerpo.name = borradores.nombre.trim()
           if (borradores.salaId !== base.salaId) cuerpo.roomId = borradores.salaId
         }
-        if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds))
+        if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds, borradores.muestra.admisiones))
         if (datos.has('columna')) cuerpo.presentation = presentacionHaciaElBackend(presentacionDe(borradores.columna))
         const respuesta = await pedir<unknown>(rutaDelTelevisor(base.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         actual = televisorRespondido(respuesta).televisor ?? conBorradores(actual, borradores, datos)
@@ -332,7 +334,7 @@ export default function EditorDelTelevisor({
     else onClose()
   }
 
-  const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, sala)
+  const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, sala, borradores.muestra.admisiones)
   const muestras = muestrasDe(borradores.contenido, elementos)
   const enSala = sala?.televisores.length ?? 1
   const encontrada = PESTANAS.find((p) => p.id === pestana) ?? PESTANAS[0]
@@ -425,7 +427,7 @@ export default function EditorDelTelevisor({
                 otros={otrosTelevisores}
                 alElegir={(elegido) => {
                   if (pestana === 'muestra') {
-                    setBorradores((b) => ({ ...b, muestra: { muestra: elegido.muestra, consultorioIds: [...elegido.consultorioIds] } }))
+                    setBorradores((b) => ({ ...b, muestra: { muestra: elegido.muestra, consultorioIds: [...elegido.consultorioIds], admisiones: elegido.admisiones } }))
                     toast.info('Copiado', `Lo que muestra ${elegido.nombre}. Revísalo y pulsa «Guardar cambios».`)
                   } else if (pestana === 'contenido') {
                     setBorradores((b) => ({ ...b, contenido: contenidoCopiadoDe(elegido.contenido) }))
@@ -632,7 +634,7 @@ function PieDelEditor({
         </PopoverContent>
       </Popover>
       <Button variant="secondary" className="!min-h-10 !flex-none" onClick={alDescartar} disabled={!hayCambios || guardando}>
-        Descartar
+        Descartar cambios
       </Button>
       <Button className="!min-h-10 !flex-none px-5" onClick={alGuardar} loading={guardando} disabled={!hayCambios || Boolean(problema)}>
         Guardar cambios

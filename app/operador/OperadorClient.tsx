@@ -145,7 +145,7 @@ export default function OperadorClient() {
     try {
       await tarea()
     } catch (error) {
-      toast.error('No se pudo completar la accion', error instanceof Error ? error.message : undefined)
+      toast.error('No se pudo completar la acción', error instanceof Error ? error.message : undefined)
     } finally {
       setCargando(null)
       // Siempre, salga bien o mal: si el servidor hizo el cambio pero la
@@ -161,7 +161,7 @@ export default function OperadorClient() {
         method: 'POST',
         body: JSON.stringify({ servicioId }),
       })
-      toast.success('Turno generado', `Se genero el turno ${turno.codigo}.`)
+      toast.success('Turno generado', turno.nombrePaciente ?? undefined)
     })
 
   // Con el turno que el operador VE abierto: si el servidor ya habia llamado a
@@ -179,7 +179,7 @@ export default function OperadorClient() {
         toast.warning('Ya tenias un turno llamado', avisoDePacienteYaLlamado(turno))
         return
       }
-      toast.success('Turno llamado', `${turno.codigo}${turno.nombrePaciente ? ` · ${turno.nombrePaciente}` : ''}`)
+      toast.success('Turno llamado', turno.nombrePaciente ?? 'Sin nombre')
     })
 
   const repetirLlamado = () =>
@@ -190,7 +190,7 @@ export default function OperadorClient() {
         body: JSON.stringify({ vecesLlamadoVisto: turnoActual.vecesLlamado }),
       })
       setTurnoActual(turno)
-      toast.info('Llamado repetido', `Se repitio el turno ${turno.codigo}.`)
+      toast.info('Llamado repetido', turno.nombrePaciente ?? 'Sin nombre')
     })
 
   const cerrarTurno = (accion: 'atendido' | 'ausente') =>
@@ -198,9 +198,9 @@ export default function OperadorClient() {
       if (!turnoActual) return
       await pedir(`/api/turnos/${turnoActual.id}/${accion}`, { method: 'POST' })
       if (accion === 'atendido') {
-        toast.success('Atencion finalizada', `El turno ${turnoActual.codigo} quedo como atendido.`)
+        toast.success('Atención finalizada', `${turnoActual.nombrePaciente ?? 'Sin nombre'} quedó como atendido.`)
       } else {
-        toast.warning('Paciente ausente', `El turno ${turnoActual.codigo} no se presento.`)
+        toast.warning('Paciente ausente', `${turnoActual.nombrePaciente ?? 'Sin nombre'} no se presentó.`)
       }
       setTurnoActual(null)
     })
@@ -219,7 +219,7 @@ export default function OperadorClient() {
       <EmptyState
         icon={Megaphone}
         title="No hay filas por orden de llegada"
-        description="Esta pantalla sirve para los servicios que se atienden sin cita, por orden de llegada. Hoy no hay ninguno configurado: cada doctor llama a sus propios pacientes desde su consultorio. Si se abre una ventanilla, se crea el servicio en Servicios con modo de fila 'Ventanilla' y aparece aqui."
+        description="Esta pantalla sirve para los servicios que se atienden sin cita, por orden de llegada. Hoy no hay ninguno configurado: cada doctor llama a sus propios pacientes desde su consultorio. Si se abre una ventanilla, se crea en Servicios eligiendo «Ventanilla» y aparece aquí."
       />
     )
   }
@@ -236,7 +236,7 @@ export default function OperadorClient() {
             <Seleccion value={servicioId} onChange={(e) => setServicioId(e.target.value)}>
               {servicios.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.nombre} ({s.prefijo})
+                  {s.nombre}
                 </option>
               ))}
             </Seleccion>
@@ -265,11 +265,7 @@ export default function OperadorClient() {
         <CardContent className="space-y-5">
           {turnoActual ? (
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
-              <p className="text-[13px] font-medium text-slate-500">Turno</p>
-              <p className="mt-1 text-5xl font-semibold tracking-[-0.03em] text-slate-900">{turnoActual.codigo}</p>
-              {turnoActual.nombrePaciente ? (
-                <p className="mt-2 text-xl font-semibold text-slate-800">{turnoActual.nombrePaciente}</p>
-              ) : null}
+              <p className="break-words text-3xl font-semibold tracking-[-0.02em] text-slate-900">{turnoActual.nombrePaciente ?? 'Sin nombre'}</p>
               <p className="mt-2 text-sm text-slate-600">
                 Llamado {turnoActual.vecesLlamado} {turnoActual.vecesLlamado === 1 ? 'vez' : 'veces'}
                 {turnoActual.horaLlamado ? ` · ${horaCorta(turnoActual.horaLlamado)}` : ''}
@@ -278,8 +274,8 @@ export default function OperadorClient() {
           ) : (
             <EmptyState
               icon={Megaphone}
-              title="Sin paciente en atencion"
-              description="Pulsa siguiente para llamar al proximo paciente en espera."
+              title="Sin paciente en atención"
+              description="Pulsa siguiente para llamar al próximo paciente en espera."
             />
           )}
 
@@ -327,8 +323,7 @@ export default function OperadorClient() {
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs font-medium text-slate-600">
                     {indice + 1}
                   </span>
-                  <span className="font-semibold text-slate-900">{turno.codigo}</span>
-                  <span className="min-w-0 flex-1 truncate text-slate-700">{turno.nombrePaciente ?? '—'}</span>
+                  <span className="min-w-0 flex-1 truncate font-semibold text-slate-900">{turno.nombrePaciente ?? 'Sin nombre'}</span>
                   {turno.prioridad === 'PRIORITARIO' ? <Badge tone="amber">Prioritario</Badge> : null}
                 </li>
               ))}

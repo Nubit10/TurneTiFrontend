@@ -4,19 +4,21 @@
  *
  *   POST /api/appointments/:id/arrival     (sin cuerpo) -> 201 RespuestaDeLlegadaDelBackend
  *   GET  /api/tickets/:ticketId/receipt    -> 200 ComprobanteDelBackend (o { receipt })
- *   POST /api/appointments/search          { document } -> 200 citas con ticketCode, ticket, cannotAdmitReason
+ *   POST /api/appointments/search          { document } -> 200 citas con ticket, cannotAdmitReason
  *
  * Lo pueden usar las cuentas con la seccion arrivals, appointments o agenda.
  * Errores `{ statusCode, message }` en español: 400 (cancelada, otro dia, ya
  * atendida, el medico no atiende hoy), 404 (no existe), 409 (cambio mientras
  * se registraba: volver a buscarla).
+ *
+ * El comprobante lleva el NOMBRE, sin codigo ni numero (SPEC-48): `code` y
+ * `ticketCode` pueden seguir llegando hasta la fase 2 del Backend, no se leen.
  */
 
 export type EstadoDelTurnoDelBackend = 'WAITING' | 'CALLED' | 'IN_ATTENTION' | 'ATTENDED' | 'ABSENT' | 'CANCELLED'
 
 export interface TurnoDelBackend {
   id: string
-  code: string
   status: EstadoDelTurnoDelBackend
   appointmentTime: string
   arrivedAt: string
@@ -24,13 +26,18 @@ export interface TurnoDelBackend {
 }
 
 export interface ComprobanteDelBackend {
-  code: string
+  ticketId: string
   service: string
-  professional: string
-  office: string
+  /** `null` en una ventanilla: sin medico, consultorio ni hora de cita. */
+  professional: string | null
+  professionalId: string | null
+  office: string | null
+  officeId: string | null
   officeNumber: number | null
-  appointmentTime: string
-  patientName: string
+  appointmentTime: string | null
+  /** `null` solo en un turno viejo sin nombre. */
+  patientName: string | null
+  ticketStatus: EstadoDelTurnoDelBackend
   late: boolean
   ahead: number
 }

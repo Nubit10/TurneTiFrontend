@@ -25,13 +25,13 @@ export type TipoCierre = 'atendido' | 'ausente'
 export type Mundo = 'demo' | 'real'
 
 /**
- * Solo lo necesario para reenviar y para nombrarlo en pantalla. Sin nombre ni
- * documento del paciente: el almacen del navegador no es lugar para ellos.
+ * Solo lo necesario para reenviar. Sin nombre ni documento del paciente: el
+ * almacen del navegador no es lugar para ellos. El nombre para los avisos lo
+ * tiene la pantalla en memoria (`useColaSinRed`).
  */
 export interface CierrePendiente {
   turnoId: string
   tipo: TipoCierre
-  codigo: string
   encoladoEn: string
   /**
    * Veces que el servidor respondio con un error propio (5xx) al reenviarlo.
@@ -96,8 +96,8 @@ export function encolarCierre(cola: ColaSinRed, cierre: CierrePendiente): ColaSi
 }
 
 function soloLoNecesario(cierre: CierrePendiente): CierrePendiente {
-  const { turnoId, tipo, codigo, encoladoEn, intentos } = cierre
-  return { turnoId, tipo, codigo, encoladoEn, ...(intentos ? { intentos } : {}) }
+  const { turnoId, tipo, encoladoEn, intentos } = cierre
+  return { turnoId, tipo, encoladoEn, ...(intentos ? { intentos } : {}) }
 }
 
 /** Todos, en orden: ya no hay cierres "en revision" que se dejen de enviar. */
@@ -107,8 +107,8 @@ export function cierresPorEnviar(cola: ColaSinRed): CierrePendiente[] {
 
 /**
  * Lo que "Siguiente" le cuenta al servidor de la cola, para que avise al
- * administrador si un cierre no entra (ver `cierres-sin-registrar.ts`). Sin
- * el codigo: el servidor lo saca de la agenda, no se lo cree al navegador.
+ * administrador si un cierre no entra (ver `cierres-sin-registrar.ts`). Solo
+ * el turno: a quien es lo saca el servidor, no se lo cree al navegador.
  */
 export function reporteDePendientes(cola: ColaSinRed): CierreReportado[] {
   return cola.cierres
@@ -141,16 +141,20 @@ const CAUSA_DEL_DESCARTE: Record<MotivoDeDescarte, string> = {
   'otra-sesion': 'eran de otra sesion u otro medico en este equipo y no se enviaron',
 }
 
-/** El texto del aviso, con los codigos de turno para buscarlos en la agenda. */
+/**
+ * El texto del aviso. `nombres`: los de esos pacientes que la pantalla aun tenga
+ * en memoria; tras recargar no los hay y se dice cuantos son.
+ */
 export function avisoDeDescartados(
   cierres: CierrePendiente[],
   motivo: MotivoDeDescarte,
+  nombres: string[] = [],
 ): { titulo: string; detalle: string } {
-  const codigos = cierres.map((cierre) => cierre.codigo).join(', ')
+  const quienes = nombres.length === cierres.length ? nombres.join(', ') : cierres.length === 1 ? '1 paciente' : `${cierres.length} pacientes`
   const cuales = cierres.length === 1 ? 'El cierre guardado sin red' : 'Los cierres guardados sin red'
   return {
     titulo: 'Cierres sin enviar descartados',
-    detalle: `${cuales} (${codigos}) ${CAUSA_DEL_DESCARTE[motivo]}. Revisa esos turnos en la agenda.`,
+    detalle: `${cuales} (${quienes}) ${CAUSA_DEL_DESCARTE[motivo]}. Revisa tu lista de pacientes de hoy.`,
   }
 }
 
@@ -285,11 +289,11 @@ const esquemaCola = z.object({
     z.object({
       turnoId: z.string(),
       tipo: z.enum(['atendido', 'ausente']),
-      codigo: z.string(),
       encoladoEn: z.string(),
       intentos: z.number().int().min(0).optional(),
-      // Colas guardadas por la version anterior: se aceptan y se ignora la
-      // marca; esos cierres vuelven a enviarse como cualquier otro.
+      // Colas guardadas por versiones anteriores: se aceptan. La marca se ignora
+      // y el `codigo` de turno que traian se descarta (z.object quita lo que no
+      // conoce); esos cierres se envian como cualquier otro.
       enRevision: z.boolean().optional(),
     }),
   ),

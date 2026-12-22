@@ -5,14 +5,20 @@
  * llegan, buscador y una tabla con lo que se puede hacer en cada fila
  * (llamar, confirmar si entro, volver a llamar). Solo la agenda de hoy: el
  * medico llama a los pacientes del dia (sin selector de fecha).
+ *
+ * `EnviadasPorAdmisiones` (SPEC-47): quien llega sin cita y mandaron a este
+ * medico, con las mismas filas y botones. La fila de espera es una sola: el
+ * numero y «Sigue» cuentan a todos.
  */
 import { useState, type ReactNode } from 'react'
-import { ArrowCounterClockwise, CalendarCheck, Check, CheckCircle, Clock, Hourglass, MegaphoneSimple, UsersThree } from '@phosphor-icons/react/dist/ssr'
+import { ArrowCounterClockwise, CalendarCheck, Check, CheckCircle, Hourglass, MegaphoneSimple, SignIn, User, UsersThree } from '@phosphor-icons/react/dist/ssr'
 import { EntradaDeBusqueda } from '@/components/ui/campo-de-busqueda'
 import type { EscritorioDelBackend, FilaDeLaAgendaDelMedico } from '@/lib/contratos/consultorio-del-medico'
 import { estadoDeLaFila, panelDeLaFila, type EstadoDeLaFila } from '@/lib/consultorio/escritorio'
 import {
   documentoLegible,
+  esQuienSigue,
+  filasEnviadas,
   filtrarPorTexto,
   horaLegible,
   nombreLegible,
@@ -41,6 +47,7 @@ function EncabezadoDeTarjeta({ icono, titulo, descripcion, children }: { icono: 
 export interface AccionesDeLaFila {
   llamar: (fila: FilaDeLaAgendaDelMedico) => void
   confirmarCierre: (fila: FilaDeLaAgendaDelMedico, entro: boolean) => void
+  /** Mientras el Backend lo permita (`recoverable`): Por confirmar, No se presentó o Atendido. */
   volverALlamar: (fila: FilaDeLaAgendaDelMedico) => void
 }
 
@@ -79,7 +86,6 @@ export function PacientesDeHoy({
   const buscando = busqueda.trim() !== ''
   // Lo buscado esta en otra pestaña: se ofrece ir alli.
   const enOtra = buscando && visibles.length === 0 ? PESTANAS.find((p) => p.clave !== pestana && filtrarPorTexto(porPestana[p.clave], busqueda).length > 0) : undefined
-  const primeroEnEspera = grupos.espera[0]?.appointmentId
 
   return (
     <section aria-labelledby="titulo-pacientes-de-hoy" className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] sm:p-7">
@@ -93,8 +99,8 @@ export function PacientesDeHoy({
             <EntradaDeBusqueda
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar paciente, documento o turno…"
-              aria-label="Buscar paciente por nombre, documento o turno"
+              placeholder="Buscar paciente o documento…"
+              aria-label="Buscar paciente por nombre o documento"
             />
           </div>
         </EncabezadoDeTarjeta>
@@ -131,18 +137,17 @@ export function PacientesDeHoy({
       </div>
 
       <div role="tabpanel" className="mt-4">
-        <div className={cn(estilos.titulos, 'rounded-lg bg-slate-50 px-4 py-2.5 text-[13px] font-semibold text-slate-600')}>
+        <div className={cn(estilos.titulos, 'rounded-xl bg-slate-50 px-4 py-3 text-[14px] font-semibold text-slate-800')}>
           <span>#</span>
           <span>Paciente</span>
           <span>Hora de la cita</span>
           <span>Hora de llegada</span>
-          <span>Turno</span>
           <span>Estado</span>
           <span className="sr-only">Acciones</span>
         </div>
 
         {visibles.length === 0 ? (
-          <div className="mt-2 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
+          <div className="mt-3 rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
             {buscando ? (
               <>
                 <p>No hay nadie que coincida con «{busqueda.trim()}» en esta pestaña.</p>
@@ -157,13 +162,13 @@ export function PacientesDeHoy({
             )}
           </div>
         ) : (
-          <ol className="mt-2 space-y-2">
+          <ol className="divide-y divide-slate-100">
             {visibles.map((fila, i) => (
               <FilaDelPaciente
                 key={fila.appointmentId}
                 fila={fila}
-                numero={i + 1}
-                sigue={pestana === 'espera' && fila.appointmentId === primeroEnEspera}
+                numero={pestana === 'espera' ? (fila.queuePosition ?? i + 1) : i + 1}
+                sigue={esQuienSigue(escritorio, fila)}
                 ahora={ahora}
                 ocupado={ocupado}
                 apagado={apagado}
@@ -176,6 +181,39 @@ export function PacientesDeHoy({
     </section>
   )
 }
+
+/** Las que envió admisiones, sin cita. Sin ninguna, no ocupa lugar. */
+export function EnviadasPorAdmisiones({ escritorio, ahora, ocupado, acciones }: { escritorio: EscritorioDelBackend; ahora: number; ocupado: boolean; acciones: AccionesDeLaFila }) {
+  const filas = filasEnviadas(escritorio)
+  if (filas.length === 0) return null
+  const enEspera = filas.filter((f) => f.group === 'WAITING')
+  const ordenadas = [...enEspera, ...filas.filter((f) => f.group !== 'WAITING')]
+  return (
+    <section aria-label="Enviadas por admisiones" className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] sm:p-7">
+      <EncabezadoDeTarjeta
+        icono={<SignIn size={26} weight="duotone" />}
+        titulo="Enviadas por admisiones"
+        descripcion={`Sin cita. ${enEspera.length === 0 ? 'Nadie en espera.' : enEspera.length === 1 ? '1 en espera.' : `${enEspera.length} en espera.`} Comparten la misma fila con tus citas.`}
+      />
+      <ol className="mt-3 divide-y divide-slate-100">
+        {ordenadas.map((fila) => (
+          <FilaDelPaciente
+            key={fila.appointmentId}
+            fila={fila}
+            numero={fila.group === 'WAITING' ? fila.queuePosition : null}
+            sigue={esQuienSigue(escritorio, fila)}
+            ahora={ahora}
+            ocupado={ocupado}
+            apagado={escritorio.outOfUse !== null}
+            acciones={acciones}
+          />
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+export const ETIQUETA_DE_ADMISIONES = 'rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600'
 
 const BOTON_FILA =
   'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-50'
@@ -190,7 +228,8 @@ function FilaDelPaciente({
   acciones,
 }: {
   fila: FilaDeLaAgendaDelMedico
-  numero: number
+  /** Su lugar en la fila; null = ya no espera. */
+  numero: number | null
   sigue: boolean
   ahora: number
   ocupado: boolean
@@ -207,46 +246,37 @@ function FilaDelPaciente({
 
   return (
     <li
-      className={cn(
-        estilos.fila,
-        'rounded-xl border px-4 py-3 transition',
-        sigue ? 'border-brand-300 bg-brand-50/70 ring-1 ring-brand-200' : 'border-slate-200 bg-white hover:border-slate-300',
-      )}
+      className={cn(estilos.fila, 'px-4 py-3 transition', sigue ? 'bg-brand-50/70' : 'hover:bg-slate-50/70')}
       aria-label={sigue ? `Sigue: ${nombre}` : undefined}
     >
-      <span className={cn(estilos.numero, 'grid h-8 w-8 place-items-center rounded-lg text-sm font-bold tabular-nums', sigue ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600')}>
-        {numero}
-      </span>
+      <span className={cn(estilos.numero, 'text-[15px] font-semibold tabular-nums text-slate-800')}>{numero ?? '—'}</span>
 
-      <div className={estilos.paciente}>
-        <p className="truncate text-[15px] font-semibold text-slate-900">{nombre}</p>
-        <p className="truncate text-[13px] text-slate-500">{fila.document ? documentoLegible(fila.document) : 'Sin documento'}</p>
+      <div className={cn(estilos.paciente, 'flex items-center gap-2.5')}>
+        <User size={20} className="shrink-0 text-brand-600" aria-hidden />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold text-slate-900">{nombre}</p>
+          <p className="truncate text-xs text-slate-500">{ticket?.fromAdmissions ? <span className={ETIQUETA_DE_ADMISIONES}>De admisiones</span> : fila.document ? documentoLegible(fila.document) : 'Sin documento'}</p>
+        </div>
       </div>
 
       <div className={cn(estilos.datos, 'text-sm text-slate-700')}>
-        <span className={cn(estilos.cita, 'inline-flex items-center gap-1.5')}>
-          <CalendarCheck size={17} className="shrink-0 text-slate-400" aria-hidden />
+        <span className={cn(estilos.cita, 'tabular-nums')}>
           <span className="sr-only">Hora de la cita: </span>
-          {horaLegible(fila.appointmentTime) ?? '—'}
+          {horaLegible(fila.appointmentTime) ?? 'Sin cita'}
         </span>
         <span className={cn(estilos.llegada, 'min-w-0')}>
-          <span className="inline-flex items-center gap-1.5">
-            <Clock size={17} className="shrink-0 text-slate-400" aria-hidden />
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
             <span className="sr-only">Hora de llegada: </span>
-            {llegada ?? 'Sin llegar'}
+            {llegada ?? '—'}
             {ticket?.late ? <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">Tarde</span> : null}
           </span>
-          {esperando ? <span className="block whitespace-nowrap pl-[1.4rem] text-xs text-slate-500">{esperando}</span> : null}
-        </span>
-        <span className={cn(estilos.turno, 'font-semibold tabular-nums text-slate-900')}>
-          <span className="sr-only">Turno: </span>
-          {ticket?.code ?? '—'}
+          {esperando ? <span className="block whitespace-nowrap text-xs text-slate-500">{esperando}</span> : null}
         </span>
       </div>
 
       <span className={estilos.estado}>
-        <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[13px] font-semibold', clase)}>
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+        <span className={cn('inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1 text-[14px] font-semibold', clase)}>
+          <span aria-hidden className="h-2 w-2 rounded-full bg-current" />
           {sigue ? 'Sigue' : texto}
         </span>
       </span>
@@ -295,14 +325,15 @@ function FilaDelPaciente({
             type="button"
             disabled={ocupado}
             onClick={() => acciones.volverALlamar(fila)}
-            title={panel.plazo ?? 'Lo llama otra vez al televisor de la sala'}
+            title={panel.pregunta ?? 'Lo llama otra vez al televisor de la sala'}
             className={cn(BOTON_FILA, 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}
           >
             <ArrowCounterClockwise size={15} weight="bold" aria-hidden />
             Volver a llamar
           </button>
         ) : null}
-        {!panel.acciones.length && panel.plazo ? <span className="self-center text-xs text-slate-500">{panel.plazo}</span> : null}
+        {/* Vencido el plazo del Backend: hasta qué hora se podía volver a llamar. */}
+        {!panel.acciones.length && panel.plazo ? <span className="self-center text-xs leading-snug text-slate-500">{panel.plazo}</span> : null}
       </div>
     </li>
   )
