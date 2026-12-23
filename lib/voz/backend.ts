@@ -88,6 +88,8 @@ export interface AjustesDeVoz {
   volumen: number
   campana: boolean
   genero: GeneroDeLaVoz
+  /** El `id` de una de las voces del servidor (SPEC-64); `null` = la primera de su genero. */
+  vozElegida: string | null
   /** Con {number}. Vacia = la de partida. */
   fraseDelConsultorio: string
   /** servicioId -> frase. */
@@ -102,11 +104,21 @@ export interface VistasPrevias {
   porConsultorio: Record<string, string>
 }
 
+/** Una voz del servidor, como se ofrece en Ajustes. */
+export interface VozParaElegir {
+  id: string
+  nombre: string
+  genero: GeneroDeLaVoz
+  detalle: string
+}
+
 /** `serverVoice` (SPEC-28): solo de lectura, nunca se manda de vuelta. */
 export interface VozDelServidorDisponible {
   disponible: boolean
   formato: 'mp3' | 'opus' | 'wav' | null
   generos: GeneroDeLaVoz[]
+  /** Las que se pueden elegir (SPEC-64); vacia si solo distingue el genero. */
+  voces: VozParaElegir[]
 }
 
 export interface LecturaDeLaVoz {
@@ -120,13 +132,27 @@ export interface LecturaDeLaVoz {
 
 const FORMATOS_DEL_AUDIO = ['mp3', 'opus', 'wav'] as const
 
+function vocesParaElegir(valor: unknown): VozParaElegir[] {
+  if (!Array.isArray(valor)) return []
+  return valor.filter(esObjeto).flatMap((v) => {
+    const id = texto(v.id)
+    const nombre = texto(v.name)
+    return id && nombre ? [{ id, nombre, genero: v.gender === 'male' ? ('hombre' as const) : ('mujer' as const), detalle: texto(v.description) ?? '' }] : []
+  })
+}
+
+/** La voz que se va a oir: la elegida o, sin elegir, la primera de su genero. */
+export function vozQueSuena(ajustes: Pick<AjustesDeVoz, 'genero' | 'vozElegida'>, voces: readonly VozParaElegir[]): VozParaElegir | null {
+  return voces.find(({ id }) => id === ajustes.vozElegida) ?? voces.find(({ genero }) => genero === ajustes.genero) ?? null
+}
+
 export function vozDelServidorDisponibleDesde(valor: unknown): VozDelServidorDisponible | null {
   if (!esObjeto(valor)) return null
   const formato = FORMATOS_DEL_AUDIO.find((f) => f === valor.format) ?? null
   const generos = Array.isArray(valor.genders)
     ? [...new Set(valor.genders.flatMap((g): GeneroDeLaVoz[] => (g === 'female' ? ['mujer'] : g === 'male' ? ['hombre'] : [])))]
     : []
-  return { disponible: valor.available === true, formato, generos }
+  return { disponible: valor.available === true, formato, generos, voces: vocesParaElegir(valor.speakers) }
 }
 
 export const VELOCIDAD_MINIMA = 0.6
@@ -144,6 +170,7 @@ export const AJUSTES_DE_PARTIDA: AjustesDeVoz = {
   volumen: 1,
   campana: false,
   genero: 'mujer',
+  vozElegida: null,
   fraseDelConsultorio: FRASE_DE_PARTIDA,
   frasePorServicio: {},
   consultorioDicho: {},
@@ -173,6 +200,7 @@ export function vozDesdeElBackend(respuesta: unknown): LecturaDeLaVoz {
       volumen: numero(r.volume, 0, 1, 1),
       campana: r.bell === true,
       genero: r.gender === 'male' ? 'hombre' : 'mujer',
+      vozElegida: texto(r.speaker),
       fraseDelConsultorio: typeof r.officePhrase === 'string' ? r.officePhrase : FRASE_DE_PARTIDA,
       frasePorServicio: textos(r.officePhraseByService),
       consultorioDicho: textos(r.officeSaidAs),
@@ -203,6 +231,8 @@ export function vozHaciaElBackend(ajustes: AjustesDeVoz): AjustesDeVozDelBackend
     volume: ajustes.volumen,
     bell: ajustes.campana,
     gender: ajustes.genero === 'hombre' ? 'male' : 'female',
+    // Solo si hay una elegida: un Backend sin voces para elegir rechaza el campo.
+    ...(ajustes.vozElegida ? { speaker: ajustes.vozElegida } : {}),
     officePhrase: ajustes.fraseDelConsultorio.trim(),
     officePhraseByService: sinVacios(ajustes.frasePorServicio),
     officeSaidAs: sinVacios(ajustes.consultorioDicho),

@@ -10,7 +10,6 @@ import { useState, type ReactNode } from 'react'
 import { BellRinging, Broadcast, ChatCircleText, Play, SpeakerSlash, Stop, type Icon } from '@phosphor-icons/react'
 import { Interruptor } from '@/components/admin/Campos'
 import { Button } from '@/components/ui/Button'
-import type { AjustesDeVoz } from '@/lib/voz/backend'
 import { nombreDeLaVelocidad, palabrasDichas, palabrasNuevas, suenaLaCampana, suenaLaVoz, type QueSuena } from '@/lib/voz/que-suena'
 import { cn } from '@/lib/ui'
 import movimiento from './movimiento.module.css'
@@ -25,7 +24,8 @@ interface VistaPreviaDelAnuncioProps {
   lugar: string | null
   /** Las palabras del dato que se señala; `[0, 0]` = ninguna. */
   senaladas: [desde: number, hasta: number]
-  genero: AjustesDeVoz['genero']
+  /** «Sofía», o «Femenina» si el servidor no ofrece voces. */
+  voz: string
   velocidad: number
   problema: string | null
   sonando: EnReproduccion | null
@@ -68,7 +68,7 @@ export function VistaPreviaDelAnuncio(props: VistaPreviaDelAnuncioProps) {
           <Momento
             icono={ChatCircleText}
             titulo={props.frase ? <Frase frase={props.frase} avance={parte === 'voz' ? props.avance : 0} senaladas={props.senaladas} /> : '…'}
-            detalle={`Voz ${props.genero === 'mujer' ? 'femenina' : 'masculina'} · Velocidad ${nombreDeLaVelocidad(props.velocidad).toLocaleLowerCase('es')}`}
+            detalle={`Voz: ${props.voz} · Velocidad ${nombreDeLaVelocidad(props.velocidad).toLocaleLowerCase('es')}`}
             estado={parte === 'voz' ? 'suena' : parte ? 'espera' : null}
             principal
           />

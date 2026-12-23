@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-64 Cuatro voces para elegir | hecha y probada en local; necesita la SPEC-53 del Backend (el 3010 ya la tiene); falta que el dueño oiga las voces |
 | SPEC-63 La cartelera del 1 al 10 y sin huecos | hecha y probada en local, también en la liviana; falta verla en el televisor |
 | SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
 | SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
@@ -355,6 +356,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-64 T-64.4: que el dueño oiga las cuatro voces en Ajustes → Sonido y voz → Voz.
 - SPEC-63 T-63.7: que el dueño vea la cartelera en el televisor.
 - SPEC-62 T-62.7: que el dueño oiga la simulación en Chrome o Edge (el navegador con que se
   probó no trae voz en español: el orden y las esperas se comprobaron con una voz simulada).
@@ -464,6 +466,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — SPEC-64 (pedido del dueño), con la SPEC-53 del Backend: Ajustes → Sonido y voz → Voz
+  ofrece Sofía, Elena, Mateo y Andrés; al tocar una se oye. El servidor las genera él mismo, sin
+  llaves ni internet (`npm run voz:instalar` en el Backend; guía en su `docs/VOZ-VPS.md`), y deja
+  listo el audio de cada persona desde que llega: al llamarla sale en 12 a 21 ms. Sin voces en el
+  servidor, siguen «Voz femenina» y «Voz masculina». 1473 pruebas, build y navegador.
 
 - 23-dic-2026 — Frontend y Backend al día (pedido del dueño: «que todo cuadre»). Regla 11 nueva: se
   cambian los dos. En el Backend (su SPEC-52) quedaron hechos los tres pedidos que seguían sin

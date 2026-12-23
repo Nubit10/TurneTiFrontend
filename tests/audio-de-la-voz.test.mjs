@@ -24,8 +24,9 @@ test('serverVoice se lee en español', () => {
     disponible: true,
     formato: 'wav',
     generos: ['mujer', 'hombre'],
+    voces: [],
   })
-  assert.deepEqual(vozDelServidorDisponibleDesde({ available: false }), { disponible: false, formato: null, generos: [] })
+  assert.deepEqual(vozDelServidorDisponibleDesde({ available: false }), { disponible: false, formato: null, generos: [], voces: [] })
   assert.equal(vozDelServidorDisponibleDesde(undefined), null)
 })
 

@@ -16,6 +16,8 @@
  *                                     400 con `message`, 403, 503 = sin voz del servidor
  *
  * `serverVoice` (en el GET y el PUT) es SOLO DE LECTURA: mandarlo da 400.
+ * `serverVoice.speakers` (SPEC-53 del Backend; SPEC-64 del Frontend) son las
+ * voces para elegir; la elegida va en `speaker` y manda sobre `gender`.
  *
  * Audio del llamado (SPEC-23 del Backend; SPEC-28 del Frontend):
  *
@@ -59,6 +61,8 @@ export interface AjustesDeVozDelBackend {
   volume: number
   bell: boolean
   gender: 'female' | 'male'
+  /** El `id` de una de `serverVoice.speakers`; sin ella, la primera de ese genero. */
+  speaker?: string | null
   /** Hasta 80, con {number}. Vacia = la de partida. */
   officePhrase: string
   /** serviceId -> frase (hasta 80). */
@@ -78,6 +82,8 @@ export interface VozDelServidorDelBackend {
   available: boolean
   format: 'mp3' | 'opus' | 'wav'
   genders: Array<'female' | 'male'>
+  /** Vacia: el servidor tiene una sola voz por genero. */
+  speakers?: Array<{ id: string; name: string; gender: 'female' | 'male'; description: string }>
 }
 
 export interface RespuestaDeVozDelBackend extends AjustesDeVozDelBackend {
@@ -95,5 +101,7 @@ export interface VozDelLlamadoDelBackend {
   volume: number
   bell: boolean
   gender: 'female' | 'male'
+  /** La voz del servidor con que se genera el audio (SPEC-64). */
+  speaker?: string
   speed: number
 }

@@ -10,7 +10,7 @@
 import { BellRinging, GenderFemale, GenderMale, SpeakerSlash, SpeakerSimpleHigh, UserSound } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { Slider } from '@/components/ui/slider'
-import { VELOCIDAD_MAXIMA, VELOCIDAD_MINIMA, type AjustesDeVoz, type PiezaDeVoz } from '@/lib/voz/backend'
+import { VELOCIDAD_MAXIMA, VELOCIDAD_MINIMA, vozQueSuena, type AjustesDeVoz, type PiezaDeVoz, type VozParaElegir } from '@/lib/voz/backend'
 import { NOMBRE_DE_LO_QUE_SUENA, nombreDeLaVelocidad, suenaLaCampana, suenaLaVoz, type QueSuena } from '@/lib/voz/que-suena'
 import { ListaOrdenable } from './ListaOrdenable'
 import { OpcionesDeAjuste } from './OpcionesDeAjuste'
@@ -98,22 +98,44 @@ export function NotaSinVoz({ alEncender }: { alEncender: () => void }) {
 
 // --- Voz ---------------------------------------------------------------------------
 
-export function ApartadoVoz({ ajustes, cambiar, alOir }: { ajustes: AjustesDeVoz; cambiar: CambiarVoz; alOir: () => void }) {
+interface ApartadoVozProps {
+  ajustes: AjustesDeVoz
+  /** Las del servidor (SPEC-64); sin ellas, solo voz femenina o masculina. */
+  voces: VozParaElegir[]
+  cambiar: CambiarVoz
+  alOir: () => void
+}
+
+export function ApartadoVoz({ ajustes, voces, cambiar, alOir }: ApartadoVozProps) {
   return (
     <>
-      <BloqueDeApartado titulo="¿Qué voz anuncia los turnos?">
-        <OpcionesDeAjuste
-          etiqueta="Tipo de voz"
-          elegida={ajustes.genero}
-          alElegir={(genero) => {
-            cambiar({ genero })
-            alOir()
-          }}
-          opciones={[
-            { id: 'mujer', titulo: 'Voz femenina', icono: GenderFemale },
-            { id: 'hombre', titulo: 'Voz masculina', icono: GenderMale },
-          ]}
-        />
+      <BloqueDeApartado titulo="¿Qué voz anuncia los turnos?" detalle={voces.length ? 'Son voces generadas por computador. Elige una para oírla.' : undefined}>
+        {voces.length ? (
+          <OpcionesDeAjuste
+            etiqueta="Voz que anuncia los turnos"
+            elegida={vozQueSuena(ajustes, voces)?.id ?? ''}
+            alElegir={(id) => {
+              const voz = voces.find((v) => v.id === id)
+              if (!voz) return
+              cambiar({ vozElegida: voz.id, genero: voz.genero })
+              alOir()
+            }}
+            opciones={voces.map((voz) => ({ id: voz.id, titulo: voz.nombre, detalle: voz.detalle, icono: voz.genero === 'mujer' ? GenderFemale : GenderMale }))}
+          />
+        ) : (
+          <OpcionesDeAjuste
+            etiqueta="Tipo de voz"
+            elegida={ajustes.genero}
+            alElegir={(genero) => {
+              cambiar({ genero })
+              alOir()
+            }}
+            opciones={[
+              { id: 'mujer', titulo: 'Voz femenina', icono: GenderFemale },
+              { id: 'hombre', titulo: 'Voz masculina', icono: GenderMale },
+            ]}
+          />
+        )}
       </BloqueDeApartado>
       <BloqueDeApartado titulo="¿A qué velocidad habla?" detalle="En una sala con ruido se entiende mejor una voz más lenta.">
         <Deslizador

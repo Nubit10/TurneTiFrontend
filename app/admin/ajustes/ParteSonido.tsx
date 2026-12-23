@@ -18,7 +18,7 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError } from '@/lib/api/cliente'
 import type { AjustesDelNegocio } from '@/lib/ajustes-del-negocio/backend'
 import type { ConfiguracionSistema } from '@/lib/turnos/types'
-import { errorDeLaVoz, vozHaciaElBackend, type AjustesDeVoz, type PiezaDeVoz } from '@/lib/voz/backend'
+import { errorDeLaVoz, vozHaciaElBackend, vozQueSuena, type AjustesDeVoz, type PiezaDeVoz } from '@/lib/voz/backend'
 import { esElMismoLugar, palabrasDelDato, type LugarDelAnuncio } from '@/lib/voz/frase-del-consultorio'
 import { NOMBRE_DE_LO_QUE_SUENA, interruptoresDe, nombreDeLaVelocidad, queSuena, suenaLaCampana, suenaLaVoz, type QueSuena } from '@/lib/voz/que-suena'
 import { NotaDeApartado, PanelPorApartados } from './PanelPorApartados'
@@ -87,6 +87,8 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
 
   const dicho = voz.borrador
   const lectura = voz.lectura
+  const voces = lectura.vozDelServidor?.disponible ? lectura.vozDelServidor.voces : []
+  const nombreDeLaVoz = vozQueSuena(dicho, voces)?.nombre ?? (dicho.genero === 'mujer' ? 'Femenina' : 'Masculina')
   const cambiarVoz = (cambios: Partial<AjustesDeVoz>) => voz.cambiar({ ...dicho, ...cambios })
 
   const interruptores = { sonido: sonido.audioActivo, voz: dicho.activa, campana: dicho.campana }
@@ -175,9 +177,9 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
             id: 'voz',
             etiqueta: 'Voz',
             icono: UserSound,
-            resumen: conVoz ? `${dicho.genero === 'mujer' ? 'Femenina' : 'Masculina'}, ${nombreDeLaVelocidad(dicho.velocidad).toLocaleLowerCase('es')}` : 'Desactivada',
+            resumen: conVoz ? `${nombreDeLaVoz}, ${nombreDeLaVelocidad(dicho.velocidad).toLocaleLowerCase('es')}` : 'Desactivada',
             guia: 'elige la voz que anuncia los turnos y su velocidad. Con cada cambio la oyes en este equipo, para comparar.',
-            marca: cambio('genero', 'velocidad'),
+            marca: cambio('genero', 'vozElegida', 'velocidad'),
           },
           {
             id: 'texto',
@@ -202,7 +204,7 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
             frase={frase}
             lugar={nombreDelLugar(lugar)}
             senaladas={senalado ? palabrasDelDato(frase, dicho.piezas.length, dicho.piezas.indexOf(senalado)) : [0, 0]}
-            genero={dicho.genero}
+            voz={nombreDeLaVoz}
             velocidad={dicho.velocidad}
             problema={problema}
             sonando={sonando}
@@ -230,7 +232,7 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
             alOir={(que) => oir({ campana: que === 'campana', voz: que === 'voz', lugar: null })}
           />
         ) : apartado === 'voz' ? (
-          <ApartadoVoz ajustes={dicho} cambiar={cambiarVoz} alOir={() => oirLaVoz()} />
+          <ApartadoVoz ajustes={dicho} voces={voces} cambiar={cambiarVoz} alOir={() => oirLaVoz()} />
         ) : apartado === 'texto' ? (
           <ApartadoTextoDelAnuncio ajustes={dicho} opciones={lectura.opciones} cambiar={cambiarVoz} alOir={() => oirLaVoz()} alSenalar={setSenalado} />
         ) : (

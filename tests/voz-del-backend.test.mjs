@@ -13,6 +13,7 @@ const {
   vozDelServidorDesde,
   vozDesdeElBackend,
   vozHaciaElBackend,
+  vozQueSuena,
 } = await import('@/lib/voz/backend')
 const { interpretarMensajeDelCanal } = await import('@/lib/tiempo-real/mensajes')
 const { casillaDesdeSlot } = await import('@/lib/cartelera/backend')
@@ -53,6 +54,23 @@ test('el cuerpo que se manda va en ingles y sin frases vacias', () => {
   assert.equal(cuerpo.gender, 'male')
   assert.deepEqual(cuerpo.officePhraseByService, { s2: 'x {number}' })
   assert.deepEqual(cuerpo.officeSaidAs, { o1: '7' })
+})
+
+test('SPEC-64: las voces para elegir, la elegida y lo que se manda', () => {
+  const speakers = [
+    { id: 'sofia', name: 'Sofía', gender: 'female', description: 'Clara, de locutora' },
+    { id: 'mateo', name: 'Mateo', gender: 'male', description: 'Firme y formal' },
+    { id: '', name: 'Sin id' },
+  ]
+  const { ajustes, vozDelServidor } = vozDesdeElBackend({ ...GET, speaker: 'mateo', serverVoice: { available: true, format: 'mp3', genders: ['female', 'male'], speakers } })
+  assert.deepEqual(vozDelServidor.voces.map((v) => [v.id, v.nombre, v.genero]), [['sofia', 'Sofía', 'mujer'], ['mateo', 'Mateo', 'hombre']])
+  assert.equal(vozQueSuena(ajustes, vozDelServidor.voces).nombre, 'Mateo')
+  assert.equal(vozHaciaElBackend(ajustes).speaker, 'mateo')
+  // Sin elegir: la primera de su genero, y el campo no viaja (un Backend viejo lo rechaza).
+  const sinElegir = vozDesdeElBackend(GET).ajustes
+  assert.equal(vozQueSuena(sinElegir, vozDelServidor.voces).id, 'mateo')
+  assert.equal(vozQueSuena(sinElegir, []), null)
+  assert.equal('speaker' in vozHaciaElBackend(sinElegir), false)
 })
 
 test('piezas: subir, bajar, quitar (nunca la ultima) y las que faltan', () => {
