@@ -470,7 +470,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - 23-dic-2026 — SPEC-64 T-64.5 (pedido del dueño): la velocidad de la voz va con su número, de 0,70 a
   1,50 de centésima en centésima (barra, «−», «+» y cada décima a un toque), en vez de «Lenta» o
   «Rápida». Mateo pasa a ser un narrador natural y las voces suenan limpias (SPEC-53 del Backend).
-  1474 pruebas, build y navegador.
+  1473 pruebas, build y navegador.
 
 - 23-dic-2026 — SPEC-64 (pedido del dueño), con la SPEC-53 del Backend: Ajustes → Sonido y voz → Voz
   ofrece Sofía, Elena, Mateo y Andrés; al tocar una se oye. El servidor las genera él mismo, sin
