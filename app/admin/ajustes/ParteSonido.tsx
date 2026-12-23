@@ -20,7 +20,7 @@ import type { AjustesDelNegocio } from '@/lib/ajustes-del-negocio/backend'
 import type { ConfiguracionSistema } from '@/lib/turnos/types'
 import { errorDeLaVoz, vozHaciaElBackend, vozQueSuena, type AjustesDeVoz, type PiezaDeVoz } from '@/lib/voz/backend'
 import { esElMismoLugar, palabrasDelDato, type LugarDelAnuncio } from '@/lib/voz/frase-del-consultorio'
-import { NOMBRE_DE_LO_QUE_SUENA, interruptoresDe, nombreDeLaVelocidad, queSuena, suenaLaCampana, suenaLaVoz, type QueSuena } from '@/lib/voz/que-suena'
+import { NOMBRE_DE_LO_QUE_SUENA, interruptoresDe, queSuena, suenaLaCampana, suenaLaVoz, velocidadEnNumero, type QueSuena } from '@/lib/voz/que-suena'
 import { NotaDeApartado, PanelPorApartados } from './PanelPorApartados'
 import { ConsultoriosDelAnuncio } from './ConsultoriosDelAnuncio'
 import { ApartadoTextoDelAnuncio, ApartadoTipoDeAviso, ApartadoVoz, NOMBRE_DEL_DATO_DICHO, NotaSinVoz } from './PiezasDeLaVoz'
@@ -177,7 +177,7 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
             id: 'voz',
             etiqueta: 'Voz',
             icono: UserSound,
-            resumen: conVoz ? `${nombreDeLaVoz}, ${nombreDeLaVelocidad(dicho.velocidad).toLocaleLowerCase('es')}` : 'Desactivada',
+            resumen: conVoz ? `${nombreDeLaVoz}, velocidad ${velocidadEnNumero(dicho.velocidad)}` : 'Desactivada',
             guia: 'elige la voz que anuncia los turnos y su velocidad. Con cada cambio la oyes en este equipo, para comparar.',
             marca: cambio('genero', 'vozElegida', 'velocidad'),
           },
@@ -232,7 +232,7 @@ export default function ParteSonido({ ajustes, guardar, alCerrarGuia }: ParteSon
             alOir={(que) => oir({ campana: que === 'campana', voz: que === 'voz', lugar: null })}
           />
         ) : apartado === 'voz' ? (
-          <ApartadoVoz ajustes={dicho} voces={voces} cambiar={cambiarVoz} alOir={() => oirLaVoz()} />
+          <ApartadoVoz ajustes={dicho} voces={voces} cambiar={cambiarVoz} alOir={(ms) => oirLaVoz(ms)} />
         ) : apartado === 'texto' ? (
           <ApartadoTextoDelAnuncio ajustes={dicho} opciones={lectura.opciones} cambiar={cambiarVoz} alOir={() => oirLaVoz()} alSenalar={setSenalado} />
         ) : (

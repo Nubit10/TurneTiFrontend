@@ -50,14 +50,20 @@ export const NOMBRE_DE_LO_QUE_SUENA: Record<QueSuena, string> = {
   nada: 'Sin sonido',
 }
 
-// --- La velocidad, en palabras -----------------------------------------------------------
+// --- La velocidad, en numeros (SPEC-64) ----------------------------------------------------
 
-/** "Normal", "Lenta"... para no leer "1.2x". */
-export function nombreDeLaVelocidad(velocidad: number): string {
-  if (velocidad < 0.8) return 'Muy lenta'
-  if (velocidad < 0.95) return 'Lenta'
-  if (velocidad <= 1.05) return 'Normal'
-  return velocidad <= 1.3 ? 'Rápida' : 'Muy rápida'
+/** «0,90»: el numero exacto, para poder repetirlo en otro negocio. */
+export const velocidadEnNumero = (velocidad: number): string => velocidad.toFixed(2).replace('.', ',')
+
+/** De centesima en centesima y sin salirse: sumar 0.01 varias veces deja 0.9000000000000001. */
+export function velocidadAjustada(velocidad: number, minima: number, maxima: number): number {
+  return Math.min(maxima, Math.max(minima, Math.round(velocidad * 100) / 100))
+}
+
+/** Las decimas entre las dos: 0,7 · 0,8 · 0,9... */
+export function decimasEntre(minima: number, maxima: number): number[] {
+  const primera = Math.round(minima * 10)
+  return Array.from({ length: Math.round(maxima * 10) - primera + 1 }, (_, i) => (primera + i) / 10)
 }
 
 // --- La frase, palabra por palabra --------------------------------------------------------

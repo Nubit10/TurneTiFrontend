@@ -10,7 +10,7 @@ import { useState, type ReactNode } from 'react'
 import { BellRinging, Broadcast, ChatCircleText, Play, SpeakerSlash, Stop, type Icon } from '@phosphor-icons/react'
 import { Interruptor } from '@/components/admin/Campos'
 import { Button } from '@/components/ui/Button'
-import { nombreDeLaVelocidad, palabrasDichas, palabrasNuevas, suenaLaCampana, suenaLaVoz, type QueSuena } from '@/lib/voz/que-suena'
+import { palabrasDichas, palabrasNuevas, suenaLaCampana, suenaLaVoz, velocidadEnNumero, type QueSuena } from '@/lib/voz/que-suena'
 import { cn } from '@/lib/ui'
 import movimiento from './movimiento.module.css'
 import type { EnReproduccion } from './useReproductor'
@@ -68,7 +68,7 @@ export function VistaPreviaDelAnuncio(props: VistaPreviaDelAnuncioProps) {
           <Momento
             icono={ChatCircleText}
             titulo={props.frase ? <Frase frase={props.frase} avance={parte === 'voz' ? props.avance : 0} senaladas={props.senaladas} /> : '…'}
-            detalle={`Voz: ${props.voz} · Velocidad ${nombreDeLaVelocidad(props.velocidad).toLocaleLowerCase('es')}`}
+            detalle={`Voz: ${props.voz} · Velocidad ${velocidadEnNumero(props.velocidad)}`}
             estado={parte === 'voz' ? 'suena' : parte ? 'espera' : null}
             principal
           />

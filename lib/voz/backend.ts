@@ -155,8 +155,9 @@ export function vozDelServidorDisponibleDesde(valor: unknown): VozDelServidorDis
   return { disponible: valor.available === true, formato, generos, voces: vocesParaElegir(valor.speakers) }
 }
 
-export const VELOCIDAD_MINIMA = 0.6
-export const VELOCIDAD_MAXIMA = 1.6
+/** Fuera de esto las voces del servidor repiten o se comen palabras (SPEC-53 del Backend). */
+export const VELOCIDAD_MINIMA = 0.7
+export const VELOCIDAD_MAXIMA = 1.5
 export const LARGO_MAXIMO_DE_FRASE = 80
 export const LARGO_MAXIMO_DEL_CONSULTORIO = 40
 export const FRASE_DE_PARTIDA = 'consultorio número {number}'

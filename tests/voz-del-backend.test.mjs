@@ -38,7 +38,7 @@ test('GET /settings/voice queda en español, sin piezas repetidas ni desconocida
   const { ajustes, version, opciones, vistas } = vozDesdeElBackend(GET)
   assert.deepEqual(ajustes.piezas, ['nombre', 'consultorio', 'servicio'])
   assert.equal(ajustes.formatoNombre, 'completo')
-  assert.equal(ajustes.velocidad, 1.6)
+  assert.equal(ajustes.velocidad, 1.5)
   assert.equal(ajustes.genero, 'hombre')
   assert.equal(ajustes.consultorioDicho.o1, 'sala rosa')
   assert.equal(version, 4)

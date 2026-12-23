@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { interruptoresDe, nombreDeLaVelocidad, palabrasDichas, palabrasNuevas, queSuena } = await import('@/lib/voz/que-suena')
+const { interruptoresDe, decimasEntre, palabrasDichas, palabrasNuevas, queSuena, velocidadAjustada, velocidadEnNumero } = await import('@/lib/voz/que-suena')
 
 const TODO = { sonido: true, voz: true, campana: true }
 
@@ -29,8 +29,11 @@ test('en silencio se conserva la voz elegida', () => {
   assert.deepEqual(interruptoresDe('nada', TODO), { sonido: false, voz: true, campana: true })
 })
 
-test('la velocidad se dice con palabras', () => {
-  assert.deepEqual([0.6, 0.8, 0.9, 1, 1.1, 1.3, 1.6].map(nombreDeLaVelocidad), ['Muy lenta', 'Lenta', 'Lenta', 'Normal', 'Rápida', 'Rápida', 'Muy rápida'])
+test('SPEC-64: la velocidad se dice con su numero y se mueve por centesimas', () => {
+  assert.deepEqual([0.7, 0.85, 1, 1.5].map(velocidadEnNumero), ['0,70', '0,85', '1,00', '1,50'])
+  assert.equal(velocidadAjustada(0.89 + 0.01, 0.7, 1.5), 0.9)
+  assert.deepEqual([velocidadAjustada(0.69, 0.7, 1.5), velocidadAjustada(1.51, 0.7, 1.5)], [0.7, 1.5])
+  assert.deepEqual(decimasEntre(0.7, 1.5), [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5])
 })
 
 test('se sabe que palabras cambiaron en la frase', () => {
