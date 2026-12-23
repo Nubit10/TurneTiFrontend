@@ -21,25 +21,31 @@ Pedido del dueño, con una captura de la Simulación.
    final, los que no tienen número («Obstetricia») por nombre, y luego las ventanillas de
    admisiones. Un «Nombre en la pantalla» como «Consultorio 4B» sigue siendo el 4; «Rayos X 2»
    no es el 2.
-2. **Las tarjetas llenan el alto** con cualquier cantidad (`lib/turnos/distribucion-tarjetas.ts`).
-   El recorrido no cambia: de arriba abajo, primero la columna izquierda.
-3. **Dos columnas desde 4 turnos** (antes, desde 6) con el diseño de fábrica, y nombres en tres
-   líneas si así la letra gana al menos un 10 %.
-4. **Con un número impar, la última tarjeta va debajo, a todo lo ancho.**
-5. En la Simulación a pantalla completa, los botones se van solos a los 3 segundos sin mover el
-   ratón: tapaban el nombre de la última tarjeta. Sale «Ocultar botones», que ya no hace falta.
+2. **Como una lista** (segunda vuelta, el dueño: «que cuando aparezca uno, aparezca de primero, no
+   en el centro; 2 abajo, 3 abajo… más compacta»). Las tarjetas empiezan arriba. Con 1, 2 o 3
+   turnos miden lo mismo (un tercio del alto): al llegar otro, los que estaban no se mueven.
+3. **Hasta 5 turnos, una columna; desde 6, dos** («a partir de 6, 3 y 3»): 3 y 3, 4 y 3, 4 y 4,
+   5 y 4, 5 y 5. **Ninguna tarjeta ocupa las dos columnas.**
+4. **El nombre en una línea.** Va en dos solo si así la letra gana al menos un 30 %: los nombres
+   completos con 1 a 3 turnos o en dos columnas. Nunca en tres. La letra es la misma en todas.
+5. En la Simulación a pantalla completa, los botones van a la derecha, sobre el video, y se van
+   solos a los 3 segundos sin mover el ratón: tapaban el nombre de la última tarjeta. Sale
+   «Ocultar botones», que ya no hace falta.
 
-## Resultado (1920×1080, los mismos nombres)
+La primera vuelta (tarjetas que llenaban todo el alto, nombres en tres líneas y la última a todo lo
+ancho) se descartó: el dueño la vio demasiado grande.
 
-| Turnos | Nombre antes | Nombre ahora |
-| --- | --- | --- |
-| 1 | 92 px | 162 px |
-| 2 | 92 px | 114 px |
-| 3 | 73 px | 74 px |
-| 4 | 54 px | 69 px |
-| 5 | 42 px | 57 px |
-| 6 | 39 px | 57 px |
-| 7 a 10 | 39 px | 41 px |
+## Resultado (1920×1080, de fábrica, con nombres completos en la lista)
+
+| Turnos | Columnas | Nombre | Alto usado |
+| --- | --- | --- | --- |
+| 1 | 1 | 92 px | 32 % |
+| 2 | 1 | 79 px | 66 % |
+| 3 | 1 | 74 px | 100 % |
+| 4 y 5 | 1 | 48 px | 100 % |
+| 6 | 2 (3 y 3) | 41 px | 69 % |
+| 7 y 8 | 2 | 41 px | 92 % |
+| 9 y 10 | 2 | 41 px | 100 % |
 
 ## Lo que encontró la prueba
 
@@ -52,7 +58,8 @@ Pedido del dueño, con una captura de la Simulación.
 ## Tareas
 
 - [x] T-63.1 Orden por número, con pruebas.
-- [x] T-63.2 Tarjetas que llenan el alto, tres líneas y la última a todo lo ancho.
+- [x] T-63.2 Tarjetas compactas en lista: 1 a 5 en una columna, desde 6 en dos, sin ninguna a todo
+  lo ancho.
 - [x] T-63.3 La franja no corta el consultorio.
 - [x] T-63.4 Botones de la Simulación que se van solos.
 - [x] T-63.5 Vista en `/pantalla/muestra` de 1 a 10 turnos (1920×1080), y casos en 1366×768 y

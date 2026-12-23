@@ -87,43 +87,49 @@ test('un nombre larguisimo achica solo su letra', () => {
   assert.ok(repartirNombre('MARIA DEL ROSARIO MONTERROSA BUSTAMANTE DE LA ESPRIELLA', plan).letra < plan.letra)
 })
 
-test('de fabrica: hasta 3 una columna, desde 4 dos; y no depende de como se llamen', () => {
+test('de fabrica: hasta 5 una columna, desde 6 dos (3 y 3); y no depende de como se llamen', () => {
   for (let n = 1; n <= 15; n += 1) {
     const [largos, cortos] = [LARGOS, CORTOS].map((nombres) => planCon(FABRICA, n, nombres).plan)
-    assert.equal(largos.bloques, n <= 3 ? 1 : 2, `${n} turnos`)
+    assert.equal(largos.bloques, n <= 5 ? 1 : 2, `${n} turnos`)
     assert.equal(cortos.bloques, largos.bloques)
     assert.equal(cortos.filasPorBloque, Math.ceil(n / largos.bloques))
+    assert.equal(cortos.altoTarjeta, largos.altoTarjeta)
     assert.ok(cortos.letra >= largos.letra)
   }
 })
 
-test('de 1 a 15 turnos las tarjetas llenan el alto, con nombres cortos o largos', () => {
-  for (let n = 1; n <= 15; n += 1) {
-    for (const nombres of [CORTOS, LARGOS]) {
-      const { plan } = planCon(FABRICA, n, nombres)
-      const usado = plan.filasPorBloque * plan.altoTarjeta + (plan.filasPorBloque - 1) * plan.separacionFilas
-      assert.ok(usado > FABRICA.hueco.alto * 0.97, `${n} turnos: usa ${usado}`)
-    }
+test('con 1, 2 o 3 turnos la tarjeta es la misma: al llegar otro, los que estaban no se mueven', () => {
+  for (const [nombre, caso] of Object.entries(PANTALLAS)) {
+    // Ancha y baja (el video ocupa la mitad de abajo): ahi tres ya van en dos columnas.
+    if (caso.hueco.alto < caso.hueco.ancho / 4) continue
+    const [uno, dos, tres] = [1, 2, 3].map((n) => planCon(caso, n, ['ANA RUIZ']).plan)
+    for (const plan of [dos, tres]) assert.deepEqual({ ...plan, filasPorBloque: 1, porPagina: 1 }, uno, nombre)
+    assert.ok(uno.altoTarjeta <= caso.hueco.alto / 3, nombre)
   }
 })
 
-test('en dos columnas y con un numero impar, la ultima ocupa las dos: no queda un hueco', () => {
-  for (let n = 1; n <= 15; n += 1) {
-    const { plan } = planCon(FABRICA, n)
-    const esperado = plan.bloques === 2 && n % 2 ? 2 * plan.anchoTarjeta + plan.separacionBloques : null
-    assert.equal(plan.anchoDeLaUltima, esperado, `${n} turnos`)
-    if (esperado) assert.ok(esperado <= FABRICA.hueco.ancho)
+test('compacta: de 1 a 10 turnos, mas ancha que alta; y desde 3, sin un hueco grande abajo', () => {
+  for (let n = 1; n <= 10; n += 1) {
+    const { plan } = planCon(FABRICA, n, CORTOS)
+    assert.ok(plan.anchoTarjeta >= plan.altoTarjeta * 3.5, `${n} turnos: ${plan.anchoTarjeta} x ${plan.altoTarjeta}`)
+    const usado = plan.filasPorBloque * plan.altoTarjeta + (plan.filasPorBloque - 1) * plan.separacionFilas
+    if (n >= 3) assert.ok(usado > FABRICA.hueco.alto * 0.65, `${n} turnos: usa ${usado}`)
   }
-  // Paginando, la ultima pagina ya trae sus propias tarjetas: ninguna se estira.
-  assert.equal(planCon(FABRICA, 17).plan.anchoDeLaUltima, null)
 })
 
-test('con pocos turnos el nombre aprovecha la pantalla: mas grande cuantos menos hay', () => {
-  const letra = (n) => planCon(FABRICA, n).plan.letra
-  for (let n = 2; n <= 15; n += 1) assert.ok(letra(n) <= letra(n - 1) + 0.01, `${n}: ${letra(n)}`)
-  // Con los nombres mas largos, en pixeles de un 1080p.
-  assert.ok(letra(1) >= 100 && letra(2) >= 75 && letra(3) >= 70)
-  for (const n of [4, 5, 6]) assert.ok(letra(n) >= 52, `${n}: ${letra(n)}`)
+test('de 1 a 10 turnos, un nombre comun va en una sola linea', () => {
+  const comunes = ['RAUL PRUEBA ORTIZ', 'ELENA PRUEBA CASTRO', 'JOSE DAVID HERNANDEZ', 'ANA TORRES']
+  for (let n = 1; n <= 10; n += 1) {
+    const { lista, plan } = planCon(FABRICA, n, comunes)
+    for (const t of lista) assert.equal(repartirNombre(t.nombre, plan).lineas.length, 1, `${n} turnos: «${t.nombre}»`)
+  }
+})
+
+test('cuantos menos hay, mas grande el nombre: nunca al reves', () => {
+  const letra = (n) => planCon(FABRICA, n, CORTOS).plan.letra
+  for (let n = 2; n <= 10; n += 1) assert.ok(letra(n) <= letra(n - 1) + 0.01, `${n}: ${letra(n)}`)
+  // En pixeles de un 1080p.
+  assert.ok(letra(3) >= 85 && letra(5) >= 60 && letra(10) >= 42)
 })
 
 test('«NUEVO» solo achica la franja de su tarjeta, y solo si no cabe', () => {

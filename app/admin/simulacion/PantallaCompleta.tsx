@@ -50,10 +50,11 @@ export function PantallaCompleta({ cartelera, corriendo, alAlternar, alLlamar, h
       <Cartelera {...cartelera} controles={null} />
       <div
         ref={franja}
-        // En linea a proposito: queda encima de la cartelera, que pinta en vmin y capas propias.
+        // A la derecha, sobre el video: al centro tapaba el nombre de la ultima tarjeta. En linea a
+        // proposito: queda encima de la cartelera, que pinta en vmin y capas propias.
         style={{ zIndex: 210, bottom: 16, background: 'rgba(15, 23, 42, 0.88)' }}
         className={cn(
-          'fixed left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full p-1.5 text-white shadow-xl backdrop-blur transition-opacity duration-300',
+          'fixed right-6 flex items-center gap-1.5 rounded-full p-1.5 text-white shadow-xl backdrop-blur transition-opacity duration-300',
           enReposo && 'pointer-events-none opacity-0',
         )}
       >

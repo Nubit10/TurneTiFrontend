@@ -472,10 +472,10 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 - 23-dic-2026 — SPEC-63 (captura del dueño): la cartelera va siempre por el número del consultorio
   (1, 2, 3, 5… y el 4 en su sitio), sea del servicio que sea; al final, los que no tienen número y
-  las ventanillas. Las tarjetas llenan el alto de 1 a 15 turnos: dos columnas desde 4, nombres hasta
-  en tres líneas y, con un número impar, la última a todo lo ancho (con 4, el nombre pasa de 54 a
-  69 px; con 6, de 39 a 57). La franja ya no corta el consultorio en un televisor vertical, y los
-  botones de la Simulación se van solos. Pide al Backend el mismo orden en la cartelera liviana
+  las ventanillas. Segunda vuelta, con más capturas: tarjetas compactas en lista desde arriba (con 1,
+  2 o 3 miden lo mismo), hasta 5 en una columna y desde 6 en dos (3 y 3), ninguna a todo lo ancho,
+  y el nombre en una línea salvo que en dos gane mucho. La franja ya no corta el consultorio en un
+  televisor vertical, y los botones de la Simulación van a la derecha y se van solos. Pide al Backend el mismo orden en la cartelera liviana
   (`docs/backend/prompt-orden-de-la-cartelera-liviana.md`). Pruebas, build y navegador.
 
 - 23-dic-2026 — SPEC-62 (pedido del dueño): «Simulación» (`/admin/simulacion`), solo para los

@@ -43,8 +43,16 @@ Ninguna ruta ni respuesta cambia: `officeNumber`, `place` y `roomId` ya llegan e
    Quedan: consultorios con número, consultorios sin número por nombre y, al final, las ventanillas
    de admisiones (`roomId`).
 
-2. **Con un solo turno, que la tarjeta use toda la altura** (recomendado). `plan()` pone al menos 2
-   filas en una columna (`cols === 1 ? 2 : 3`), así que queda media pantalla vacía.
+2. **Que se vea como la completa** (recomendado): una lista que empieza arriba, hasta 5 turnos en
+   una columna y desde 6 en dos (3 y 3, 4 y 3, 4 y 4…). Con 1, 2 o 3 turnos la tarjeta mide lo
+   mismo, un tercio del alto. En `plan()` basta con que el mínimo de filas sea 3 también con una
+   columna; hoy es 2 (`cols === 1 ? 2 : 3`) y con uno o dos turnos salen tarjetas de media pantalla:
+
+   ```js
+   var rows = Math.min(most, Math.max(3, Math.ceil(count / cols)));
+   ```
+
+   Ninguna tarjeta debe ocupar las dos columnas.
 
 ## Qué no tocar
 
@@ -59,6 +67,8 @@ En `tv-lite.spec.ts`:
 - Se agrega la 4 → queda entre la 3 y la 5.
 - `officeNumber: null` con «Obstetricia» y una ventanilla con `roomId` → van al final, en ese orden.
 - `officeNumber: null` con «Consultorio 4B» → en el lugar del 4.
+
+- `plan` con 1, 2 y 3 turnos en 1920×1080 → 1 columna y 3 filas; con 6 → 2 columnas y 3 filas.
 
 ## Qué devolver
 

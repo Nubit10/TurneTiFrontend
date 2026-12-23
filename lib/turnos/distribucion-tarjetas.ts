@@ -4,15 +4,16 @@
  * Cada turno es una tarjeta: la franja azul con el lugar («Consultorio 1»,
  * «Admisiones · Ventanilla 1») y, debajo, el nombre del paciente.
  *
- *   - EL NOMBRE MANDA. La letra es la mayor que quepa y LA MISMA en todas las
- *     tarjetas. Un nombre largo se parte en dos lineas, o en tres si la tarjeta
- *     es alta, antes que achicarse: con 6 turnos en 1080p pasa de 37 a 53
- *     pixeles. Nunca se corta mientras se pueda leer entero.
- *   - UNA O DOS COLUMNAS segun la cantidad y el espacio, NUNCA segun los
- *     nombres: si no, la tabla se rearmaria con cada llamado. Con el diseño de
- *     fabrica, hasta 3 turnos una columna y desde 4, dos.
- *   - SIN HUECOS (SPEC-63): las tarjetas llenan el alto con cualquier cantidad, y
- *     con un numero impar la ultima va a todo lo ancho.
+ *   - COMO UNA LISTA (SPEC-63): el primero arriba y los demas debajo, uno tras
+ *     otro. Con 1, 2 o 3 turnos la tarjeta mide lo mismo: al llegar otro, los que
+ *     estaban no se mueven. Desde ahi se achican para que quepan todos.
+ *   - EL NOMBRE EN UNA LINEA, con LA MISMA letra en todas las tarjetas: la mayor
+ *     que quepa. Se parte en dos solo si asi gana mucho (un nombre muy largo).
+ *     Nunca se corta mientras se pueda leer entero.
+ *   - UNA O DOS COLUMNAS y el alto de la tarjeta, segun la cantidad y el espacio,
+ *     NUNCA segun los nombres: si no, la tabla se rearmaria con cada llamado. Con
+ *     el diseño de fabrica, hasta 5 turnos una columna y desde 6, dos (3 y 3, 4 y 3,
+ *     4 y 4). Ninguna tarjeta ocupa las dos.
  *   - La letra va por escalones (ver `ESCALONES`): no cambia con cada nombre
  *     nuevo, solo cuando entra uno bastante mas largo o mas corto.
  *   - Hasta 15 turnos, todos a la vista; con mas, paginas que rotan.
@@ -37,8 +38,6 @@ export interface PlanDeTarjetas {
   porPagina: number
   paginas: number
   anchoTarjeta: number
-  /** Con un numero impar en dos columnas, la ultima va debajo y a todo lo ancho: este. Si no, `null`. */
-  anchoDeLaUltima: number | null
   altoTarjeta: number
   altoFranja: number
   /** La letra de los nombres, la misma en todas las tarjetas. */
@@ -70,33 +69,32 @@ const RENGLON_DEL_DETALLE = 1.27
 const ALTO_DETALLE_EM = DETALLE_MINIMO * RENGLON_DEL_DETALLE
 /** «NUEVO» va en la franja junto al lugar: su sitio, en em de la letra del lugar. */
 const NUEVO_EM = 3.1
-/** Por mucho sitio que haya, el nombre no pasa de esto (fraccion del lado corto): con 1, 2, 3 turnos y con mas. */
-const TOPES_DE_LETRA = [0.15, 0.12, 0.1] as const
+/** Por mucho sitio que haya, el nombre no pasa de esto (fraccion del lado corto). */
 const TOPE_DE_LETRA = 0.085
 /** Un nombre mas largo que lo reservado achica SOLO su letra, hasta aqui; despues, puntos suspensivos. */
 export const PISO_DEL_NOMBRE = 0.6
-/** Solo en una pantalla muy alta con pocos turnos: la tarjeta no pasa de esto y va al medio. */
-const HOLGURA_DE_TARJETA = 2.2
+/** La tarjeta es compacta: nunca mas alta que si hubiera esta cantidad de filas... */
+const FILAS_MINIMAS = 3
+/** ...ni que su ancho entre esto, con una columna y con dos (una pantalla vertical). */
+const PROPORCION = { 1: 4.9, 2: 3.6 } as const
 
 /** En cuantas lineas puede ir un nombre. */
-type Lineas = 1 | 2 | 3
-const LINEAS: readonly Lineas[] = [1, 2, 3]
-/** Tres lineas se leen peor que dos: solo si la letra gana al menos esto. */
-const VENTAJA_DE_TRES = 1.1
+type Lineas = 1 | 2
+const LINEAS: readonly Lineas[] = [1, 2]
+/** En una linea se entiende mejor: dos, solo si la letra gana al menos esto o en una no se lee desde el fondo. */
+const VENTAJA_DE_DOS = 1.3
 
 /**
- * El ancho que se reserva para los nombres, en em, en una linea, en dos y en
- * tres. El ultimo escalon es el de un nombre completo de aqui («MARIA DEL
+ * El ancho que se reserva para los nombres, en em, en una linea y en dos. El ultimo escalon es el de un nombre completo de aqui («MARIA DEL
  * CARMEN RODRIGUEZ DE LA OSSA»); uno mas largo no achica a los demas.
  */
 const ESCALONES: Record<Lineas, readonly number[]> = {
   1: [7, 8.5, 10, 11.5, 13, 15, 17, 19.5, 22, 25, 28],
   2: [5, 5.75, 6.5, 7.5, 8.5, 9.75, 11, 12, 13, 14.3, 15],
-  3: [5, 5.75, 6.5, 7.5, 8.5, 9.75, 11],
 }
 
 type Reserva = Record<Lineas, number>
-const porLineas = (medir: (lineas: Lineas) => number): Reserva => ({ 1: medir(1), 2: medir(2), 3: medir(3) })
+const porLineas = (medir: (lineas: Lineas) => number): Reserva => ({ 1: medir(1), 2: medir(2) })
 const RESERVA_COMPLETA = porLineas((lineas) => ESCALONES[lineas].at(-1)!)
 
 const reservaDe = (nombres: readonly string[]): Reserva =>
@@ -110,11 +108,11 @@ const cuerpoEm = (lineas: Lineas, detalleAbajo: boolean) => lineas * ALTO_DE_REN
 const tarjetaEm = (lineas: Lineas, detalleAbajo: boolean) => LUGAR_MINIMO * FRANJA_EM + cuerpoEm(lineas, detalleAbajo)
 
 /** La mayor letra con la que caben los nombres en una tarjeta, y en cuantas lineas. */
-function letraQueCabe(tarjeta: Espacio, reserva: Reserva, detalleAbajo: boolean, tope: number): { letra: number; lineas: Lineas } {
+function letraQueCabe(tarjeta: Espacio, reserva: Reserva, detalleAbajo: boolean, lado: number): { letra: number; lineas: Lineas } {
   const ancho = anchoDeTextoEn(tarjeta.ancho)
-  const con = porLineas((lineas) => Math.min(tope, ancho / reserva[lineas], tarjeta.alto / tarjetaEm(lineas, detalleAbajo)))
-  const lineas = con[1] >= con[2] ? 1 : 2
-  return con[3] >= con[lineas] * VENTAJA_DE_TRES ? { letra: con[3], lineas: 3 } : { letra: con[lineas], lineas }
+  const con = porLineas((lineas) => Math.min(TOPE_DE_LETRA * lado, ancho / reserva[lineas], tarjeta.alto / tarjetaEm(lineas, detalleAbajo)))
+  const ventaja = con[1] >= MINIMO_TEXTO * lado ? VENTAJA_DE_DOS : 1
+  return con[2] > con[1] * ventaja ? { letra: con[2], lineas: 2 } : { letra: con[1], lineas: 1 }
 }
 
 /** El ancho que le queda al texto dentro de una tarjeta (sin su borde de 2 px). */
@@ -123,11 +121,11 @@ export const anchoDeTextoEn = (anchoTarjeta: number) => Math.max(1, anchoTarjeta
 // --- Una o dos columnas -------------------------------------------------------------
 
 /**
- * Dos columnas si su letra llega a esta parte de la de una. Con 6 o mas se acepta
- * perder un 15 % (la franja y la tarjeta se leen mejor); con 4 o 5, casi nada; con
- * menos, tienen que ganar un 25 % (una pantalla ancha y baja).
+ * Dos columnas si su letra llega a esta parte de la de una. Desde 6 se acepta perder un
+ * 15 % (la franja y la tarjeta se leen mejor); con menos, una lista de arriba abajo, salvo
+ * que dos ganen un 40 % (una pantalla ancha y baja).
  */
-const exigenciaDeDosColumnas = (cantidad: number) => (cantidad >= 6 ? 0.85 : cantidad >= 4 ? 0.95 : 1.25)
+const exigenciaDeDosColumnas = (cantidad: number) => (cantidad >= 6 ? 0.85 : 1.4)
 /** De lo que se lee desde el fondo, lo que se cede antes de paginar o de cortar un lugar larguisimo. */
 const CESION = 0.85
 
@@ -137,15 +135,16 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
   const cantidad = Math.max(1, visibles.length)
   const separacionFilas = Math.max(6, Math.round(lado * 0.011))
   const separacionBloques = Math.max(8, Math.round(lado * 0.014))
-  const tope = (TOPES_DE_LETRA[cantidad - 1] ?? TOPE_DE_LETRA) * lado
   const lugares = [...visibles, ...referencia]
   const conDetalle = lugares.some((t) => t.detalle)
 
   /** Lo que mide cada tarjeta con esa cantidad de columnas y filas. */
-  const tarjeta = (bloques: number, filas: number): Espacio => ({
-    ancho: Math.max(1, Math.floor((util.ancho - (bloques - 1) * separacionBloques) / bloques)),
-    alto: Math.max(1, Math.floor((util.alto - (filas - 1) * separacionFilas) / filas)),
-  })
+  const tarjeta = (bloques: 1 | 2, filas: number): Espacio => {
+    const ancho = Math.max(1, Math.floor((util.ancho - (bloques - 1) * separacionBloques) / bloques))
+    const deAlto = Math.max(FILAS_MINIMAS, filas)
+    const alto = Math.min((util.alto - (deAlto - 1) * separacionFilas) / deAlto, ancho / PROPORCION[bloques])
+    return { ancho, alto: Math.max(1, Math.floor(alto)) }
+  }
   /** El texto mas largo de la franja, con el detalle o sin el, en em. */
   const emDeFranja = { con: masLargo(lugares, true), sin: masLargo(lugares, false) }
   /** La letra del lugar: crece con el alto que sobre, sin pasar del nombre ni salirse de la franja. */
@@ -158,11 +157,11 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
    * sin mirar los nombres. El detalle va en la franja, salvo que alli achique el
    * lugar y bajo el nombre haya sitio (o que en la franja no se lea).
    */
-  const conReserva = (bloques: number, filas: number) => {
+  const conReserva = (bloques: 1 | 2, filas: number) => {
     const medida = tarjeta(bloques, filas)
-    const arriba = letraQueCabe(medida, RESERVA_COMPLETA, false, tope)
+    const arriba = letraQueCabe(medida, RESERVA_COMPLETA, false, lado)
     if (!conDetalle) return { letra: arriba.letra, detalleEnFranja: true }
-    const abajo = letraQueCabe(medida, RESERVA_COMPLETA, true, tope)
+    const abajo = letraQueCabe(medida, RESERVA_COMPLETA, true, lado)
     const lugarArriba = letraDelLugar(medida, arriba.letra, arriba.lineas, true)
     const noSeLee = lugarArriba < arriba.letra * LUGAR_MINIMO * 0.8
     const cabeAbajo = abajo.letra >= arriba.letra * 0.98 && letraDelLugar(medida, abajo.letra, abajo.lineas, false) > lugarArriba * 1.05
@@ -187,13 +186,13 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
   const abajo = conDetalle && !detalleEnFranja
   const medida = tarjeta(bloques, filasPorBloque)
   const nombres = visibles.map((t) => comoSePinta(t.nombre))
-  const { letra } = letraQueCabe(medida, reservaDe(nombres), abajo, tope)
+  const { letra } = letraQueCabe(medida, reservaDe(nombres), abajo, lado)
   // Si con esa letra todos caben en menos lineas, el alto que sobra es para el lugar.
-  const lineas = LINEAS.find((k) => nombres.every((n) => partirEnLineas(n, k).ancho * letra <= anchoDeTextoEn(medida.ancho))) ?? 3
-  const altoTarjeta = Math.min(medida.alto, Math.round(letra * tarjetaEm(lineas, abajo) * HOLGURA_DE_TARJETA))
+  const lineas = LINEAS.find((k) => nombres.every((n) => partirEnLineas(n, k).ancho * letra <= anchoDeTextoEn(medida.ancho))) ?? 2
+  const altoTarjeta = medida.alto
   // Un lugar larguisimo no achica a los demas mas alla del piso: ese se corta. El piso
   // no crece con el nombre: con un turno en vertical cortaba «CONSULTA EXTERNA 1».
-  const letraLugar = Math.max(Math.min(letra * LUGAR_MINIMO * 0.8, minima * CESION), letraDelLugar({ ancho: medida.ancho, alto: altoTarjeta }, letra, lineas, detalleEnFranja))
+  const letraLugar = Math.max(Math.min(letra * LUGAR_MINIMO * 0.8, minima * CESION), letraDelLugar(medida, letra, lineas, detalleEnFranja))
   const altoFranja = Math.round(letraLugar * FRANJA_EM)
   // Lo que aun sobra, al detalle, mientras quepa a lo ancho.
   const sobra = Math.max(0, altoTarjeta - altoFranja - letra * cuerpoEm(lineas, abajo))
@@ -210,7 +209,6 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
     porPagina,
     paginas,
     anchoTarjeta: medida.ancho,
-    anchoDeLaUltima: bloques === 2 && paginas === 1 && cantidad % 2 === 1 ? 2 * medida.ancho + separacionBloques : null,
     altoTarjeta,
     altoFranja,
     letra,
@@ -244,7 +242,7 @@ export function letraDeFranja(textos: TextosDeTarjeta, plan: PlanDeTarjetas, nue
 const comoSePinta = (nombre: string) => nombre.trim().replace(/\s+/g, ' ').toLocaleUpperCase('es')
 
 export interface NombreRepartido {
-  /** Una linea, o dos o tres partidas por las palabras que mejor las equilibran. */
+  /** Una linea, o dos partidas por la palabra que mejor las equilibra. */
   lineas: string[]
   letra: number
 }
