@@ -33,6 +33,7 @@ import {
   vigenteHasta,
 } from '@/lib/seguridad/sesion-personal'
 import { estaRevocada, revocarSesion } from '@/lib/seguridad/revocados'
+import { esUsuarioDePrueba } from '@/lib/simulacion/usuario-de-prueba'
 import { BackendNoDisponible, ErrorDelBackend, pedirAlBackend } from '@/lib/backend/servidor'
 import { codigoDelSistemaDelNegocio } from '@/lib/auth-ingreso'
 import { codigoDelNegocio, cuerpoDeIngreso, debeRenovarElToken, formaDelCuerpo, leerRespuestaDeIngreso } from '@/lib/backend/adaptador-ingreso'
@@ -247,6 +248,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.area = token.area as string | null
       session.user.secciones = (token.secciones as string[] | null) ?? null
       session.user.demostracion = token.demostracion === true
+      session.user.usuarioDePrueba = esUsuarioDePrueba(session.user.usuario, process.env.TURNOS_USUARIOS_DE_PRUEBA)
       session.user.entraCon = token.entraCon === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL'
       session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()

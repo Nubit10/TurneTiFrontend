@@ -82,12 +82,13 @@ test('cada rol tiene al menos una seccion propia', () => {
   assert.ok(seccionesDelRol('ADMISIONISTA').length > 0)
 })
 
-test('la simulacion de carga solo la ve la cuenta de demostracion, y no se reparte desde Usuarios', async () => {
+test('la simulacion solo la ve el usuario de prueba, y no se reparte desde Usuarios', async () => {
   const { puedeVerSeccion, seccionesRepartibles, tieneMiCuenta } = await import('@/lib/permissions/rutas')
-  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/pruebas'), false, 'el administrador real no la ve')
-  assert.equal(puedeVerSeccion('ADMISIONISTA', ['/admin/pruebas'], '/admin/pruebas'), false, 'ni dandosela a mano')
-  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/pruebas', true), true, 'la cuenta demo si')
-  assert.ok(!seccionesRepartibles.some((s) => s.href === '/admin/pruebas'))
+  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/simulacion'), false, 'el administrador real no la ve')
+  assert.equal(puedeVerSeccion('ADMISIONISTA', ['/admin/simulacion'], '/admin/simulacion'), false, 'ni dandosela a mano')
+  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/simulacion', true), true, 'el usuario de prueba si')
+  assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/admin/simulacion', true), false, 'es del administrador: a otro rol no se la abre la lista')
+  assert.ok(!seccionesRepartibles.some((s) => s.href === '/admin/simulacion'))
   // Lo demas del administrador no cambia.
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/usuarios'), true)
 

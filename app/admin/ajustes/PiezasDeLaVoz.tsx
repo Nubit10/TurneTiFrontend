@@ -21,7 +21,7 @@ type CambiarVoz = (cambios: Partial<AjustesDeVoz>) => void
 const porciento = (valor: number) => `${Math.round(valor * 100)} %`
 
 /** Un deslizador con su nombre a la izquierda y su valor a la derecha. */
-function Deslizador({ etiqueta, valorDicho, ...deslizador }: { etiqueta: string; valorDicho: string } & Omit<React.ComponentProps<typeof Slider>, 'aria-label'>) {
+export function Deslizador({ etiqueta, valorDicho, ...deslizador }: { etiqueta: string; valorDicho: string } & Omit<React.ComponentProps<typeof Slider>, 'aria-label'>) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-4">

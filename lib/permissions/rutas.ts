@@ -46,11 +46,11 @@ export type SeccionSistema = {
   /** Rol al que pertenece la seccion por defecto. */
   rol: RolUsuario
   /**
-   * Solo la ve la CUENTA DE DEMOSTRACION (ver `lib/demostracion/mundo.ts`),
-   * por mucho que su rol o su lista de secciones la incluyan. Tampoco se
-   * reparte desde Usuarios.
+   * Solo la ve el USUARIO DE PRUEBA (SPEC-62, ver
+   * `lib/simulacion/usuario-de-prueba.ts`), por mucho que su rol o su lista de
+   * secciones la incluyan. Tampoco se reparte desde Usuarios.
    */
-  soloDemostracion?: boolean
+  soloUsuarioDePrueba?: boolean
   /**
    * Solo aparece con ESE modo de entrada de los medicos (ver
    * `accesoProfesionales`): con enlace se ven los enlaces, con PIN los PIN.
@@ -100,6 +100,9 @@ export const SECCION_ADMISIONES = '/operador/llamar'
 
 /** Crear los modulos de admisiones, sus ventanillas y quien atiende cada una (SPEC-50). */
 export const SECCION_MODULOS_DE_ADMISIONES = '/admin/admisiones'
+
+/** La pantalla de la sala con llamados inventados (SPEC-62). */
+export const SECCION_SIMULACION = '/admin/simulacion'
 
 /** La unica pantalla del super administrador (SPEC-49). */
 export const SECCION_NEGOCIOS = '/plataforma/negocios'
@@ -172,8 +175,8 @@ export const secciones: SeccionSistema[] = [
     soloAdministrador: true,
     enAjustes: { parte: 'televisores' },
   },
-  // Solo en la cuenta de demostracion: con los datos reales rehacia la jornada.
-  { href: '/admin/pruebas', label: 'Simulación de carga', grupo: 'Pruebas', rol: 'ADMINISTRADOR', soloDemostracion: true },
+  // La pantalla de la sala con llamados inventados: todo pasa en el navegador.
+  { href: SECCION_SIMULACION, label: 'Simulación', grupo: 'Pruebas', rol: 'ADMINISTRADOR', soloUsuarioDePrueba: true },
 
   // --- Operador ---
   // Admisiones sin cita (SPEC-39, SPEC-36 del Backend), en el orden en que pasa:
@@ -267,9 +270,9 @@ export function seccionDelModo(href: string, modo?: ModoAccesoProfesional | stri
   return !seccion?.soloConAcceso || seccion.soloConAcceso === vigente
 }
 
-/** Las que se pueden repartir desde Usuarios: todas menos las de la demostracion, las del administrador y las del super administrador. */
+/** Las que se pueden repartir desde Usuarios: todas menos las del usuario de prueba, las del administrador y las del super administrador. */
 export const seccionesRepartibles: SeccionSistema[] = secciones.filter(
-  (seccion) => !seccion.soloDemostracion && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
+  (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
 )
 
 /** Secciones que le corresponden a un rol cuando no se le recorta el acceso. */
@@ -287,13 +290,13 @@ export function puedeVerSeccion(
   rol: RolUsuario,
   seccionesDelUsuario: string[] | null | undefined,
   href: string,
-  demostracion = false,
+  usuarioDePrueba = false,
 ) {
   // El super administrador y las cuentas de un negocio no comparten ninguna
   // pantalla: el Backend le respondería 403 a uno en las del otro.
   const esDeLaPlataforma = secciones.some((seccion) => seccion.href === href && seccion.rol === 'PLATAFORMA')
   if ((rol === 'PLATAFORMA') !== esDeLaPlataforma) return false
-  if (!demostracion && secciones.some((seccion) => seccion.href === href && seccion.soloDemostracion)) return false
+  if (secciones.some((seccion) => seccion.href === href && seccion.soloUsuarioDePrueba)) return usuarioDePrueba && rol === 'ADMINISTRADOR'
   // Va antes que la lista del usuario: una lista vieja que la incluya no basta.
   if (secciones.some((seccion) => seccion.href === href && seccion.soloAdministrador)) return rol === 'ADMINISTRADOR'
   if (seccionesDelUsuario) return seccionesDelUsuario.includes(href)
@@ -310,11 +313,11 @@ export function esLlaveDeAccion(href: string): boolean {
 
 /** Si el usuario puede hacer una accion con llave propia. El administrador, siempre. */
 export function puedeHacerAccion(
-  usuario: { rol: RolUsuario; secciones: string[] | null | undefined; demostracion?: boolean },
+  usuario: { rol: RolUsuario; secciones: string[] | null | undefined },
   accion: string,
 ): boolean {
   if (usuario.rol === 'ADMINISTRADOR') return true
-  return puedeVerSeccion(usuario.rol, usuario.secciones, accion, usuario.demostracion) || tieneLlaveDelBackend(usuario.secciones, accion)
+  return puedeVerSeccion(usuario.rol, usuario.secciones, accion) || tieneLlaveDelBackend(usuario.secciones, accion)
 }
 
 /**
@@ -341,10 +344,9 @@ function tieneLlaveDelBackend(seccionesDelUsuario: string[] | null | undefined, 
 export function puedeCambiarConsultorioHabitual(usuario: {
   rol: RolUsuario
   secciones: string[] | null | undefined
-  demostracion?: boolean
 }): boolean {
   const veProfesionales =
-    puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion) ||
+    puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales') ||
     tieneLlaveDelBackend(usuario.secciones, '/admin/profesionales')
   return veProfesionales && puedeHacerAccion(usuario, ACCION_CAMBIAR_PROFESIONAL)
 }
@@ -357,9 +359,8 @@ export function puedeCambiarConsultorioHabitual(usuario: {
 export function puedeCambiarAjustes(usuario: {
   rol: RolUsuario
   secciones: string[] | null | undefined
-  demostracion?: boolean
 }): boolean {
-  return puedeVerSeccion(usuario.rol, usuario.secciones, SECCION_AJUSTES, usuario.demostracion)
+  return puedeVerSeccion(usuario.rol, usuario.secciones, SECCION_AJUSTES)
 }
 
 type UsuarioConSecciones = Parameters<typeof puedeCambiarAjustes>[0]
@@ -382,14 +383,14 @@ export function destinoEnAjustes(usuario: UsuarioConSecciones, href: string): st
 export function seccionesDelMenu(
   rol: RolUsuario,
   seccionesDelUsuario?: string[] | null,
-  demostracion = false,
+  usuarioDePrueba = false,
   modoAcceso?: ModoAccesoProfesional,
 ): SeccionSistema[] {
-  const usuario = { rol, secciones: seccionesDelUsuario, demostracion }
+  const usuario = { rol, secciones: seccionesDelUsuario }
   return secciones.filter(
     (seccion) =>
       !seccion.esAccion &&
-      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, demostracion) &&
+      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba) &&
       seccionDelModo(seccion.href, modoAcceso) &&
       destinoEnAjustes(usuario, seccion.href) === null,
   )

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from '@phosphor-icons/react'
 import Cartelera from '@/app/pantalla/Cartelera'
+import { useCapaCompleta } from '@/app/pantalla/useCapaCompleta'
 import { casillasDeEjemplo } from '@/lib/turnos/casillas-de-ejemplo'
 import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
 import { useCarteleraDelNegocio } from '@/app/admin/ajustes/useCarteleraDelNegocio'
@@ -36,37 +37,15 @@ export default function VistaPreviaEnElTelevisor({ pantalla, onClose }: { pantal
   )
   const [hora, setHora] = useState<string | null>(null)
   const franja = useRef<HTMLDivElement>(null)
+  // Escape cierra solo la vista previa, no el editor de debajo.
+  useCapaCompleta(franja, onClose)
 
   useEffect(() => {
     const ponerHora = () => setHora(new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }))
     ponerHora()
     const id = setInterval(ponerHora, 30_000)
-    // En captura y sin seguir: Esc cierra solo la vista previa, no el editor de debajo.
-    // Tab da la vuelta entre los botones de la franja (el editor de debajo no lo atrapa).
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-        return
-      }
-      if (e.key !== 'Tab') return
-      e.stopPropagation()
-      const botones = Array.from(franja.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-      if (!botones.length) return
-      const actual = botones.indexOf(document.activeElement as HTMLButtonElement)
-      const siguiente = actual === -1 ? 0 : (actual + (e.shiftKey ? -1 : 1) + botones.length) % botones.length
-      e.preventDefault()
-      botones[siguiente].focus()
-    }
-    window.addEventListener('keydown', alTeclear, true)
-    const antes = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      clearInterval(id)
-      window.removeEventListener('keydown', alTeclear, true)
-      document.body.style.overflow = antes
-    }
-  }, [onClose])
+    return () => clearInterval(id)
+  }, [])
 
   const casillas = casillasDeEjemplo(cantidad, largos, false)
   const ultimo = casillas.filter((c) => c.turnoId).at(-1)?.moduloId ?? null

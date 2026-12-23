@@ -108,3 +108,11 @@ test('con mas de 15 pagina, sin perder a nadie y con letra que se lee', () => {
     assert.ok(plan.letra >= MINIMO_TEXTO * 1080 * 0.85, `${n}: ${plan.letra}`)
   }
 })
+
+test('un nombre escrito en minusculas se mide como se pinta, en mayusculas: no se corta', () => {
+  const enMinusculas = LARGOS.map((nombre) => nombre.toLocaleLowerCase('es'))
+  const { plan } = planCon(FABRICA, 14)
+  const { plan: igual } = planCon(FABRICA, 14, enMinusculas)
+  assert.deepEqual(igual, plan)
+  assert.deepEqual(repartirNombre(enMinusculas[0], plan), repartirNombre(LARGOS[0], plan))
+})

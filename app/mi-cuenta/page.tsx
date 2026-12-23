@@ -29,6 +29,7 @@ export default async function MiCuentaPage() {
       area={session.user.area}
       secciones={session.user.secciones}
       demostracion={session.user.demostracion}
+      usuarioDePrueba={session.user.usuarioDePrueba}
       modoAcceso={session.user.rol === 'PLATAFORMA' ? undefined : await modoAccesoDeLaSesion()}
       negocio={session.user.negocio}
       title="Mi cuenta"

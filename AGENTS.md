@@ -111,6 +111,7 @@ android-pantalla/     app Android del televisor
 | Solo pruebas | `npm test` |
 
 Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
+`TURNOS_USUARIOS_DE_PRUEBA` dice quién ve «Simulación» (SPEC-62).
 
 ## Estado actual (5-dic-2026)
 
@@ -176,6 +177,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
 | SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
 | SPEC-60 App del televisor y cartelera fija | en progreso: hecha, con el parche de Android aplicado; faltan compilar la app y el televisor real |
 | SPEC-59 Ajustes: Cartelera y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
@@ -351,6 +353,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-62 T-62.7: que el dueño oiga la simulación en Chrome o Edge (el navegador con que se
+  probó no trae voz en español: el orden y las esperas se comprobaron con una voz simulada).
 - SPEC-61 T-61.5 y T-61.6: vincular la cartelera liviana con `admin` y oír un llamado, y abrir
   `DOMINIO/tv` en un Samsung o LG real. Si el Backend está caído al abrir, esa versión muestra
   «Internal Server Error» y no reintenta sola.
@@ -461,6 +465,15 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — SPEC-62 (pedido del dueño): «Simulación» (`/admin/simulacion`), solo para los
+  administradores de `TURNOS_USUARIOS_DE_PRUEBA`: la cartelera real con llamados inventados o con
+  los consultorios y pacientes del negocio, a pantalla completa, con el ritmo, los consultorios y el
+  sonido a elegir mientras corre. Usa la cola de voz de la sala: cuenta los anuncios que no alcanzó
+  a decir y propone cada cuánto llamar. Motor puro en `lib/simulacion/`. Reemplaza a la «Simulación
+  de carga» del monolito. De paso, un nombre largo escrito en minúsculas ya no se corta en el
+  televisor (`distribucion-tarjetas.ts` lo medía sin las mayúsculas con que se pinta). No pide nada
+  al Backend. 1465 pruebas, build y navegador (voz simulada).
 
 - 23-dic-2026 — SPEC-60 T-60.1: llegaron `apk-turnetix-tv.patch` y `televisor.webmanifest` del dueño
   y quedaron aplicados tal cual: la app se abre sola al encender el televisor, avisa si la fecha

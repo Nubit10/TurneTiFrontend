@@ -26,7 +26,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
 
   if (!session?.user) redirect('/auth/login')
 
-  const { rol: rolUsuario, secciones, demostracion } = session.user
+  const { rol: rolUsuario, secciones, demostracion, usuarioDePrueba } = session.user
 
   // El modo de entrada de los medicos oculta Enlaces o PIN (ver `soloConAcceso`).
   // Si no se pudiera leer, se muestran las dos: mejor que dejar al
@@ -39,7 +39,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
   const nombresSecciones = sinNegocio ? {} : await nombresDeSeccionesDeLaPeticion()
 
   const permitido =
-    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, demostracion) : rolUsuario === rol) &&
+    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, usuarioDePrueba) : rolUsuario === rol) &&
     (!seccion || seccionDelModo(seccion, modoAcceso))
   if (!permitido) redirect(primeraRutaPermitida(rolUsuario, secciones))
 
@@ -52,6 +52,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
       area={session.user.area}
       secciones={secciones}
       demostracion={demostracion}
+      usuarioDePrueba={usuarioDePrueba}
       modoAcceso={modoAcceso}
       nombresSecciones={nombresSecciones}
       negocio={session.user.negocio}

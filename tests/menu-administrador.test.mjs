@@ -25,7 +25,7 @@ test('el menu del administrador sale en los seis grupos pedidos, en orden', () =
   ])
 })
 
-test('la cuenta de demostracion ve la simulacion como grupo propio, despues de Sistema', () => {
+test('el usuario de prueba ve la simulacion como grupo propio, despues de Sistema', () => {
   const grupos = menuAgrupado('ADMINISTRADOR', null, true).map(({ grupo }) => grupo)
   assert.deepEqual(grupos.slice(grupos.indexOf('Sistema'), grupos.indexOf('Sistema') + 2), ['Sistema', 'Pruebas'])
 })

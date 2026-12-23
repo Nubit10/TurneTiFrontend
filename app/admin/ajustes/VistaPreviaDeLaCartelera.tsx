@@ -5,15 +5,13 @@
  * editando y turnos inventados. No pide ni guarda nada. Dos vistas:
  *
  * - "Un turno": de cerca, para LEER los datos y verlos entrar y moverse.
- * - "Pantalla completa": la MISMA cartelera de la sala, en pequeño. Se mide en
- *   `vmin` de la ventana, asi que se dibuja en un lienzo 16:9 tan alto como el
- *   lado corto de la ventana (100 vmin) y se encoge entero con `transform`.
+ * - "Pantalla completa": la MISMA cartelera de la sala, en pequeño (ver
+ *   `TelevisorEnPequeno`).
  *
  * Cada apartado abre en la que le sirve; quien configura puede cambiarla.
  */
-import { useEffect, useMemo, useState } from 'react'
-import Cartelera from '@/app/pantalla/Cartelera'
-import { useEspacioMedido } from '@/app/pantalla/useDistribucion'
+import { useMemo, useState } from 'react'
+import { CarteleraAEscala, MarcoDelTelevisor } from '@/app/pantalla/TelevisorEnPequeno'
 import type { AjustesDeCartelera } from '@/lib/cartelera/backend'
 import type { DatoQueSeAbrevia } from '@/lib/cartelera/datos-de-la-tarjeta'
 import { casillasDeEjemplo } from '@/lib/turnos/casillas-de-ejemplo'
@@ -33,18 +31,6 @@ const PROGRAMAS_DE_EJEMPLO = ['Crónicos', 'Control prenatal']
 
 export type VistaDelTelevisor = 'turno' | 'pantalla'
 
-/** El lado corto de la ventana, en pixeles: 100 vmin. */
-function useLadoCorto(): number {
-  const [lado, setLado] = useState(0)
-  useEffect(() => {
-    const medir = () => setLado(Math.min(window.innerWidth, window.innerHeight))
-    medir()
-    window.addEventListener('resize', medir)
-    return () => window.removeEventListener('resize', medir)
-  }, [])
-  return lado
-}
-
 interface VistaPreviaProps {
   diseno: Pick<AjustesDeCartelera, 'columnas' | 'abreviaturas' | 'fondo'>
   /** Los del negocio, para ver sus propios nombres. */
@@ -60,9 +46,6 @@ interface VistaPreviaProps {
 
 export default function VistaPreviaDeLaCartelera({ diseno, programas, especialidades, vista, alCambiarVista, realce, enEdicion }: VistaPreviaProps) {
   const [cantidad, setCantidad] = useState<(typeof CANTIDADES)[number]>('5')
-  const [caja, medirCaja] = useEspacioMedido()
-  const alto = useLadoCorto()
-  const ancho = Math.round((alto * 16) / 9)
   const activas = useMemo(() => columnasActivas(diseno.columnas), [diseno.columnas])
 
   const configuracion = useMemo(
@@ -105,31 +88,19 @@ export default function VistaPreviaDeLaCartelera({ diseno, programas, especialid
         />
       </div>
 
-      <div role="img" aria-label={vista === 'turno' ? 'Un turno de ejemplo en el televisor' : `El televisor con ${cantidad} turnos de ejemplo`} className="rounded-xl bg-slate-900 p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.18)]">
-        <div ref={medirCaja} aria-hidden className="relative aspect-video w-full overflow-hidden rounded-lg bg-[#EAF2FC]" style={{ containerType: 'inline-size' }}>
-          {vista === 'turno' ? (
+      <MarcoDelTelevisor etiqueta={vista === 'turno' ? 'Un turno de ejemplo en el televisor' : `El televisor con ${cantidad} turnos de ejemplo`}>
+        {(ancho) =>
+          vista === 'turno' ? (
             <div className={cn('absolute inset-0', movimiento.acercar)}>
               <TurnoDeCerca casilla={deCerca} columnas={activas} abreviaturas={diseno.abreviaturas} realce={realce} />
             </div>
-          ) : alto > 0 && caja.ancho > 0 ? (
+          ) : (
             <div className={cn('absolute inset-0', movimiento.alejar)}>
-              <div className="pointer-events-none absolute left-0 top-0 select-none" style={{ width: ancho, height: alto, transform: `scale(${caja.ancho / ancho})`, transformOrigin: 'left top' }}>
-                <Cartelera
-                  enMiniatura
-                  casillas={casillas}
-                  configuracion={configuracion}
-                  resaltes={resaltes}
-                  hora="8:30 a. m."
-                  conexion="en-vivo"
-                  mensajeSinLlamados=""
-                  controles={null}
-                />
-              </div>
+              <CarteleraAEscala ancho={ancho} casillas={casillas} configuracion={configuracion} resaltes={resaltes} hora="8:30 a. m." conexion="en-vivo" mensajeSinLlamados="" />
             </div>
-          ) : null}
-        </div>
-      </div>
-      <div aria-hidden className="mx-auto h-3 w-16 bg-gradient-to-b from-slate-800 to-slate-500" style={{ clipPath: 'polygon(18% 0, 82% 0, 100% 100%, 0 100%)' }} />
+          )
+        }
+      </MarcoDelTelevisor>
 
       <div className="mt-3 flex min-h-9 flex-wrap items-center justify-between gap-2 text-xs text-tinta-suave">
         <span>Datos de ejemplo. Los televisores cambian al guardar.</span>

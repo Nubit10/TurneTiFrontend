@@ -11,7 +11,7 @@ export default async function AgendaPage() {
   const puedeCambiarProfesional = session?.user ? puedeHacerAccion(session.user, ACCION_CAMBIAR_PROFESIONAL) : false
   const puedeCambiarHabitual = session?.user ? puedeCambiarConsultorioHabitual(session.user) : false
   const usuario = session?.user
-  const veProfesionales = Boolean(usuario && puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion))
+  const veProfesionales = Boolean(usuario && puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales'))
   // La purga es solo del rol ADMIN (SPEC-15); el Backend vuelve a exigirlo.
   const puedePurgar = session?.user?.rol === 'ADMINISTRADOR'
   return (

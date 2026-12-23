@@ -12,7 +12,7 @@ export default async function CitasPage() {
   const puedeCambiarHabitual = session?.user ? puedeCambiarConsultorioHabitual(session.user) : false
   // La purga es solo del rol ADMIN (SPEC-15); el Backend vuelve a exigirlo.
   const usuario = session?.user
-  const veProfesionales = Boolean(usuario && puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion))
+  const veProfesionales = Boolean(usuario && puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales'))
   const puedePurgar = session?.user?.rol === 'ADMINISTRADOR'
   return (
     <RoleShell

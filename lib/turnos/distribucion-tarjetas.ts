@@ -180,7 +180,7 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
   const { detalleEnFranja } = conReserva(bloques, filasPorBloque)
   const abajo = conDetalle && !detalleEnFranja
   const medida = tarjeta(bloques, filasPorBloque)
-  const nombres = visibles.map((t) => t.nombre)
+  const nombres = visibles.map((t) => comoSePinta(t.nombre))
   const { letra } = letraQueCabe(medida, reservaDe(nombres), abajo, tope)
   // Si con esa letra todos caben en una linea, el alto que sobra es para el lugar.
   const lineas = nombres.some((n) => anchoDeTexto(n).unaLinea * letra > anchoDeTextoEn(medida.ancho)) ? 2 : 1
@@ -228,6 +228,12 @@ export function letraDeFranja(textos: TextosDeTarjeta, plan: PlanDeTarjetas, nue
 
 // --- Un nombre dentro de su tarjeta --------------------------------------------------
 
+/**
+ * El nombre sale en mayusculas y asi se mide: «María Patiño», medido como llega,
+ * parecia mas angosto de lo que es y se cortaba con puntos suspensivos (SPEC-62).
+ */
+const comoSePinta = (nombre: string) => nombre.trim().replace(/\s+/g, ' ').toLocaleUpperCase('es')
+
 export interface NombreRepartido {
   /** Una linea, o dos partidas por la palabra que mejor las equilibra. */
   lineas: string[]
@@ -239,7 +245,7 @@ export interface NombreRepartido {
  * en dos; y solo si es mas largo que lo reservado, con su propia letra.
  */
 export function repartirNombre(nombre: string, plan: PlanDeTarjetas): NombreRepartido {
-  const texto = nombre.trim().replace(/\s+/g, ' ')
+  const texto = comoSePinta(nombre)
   const ancho = anchoDeTextoEn(plan.anchoTarjeta)
   const cuerpo = plan.altoTarjeta - 4 - plan.altoFranja - (plan.detalleEnFranja ? 0 : plan.letraDetalle * RENGLON_DEL_DETALLE)
   const medido = anchoDeTexto(texto)

@@ -27,8 +27,10 @@ export type AppShellProps = {
   description: string
   /** Secciones permitidas del usuario; `null` = las propias de su rol. */
   secciones?: string[] | null
-  /** Cuenta de demostracion: ve la simulacion y no tiene "Mi cuenta". */
+  /** Cuenta de demostracion: no tiene "Mi cuenta". */
   demostracion?: boolean
+  /** Ve la Simulacion (SPEC-62). */
+  usuarioDePrueba?: boolean
   /** Como entran los medicos: decide si el menu muestra Enlaces o PIN. */
   modoAcceso?: ModoAccesoProfesional
   /** Los nombres que el hospital le puso a las secciones en Ajustes. */
@@ -77,6 +79,7 @@ function MarcoConMenu({
   description,
   secciones,
   demostracion = false,
+  usuarioDePrueba = false,
   modoAcceso,
   nombresSecciones,
   negocio,
@@ -113,7 +116,7 @@ function MarcoConMenu({
 
   const iniciales = (nombreUsuario || rolLabels[rol]).slice(0, 2).toUpperCase()
 
-  const seccionesNav = navDelUsuario({ rol, secciones, demostracion, modoAcceso, nombresSecciones })
+  const seccionesNav = navDelUsuario({ rol, secciones, usuarioDePrueba, modoAcceso, nombresSecciones })
   const hrefActivo = rutaActivaDe(
     rutaActiva ?? pathname,
     seccionesNav.flatMap((seccionNav) => seccionNav.items),

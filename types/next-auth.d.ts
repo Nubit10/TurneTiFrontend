@@ -13,6 +13,8 @@ declare module 'next-auth' {
       secciones: string[] | null
       /** Cuenta de demostracion: ver `lib/demostracion/mundo.ts`. */
       demostracion: boolean
+      /** Esta en `TURNOS_USUARIOS_DE_PRUEBA`: ve la Simulacion (SPEC-62). */
+      usuarioDePrueba: boolean
       /** SPEC-44: `EXTERNAL` = su contrasena es la del sistema del negocio. */
       entraCon: FuenteDeIngreso
       /** Nombre del negocio de la cuenta; `null` = super administrador (SPEC-49). */

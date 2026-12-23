@@ -72,7 +72,7 @@ const iconos: Record<string, Icon> = {
   '/admin/ajustes': GearSix,
   '/admin/integraciones': PlugsConnected,
   '/admin/pantallas': Television,
-  '/admin/pruebas': Flask,
+  '/admin/simulacion': Flask,
   '/operador/agenda': CalendarPlus,
   '/operador/admisiones': UserFocus,
   '/operador/pantalla': MonitorPlay,
@@ -101,7 +101,7 @@ const ICONO_POR_DEFECTO: Icon = Ticket
 export type UsuarioDelMenu = {
   rol: RolUsuario
   secciones?: string[] | null
-  demostracion?: boolean
+  usuarioDePrueba?: boolean
   modoAcceso?: ModoAccesoProfesional
   nombresSecciones?: NombresSecciones
 }
@@ -115,8 +115,8 @@ export type UsuarioDelMenu = {
  * quedan vacios no se devuelven.
  */
 export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
-  const { rol, secciones, demostracion = false, modoAcceso, nombresSecciones } = usuario
-  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, demostracion, modoAcceso), nombresSecciones)
+  const { rol, secciones, usuarioDePrueba = false, modoAcceso, nombresSecciones } = usuario
+  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, usuarioDePrueba, modoAcceso), nombresSecciones)
   return agruparSecciones(visibles).map(({ grupo, items }) => ({
     label: grupo,
     icon: iconosDeGrupo[grupo],
@@ -126,8 +126,8 @@ export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
 
 /** Las mismas secciones, en fila, para quien no tiene menu lateral (SPEC-57). */
 export function navDeLaBarra(usuario: UsuarioDelMenu): NavItem[] {
-  const { rol, secciones, demostracion = false, modoAcceso, nombresSecciones } = usuario
-  return conNombresPersonalizados(seccionesDeLaBarra(rol, secciones, demostracion, modoAcceso), nombresSecciones).map(conIcono)
+  const { rol, secciones, usuarioDePrueba = false, modoAcceso, nombresSecciones } = usuario
+  return conNombresPersonalizados(seccionesDeLaBarra(rol, secciones, usuarioDePrueba, modoAcceso), nombresSecciones).map(conIcono)
 }
 
 function conIcono(seccion: SeccionSistema): NavItem {

@@ -23,7 +23,6 @@ const PROPIAS = [/^\/api\/auth(\/|$)/, /^\/api\/account\/password$/, /^\/api\/ve
 /** Codigo retirado que ninguna pantalla abre (SPEC-49, "Lo que queda sin conectar"). */
 const RETIRADOS = new Set([
   'app/admin/pantallas/PantallasDemostracionClient.tsx',
-  'app/admin/pruebas/PruebasClient.tsx',
   'lib/pantallas/forma.ts',
   'lib/realtime/canal.ts',
 ])

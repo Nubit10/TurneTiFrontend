@@ -85,7 +85,6 @@ export default function MarcoOperativo({
   title,
   description,
   secciones,
-  demostracion = false,
   modoAcceso,
   nombresSecciones,
   negocio,
@@ -96,7 +95,7 @@ export default function MarcoOperativo({
   const { cerrandoSesion, cerrarSesion } = useCerrarSesion()
   useRedDeSeguridadDelDesplazamiento(pathname)
 
-  const items = navDeLaBarra({ rol, secciones, demostracion, modoAcceso, nombresSecciones })
+  const items = navDeLaBarra({ rol, secciones, modoAcceso, nombresSecciones })
   const activa = rutaActivaDe(rutaActiva ?? pathname, items)
   const nombre = nombreUsuario || rolLabels[rol]
 
