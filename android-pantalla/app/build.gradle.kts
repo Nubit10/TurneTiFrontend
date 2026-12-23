@@ -17,7 +17,9 @@ val codigoVersion = (findProperty("codigoVersion") as String?)?.toIntOrNull() ?:
 // 1.1: la APK es solo un cascaron (todo el diseño llega del servidor), con
 // reintento 2-30 s y arranque sin red por el service worker de /tv.
 // 1.2: puente `TurnosTTS` con la voz de Android, respaldo de la voz del servidor.
-val nombreVersion = (findProperty("nombreVersion") as String?) ?: "1.2.$codigoVersion"
+// 1.3: se abre sola al encender (Android 10+), pregunta la version al Backend y
+// lleva la marca Turnetix (SPEC-60).
+val nombreVersion = (findProperty("nombreVersion") as String?) ?: "1.3.$codigoVersion"
 
 require(servidorUrl.startsWith("https://")) { "servidorUrl tiene que empezar por https://" }
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Publica en la VPS la ultima APK de Turnos TV compilada por GitHub Actions,
+# Publica en la VPS la ultima APK de Turnetix TV compilada por GitHub Actions,
 # con UN SOLO COMANDO. Como root:
-#   sudo bash /srv/turnos/deploy/actualizar-apk.sh            (la ultima firmada)
-#   sudo bash /srv/turnos/deploy/actualizar-apk.sh tv-12      (una en concreto)
+#   sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>           (la ultima firmada)
+#   sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend> tv-107    (una en concreto)
 #
 # Baja turnos-tv.apk y turnos-tv.json del GitHub Release y se los pasa a
 # deploy/publicar-apk.sh, que la deja en la direccion fija de Downloader
-# (https://DOMINIO/descargas/turnos-tv.apk) y anota la version para el aviso de
-# "Hay una version nueva" de los televisores.
+# (https://DOMINIO/descargas/turnos-tv.apk) y anota la version en el Backend,
+# para el aviso de "Hay una version nueva" de los televisores.
 #
 # Variables de entorno (NUNCA escritas en el repositorio):
 #   TURNOS_REPO          dueño/repositorio en GitHub. Por defecto, el del
@@ -17,15 +17,23 @@
 #                        Sin escribirlo en la linea de comandos (queda en el
 #                        historial y en `ps`):
 #                          read -rs TURNOS_GITHUB_TOKEN; export TURNOS_GITHUB_TOKEN
-#                          sudo --preserve-env=TURNOS_GITHUB_TOKEN bash actualizar-apk.sh
+#                          sudo --preserve-env=TURNOS_GITHUB_TOKEN bash actualizar-apk.sh <.env del Backend> <servicio del Backend>
 set -euo pipefail
 
 APP=/srv/turnos
-ETIQUETA=${1:-latest}
+ENTORNO_BACKEND=${1:-}
+SERVICIO_BACKEND=${2:-}
+ETIQUETA=${3:-latest}
 API=https://api.github.com
 
+# Se comprueba antes de descargar nada; lo demas lo valida publicar-apk.sh.
+[ -f "$ENTORNO_BACKEND" ] && [ -n "$SERVICIO_BACKEND" ] || {
+  echo "Uso: $0 <.env del Backend> <servicio del Backend> [latest|tv-<numero>]"
+  echo "Ej.: $0 /srv/backend/.env backend"
+  exit 1
+}
 # La etiqueta va dentro de la URL de la API: solo las que crea el workflow.
-[[ "$ETIQUETA" =~ ^(latest|tv-[0-9]+)$ ]] || { echo "Etiqueta invalida: use latest o tv-<numero> (ej. tv-12)."; exit 1; }
+[[ "$ETIQUETA" =~ ^(latest|tv-[0-9]+)$ ]] || { echo "Etiqueta invalida: use latest o tv-<numero> (ej. tv-107)."; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || { echo "Ejecute como root (o con sudo)."; exit 1; }
 command -v curl >/dev/null || { echo "Falta curl."; exit 1; }
@@ -85,4 +93,4 @@ FIRMA=$(leer firma)
 # en cada televisor.
 [ "$FIRMA" = "firmada" ] || { echo "La APK $VERSION tiene firma de PRUEBA: no se publica."; exit 1; }
 
-bash "$APP/deploy/publicar-apk.sh" "$TEMPORAL/turnos-tv.apk" "$CODIGO" "$VERSION"
+bash "$APP/deploy/publicar-apk.sh" "$TEMPORAL/turnos-tv.apk" "$CODIGO" "$VERSION" "$ENTORNO_BACKEND" "$SERVICIO_BACKEND"

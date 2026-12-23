@@ -138,9 +138,86 @@ test('un PIN malo del televisor devuelve el 401 tal cual y sin cookie', async ()
 })
 
 test('la cartelera del televisor sale con el token de su cookie', async () => {
-  const respuesta = await proxy(new NextRequest('http://localhost/api/screens/board', { headers: { cookie: 'turnos_televisor=tok-tv' } }))
+  const respuesta = await proxy(
+    new NextRequest('http://localhost/api/screens/board', { headers: { cookie: 'turnos_televisor=tok-tv; turnos_televisor_al_dia=1' } }),
+  )
   assert.equal(destino(respuesta), 'http://backend.test:3001/api/screens/board')
   assert.equal(respuesta.headers.get('x-middleware-request-authorization'), 'Bearer tok-tv')
+  assert.equal(respuesta.headers.get('set-cookie'), null, 'la cookie ya se renovo hoy')
+})
+
+// SPEC-60: la cookie dura 400 dias y se vuelve a poner cada dia que el televisor se usa.
+async function primeraCarteleraDelDia(responder, cookie = 'turnos_televisor=tok-tv') {
+  const original = globalThis.fetch
+  const pedidos = []
+  globalThis.fetch = async (url, init) => {
+    pedidos.push({ url: String(url), cabeceras: init.headers })
+    return responder()
+  }
+  try {
+    const respuesta = await proxy(
+      new NextRequest('http://localhost/api/screens/board', { headers: { cookie, authorization: 'Bearer robado', 'accept-encoding': 'zstd' } }),
+    )
+    return { respuesta, pedidos, cookies: respuesta.headers.getSetCookie() }
+  } finally {
+    globalThis.fetch = original
+  }
+}
+
+test('la primera cartelera del dia renueva la cookie del televisor: mismo valor y 400 dias', async () => {
+  const { respuesta, pedidos, cookies } = await primeraCarteleraDelDia(
+    () =>
+      new Response(JSON.stringify({ tickets: [] }), {
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-encoding': 'gzip', 'content-length': '999' },
+      }),
+  )
+  assert.equal(pedidos.length, 1)
+  assert.equal(pedidos[0].url, 'http://backend.test:3001/api/screens/board')
+  assert.equal(pedidos[0].cabeceras.get('authorization'), 'Bearer tok-tv')
+  assert.equal(pedidos[0].cabeceras.get('cookie'), null, 'el token va solo en el Bearer')
+  assert.equal(pedidos[0].cabeceras.get('accept-encoding'), null)
+
+  assert.equal(respuesta.status, 200)
+  assert.deepEqual(await respuesta.json(), { tickets: [] })
+  assert.equal(respuesta.headers.get('cache-control'), 'no-store')
+  assert.equal(respuesta.headers.get('content-encoding'), null, 'el cuerpo ya va sin comprimir')
+  assert.equal(respuesta.headers.get('content-length'), null)
+
+  const [token, marca] = cookies
+  assert.equal(cookies.length, 2)
+  assert.match(token, /^turnos_televisor=tok-tv;/)
+  assert.match(token, /Max-Age=34560000/)
+  assert.match(token, /Path=\/api\/screens/)
+  assert.match(token, /HttpOnly/i)
+  assert.match(token, /SameSite=strict/i)
+  assert.match(marca, /^turnos_televisor_al_dia=1;/)
+  assert.match(marca, /Max-Age=86400/, 'como mucho una vez al dia')
+})
+
+test('un televisor desvinculado o un fallo del Backend no renuevan la cookie', async () => {
+  for (const estado of [401, 429, 500, 503]) {
+    const { respuesta, cookies } = await primeraCarteleraDelDia(
+      () => new Response(JSON.stringify({ code: 'screen_unlinked' }), { status: estado, headers: { 'retry-after': '7' } }),
+    )
+    assert.equal(respuesta.status, estado)
+    assert.equal(respuesta.headers.get('retry-after'), '7')
+    assert.deepEqual(await respuesta.json(), { code: 'screen_unlinked' }, 'la respuesta llega tal cual')
+    assert.deepEqual(cookies, [])
+  }
+})
+
+test('sin conexion con el Backend la primera cartelera del dia da 502 y no toca la cookie', async () => {
+  const { respuesta, cookies } = await primeraCarteleraDelDia(() => {
+    throw new TypeError('fetch failed')
+  })
+  assert.equal(respuesta.status, 502)
+  assert.deepEqual(cookies, [])
+})
+
+test('sin cookie del televisor no hay nada que renovar', async () => {
+  const { respuesta, pedidos } = await primeraCarteleraDelDia(() => new Response('{}'), 'otra=1')
+  assert.equal(respuesta.status, 401)
+  assert.equal(pedidos.length, 0)
 })
 
 test('sin cookie, el canal del televisor responde 401 screen_not_linked sin ir al Backend', async () => {
@@ -169,4 +246,5 @@ test('olvidar el televisor borra su cookie sin ir al Backend', async () => {
   assert.equal(respuesta.status, 204)
   assert.equal(destino(respuesta), null)
   assert.match(respuesta.headers.get('set-cookie') ?? '', /turnos_televisor=;/)
+  assert.match(respuesta.headers.get('set-cookie') ?? '', /turnos_televisor_al_dia=;/)
 })

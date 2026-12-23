@@ -23,7 +23,7 @@
  * `POST /api/screens/link`, guarda el token en la cookie `turnos_televisor`
  * (`HttpOnly`, solo `/api/screens`) y pone el Bearer en `board`, `stream` y `brand` (SPEC-29).
  * `DELETE /api/screens/link` no va al Backend: lo responde `proxy.ts` y borra
- * esa cookie (el televisor vuelve al PIN).
+ * esa cookie (el televisor vuelve al codigo).
  */
 import { RUTA_MARCA_DEL_TELEVISOR } from './marca'
 
@@ -51,8 +51,12 @@ export function esRutaConTokenDelTelevisor(ruta: string): boolean {
 }
 
 export const COOKIE_DEL_TELEVISOR = 'turnos_televisor'
-/** Lo mas que un navegador guarda una cookie (400 dias). Se renueva al vincular otra vez. */
+/** Lo mas que un navegador guarda una cookie (400 dias). `proxy.ts` la vuelve a poner cada dia que el televisor se usa. */
 export const SEGUNDOS_DE_LA_COOKIE_DEL_TELEVISOR = 400 * 24 * 60 * 60
+
+/** La marca de que la cookie ya se renovo hoy: vence al dia, y entonces se renueva otra vez (SPEC-60). */
+export const COOKIE_DEL_TELEVISOR_AL_DIA = 'turnos_televisor_al_dia'
+export const SEGUNDOS_ENTRE_RENOVACIONES = 24 * 60 * 60
 
 /** Identifica el equipo en la pantalla del PIN, para frenar a quien prueba PINes. */
 export const CABECERA_ID_DEL_EQUIPO = 'x-device-id'

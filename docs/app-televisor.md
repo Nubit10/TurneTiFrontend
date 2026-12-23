@@ -1,85 +1,72 @@
-# App del televisor (Turnos TV)
+# El televisor de la sala: app Turnetix TV y página `/tv`
 
-La app **Turnos TV** muestra la cartelera de la sala de espera en televisores
-con Android TV / Google TV o en un TV Box Android. Se instala con la app
-**Downloader** escribiendo un código, y se vincula una sola vez con un PIN de 3
-dígitos que crea el administrador.
+La cartelera de la sala de espera es la página `https://SU-DOMINIO/tv`. Hay dos
+formas de dejarla fija en un televisor:
+
+| Lo que hay en la sala | Qué se instala |
+| --- | --- |
+| Televisor con Android TV o Google TV, o un TV Box Android | La app **Turnetix TV** (pasos 4 y 5) |
+| Un PC, un mini PC o cualquier equipo con Chrome | La misma página, **instalada como app** (paso 6) |
+
+La app gana en una cosa: se abre sola al encender el televisor.
+
+En las dos se vincula igual: el televisor muestra un **código de 6 dígitos** y un
+QR, y el administrador lo escribe en el panel. En el televisor no se escribe
+nada.
 
 ## Cómo funciona
 
 ```
-Televisor (APK Turnos TV)
- └── navegador interno a pantalla completa → https://SU-DOMINIO/tv
-       ├── sin vincular: pide el PIN de 3 dígitos
-       └── vinculado: la cartelera de la sala, en tiempo real
+Televisor
+ ├── app Turnetix TV (navegador interno a pantalla completa) ┐
+ └── Chrome con la página instalada                          ┴→ https://SU-DOMINIO/tv
+       ├── sin vincular: código de 6 dígitos y QR
+       └── vinculado: la cartelera de su sala, en vivo
 ```
 
-- **La APK es un cascarón: se compila UNA vez** (`android-pantalla/`):
-  pantalla completa, siempre encendida y horizontal; la campana suena sin tocar
-  la pantalla; aviso de versión nueva. Todo el diseño (fondo, colores,
-  columnas, textos) llega del servidor: cambiarlo NO obliga a recompilar ni a
-  resubir la APK.
-- **Se recupera sola, sin tocar el control.** Si `/tv` no carga (sin red,
-  servidor caído o reiniciando, error 408/429/5xx, o tarda más de 30 s), la app
-  muestra "Reconectando…" y reintenta con espera creciente de 2 s a 30 s (con
-  algo de azar, para que los televisores no golpeen el servidor a la vez). Al
-  volver la red reintenta en el acto. Una vez cargada, la página reintenta sus
-  propias consultas con la misma política (`lib/api/reintento.ts`).
-- **Se ve igual que la pantalla del sistema.** La app exige Android System
-  WebView 111 o superior (avisa si es más viejo); con eso el CSS de la
-  cartelera (desenfoque, `inset`, `gap`, `aspect-ratio`) funciona igual que en
-  Chrome, sin respaldos especiales. Se dibuja a 1920 de ancho y se escala.
-- **Fondo.** En **Pantalla → Fondo de la pantalla**: foto del hospital (por
-  defecto), sin fondo (liso) u otra imagen copiada en `public/img`. Un valor
-  vacío en la base (instalación que nunca eligió) es la foto por defecto; el
-  fondo liso se guarda como `ninguno` (ver `lib/turnos/fondo-pantalla.ts`).
-- **Lo que se ve es la web del servidor.** Los cambios de diseño, columnas,
-  abreviaturas o mensaje del pie llegan solos, sin reinstalar nada.
-- **Tiempo real sin consultas periódicas.** El televisor mantiene abierta una
-  conexión (SSE, `/api/pantallas/stream`) y el servidor le empuja cada cambio
-  en el instante en que pasa: el médico pulsa "Siguiente" y la sala lo ve en
-  ~100–300 ms. Al reconectar, el servidor reenvía solo lo que el televisor se
-  perdió. Ni la app ni `/pantalla` preguntan cada X segundos.
-- **Sin internet.** Si se cae el canal, arriba aparece "Sin conexión desde las
-  hh:mm" y se va solo al reconectar. El televisor guarda la última cartelera
-  SIN nombres ni documentos (solo turnos y consultorios) y, si arranca sin red,
-  la muestra hasta que vuelva la conexión. La demostración no guarda nada.
-- **Arranque sin internet.** El service worker (`public/sw.js`) guarda SOLO el
-  cascarón de `/tv`: su HTML y los archivos estáticos que pidió
-  (`/_next/static`, `/img`). Nunca respuestas de `/api` ni nombres. Con red,
-  `/tv` siempre viene del servidor; la copia solo se usa si la red falla o el
-  servidor da 5xx. La cartelera que se pinta encima es la del día, sin
-  nombres (`lib/turnos/pantalla-sin-red.ts`). El resto del sistema no se
-  intercepta. Hace falta haber abierto `/tv` con red al menos dos veces (la
-  primera instala el service worker; la segunda guarda la copia).
-- **Nombres solo con sesión.** `/api/turnos/pantalla` y `/api/turnos/stream`
-  exigen sesión de funcionario, y `/pantalla` sin sesión manda a `/tv`: los
-  nombres de los pacientes solo salen al televisor vinculado (o al de
-  demostración, con datos de prueba).
-- **Seguridad.** La sesión del televisor es un token aleatorio en una cookie
-  `HttpOnly` que solo sirve para LEER la cartelera. El PIN es fijo, de 3 dígitos,
-  para todo el hospital: no vence y el administrador lo ve siempre en
-  **Televisores**. Freno: 5 fallos bloquean ESE televisor 10 minutos; 20 fallos
-  en total frenan a los equipos nuevos, pero un televisor que ya se vinculó
-  alguna vez puede volver a hacerlo (nunca por IP). Desde ahí
-  se desvincula cualquier televisor y se desconecta en el acto.
-- **PIN de demostración.** La cuenta de demostración genera su propio PIN en
-  **Televisores**. Escrito en la misma pantalla del PIN, el televisor muestra el
-  hospital de demostración con la franja amarilla "DEMOSTRACIÓN" y su propio
-  canal en vivo; nunca datos reales. No queda vinculado: no deja cookie, y al
-  recargar, reabrir la app, mandarla al fondo o pulsar "Salir de la
-  demostración" vuelve a pedir el PIN. Los PIN de demostración son los "fáciles"
-  (000, 123, 987...), que el PIN real no usa nunca: no pueden coincidir. Viven
-  en la memoria del servidor y se pierden al reiniciarlo.
+- **La app es un cascarón.** Todo lo que se ve llega del servidor: cambiar el
+  diseño, los colores, los videos o los textos no obliga a instalar nada. Solo
+  hay una versión nueva si cambia `android-pantalla/`.
+- **Tiempo real.** El televisor mantiene abierta una conexión
+  (`/api/screens/stream`) y el servidor le avisa cada llamado en el instante. No
+  pregunta cada cierto tiempo.
+- **Se recupera sola.** Si `/tv` no carga (sin red, servidor reiniciando, o tarda
+  más de 30 s), la app avisa y reintenta con espera creciente, de 2 s a 30 s. Al
+  volver la red reintenta en el acto.
+- **Sin internet.** El televisor guarda la última cartelera SIN nombres ni
+  documentos y la muestra hasta que vuelva la conexión. También arranca sin red:
+  el service worker (`public/sw.js`) guarda solo el cascarón de `/tv`, nunca
+  respuestas de `/api`. Hace falta haberla abierto con red al menos dos veces.
+- **La pantalla no se apaga** mientras la cartelera está a la vista. Fuera de la
+  app, el cursor se oculta a los 3 segundos.
+- **Seguridad.** Al vincular, el televisor recibe un token que solo sirve para
+  LEER su cartelera. Va en la cookie `turnos_televisor`, que la página no puede
+  leer (`proxy.ts`). Dura 400 días y se renueva sola cada día que el televisor se
+  usa: no vuelve a pedir el código por el paso del tiempo. Desde el panel se
+  desvincula en el acto.
+- **Navegador interno.** La app exige Android System WebView 111 o superior y
+  avisa si es más viejo.
 
 ## 1. En el servidor (una vez)
 
-Ver `docs/despliegue.md`, sección "Televisores con la app (Android TV)":
+1. La carpeta de la APK: `sudo mkdir -p /srv/turnos-descargas`.
+2. En nginx, la `location` de `/descargas/turnos-tv.apk` (está en
+   `deploy/nginx/turnos.conf`).
+3. En nginx, el canal en vivo del televisor sin búfer; con él, los llamados
+   llegarían tarde y de golpe:
 
-1. `npm run db:deploy` (crea las tablas `pantallas` y `pines_pantalla`).
-2. Las `location` de nginx: `/api/pantallas/stream`, `/api/consultorio/stream`,
-   `/api/pantallas/ingresar` y `/descargas/turnos-tv.apk`.
-3. La carpeta de la APK: `sudo mkdir -p /srv/turnos-descargas`.
+   ```nginx
+   location = /api/screens/stream {
+       limit_conn turnos_conn_canal 400;
+       include snippets/turnos-proxy.conf;
+       proxy_buffering off;
+       proxy_cache off;
+       proxy_read_timeout 90s;
+   }
+   ```
+
+4. `NEXTAUTH_URL=https://SU-DOMINIO` en el `.env.local` del Frontend: de ahí sale
+   la dirección de descarga.
 
 ## 2. La llave de firma (una vez)
 
@@ -96,113 +83,135 @@ actualizaciones encima de la app instalada.**
    contraseñas). Si se pierden, toca desinstalar y volver a vincular cada
    televisor.
 
-Para una prueba rápida se puede compilar sin la llave: la APK sale con firma de
-PRUEBA (sirve para probar, no para distribuir).
+**Si el código cambia de repositorio**, los secretos no se van con él: hay que
+crearlos otra vez en el nuevo **con la misma llave**. No genere una nueva.
+
+Sin los secretos, la APK sale con firma de PRUEBA: sirve para probar, no para
+distribuir.
 
 ## 3. Compilar la APK (sin instalar nada en el PC)
 
-1. Suba el código a GitHub (`git push`).
-2. GitHub → pestaña **Actions** → **APK Turnos TV** → **Run workflow**.
-3. La dirección ya viene puesta (`https://turnossanrafael.com`). La versión
-   es opcional (vacía: `1.1.<número de la ejecución>`).
-4. Al terminar (unos 5 minutos) queda un **GitHub Release** `tv-<número>` con
-   `turnos-tv.apk` y `turnos-tv.json` (versionCode y versión). También queda
-   en **Artifacts**, como antes. Si se compiló sin la llave, el Release sale
-   como *pre-release* y la VPS no lo publica.
+1. GitHub → pestaña **Actions** → **APK Turnos TV** → **Run workflow**.
+2. Escriba la dirección del sistema, `https://SU-DOMINIO`, sin barra al final. Se
+   pide siempre porque queda fija dentro de la APK. La versión es opcional
+   (vacía: `1.3.<versionCode>`).
+3. Al terminar (unos 5 minutos) queda un **GitHub Release** `tv-<versionCode>`
+   con `turnos-tv.apk` y `turnos-tv.json`. También queda en **Artifacts**. Si se
+   compiló sin la llave, el Release sale como *pre-release* y la VPS no lo
+   publica.
 
-El número de la ejecución es el `versionCode` de esa APK (sale en el resumen).
-Solo hay que recompilar si cambia `android-pantalla/`.
+El `versionCode` es 100 más el número de la ejecución, y solo puede subir: Android
+no instala uno menor encima del que ya está.
 
 ## 4. Publicar la APK y crear el código de Downloader
 
-**Recomendado: desde la VPS, con un solo comando**, siempre en la misma
-dirección. Así el código de Downloader no cambia nunca y la app se actualiza
-sola desde el aviso.
+Desde la VPS, con un solo comando. Hacen falta dos datos **del Backend**, porque
+es él quien les dice a los televisores qué versión hay: la ruta de su `.env` y el
+nombre de su servicio.
 
 ```sh
 # La última APK firmada del GitHub Release:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh
+sudo bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
 # Una en concreto:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh tv-12
-# Si el repositorio es privado, con un token de SOLO LECTURA
-# (fine-grained, "Contents: Read"), nunca escrito en el repositorio. Se teclea
-# sin que se vea ni quede en el historial ni en la linea de comandos:
-read -rs TURNOS_GITHUB_TOKEN; export TURNOS_GITHUB_TOKEN
-sudo --preserve-env=TURNOS_GITHUB_TOKEN bash /srv/turnos/deploy/actualizar-apk.sh
-unset TURNOS_GITHUB_TOKEN
+sudo bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND tv-107
 ```
 
-El repositorio se toma del `origin` de `/srv/turnos` (o de `TURNOS_REPO=dueño/repo`).
-El script baja la APK y su versión, rechaza las de firma de PRUEBA y llama a
-`publicar-apk.sh`.
+El script deja la APK en su sitio, anota `SCREEN_APK_VERSION_CODE`,
+`SCREEN_APK_VERSION` y `SCREEN_APK_URL` en el `.env` del Backend, lo reinicia y
+comprueba que `https://SU-DOMINIO/api/screens/app-version` ya anuncie la versión.
+Con PM2 u otro, avisa de que falta reiniciar. Los `TURNOS_APK_*` del `.env.local`
+del Frontend ya no se usan: se pueden borrar.
 
-**A mano**, con un archivo ya descargado:
+- **Repositorio:** el del `origin` de `/srv/turnos`, u otro con
+  `TURNOS_REPO=dueño/repo`.
+- **Repositorio privado:** un token de SOLO LECTURA (fine-grained, «Contents:
+  Read»), nunca escrito en el repositorio. Se teclea sin que se vea ni quede en el
+  historial:
 
-```sh
-scp turnos-tv-7-firmada.apk root@SU-VPS:/tmp/
-ssh root@SU-VPS 'bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-7-firmada.apk 7 1.0.7'
-```
+  ```sh
+  read -rs TURNOS_GITHUB_TOKEN; export TURNOS_GITHUB_TOKEN
+  sudo --preserve-env=TURNOS_GITHUB_TOKEN bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
+  unset TURNOS_GITHUB_TOKEN
+  ```
 
-El script deja la APK en su sitio y anota la versión para el aviso de
-actualización (pasos 2 y 3 de la sección 6 en uno).
+- **A mano**, con un archivo ya descargado:
 
-La dirección queda FIJA: `https://turnossanrafael.com/descargas/turnos-tv.apk`.
-El código de Downloader se crea una sola vez con esa dirección y no cambia nunca.
+  ```sh
+  sudo bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
+  ```
 
-**Alternativa: MediaFire.** Suba la APK y copie el enlace. Funciona, pero cada
-versión nueva tiene otro enlace, y por tanto otro código de Downloader. Además
-la app no puede instalar sola desde MediaFire: solo avisa.
+La dirección es siempre `https://SU-DOMINIO/descargas/turnos-tv.apk`. **El código
+de Downloader** se crea una sola vez: entre a `go.aftvnews.com`, pegue esa
+dirección y genere el código. Es el número que se escribe en el televisor, y no
+cambia con las versiones.
 
-**El código corto:** entre a `go.aftvnews.com`, pegue la dirección (la de la
-VPS o la de MediaFire) y genere el código. Es un número que se escribe en
-Downloader.
+## 5. Instalar la app en el televisor
 
-## 5. Instalar en el televisor
-
-1. **Instale Downloader:** en el televisor, abra Play Store, busque
-   "Downloader" (de AFTVnews) e instálela.
-2. **Active "fuentes desconocidas" para Downloader:**
+1. **Instale Downloader** (de AFTVnews) desde Play Store.
+2. **Permítale instalar apps:**
    - Android TV: Ajustes → Apps → Seguridad y restricciones → Fuentes
      desconocidas → active **Downloader**.
-   - Google TV: si esa opción no aparece, primero active el modo
-     desarrollador: Ajustes → Sistema → Acerca de → pulse 7 veces
-     "Compilación del SO Android TV". Después siga la ruta de arriba.
-3. Abra **Downloader**, escriba el código y pulse **Go**.
-   - Con MediaFire se abre su página: pulse el botón de descarga.
-4. Cuando termine, pulse **Instalar** y después **Abrir**.
-5. **Vincular:** el televisor muestra "Vincular este televisor". En el panel del
-   sistema → **Televisores** está el PIN (la primera vez, pulse **Generar
-   PIN**). Escriba esos 3 dígitos en el televisor con los números del
-   control, o con las flechas y OK. Listo: no vuelve a pedirlo. Póngale
-   nombre en la lista ("Sala de espera").
-6. Opcional: borre la APK desde Downloader para liberar espacio.
+   - Google TV: si esa opción no aparece, active primero el modo desarrollador:
+     Ajustes → Sistema → Acerca de → pulse 7 veces «Compilación del SO Android
+     TV». Después, la ruta de arriba.
+3. Abra **Downloader**, escriba el código y pulse **Go**. Al terminar, pulse
+   **Instalar** y después **Abrir**.
+4. **Permita el arranque.** La primera vez, la app pide el permiso **«Mostrar
+   sobre otras aplicaciones»**: actívelo para Turnetix TV. Sin él, Android 10 o
+   más nuevo no la deja abrirse sola al encender el televisor.
+5. **Vincule el televisor.** Muestra un código de 6 dígitos y un QR. En el panel,
+   Ajustes → Sala de espera → Televisores:
+   - televisor nuevo: **Vincular televisor**, en su sala;
+   - uno que ya existe: **Agregar dispositivo**, en su sección Dispositivos.
 
-La app se abre sola al encender el televisor donde el sistema lo permite. Si no,
-ábrala una vez con el control. Para salir: **ATRÁS dos veces seguidas**.
+   Con el celular basta escanear el QR y entrar al panel. El código se renueva solo; al vincular, el
+   televisor pasa a la cartelera sin tocar nada.
+6. **Pruébelo:** desenchufe y enchufe el televisor, y después apáguelo y enciéndalo
+   con el control. Las dos veces tiene que volver solo a la cartelera.
 
-## 6. Publicar una versión nueva
+Para salir de la app: **ATRÁS dos veces seguidas**. Así no vuelve sola al frente
+hasta que se abra otra vez.
 
-Solo hace falta si cambia la app en sí (`android-pantalla/`). Los cambios de la
-cartelera llegan solos.
+## 6. Sin la app: la página instalada en Chrome
+
+1. Abra `https://SU-DOMINIO/tv` en Chrome.
+2. Menú **⋮ → Instalar página como app** (según la versión de Chrome, dentro del
+   submenú de guardar y compartir).
+3. Se instala **Turnetix TV**: abre la cartelera a pantalla completa, sin barras.
+4. Vincúlela como en el paso 5 de arriba. Si sale **Activar sonido**, tóquelo una
+   vez.
+5. En los ajustes del equipo, quite la suspensión y el protector de pantalla, y
+   haga que la app se abra al iniciar sesión.
+
+Desde el resto del sistema (por ejemplo, el inicio de sesión) se instala otra app
+distinta: el panel.
+
+## 7. Publicar una versión nueva
+
+Solo hace falta si cambia la app en sí (`android-pantalla/`).
 
 1. Compile otra vez (paso 3).
-2. En la VPS: `sudo bash /srv/turnos/deploy/actualizar-apk.sh` (deja la APK,
-   anota `TURNOS_APK_VERSION_CODE`, `TURNOS_APK_VERSION` y `TURNOS_APK_URL`
-   y reinicia el servicio con systemd; si la app corre con PM2, reiníciela
-   con `pm2 restart <nombre>`).
-3. Cada televisor lo consulta al arrancar y muestra "Hay una versión nueva" →
-   **Actualizar** → Android pide **Instalar**. La primera vez pedirá permitir
-   que Turnos TV instale aplicaciones.
+2. En la VPS, el comando del paso 4.
+3. Cada televisor lo pregunta al arrancar y avisa → **Actualizar** → Android pide
+   **Instalar**. La primera vez pide además permitir que Turnetix TV instale
+   aplicaciones; al darlo, sigue sola, y se vuelve a abrir al terminar. Si nadie
+   contesta, el aviso se quita al minuto y la cartelera sigue.
+
+**Televisores con una versión anterior a la 1.3:** preguntan en una dirección que
+ya no existe y no se enteran. Instale la nueva encima, una vez, con Downloader y el
+mismo código.
 
 ## Problemas frecuentes
 
 | Lo que se ve | Qué hacer |
-|---|---|
-| "El navegador interno… es demasiado antiguo" | Actualizar "Android System WebView" desde Play Store. |
-| "Sin conexión con el sistema de turnos / Reconectando…" | Revisar el internet del televisor. La app reintenta sola (2 s a 30 s) y reconecta en cuanto vuelve la red. |
-| Fondo blanco en vez de la foto | En **Pantalla → Fondo de la pantalla** elegir "Foto del hospital" y guardar. |
-| "PIN incorrecto" | Revisar el PIN en **Televisores** (no vence). |
-| "Demasiados intentos" | Hubo 5 fallos en ese televisor: esperar 10 minutos. |
-| Vuelve a pedir el PIN | Lo desvincularon en **Televisores**: crear un PIN nuevo. |
-| No suena la campana | Revisar el volumen del televisor y que el audio esté activo en Pantalla/Ajustes. |
-| "Para instalar otra, desinstale la anterior" | La APK anterior tenía otra firma (por ejemplo, una de PRUEBA): desinstalar y volver a vincular. |
+| --- | --- |
+| Al encender queda en el menú del televisor | Falta el permiso «Mostrar sobre otras aplicaciones» (paso 5.4). |
+| Avisa de que la fecha está mal | Poner la fecha y la hora automáticas en los ajustes del televisor. Reintenta sola. |
+| «El navegador interno… es demasiado antiguo» | Actualizar «Android System WebView» desde Play Store. |
+| «Sin conexión con el sistema de turnos» | Revisar el internet del televisor. Reintenta sola. |
+| Vuelve a pedir el código | Lo desvincularon en el panel, o se borraron los datos de la app o del navegador. Vincularlo otra vez. |
+| «Se pidieron muchos códigos seguidos» | Esperar: el código nuevo sale solo. |
+| No suena el llamado | Revisar el volumen del televisor, «Anunciar en voz alta» en su dispositivo y Ajustes → Sala de espera → Sonido y voz. |
+| No avisa de la versión nueva | Abrir `https://SU-DOMINIO/api/screens/app-version`: tiene que responder el `versionCode` publicado. |
+| «App no instalada» o pide desinstalar la anterior | La instalada tiene otra firma (por ejemplo, una de PRUEBA) o un `versionCode` mayor. Con otra firma hay que desinstalarla y volver a vincular. |
+| Desde `/tv` se instala el panel y no la cartelera | Quitar esa app, recargar `/tv` e instalar de nuevo. |

@@ -20,6 +20,7 @@ import { leerFotoDelTelevisor } from '@/app/pantalla/leer-foto'
 import { RUTA_CANAL_DEL_TELEVISOR, RUTA_FOTO_DEL_TELEVISOR, RUTA_VINCULAR_TELEVISOR, rutaAudioDelTelevisor } from '@/lib/contratos/televisores'
 import { ContextoFuenteDelLogo, olvidarLogoLeido, type FuenteDelLogo } from '@/components/brand/useLogoDelNegocio'
 import type { TelevisorRecienVinculado } from '@/lib/pantallas/vinculacion'
+import { useTelevisorFijo } from './useTelevisorFijo'
 import VinculacionConCodigo, { CargandoLaCartelera } from './VinculacionConCodigo'
 
 /**
@@ -35,6 +36,7 @@ const LOGO_DEL_TELEVISOR: FuenteDelLogo = { tipo: 'televisor' }
 type Fase = 'cartelera' | 'codigo'
 
 export default function TvCliente() {
+  useTelevisorFijo()
   const [fase, setFase] = useState<Fase>('cartelera')
   const pedirCodigo = useCallback(() => {
     void fetch(RUTA_VINCULAR_TELEVISOR, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {})

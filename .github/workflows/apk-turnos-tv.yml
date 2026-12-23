@@ -1,9 +1,11 @@
 # Compila la APK de la app del televisor (android-pantalla/) en los servidores
 # de GitHub, sin instalar nada en el PC.
 #
-# Se lanza a mano: pestaña Actions -> "APK Turnos TV" -> Run workflow (la
-# direccion ya viene puesta). Al terminar, la APK queda:
-#   - como GitHub Release "tv-<numero>", con los archivos turnos-tv.apk y
+# Se lanza a mano: pestaña Actions -> "APK Turnos TV" -> Run workflow. La
+# direccion del sistema se escribe siempre: queda fija dentro de la APK, y una
+# de fabrica mandaria los televisores de un negocio al sistema de otro. Al
+# terminar, la APK queda:
+#   - como GitHub Release "tv-<versionCode>", con los archivos turnos-tv.apk y
 #     turnos-tv.json (versionCode y version). En la VPS se publica con un solo
 #     comando: deploy/actualizar-apk.sh (ver docs/app-televisor.md);
 #   - y en "Artifacts" de esa ejecucion, como antes.
@@ -29,12 +31,11 @@ on:
   workflow_dispatch:
     inputs:
       servidor_url:
-        description: 'Direccion del sistema, con https y sin barra al final'
+        description: 'Direccion del sistema, con https y sin barra al final (ej. https://turnos.ejemplo.com)'
         required: true
-        default: 'https://turnossanrafael.com'
         type: string
       nombre_version:
-        description: 'Version que se ve (ej. 1.0.0). Vacio: 1.2.<numero de esta ejecucion>'
+        description: 'Version que se ve (ej. 1.3.0). Vacio: 1.3.<versionCode>'
         required: false
         type: string
 
@@ -45,6 +46,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # EL versionCode SOLO PUEDE SUBIR: Android no instala uno menor encima del que
+  # ya esta. Es el numero de la ejecucion mas esta base, porque GitHub cuenta
+  # las ejecuciones desde 1 en cada repositorio y en el anterior ya se habia
+  # publicado la 4. Nunca se baja.
+  VERSION_CODE_BASE: 100
+
 jobs:
   compilar:
     runs-on: ubuntu-latest
@@ -53,7 +61,8 @@ jobs:
       contents: read
     outputs:
       firma: ${{ steps.nombrar.outputs.firma }}
-      version: ${{ steps.nombrar.outputs.version }}
+      codigo: ${{ steps.numerar.outputs.codigo }}
+      version: ${{ steps.numerar.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +78,19 @@ jobs:
             https://*) ;;
             *) echo "::error::La direccion tiene que empezar por https://"; exit 1 ;;
           esac
+
+      - name: Numerar la version
+        id: numerar
+        env:
+          NUMERO_DE_EJECUCION: ${{ github.run_number }}
+          NOMBRE_VERSION: ${{ inputs.nombre_version }}
+        run: |
+          CODIGO=$((VERSION_CODE_BASE + NUMERO_DE_EJECUCION))
+          VERSION="${NOMBRE_VERSION:-1.3.$CODIGO}"
+          # Lo mismo que exige deploy/publicar-apk.sh: mejor saberlo antes de compilar.
+          [[ "$VERSION" =~ ^[0-9A-Za-z.+-]+$ ]] || { echo "::error::La version solo lleva letras, numeros, puntos y guiones (ej. 1.3.0)"; exit 1; }
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -99,32 +121,30 @@ jobs:
           TURNOS_KEY_ALIAS: ${{ secrets.TURNOS_KEY_ALIAS }}
           TURNOS_KEY_CLAVE: ${{ secrets.TURNOS_KEY_CLAVE }}
           URL_SERVIDOR: ${{ inputs.servidor_url }}
-          NOMBRE_VERSION: ${{ inputs.nombre_version }}
-          CODIGO_VERSION: ${{ github.run_number }}
+          VERSION: ${{ steps.numerar.outputs.version }}
+          CODIGO_VERSION: ${{ steps.numerar.outputs.codigo }}
         run: |
           gradle assembleRelease --no-daemon \
             -PservidorUrl="$URL_SERVIDOR" \
             -PcodigoVersion="$CODIGO_VERSION" \
-            ${NOMBRE_VERSION:+-PnombreVersion="$NOMBRE_VERSION"}
+            -PnombreVersion="$VERSION"
 
       - name: Nombrar la APK
         id: nombrar
         env:
-          CODIGO_VERSION: ${{ github.run_number }}
-          NOMBRE_VERSION: ${{ inputs.nombre_version }}
+          CODIGO_VERSION: ${{ steps.numerar.outputs.codigo }}
+          VERSION: ${{ steps.numerar.outputs.version }}
         run: |
-          VERSION="${NOMBRE_VERSION:-1.2.$CODIGO_VERSION}"
           cp android-pantalla/app/build/outputs/apk/release/app-release.apk "turnos-tv-$CODIGO_VERSION-$FIRMA.apk"
           mkdir -p publicar
           cp "turnos-tv-$CODIGO_VERSION-$FIRMA.apk" publicar/turnos-tv.apk
           printf '{"versionCode":%s,"versionName":"%s","firma":"%s"}\n' "$CODIGO_VERSION" "$VERSION" "$FIRMA" > publicar/turnos-tv.json
           echo "firma=$FIRMA" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "versionCode: $CODIGO_VERSION, version $VERSION ($FIRMA)" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: turnos-tv-${{ github.run_number }}-${{ env.FIRMA }}
+          name: turnos-tv-${{ steps.numerar.outputs.codigo }}-${{ env.FIRMA }}
           path: turnos-tv-*.apk
           retention-days: 30
           if-no-files-found: error
@@ -155,13 +175,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          CODIGO_VERSION: ${{ github.run_number }}
+          CODIGO_VERSION: ${{ needs.compilar.outputs.codigo }}
           FIRMA: ${{ needs.compilar.outputs.firma }}
           VERSION: ${{ needs.compilar.outputs.version }}
         run: |
           PRUEBA=""
           [ "$FIRMA" = "firmada" ] || PRUEBA="--prerelease"
           gh release create "tv-$CODIGO_VERSION" publicar/turnos-tv.apk publicar/turnos-tv.json \
-            --title "Turnos TV $VERSION" \
-            --notes "APK del televisor, versionCode $CODIGO_VERSION, firma $FIRMA. En la VPS: sudo bash /srv/turnos/deploy/actualizar-apk.sh" \
+            --title "Turnetix TV $VERSION" \
+            --notes "APK del televisor, versionCode $CODIGO_VERSION, firma $FIRMA. En la VPS: sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>" \
             --target "$GITHUB_SHA" $PRUEBA

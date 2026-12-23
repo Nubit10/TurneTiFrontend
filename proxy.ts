@@ -30,7 +30,9 @@
  *    entrada vieja `POST /api/screens/link` (SPEC-23) se guarda igual. `GET /api/screens/board` y
  *    `/api/screens/stream` salen con ese token; sin cookie, 401
  *    `screen_not_linked` sin llamar al Backend. `DELETE /api/screens/link` lo
- *    responde esta puerta: borra la cookie (el televisor vuelve al PIN).
+ *    responde esta puerta: borra la cookie (el televisor vuelve al codigo).
+ *    Una vez al dia, cuando `board` responde bien, la cookie se vuelve a poner
+ *    (SPEC-60): un televisor en uso no pide el codigo otra vez por el tiempo.
  *
  * 5. LOS ENLACES VIEJOS DE CONSULTORIO YA NO DAN ENTRADA: `/consultorio/<token>`
  *    manda a la pantalla del PIN y borra la cookie de consultorio que hubiera.
@@ -48,11 +50,14 @@ import { SEGUNDOS_DE_LA_SESION_DEL_MEDICO, sinToken, tokenDeLaSesion } from '@/l
 import {
   CODIGO_TELEVISOR_SIN_VINCULAR,
   COOKIE_DEL_TELEVISOR,
+  COOKIE_DEL_TELEVISOR_AL_DIA,
   RUTA_EMPAREJAR_TELEVISOR,
+  RUTA_FOTO_DEL_TELEVISOR,
   RUTA_VINCULAR_TELEVISOR,
   esRutaConTokenDelTelevisor,
   esRutaDeUnEmparejamiento,
   SEGUNDOS_DE_LA_COOKIE_DEL_TELEVISOR,
+  SEGUNDOS_ENTRE_RENOVACIONES,
 } from '@/lib/contratos/televisores'
 import { VERSION_DEL_SISTEMA } from '@/lib/version/version-del-sistema'
 import { esMetodoQueCambiaEstado, esOrigenAceptado, origenesDeclarados } from '@/lib/seguridad/origenes-permitidos'
@@ -115,6 +120,7 @@ async function reenviarAlBackend(request: NextRequest) {
     )
   }
   if (token) cabeceras.set('authorization', `Bearer ${token}`)
+  if (token && tocaRenovarLaCookieDelTelevisor(request)) return carteleraRenovandoLaCookie(request, cabeceras, token)
 
   const destino = rutaEnElBackend(pathname === RUTA_CAMBIAR_MI_CONTRASENA ? RUTA_CONTRASENA_BACKEND : pathname, request.nextUrl.search)
   const respuesta = NextResponse.rewrite(destino, { request: { headers: cabeceras } })
@@ -189,7 +195,46 @@ function preguntarPorElEmparejamiento(request: NextRequest) {
 function olvidarTelevisor() {
   const respuesta = new NextResponse(null, { status: 204 })
   respuesta.cookies.set(COOKIE_DEL_TELEVISOR, '', { path: '/api/screens', maxAge: 0 })
+  respuesta.cookies.set(COOKIE_DEL_TELEVISOR_AL_DIA, '', { path: '/api/screens', maxAge: 0 })
   return respuesta
+}
+
+function tocaRenovarLaCookieDelTelevisor(request: NextRequest) {
+  return request.method === 'GET' && request.nextUrl.pathname === RUTA_FOTO_DEL_TELEVISOR && !request.cookies.has(COOKIE_DEL_TELEVISOR_AL_DIA)
+}
+
+/** Son de la conexion con el Backend, o de un cuerpo comprimido que `fetch` ya abrio. */
+const CABECERAS_QUE_NO_PASAN = ['connection', 'content-encoding', 'content-length', 'keep-alive', 'transfer-encoding']
+
+/**
+ * La primera cartelera del dia de cada televisor: si el Backend la da, la
+ * cookie sale otra vez con el mismo valor y 400 dias por delante.
+ *
+ * La pide esta puerta porque `rewrite` no dice como respondio el Backend, y
+ * renovar a ciegas alargaria la cookie de un televisor desvinculado (401). El
+ * resto del dia va por el reenvio de siempre.
+ */
+async function carteleraRenovandoLaCookie(request: NextRequest, cabeceras: Headers, token: string) {
+  cabeceras.delete('cookie')
+  // Que `fetch` pida solo las compresiones que sabe abrir, no las del navegador.
+  cabeceras.delete('accept-encoding')
+  let respuesta: Response
+  try {
+    respuesta = await fetch(rutaEnElBackend(request.nextUrl.pathname, request.nextUrl.search), {
+      headers: cabeceras,
+      cache: 'no-store',
+      signal: request.signal,
+    })
+  } catch {
+    return NextResponse.json({ statusCode: 502, message: SIN_CONEXION_CON_EL_BACKEND }, { status: 502 })
+  }
+  const salida = new NextResponse(respuesta.body, { status: respuesta.status, headers: respuesta.headers })
+  for (const cabecera of CABECERAS_QUE_NO_PASAN) salida.headers.delete(cabecera)
+  if (respuesta.ok) {
+    ponerCookie(salida, COOKIE_DEL_TELEVISOR, token, '/api/screens', SEGUNDOS_DE_LA_COOKIE_DEL_TELEVISOR)
+    ponerCookie(salida, COOKIE_DEL_TELEVISOR_AL_DIA, '1', '/api/screens', SEGUNDOS_ENTRE_RENOVACIONES)
+  }
+  return salida
 }
 
 async function ingresarYGuardarElToken(request: NextRequest, cookie: CookieDelToken) {
@@ -224,14 +269,13 @@ async function ingresarYGuardarElToken(request: NextRequest, cookie: CookieDelTo
     return NextResponse.json({ statusCode: 502, message: cookie.sinToken }, { status: 502 })
   }
   const salida = NextResponse.json(sinToken(cuerpo), { status: respuesta.status, headers: { 'Cache-Control': 'no-store' } })
-  salida.cookies.set(cookie.nombre, token, {
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: useSecureAuthCookies,
-    path: cookie.ruta,
-    maxAge: cookie.segundos,
-  })
+  ponerCookie(salida, cookie.nombre, token, cookie.ruta, cookie.segundos)
   return salida
+}
+
+/** Las cookies de esta puerta: la pagina no las puede leer y solo salen hacia su propia ruta. */
+function ponerCookie(respuesta: NextResponse, nombre: string, valor: string, ruta: string, segundos: number) {
+  respuesta.cookies.set(nombre, valor, { httpOnly: true, sameSite: 'strict', secure: useSecureAuthCookies, path: ruta, maxAge: segundos })
 }
 
 function borrarCookieDelMedico(respuesta: NextResponse) {

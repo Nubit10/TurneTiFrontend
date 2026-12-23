@@ -37,6 +37,12 @@
     cursor: not-allowed;
   }
 
+  /* El televisor (`/tv`), sin mover el raton: ver `app/tv/useTelevisorFijo.ts`. */
+  html[data-cursor-oculto],
+  html[data-cursor-oculto] * {
+    cursor: none !important;
+  }
+
   h1,
   h2,
   h3 {

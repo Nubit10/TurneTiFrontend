@@ -21,7 +21,8 @@ reinician: no dependas del historial, depende de este archivo.
    implementación (ver `docs/specs/README.md`).
 3. **Al terminar cada tarea:** `npm run verify` en verde; actualiza aquí el
    tablero, el estado y el registro; actualiza la spec. Si cambió una
-   funcionalidad, deja el prompt para el Backend (regla 11).
+   funcionalidad, deja el prompt para el Backend (regla 11). Sube los cambios a
+   `main` (regla 12).
 
 ## Qué es
 
@@ -73,6 +74,13 @@ negocio de servidor (ADR-0001).
     ruta por ruta con JSON, errores, qué no tocar, pruebas y qué debe devolver),
     entregarlo al dueño sin esperar a que lo pida y anotarlo en Pendientes. Si
     no hace falta, decirlo. Primero comprobar en el Swagger que no exista ya.
+12. **Todos los cambios se suben siempre a `main`, sin preguntar** (regla del
+    dueño, 23-dic-2026). Al terminar, con `npm run verify` en verde: commit en
+    `main` y `git push turnetix main`. Sin ramas aparte ni pull requests, salvo
+    que el dueño los pida. El remoto es `turnetix` (`Nubit10/TurneTiFrontend`);
+    `origin` es el monolito viejo y no se toca. Ahí también sube otra persona:
+    antes, `git fetch turnetix` y traer lo suyo; nunca `--force`. Los `.env` y
+    los datos de pacientes no se suben.
 
 ## Dónde está cada cosa
 
@@ -138,7 +146,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-20 Equipos bloqueados y cierres que no llegaron | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN |
 | SPEC-21 Tiempo real contra el Backend | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN |
 | SPEC-22 Cartelera de la sala | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN; D-1 (fondo por URL) |
-| SPEC-23 Televisores | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (APK) |
+| SPEC-23 Televisores | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 pasó a la SPEC-60 |
 | SPEC-24 Diseño de la cartelera | en progreso: hecho; falta que el dueño lo revise en el televisor; D-1, D-2 |
 | SPEC-25 Grupos de televisores | reemplazada por SPEC-34 (el Backend quitó los grupos y el PIN general) |
 | SPEC-26 Voz del llamado | en progreso: conectada; falta la prueba por el túnel con `admin` y un PIN |
@@ -168,6 +176,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-60 App del televisor y cartelera fija | en progreso: hechas la cartelera web, los scripts y la guía; faltan el parche de Android (`apk-turnetix-tv.patch`) y el televisor real |
 | SPEC-59 Ajustes: Cartelera y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
 | SPEC-58 Formatos de carga y citas sin documento | hecha; probada con el Backend simulado; falta la prueba con el real (SPEC-49 del Backend) |
 | SPEC-57 Barra de arriba, sin menú lateral, para admisionista, portero y médico | hecha y probada en local; falta que el dueño la revise en su base |
@@ -341,6 +350,11 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-60 T-60.1: aplicar `apk-turnetix-tv.patch` (lo entrega el dueño; no llegó con el encargo) y
+  comparar `public/televisor.webmanifest` con el suyo. Hasta entonces no compilar la app: saldría
+  como 1.3 sin los arreglos.
+- SPEC-60 T-60.8: compilar con el workflow (antes, los 4 secretos de la firma con la misma llave) y
+  probar en un televisor real.
 - SPEC-58 T-58.7: prueba final contra el Backend real, con sesión (sus 5 pasos: Kubapp entra
   solo; repetirlo no crea ni mueve; un Excel con otros títulos se configura y luego entra solo;
   la admisionista ve solo el mensaje; llegada por nombre y citas sin documento). El 22-dic-2026
@@ -367,8 +381,6 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - SPEC-24 T-24.4: que el dueño revise el diseño nuevo en el televisor. D-1
   ("Módulos personalizables" en la sala) y D-2 (vista previa del fondo en
   Ajustes, aún a pantalla completa).
-- SPEC-23 D-1: `TurnosTV/<versión>` en el `User-Agent` y el aviso de
-  `/screens/app-version` son de la APK (`android-pantalla/`, sin spec).
 - SPEC-22 D-1: ¿abrir `img-src` a cualquier `https:` para el fondo por URL?
   Hoy solo se aceptan fotos de Cloudinary.
 - SPEC-10: resolver D-1 (¿Salud Plus ya en operación?) y D-2 (permiso de
@@ -448,6 +460,14 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — SPEC-60 (encargo del dueño): televisores sin la app: `/tv` se instala como
+  «Turnetix TV» y no como el panel (`public/televisor.webmanifest`), la pantalla no se apaga, el
+  cursor se oculta a los 3 s y `proxy.ts` renueva la cookie del televisor una vez al día (marca
+  `turnos_televisor_al_dia`). `deploy/publicar-apk.sh` anota la versión en el `.env` del Backend;
+  el workflow pide siempre el dominio y numera desde 101 (`1.3.N`). Guía `docs/app-televisor.md`
+  reescrita. Falta el parche de Android, que no llegó. Regla 12: siempre a `main`. No pide nada
+  al Backend. 1427 pruebas, build y Chrome.
 
 - 22-dic-2026 — SPEC-59 T-59.8 (pedido del dueño): Sonido y voz → Consultorios rediseñado: frases
   hechas de un toque o una propia con la ficha «su número»; por servicio y por consultorio, una

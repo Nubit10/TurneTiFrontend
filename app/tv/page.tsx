@@ -5,10 +5,15 @@
  * `android-pantalla/`). Aqui se decide que mostrar: la cartelera si el
  * televisor esta vinculado, o el codigo de vinculacion con su QR si no (SPEC-40).
  */
-import type { Viewport } from 'next'
+import type { Metadata, Viewport } from 'next'
 import TvCliente from './TvCliente'
 
-export const metadata = { title: { absolute: 'Turnetix TV' } }
+export const metadata: Metadata = {
+  title: { absolute: 'Turnetix TV' },
+  // «Instalar» desde aqui instala la cartelera y no el panel, que es lo que hace
+  // el manifiesto del resto del sistema (`app/manifest.ts`). SPEC-60.
+  manifest: '/televisor.webmanifest',
+}
 
 /**
  * SE DIBUJA SIEMPRE A 1920 DE ANCHO, como en el PC por HDMI.
