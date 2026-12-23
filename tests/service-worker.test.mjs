@@ -40,9 +40,9 @@ function arrancar({ copias = {}, red, pagina = '/tv' }) {
   return {
     pedidos,
     guardadas,
-    pedir: async (url) => {
+    pedir: async (url, mode = 'no-cors') => {
       let salida
-      oyentes.fetch({ request: { method: 'GET', url, mode: 'no-cors' }, clientId: 'c', respondWith: (r) => (salida = r) })
+      oyentes.fetch({ request: { method: 'GET', url, mode }, clientId: 'c', respondWith: (r) => (salida = r) })
       return (await salida).text()
     },
   }
@@ -75,4 +75,18 @@ test('solo se guarda lo que pide la pagina del televisor', async () => {
   const panel = arrancar({ red: () => respuesta('x', EN_PRODUCCION), pagina: '/admin/turnos' })
   await panel.pedir(ARCHIVO)
   assert.equal(panel.guardadas.has(ARCHIVO), false)
+})
+
+// SPEC-61: `/tv` tambien puede ser la cartelera liviana del Backend.
+test('la cartelera completa se guarda para arrancar sin red; la liviana no la reemplaza', async () => {
+  const TV = `${ORIGEN}/tv`
+  let pagina = () => respuesta('completa', 'no-store')
+  const sw = arrancar({ red: () => pagina() })
+  assert.equal(await sw.pedir(TV, 'navigate'), 'completa')
+
+  pagina = () => new Response('liviana', { headers: { 'X-Cartelera': 'liviana' } })
+  assert.equal(await sw.pedir(`${TV}?version=liviana`, 'navigate'), 'liviana')
+
+  pagina = () => Promise.reject(new TypeError('sin red'))
+  assert.equal(await sw.pedir(TV, 'navigate'), 'completa')
 })

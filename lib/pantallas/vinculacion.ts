@@ -60,12 +60,16 @@ export function direccionDelQr(origen: string, codigo: string): string {
 // --- El televisor --------------------------------------------------------------------------
 
 /**
- * Donde sale el codigo, con la direccion que hay que escribir en el televisor:
- * "la pagina de vinculacion" no decia cual. Sin `host` (al dibujar en el servidor), sin direccion.
+ * Las dos formas de abrir la cartelera en un televisor, en el orden en que se
+ * recomiendan (SPEC-61). `host` es la direccion con la que se abrio el panel:
+ * "la pagina de vinculacion" no decia cual escribir. El OK hace falta porque
+ * los navegadores no dejan sonar una pagina hasta que alguien la toca.
  */
-export function dondeSaleElCodigo(host: string | null | undefined): string {
-  const direccion = host ? ` o entra a ${host}/tv en su navegador` : ''
-  return `En el televisor, abre la app Turnetix TV${direccion}: verás un código de 6 números y un código QR. El código cambia cada 10 minutos.`
+export function formasDeAbrirLaCartelera(host: string) {
+  return [
+    { clave: 'app', titulo: 'TV Box con Google TV', texto: 'Abre la app Turnetix TV.', recomendada: true },
+    { clave: 'navegador', titulo: 'Navegador del televisor', texto: `Abre ${host}/tv y pulsa OK en el control para activar el sonido.`, recomendada: false },
+  ] as const
 }
 
 export interface Emparejamiento {

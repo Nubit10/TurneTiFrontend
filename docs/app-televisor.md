@@ -1,17 +1,18 @@
 # El televisor de la sala: app Turnetix TV y página `/tv`
 
-La cartelera de la sala de espera es la página `https://SU-DOMINIO/tv`. Hay dos
-formas de dejarla fija en un televisor:
+La cartelera de la sala de espera es la página `https://SU-DOMINIO/tv`. Hay tres
+formas de dejarla fija en un televisor, de la mejor a la más sencilla:
 
 | Lo que hay en la sala | Qué se instala |
 | --- | --- |
 | Televisor con Android TV o Google TV, o un TV Box Android | La app **Turnetix TV** (pasos 4 y 5) |
 | Un PC, un mini PC o cualquier equipo con Chrome | La misma página, **instalada como app** (paso 6) |
+| Un televisor con otro sistema (Samsung, LG, Hisense…) | Nada: se abre en su navegador (paso 7) |
 
 La app gana en una cosa: se abre sola al encender el televisor.
 
-En las dos se vincula igual: el televisor muestra un **código de 6 dígitos** y un
-QR, y el administrador lo escribe en el panel. En el televisor no se escribe
+En todas se vincula igual: el televisor muestra un **código de 6 dígitos** (y un QR,
+menos en el paso 7), y el administrador lo escribe en el panel. En el televisor no se escribe
 nada.
 
 ## Cómo funciona
@@ -44,6 +45,10 @@ Televisor
   leer (`proxy.ts`). Dura 400 días y se renueva sola cada día que el televisor se
   usa: no vuelve a pedir el código por el paso del tiempo. Desde el panel se
   desvincula en el acto.
+- **Una dirección, dos carteleras.** El navegador de un televisor, o uno anterior a
+  Chrome 111, recibe en `/tv` una cartelera liviana que sirve el Backend
+  (`/api/tv`). Lo decide `proxy.ts` (`lib/televisor/version-liviana.ts`). Para
+  probar una u otra: `/tv?version=liviana` y `/tv?version=completa`.
 - **Navegador interno.** La app exige Android System WebView 111 o superior y
   avisa si es más viejo.
 
@@ -164,8 +169,8 @@ cambia con las versiones.
    - televisor nuevo: **Vincular televisor**, en su sala;
    - uno que ya existe: **Agregar dispositivo**, en su sección Dispositivos.
 
-   Con el celular basta escanear el QR y entrar al panel. El código se renueva solo; al vincular, el
-   televisor pasa a la cartelera sin tocar nada.
+   Con el celular basta escanear el QR y entrar al panel. El código se renueva
+   solo; al vincular, el televisor pasa a la cartelera sin tocar nada.
 6. **Pruébelo:** desenchufe y enchufe el televisor, y después apáguelo y enciéndalo
    con el control. Las dos veces tiene que volver solo a la cartelera.
 
@@ -186,7 +191,19 @@ hasta que se abra otra vez.
 Desde el resto del sistema (por ejemplo, el inicio de sesión) se instala otra app
 distinta: el panel.
 
-## 7. Publicar una versión nueva
+## 7. En el navegador del televisor (Samsung, LG y otros)
+
+Es la segunda opción: sirve sin comprar nada, pero el televisor no abre la página
+solo al encender, salvo que su navegador permita ponerla como página de inicio.
+
+1. Abra el navegador del televisor y escriba `SU-DOMINIO/tv`.
+2. Escriba en el panel el código de 6 dígitos que muestra (paso 5 de arriba).
+3. Pulse **OK** en el control para activar el sonido. Hay que hacerlo cada vez que
+   se abre la página: los navegadores no dejan sonar una página que nadie ha tocado.
+4. Guarde la página como favorita o como página de inicio, y quite el apagado
+   automático y el protector de pantalla del televisor.
+
+## 8. Publicar una versión nueva
 
 Solo hace falta si cambia la app en sí (`android-pantalla/`).
 
@@ -205,6 +222,9 @@ mismo código.
 
 | Lo que se ve | Qué hacer |
 | --- | --- |
+| Pantalla en blanco en el navegador del televisor | Abrir `SU-DOMINIO/tv?version=liviana`. Si así funciona, ese navegador no se reconoció: anotar marca y modelo para agregarlo. |
+| «Internal Server Error» en el navegador del televisor | El Backend no respondía al abrir la página. Recargarla cuando vuelva: esta versión no reintenta sola si falla al abrir. |
+| Se queda en «Cargando la cartelera…» | El navegador es demasiado viejo también para la liviana: usar un TV Box con la app. |
 | Al encender queda en el menú del televisor | Falta el permiso «Mostrar sobre otras aplicaciones» (paso 5.4). |
 | Avisa de que la fecha está mal | Poner la fecha y la hora automáticas en los ajustes del televisor. Reintenta sola. |
 | «El navegador interno… es demasiado antiguo» | Actualizar «Android System WebView» desde Play Store. |

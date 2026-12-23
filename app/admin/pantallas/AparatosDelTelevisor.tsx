@@ -23,7 +23,7 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { MAXIMO_DE_APARATOS, rutaDelAparato, rutaDelPinDelTelevisor, rutaDelTelevisor } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, haceCuanto } from '@/lib/pantallas/diseno-del-televisor'
 import { televisorRespondido, type AparatoDelTelevisor, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
-import { dondeSaleElCodigo, textoDelAparato } from '@/lib/pantallas/vinculacion'
+import { textoDelAparato } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
 import { fechaCorta } from './compartido'
 import { PasosParaConectar } from './VentanasDeSalas'
@@ -114,7 +114,7 @@ export default function AparatosDelTelevisor({
           <Television size={32} weight="duotone" className="mx-auto text-slate-400" aria-hidden />
           <p className="mt-2 text-sm font-semibold text-tinta">Sin dispositivos vinculados</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-tinta-suave">
-            {dondeSaleElCodigo(typeof window === 'undefined' ? null : window.location.host)} Escríbelo con «Agregar dispositivo».
+            Con «Agregar dispositivo» escribes el código que muestra el televisor. Ahí mismo dice cómo abrirlo.
           </p>
         </div>
       ) : (

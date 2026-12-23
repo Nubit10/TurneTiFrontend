@@ -15,7 +15,7 @@
  * se dice que aparato se vinculo.
  */
 import { useId, useRef, useState } from 'react'
-import { CheckCircle, Television } from '@phosphor-icons/react'
+import { Browser, CheckCircle, Television } from '@phosphor-icons/react'
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { BOTONES_DEL_PIE } from '@/components/ui/PasosDeVentana'
@@ -28,8 +28,8 @@ import {
   DIGITOS_DEL_CODIGO,
   cuerpoDeAgregarAparato,
   cuerpoDeVincularEnLaSala,
-  dondeSaleElCodigo,
   esCodigoCompleto,
+  formasDeAbrirLaCartelera,
   limpiarCodigo,
   textoDelAparato,
   vinculacionRespondida,
@@ -108,10 +108,40 @@ export function CampoDelCodigo({
         </p>
       ) : (
         <p id={`${id}-ayuda`} className="mt-2 text-center text-xs text-slate-500">
-          {dondeSaleElCodigo(typeof window === 'undefined' ? null : window.location.host)}
+          Son los 6 números que muestra el televisor. Cambian cada 10 minutos.
         </p>
       )}
     </div>
+  )
+}
+
+// --- Como se abre en el televisor -------------------------------------------------------------
+
+const ICONO_DE_LA_FORMA = { app: Television, navegador: Browser } as const
+
+/** Va en las ventanas, que se abren con un clic: aqui siempre hay `window`. */
+function ComoAbrirlaEnElTelevisor() {
+  return (
+    <section>
+      <h3 className="text-[13px] font-medium text-slate-700">¿El televisor todavía no muestra un código?</h3>
+      <ul className="mt-2 divide-y divide-slate-200 rounded-xl bg-slate-50 px-4">
+        {formasDeAbrirLaCartelera(window.location.host).map((forma) => {
+          const Icono = ICONO_DE_LA_FORMA[forma.clave]
+          return (
+            <li key={forma.clave} className="flex items-start gap-3 py-3">
+              <Icono size={20} className="mt-0.5 shrink-0 text-brand-600" aria-hidden />
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold text-slate-800">
+                  {forma.titulo}
+                  {forma.recomendada ? <span className="ml-2 text-xs font-semibold text-emerald-700">Recomendado</span> : null}
+                </p>
+                <p className="mt-0.5 break-words text-slate-600">{forma.texto}</p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -232,7 +262,7 @@ export function VentanaVincularTelevisor({
       onClose={onClose}
       size="xl"
       title={`Vincular televisor en ${sala.nombre}`}
-      description="Escribe el código que aparece en la pantalla del televisor y ponle un nombre. Se conecta solo, sin tocar el televisor."
+      description="Escribe el código que aparece en la pantalla del televisor y ponle un nombre. Se conecta solo."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           <Button variant="secondary" onClick={onClose}>
@@ -262,6 +292,7 @@ export function VentanaVincularTelevisor({
           autoFocus={!codigoInicial}
           disabled={enviando}
         />
+        <ComoAbrirlaEnElTelevisor />
         <Campo etiqueta="Nombre del televisor">
           <Entrada
             aria-invalid={error?.campo === 'nombre'}
@@ -411,6 +442,7 @@ export function VentanaAgregarAparato({
             autoFocus
             disabled={enviando}
           />
+          <ComoAbrirlaEnElTelevisor />
           <CampoNombreDelAparato
             valor={nombre}
             onChange={(valor) => {

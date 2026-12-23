@@ -20,6 +20,10 @@
  * Con red, /tv siempre se pide al servidor (lo nuevo manda); la copia solo se
  * usa si la red falla o el servidor responde con error 5xx.
  *
+ * LA CARTELERA LIVIANA (SPEC-61) NO SE GUARDA: sale en la misma `/tv`, pero su
+ * codigo esta en `/api/tv/app.js`, que aqui no se copia. Guardarla dejaria sin
+ * arranque sin red a un equipo que usa la completa.
+ *
  * EL LOGO DEL NEGOCIO NO SE GUARDA: viene de Cloudinary, otro origen (SPEC-29).
  * Sin red, la pagina pone el de fabrica de `/img/`, que si esta guardado.
  */
@@ -47,7 +51,7 @@ async function paginaDelTelevisor(peticion) {
   try {
     const respuesta = await fetch(peticion)
     if (respuesta.status >= 500) return (await copiaDe('/tv')) || respuesta
-    if (respuesta.ok && !respuesta.redirected) await guardar('/tv', respuesta.clone())
+    if (respuesta.ok && !respuesta.redirected && respuesta.headers.get('X-Cartelera') !== 'liviana') await guardar('/tv', respuesta.clone())
     return respuesta
   } catch (error) {
     const copia = await copiaDe('/tv')

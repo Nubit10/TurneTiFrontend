@@ -34,7 +34,10 @@
  *    Una vez al dia, cuando `board` responde bien, la cookie se vuelve a poner
  *    (SPEC-60): un televisor en uso no pide el codigo otra vez por el tiempo.
  *
- * 5. LOS ENLACES VIEJOS DE CONSULTORIO YA NO DAN ENTRADA: `/consultorio/<token>`
+ * 5. `/tv` ES UNA SOLA DIRECCION CON DOS CARTELERAS (SPEC-61): un navegador de
+ *    televisor, o viejo, recibe la liviana que sirve el Backend en `/api/tv`.
+ *
+ * 6. LOS ENLACES VIEJOS DE CONSULTORIO YA NO DAN ENTRADA: `/consultorio/<token>`
  *    manda a la pantalla del PIN y borra la cookie de consultorio que hubiera.
  *
  * SE LLAMA `proxy.ts` Y NO `middleware.ts` porque es el convenio de Next 16.
@@ -60,6 +63,7 @@ import {
   SEGUNDOS_ENTRE_RENOVACIONES,
 } from '@/lib/contratos/televisores'
 import { VERSION_DEL_SISTEMA } from '@/lib/version/version-del-sistema'
+import { necesitaLaLiviana } from '@/lib/televisor/version-liviana'
 import { esMetodoQueCambiaEstado, esOrigenAceptado, origenesDeclarados } from '@/lib/seguridad/origenes-permitidos'
 
 /** El mismo nombre que pone el Backend al acertar el PIN del medico. */
@@ -67,9 +71,24 @@ const COOKIE_CONSULTORIO = 'turnos_consultorio'
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
+  if (pathname === '/tv') return abrirLaCartelera(request)
   if (pathname.startsWith('/api/auth/')) return NextResponse.next()
   if (pathname.startsWith('/api/')) return responderRutaPendiente(request) ?? reenviarAlBackend(request)
   return retirarEnlaceDeConsultorio(request)
+}
+
+/**
+ * Un navegador de televisor (o viejo) recibe la cartelera liviana del Backend,
+ * sin cambiar la direccion: es la que el televisor guarda como pagina de inicio.
+ * `X-Cartelera` le dice a `public/sw.js` que esa pagina no se guarda.
+ */
+function abrirLaCartelera(request: NextRequest) {
+  const agente = request.headers.get('user-agent') ?? ''
+  if (!necesitaLaLiviana(agente, request.nextUrl.searchParams.get('version'))) return NextResponse.next()
+  return NextResponse.rewrite(rutaEnElBackend('/api/tv', ''), {
+    request: { headers: cabecerasHaciaElBackend(request) },
+    headers: { 'X-Cartelera': 'liviana' },
+  })
 }
 
 function retirarEnlaceDeConsultorio(request: NextRequest) {
@@ -295,5 +314,5 @@ function cabecerasDeOrigen(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/consultorio/:token', '/api/:path*'],
+  matcher: ['/tv', '/consultorio/:token', '/api/:path*'],
 }

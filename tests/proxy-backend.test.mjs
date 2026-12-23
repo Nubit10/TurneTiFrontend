@@ -6,7 +6,7 @@ import { NextRequest } from 'next/server.js'
 
 process.env.TURNOS_API_URL = 'http://backend.test:3001/'
 process.env.NEXTAUTH_SECRET = 'secreto-de-prueba-suficientemente-largo'
-const { default: proxy } = await import('@/proxy')
+const { default: proxy, config } = await import('@/proxy')
 
 const destino = (respuesta) => respuesta.headers.get('x-middleware-rewrite')
 
@@ -25,6 +25,36 @@ test('el token que trae el navegador no llega al Backend', async () => {
 test('la sesion de Auth.js no se reenvia', async () => {
   const respuesta = await proxy(new NextRequest('http://localhost/api/auth/session'))
   assert.equal(destino(respuesta), null)
+})
+
+// SPEC-61: una sola direccion, `/tv`, y cada navegador recibe su cartelera.
+const abrirTv = (agente, busqueda = '') =>
+  proxy(new NextRequest(`http://localhost/tv${busqueda}`, { headers: { 'user-agent': agente, authorization: 'Bearer robado' } }))
+const LG_2016 = 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/38.0.2125.122 Safari/537.36'
+const CHROME_DE_HOY = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36'
+
+test('un televisor recibe en /tv la cartelera liviana del Backend, sin cambiar de direccion', async () => {
+  const respuesta = await abrirTv(LG_2016)
+  assert.equal(destino(respuesta), 'http://backend.test:3001/api/tv')
+  assert.equal(respuesta.headers.get('location'), null)
+  assert.equal(respuesta.headers.get('x-cartelera'), 'liviana', 'el service worker no la guarda')
+  assert.equal(respuesta.headers.get('x-middleware-request-authorization'), null)
+})
+
+test('un navegador de hoy sigue con la cartelera completa', async () => {
+  const respuesta = await abrirTv(CHROME_DE_HOY)
+  assert.equal(destino(respuesta), null)
+  assert.equal(respuesta.headers.get('x-middleware-next'), '1')
+  assert.equal(respuesta.headers.get('x-cartelera'), null)
+})
+
+test('?version= fuerza una cartelera y no llega al Backend', async () => {
+  assert.equal(destino(await abrirTv(CHROME_DE_HOY, '?version=liviana')), 'http://backend.test:3001/api/tv')
+  assert.equal(destino(await abrirTv(LG_2016, '?version=completa')), null)
+})
+
+test('la puerta corre en /tv', () => {
+  assert.ok(config.matcher.includes('/tv'))
 })
 
 test('un cambio desde otro sitio se rechaza antes de llegar al Backend', async () => {

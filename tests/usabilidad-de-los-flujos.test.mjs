@@ -10,7 +10,7 @@ const { cuerpoDeEnvio } = await import('@/lib/admisiones/backend')
 const { destinosDesdeBackend } = await import('@/lib/citas/backend')
 const { resumirCatalogo } = await import('@/lib/turnos/resumen-catalogo')
 const { equipoLegible, ipLegible } = await import('@/lib/pantallas/nombre-del-equipo')
-const { dondeSaleElCodigo, textoDelAparato } = await import('@/lib/pantallas/vinculacion')
+const { formasDeAbrirLaCartelera, textoDelAparato } = await import('@/lib/pantallas/vinculacion')
 const { faltaParaAtender, pasoQueSigue, primerosPasos } = await import('@/lib/turnos/primeros-pasos')
 
 const AGENDA = {
@@ -105,8 +105,9 @@ test('con lo necesario para atender, la lista deja de salir aunque falte lo opci
 })
 
 test('al vincular un televisor se dice la direccion exacta que hay que abrir', () => {
-  assert.match(dondeSaleElCodigo('turnos.ejemplo.co'), /entra a turnos\.ejemplo\.co\/tv en su navegador/)
-  assert.doesNotMatch(dondeSaleElCodigo(null), /entra a/)
+  const [primera, segunda] = formasDeAbrirLaCartelera('turnos.ejemplo.co')
+  assert.match(`${primera.titulo}. ${primera.texto}`, /TV Box con Google TV.*app Turnetix TV/, 'primero la app (SPEC-61)')
+  assert.match(segunda.texto, /Abre turnos\.ejemplo\.co\/tv y pulsa OK .* para activar el sonido/)
 })
 
 test('cancelar una cita no ofrece dos botones que empiezan por «Cancelar»', () => {

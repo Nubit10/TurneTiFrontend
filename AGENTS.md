@@ -176,6 +176,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
 | SPEC-60 App del televisor y cartelera fija | en progreso: hechas la cartelera web, los scripts y la guía; faltan el parche de Android (`apk-turnetix-tv.patch`) y el televisor real |
 | SPEC-59 Ajustes: Cartelera y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
 | SPEC-58 Formatos de carga y citas sin documento | hecha; probada con el Backend simulado; falta la prueba con el real (SPEC-49 del Backend) |
@@ -350,6 +351,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-61 T-61.5 y T-61.6: vincular la cartelera liviana con `admin` y oír un llamado, y abrir
+  `DOMINIO/tv` en un Samsung o LG real. Si el Backend está caído al abrir, esa versión muestra
+  «Internal Server Error» y no reintenta sola.
 - SPEC-60 T-60.1: aplicar `apk-turnetix-tv.patch` (lo entrega el dueño; no llegó con el encargo) y
   comparar `public/televisor.webmanifest` con el suyo. Hasta entonces no compilar la app: saldría
   como 1.3 sin los arreglos.
@@ -460,6 +464,13 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — SPEC-61 (SPEC-51 del Backend): `/tv` es una sola dirección con dos carteleras.
+  `proxy.ts` reenvía a `/api/tv`, la liviana del Backend, los navegadores de televisor y los
+  anteriores a Chrome 111 (`lib/televisor/version-liviana.ts`; `?version=liviana|completa` la
+  fuerza); la app sigue con la completa. El service worker no guarda la liviana (`X-Cartelera`).
+  «Vincular televisor» dice las dos formas de abrirla. No pide nada más al Backend. 1449 pruebas,
+  build, Backend real y simulado.
 
 - 23-dic-2026 — SPEC-60 (encargo del dueño): televisores sin la app: `/tv` se instala como
   «Turnetix TV» y no como el panel (`public/televisor.webmanifest`), la pantalla no se apaga, el
