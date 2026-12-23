@@ -161,9 +161,15 @@ cambia con las versiones.
      TV». Después, la ruta de arriba.
 3. Abra **Downloader**, escriba el código y pulse **Go**. Al terminar, pulse
    **Instalar** y después **Abrir**.
-4. **Permita el arranque.** La primera vez, la app pide el permiso **«Mostrar
-   sobre otras aplicaciones»**: actívelo para Turnetix TV. Sin él, Android 10 o
-   más nuevo no la deja abrirse sola al encender el televisor.
+4. **Permita el arranque.** A los pocos segundos la app pregunta **«¿Abrir Turnetix
+   TV sola al encender el televisor?»**. Pulse **Permitir**, active Turnetix TV en
+   **«Mostrar sobre otras aplicaciones»** y vuelva con **ATRÁS**. Sin ese permiso,
+   Android 10 o más nuevo no la deja abrirse sola.
+   - La pregunta se quita al minuto y sale como mucho tres veces, una cada vez que
+     se abre la app. Con **Ahora no** no vuelve a salir: el permiso se da a mano en
+     los ajustes del televisor, en el acceso especial de las aplicaciones.
+   - No sale en Android 9 o anterior, que no lo necesita, ni en los equipos con muy
+     poca memoria (Android Go), que no lo conceden: ahí se abre con el control.
 5. **Vincule el televisor.** Muestra un código de 6 dígitos y un QR. En el panel,
    Ajustes → Sala de espera → Televisores:
    - televisor nuevo: **Vincular televisor**, en su sala;
@@ -227,7 +233,9 @@ mismo código.
 | Se queda en «Cargando la cartelera…» | El navegador es demasiado viejo también para la liviana: usar un TV Box con la app. |
 | Al encender queda en el menú del televisor | Falta el permiso «Mostrar sobre otras aplicaciones» (paso 5.4). |
 | Avisa de que la fecha está mal | Poner la fecha y la hora automáticas en los ajustes del televisor. Reintenta sola. |
+| «No se pudo comprobar la seguridad de la conexión…» | El certificado del dominio está mal o vencido: revisarlo en el servidor. La app nunca lo salta, y reintenta sola. |
 | «El navegador interno… es demasiado antiguo» | Actualizar «Android System WebView» desde Play Store. |
+| «Este televisor tiene Android…, demasiado antiguo» | No se puede actualizar: conectar un TV Box con Android 7 o más nuevo, o un computador con Chrome. |
 | «Sin conexión con el sistema de turnos» | Revisar el internet del televisor. Reintenta sola. |
 | Vuelve a pedir el código | Lo desvincularon en el panel, o se borraron los datos de la app o del navegador. Vincularlo otra vez. |
 | «Se pidieron muchos códigos seguidos» | Esperar: el código nuevo sale solo. |

@@ -1,18 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Turnos TV</string>
+    <string name="app_name">Turnetix TV</string>
     <string name="sin_conexion">Sin conexión con el sistema de turnos</string>
     <string name="reintentando">Reconectando… (nuevo intento en %1$d s)</string>
     <string name="reconectando">Reconectando…</string>
-    <string name="webview_vieja">El navegador interno de este televisor (Android System WebView %1$d) es demasiado antiguo para mostrar la cartelera.\n\nActualícelo desde Play Store buscando «Android System WebView» y vuelva a abrir Turnos TV.</string>
+    <string name="webview_vieja">El navegador interno de este televisor (Android System WebView %1$d) es demasiado antiguo para mostrar la cartelera.\n\nActualícelo desde Play Store buscando «Android System WebView» y vuelva a abrir Turnetix TV.</string>
+    <string name="televisor_viejo">Este televisor tiene Android %1$s, demasiado antiguo para mostrar la cartelera, y no se puede actualizar.\n\nConecte por HDMI un TV Box con Android 7 o más nuevo, o un computador con Google Chrome.</string>
+    <string name="fecha_mal">La fecha de este televisor está mal: %1$s\n\nPóngala en automática en Ajustes → Fecha y hora. La cartelera se abre sola en cuanto se corrija.</string>
+    <string name="certificado_malo">No se pudo comprobar la seguridad de la conexión con el sistema de turnos</string>
     <string name="salir">Pulse ATRÁS otra vez para salir</string>
-    <string name="version_nueva_titulo">Hay una versión nueva de Turnos TV</string>
+    <string name="version_nueva_titulo">Hay una versión nueva de Turnetix TV</string>
     <string name="version_nueva_mensaje">Versión %1$s disponible (tiene la %2$s).</string>
     <string name="version_nueva_downloader">\n\nInstálela de nuevo con la app Downloader, con el mismo código de siempre.</string>
     <string name="actualizar">Actualizar</string>
     <string name="mas_tarde">Más tarde</string>
     <string name="entendido">Entendido</string>
     <string name="descargando">Descargando la versión nueva…</string>
-    <string name="permitir_instalar">Permita que Turnos TV instale aplicaciones y vuelva a pulsar Actualizar.</string>
+    <string name="permitir_instalar">Permita que Turnetix TV instale aplicaciones y vuelva con ATRÁS: la actualización sigue sola.</string>
     <string name="fallo_actualizacion">No se pudo instalar la versión nueva. Inténtelo más tarde o reinstale con Downloader.</string>
+    <string name="arranque_titulo">¿Abrir Turnetix TV sola al encender el televisor?</string>
+    <string name="arranque_mensaje">Así la sala no amanece en el menú del televisor, tampoco después de un apagón.\n\nPulse Permitir y, en la pantalla que se abre, active «Turnetix TV» en «Mostrar sobre otras aplicaciones». Después vuelva con ATRÁS.</string>
+    <string name="arranque_permitir">Permitir</string>
+    <string name="arranque_no">Ahora no</string>
+    <string name="arranque_sin_ajuste">Este televisor no tiene ese ajuste: abra Turnetix TV con el control al encenderlo.</string>
 </resources>

@@ -73,11 +73,11 @@ El certificado del servidor nunca se salta.
 
 ## Tareas
 
-- [ ] T-60.1 Aplicar `apk-turnetix-tv.patch`. **Falta el archivo.**
+- [x] T-60.1 Aplicar `apk-turnetix-tv.patch`
 - [x] T-60.2 `publicar-apk.sh` y `actualizar-apk.sh` contra el Backend
 - [x] T-60.3 Workflow y versión `1.3.N`
 - [x] T-60.4 `docs/app-televisor.md`
-- [x] T-60.5 Manifiesto propio de `/tv` (escrito aquí; el del dueño no llegó: al llegar, comparar)
+- [x] T-60.5 Manifiesto propio de `/tv` (el del dueño: `televisor.webmanifest`)
 - [x] T-60.6 Pantalla encendida y cursor oculto
 - [x] T-60.7 Renovación diaria de la cookie
 - [ ] T-60.8 Compilar la app y probarla en un televisor real (el dueño)
@@ -92,7 +92,13 @@ El certificado del servidor nunca se salta.
 
 ## Resultado (23-dic-2026)
 
-Hecho todo menos la app de Android. Lint, tipos, build y 1427 pruebas en verde.
+Hecho todo. Lint, tipos, build y pruebas en verde.
+
+El parche y el manifiesto del dueño llegaron al final del día. El parche se aplicó tal cual (13
+archivos, solo `android-pantalla/app/src/main`) después de leerlo: no cambia `applicationId` ni la
+firma, solo habla con el servidor de siempre y cancela la conexión si el certificado falla. El
+manifiesto del dueño reemplazó al escrito aquí: solo cambiaban los colores de apertura, que ahora
+son los del panel (`#0a2634`).
 
 **Comprobado** con el sistema compilado, un Backend simulado y Chrome 159 sin ventana:
 
@@ -108,7 +114,8 @@ Hecho todo menos la app de Android. Lint, tipos, build y 1427 pruebas en verde.
 
 **Sin comprobar:**
 
-- La app: falta el parche, y en este equipo no hay JDK 17 ni SDK de Android para compilarla.
+- Compilar la app con el parche: en este equipo no hay JDK 17 ni SDK de Android. El dueño la
+  recibió probada en un televisor virtual con Android 14.
 - El workflow en GitHub, y los scripts en el servidor real.
 - La pantalla completa de la cartelera instalada (Chrome sin ventana la abre como pestaña).
 - Un televisor real.

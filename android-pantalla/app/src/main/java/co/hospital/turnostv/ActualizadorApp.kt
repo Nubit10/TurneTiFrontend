@@ -1,7 +1,6 @@
 package co.hospital.turnostv
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageInstaller
@@ -16,66 +15,87 @@ import java.net.URL
 /**
  * Avisa si hay una version nueva de la app.
  *
- * Se pregunta UNA sola vez, al arrancar (`/api/pantallas/version`), nunca a
- * intervalos. Si hay una mas nueva:
+ * Se pregunta UNA sola vez, con la cartelera ya puesta
+ * (`/api/screens/app-version`), nunca a intervalos. Si hay una mas nueva:
  *   - si el servidor la ofrece como `.apk` (servida desde la VPS), se descarga
  *     y Android pide confirmar la instalacion con el control;
  *   - si es otro enlace (MediaFire), solo se avisa que hay que reinstalar con
  *     Downloader.
  * Android nunca deja instalar en silencio: siempre hay un "Instalar" que pulsar.
+ *
+ * El aviso se quita solo al minuto (`mostrarPorUnRato`): si nadie tiene el control a
+ * mano, no puede quedarse tapando la cartelera toda la jornada.
  */
 class ActualizadorApp(private val actividad: Activity) {
 
     private data class Version(val codigo: Int, val nombre: String, val url: String?)
 
-    fun comprobar() {
+    /** La descarga que quedo esperando el permiso de instalar aplicaciones. */
+    private var pendiente: String? = null
+
+    /** [alTerminar] corre si no habia nada que ofrecer, o si se dejo para mas tarde. */
+    fun comprobar(alTerminar: () -> Unit) {
         Thread {
             val publicada = try {
                 leerVersionPublicada()
             } catch (ignorada: Exception) {
                 null // Sin red o sin servidor: ya se preguntara en el proximo arranque.
             }
-            if (publicada != null && publicada.codigo > BuildConfig.VERSION_CODE) {
-                actividad.runOnUiThread { if (!actividad.isFinishing) ofrecer(publicada) }
+            actividad.runOnUiThread {
+                if (actividad.isFinishing) return@runOnUiThread
+                if (publicada != null && publicada.codigo > BuildConfig.VERSION_CODE) ofrecer(publicada, alTerminar) else alTerminar()
             }
         }.start()
     }
 
+    /** Al volver de los ajustes: con el permiso dado, la actualizacion sigue sola. */
+    fun alVolver() {
+        val url = pendiente ?: return
+        pendiente = null
+        if (puedeInstalar()) instalar(url)
+    }
+
+    private fun puedeInstalar(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || actividad.packageManager.canRequestPackageInstalls()
+
     private fun leerVersionPublicada(): Version? {
-        val conexion = URL("${BuildConfig.SERVIDOR_URL}/api/pantallas/version").openConnection() as HttpURLConnection
+        val conexion = URL("${BuildConfig.SERVIDOR_URL}/api/screens/app-version").openConnection() as HttpURLConnection
         conexion.connectTimeout = 10_000
         conexion.readTimeout = 10_000
         try {
             if (conexion.responseCode != 200) return null
             val json = JSONObject(conexion.inputStream.bufferedReader().use { it.readText() })
-            val url = json.optString("url").takeIf { it.startsWith("https://") }
-            return Version(json.optInt("versionCode", 0), json.optString("version", ""), url)
+            // Sin version publicada llegan `null`: `optString` los volveria el texto "null".
+            val nombre = if (json.isNull("version")) "" else json.optString("version")
+            val url = if (json.isNull("url")) null else json.optString("url").takeIf { it.startsWith("https://") }
+            return Version(json.optInt("versionCode", 0), nombre, url)
         } finally {
             conexion.disconnect()
         }
     }
 
-    private fun ofrecer(version: Version) {
+    private fun ofrecer(version: Version, alTerminar: () -> Unit) {
         val nombre = version.nombre.ifBlank { version.codigo.toString() }
         val mensaje = actividad.getString(R.string.version_nueva_mensaje, nombre, BuildConfig.VERSION_NAME)
         val apk = version.url?.takeIf { it.substringBefore('?').endsWith(".apk") }
 
-        val dialogo = AlertDialog.Builder(actividad).setTitle(R.string.version_nueva_titulo)
+        val dialogo = preguntaEnPantalla(actividad).setTitle(R.string.version_nueva_titulo)
         if (apk != null) {
             dialogo.setMessage(mensaje)
                 .setPositiveButton(R.string.actualizar) { _, _ -> instalar(apk) }
-                .setNegativeButton(R.string.mas_tarde, null)
+                .setNegativeButton(R.string.mas_tarde) { _, _ -> alTerminar() }
         } else {
             dialogo.setMessage(mensaje + actividad.getString(R.string.version_nueva_downloader))
-                .setPositiveButton(R.string.entendido, null)
+                .setPositiveButton(R.string.entendido) { _, _ -> alTerminar() }
         }
-        dialogo.show()
+        dialogo.mostrarPorUnRato(actividad)
     }
 
     private fun instalar(url: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !actividad.packageManager.canRequestPackageInstalls()) {
+        if (!puedeInstalar()) {
             // Android 8+: la primera vez hay que permitirle a la app instalar
             // aplicaciones. Se abre el ajuste exacto y se explica.
+            pendiente = url
             Toast.makeText(actividad, R.string.permitir_instalar, Toast.LENGTH_LONG).show()
             try {
                 actividad.startActivity(
@@ -83,6 +103,7 @@ class ActualizadorApp(private val actividad: Activity) {
                 )
             } catch (ignorada: Exception) {
                 // Algunos televisores no tienen esa pantalla: queda Downloader.
+                pendiente = null
             }
             return
         }

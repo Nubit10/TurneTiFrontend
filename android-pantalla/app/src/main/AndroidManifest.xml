@@ -6,8 +6,14 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Para instalar la version nueva cuando se sirve desde el servidor (siempre pide confirmacion). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Para abrirse sola al encender el televisor (donde el sistema lo permita). -->
+    <!-- Para abrirse sola al encender el televisor. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!--
+      Desde Android 10 solo se deja abrir sola a la app que puede "Mostrar sobre
+      otras aplicaciones". No dibuja nada encima: es la llave del arranque solo
+      (ver ArranqueSolo). Lo concede una persona, en los ajustes del televisor.
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!--
       Desde Android 11 una app solo ve los servicios que declara: sin esto la
@@ -57,6 +63,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>

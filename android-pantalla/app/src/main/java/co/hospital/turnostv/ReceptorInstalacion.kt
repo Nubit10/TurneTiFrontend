@@ -21,7 +21,7 @@ class ReceptorInstalacion : BroadcastReceiver() {
                 confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(confirmar)
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // La app se reinicia sola con la version nueva.
+            PackageInstaller.STATUS_SUCCESS -> Unit // La reabre [ReceptorArranque].
             else -> Toast.makeText(context, R.string.fallo_actualizacion, Toast.LENGTH_LONG).show()
         }
     }
