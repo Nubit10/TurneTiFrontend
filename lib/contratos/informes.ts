@@ -110,4 +110,6 @@ export interface Report {
 
 export const RUTA_HISTORIAL = '/api/history'
 export const RUTA_REPORTE_DE_TURNOS = '/api/reports/tickets'
+/** Los turnos de hoy, por llegada, para "Turnos en curso" (seccion `tickets`, SPEC-45 del Backend). */
+export const RUTA_TURNOS_DE_HOY = '/api/tickets/today'
 export const DIAS_MAXIMOS_DEL_PERIODO = 92

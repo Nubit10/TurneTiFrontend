@@ -19,7 +19,7 @@ import { VOZ_INICIAL } from './voz-del-llamado'
 export const CONFIGURACION_INICIAL: ConfiguracionSistema = {
   audioActivo: true,
   volumen: 1,
-  mensajePie: 'Bienvenido a la ESE Hospital San Rafael de Chinu. Por favor espere a ser llamado.',
+  mensajePie: 'Bienvenido. Por favor espere a ser llamado.',
   // Decision del hospital: voz activa, "Paciente {nombre}, consultorio número {N}".
   vozLlamado: { ...VOZ_INICIAL, campos: [...VOZ_INICIAL.campos] },
   // La cartelera con pacientes: la unica pantalla publica de turnos (decision

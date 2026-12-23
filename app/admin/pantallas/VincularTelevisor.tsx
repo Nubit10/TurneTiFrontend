@@ -28,6 +28,7 @@ import {
   DIGITOS_DEL_CODIGO,
   cuerpoDeAgregarAparato,
   cuerpoDeVincularEnLaSala,
+  dondeSaleElCodigo,
   esCodigoCompleto,
   limpiarCodigo,
   textoDelAparato,
@@ -107,7 +108,7 @@ export function CampoDelCodigo({
         </p>
       ) : (
         <p id={`${id}-ayuda`} className="mt-2 text-center text-xs text-slate-500">
-          En el televisor, abre la app Turnetix TV o la página de vinculación: verás un código de 6 números y un código QR. El código cambia cada 10 minutos.
+          {dondeSaleElCodigo(typeof window === 'undefined' ? null : window.location.host)}
         </p>
       )}
     </div>
@@ -130,7 +131,7 @@ export function errorDelVinculo(error: unknown): ErrorDelVinculo {
     return { campo: 'codigo', texto: minutos ? `${texto} Vuelve a intentarlo en ${minutos} min.` : texto }
   }
   if (error instanceof ErrorApi && error.status === 400) {
-    // El Backend dice "aparato"; aqui se dice "dispositivo" (el termino del panel).
+    // Un Backend viejo dice "aparato".
     const repetido = texto.match(/(?:aparato|dispositivo) llamado\s*[«"]?([^»"]+)[»"]?/i)
     if (repetido) return { campo: 'aparato', texto: `Ya hay un dispositivo llamado «${repetido[1].replace(/[.…]+$/, '').trim()}» en este televisor.` }
     // "Este televisor ya tiene 3 aparatos": el codigo no se gasta, pero no es culpa del codigo.
@@ -261,7 +262,7 @@ export function VentanaVincularTelevisor({
           autoFocus={!codigoInicial}
           disabled={enviando}
         />
-        <Campo etiqueta="Nombre">
+        <Campo etiqueta="Nombre del televisor">
           <Entrada
             aria-invalid={error?.campo === 'nombre'}
             value={nombre}

@@ -15,6 +15,10 @@
  *   PATCH /api/users/:id     { ...lo mismo, isActive? }   (pasar a ADMIN borra la sala)
  *   `referralOfficeIds`: la lista completa; sin el, se conserva; `[]` la vacia. Un
  *   puesto de admision o un servicio `queueMode: 'SHARED'` da 400.
+ *   `admissionRoomIds` (portero, SPEC-47 del Backend): a que admisiones puede mandar; `[]` = todas.
+ *   Al leer, `admissionRooms: { id, name, floor }[]`.
+ *   `deskId` (admisionista): su ventanilla fija, o `null` = la elige al entrar (`roomId` limita
+ *   entre cuales). Al leer, `desk: { id, name, number } | null`. 409 si se esta atendiendo a alguien.
  *   400 `La sala elegida no existe.`; portero con otra seccion que no sea
  *   `admission-register` -> 400 `El portero por ahora solo puede registrar personas.`
  *
@@ -31,7 +35,8 @@
  * Registrar persona (seccion `admission-register`):
  *   GET  /api/admissions/rooms               -> SalaDeRegistroDelBackend[]
  *   POST /api/admissions/tickets             { firstName, lastName, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
- *        sin `roomId`, la API la manda al modulo menos lleno (`suggested`)
+ *        sin `roomId`: 400 `Elige a qué admisión va.` si la cuenta puede mandar a varias;
+ *        403 en una que no es del portero. `suggested` = la de menos espera
  *        409 { code: 'already_waiting', message, ticket } = ya espera hoy en esa sala
  *   GET  /api/admissions/tickets/mine        -> mis registros de hoy (30, mas nuevos primero)
  *   PATCH /api/admissions/tickets/:id        { firstName?, lastName?, roomId? } -> { ticket }
@@ -40,7 +45,8 @@
  *
  * Llamar (seccion `admissions`):
  *   GET  /api/admissions/options             -> OpcionDeAdmisionDelBackend[]
- *        con ventanilla asignada solo llega esa (`assigned: true`); sin ella, las que no son de nadie
+ *        con ventanilla asignada solo llega esa (`assigned: true`); sin ella, las que no son de nadie.
+ *        `openBy: { userId, name } | null` = otra persona la tiene abierta ahora (solo se avisa)
  *   GET  /api/admissions/desk?officeId=      -> EscritorioDeAdmisionDelBackend
  *   POST /api/admissions/next                { officeId, openTicketId } -> { ticket, closed }
  *        404 nadie espera; 409 `stale_screen` con `openTicket`; otro 409 = puesto de otra persona

@@ -884,7 +884,7 @@ function Limites({ m, pendiente }: { m: Manifiesto | null; pendiente: ReactNode 
     <Seccion id="limites">
       <Antetitulo>Referencia</Antetitulo>
       <Titulo id="limites-titulo">Límites</Titulo>
-      <Parrafo>Los topes que protegen al hospital. Si su sistema los respeta, nunca verá un 429.</Parrafo>
+      <Parrafo>Los topes que protegen al negocio. Si su sistema los respeta, nunca verá un 429.</Parrafo>
       {m ? (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
           {filas.map(([k, v, nota]) => (

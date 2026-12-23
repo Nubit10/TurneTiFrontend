@@ -82,13 +82,13 @@ export function resultadoDeCarga(resumen: ResumenParaElOperador, hoy: string): R
 
 function avisosDeConsultorio(resumen: ResumenParaElOperador): string[] {
   const respetados = (resumen.consultorioRespetado ?? []).map(
-    ({ medico, traido, fijo }) => `Salud Plus trajo a ${medico} en ${traido}; se dejo en ${fijo} (consultorio fijo).`,
+    ({ medico, traido, fijo }) => `Salud Plus trajo a ${medico} en ${traido}; se dejó en ${fijo} (consultorio fijo).`,
   )
   const noMovidos = (resumen.medicosNoMovidos ?? []).map(
-    (medico) => `${medico} se dejo en su consultorio: Salud Plus lo traia en uno fuera de uso y tiene pacientes en la sala.`,
+    (medico) => `${medico} se dejó en su consultorio: Salud Plus lo traía en uno fuera de uso y tiene pacientes en la sala.`,
   )
   const unidos = (resumen.profesionalesUnidos ?? []).map(
-    ({ manual }) => `${manual}, creado a mano, llego en Salud Plus: se unio y aparece una sola vez.`,
+    ({ manual }) => `${manual}, creado a mano, llegó en Salud Plus: se unió y aparece una sola vez.`,
   )
   const parecidos = (resumen.profesionalesParecidos ?? []).map(avisoDeParecido)
   return [...respetados, ...noMovidos, ...unidos, ...parecidos]
@@ -96,18 +96,18 @@ function avisosDeConsultorio(resumen: ResumenParaElOperador): string[] {
 
 function avisoDeParecido({ reporte, manual, manualDesactivado }: { reporte: string; manual: string; manualDesactivado?: boolean }) {
   if (manualDesactivado) {
-    return `Salud Plus trajo a ${reporte}; ${manual} (creado a mano) se llama igual pero esta desactivado, asi que no se unieron: revisalo en Profesionales.`
+    return `Salud Plus trajo a ${reporte}; ${manual} (creado a mano) se llama igual pero está desactivado, así que no se unieron: revísalo en Profesionales.`
   }
-  return `Salud Plus trajo a ${reporte}, parecido a ${manual} (creado a mano). No se unieron: revisalo en Profesionales.`
+  return `Salud Plus trajo a ${reporte}, parecido a ${manual} (creado a mano). No se unieron: revísalo en Profesionales.`
 }
 
 /** Se guardaron, pero quedan ocultas hasta que el administrador active lo desactivado. */
 function fraseDeNoAtienden(noAtienden: CitasDeQuienNoAtiende | undefined) {
   if (!noAtienden || noAtienden.citas === 0) return null
   const una = noAtienden.citas === 1
-  const cuantas = una ? '1 cita se guardo pero no se ve' : `${noAtienden.citas} citas se guardaron pero no se ven`
-  const cuando = una ? 'Aparecera' : 'Apareceran'
-  return `${cuantas} porque su medico, consultorio o servicio esta desactivado: ${listaEscrita(noAtienden.medicos)}. ${cuando} cuando el administrador lo active.`
+  const cuantas = una ? '1 cita se guardó pero no se ve' : `${noAtienden.citas} citas se guardaron pero no se ven`
+  const cuando = una ? 'Aparecerá' : 'Aparecerán'
+  return `${cuantas} porque su médico, consultorio o servicio está desactivado: ${listaEscrita(noAtienden.medicos)}. ${cuando} cuando el administrador lo active.`
 }
 
 function citasOcultas(noAtienden: CitasDeQuienNoAtiende | undefined) {
@@ -123,7 +123,7 @@ export function lineaDeRechazo(rechazo: RechazoDeFila): string {
 const TITULOS: Record<TonoDeCarga, (problemas: number) => string> = {
   exito: () => 'Agenda cargada',
   'con-problemas': (problemas) => `Agenda cargada con ${problemas} ${plural(problemas, 'problema')}`,
-  nada: () => 'No se cargo ninguna cita',
+  nada: () => 'No se cargó ninguna cita',
 }
 
 function tonoDeCarga(resumen: ResumenParaElOperador): TonoDeCarga {
@@ -157,18 +157,18 @@ function mensajeSinCitas(resumen: ResumenParaElOperador) {
 function queAgendaSeCargo(fechas: readonly string[], hoy: string) {
   if (fechas.length === 1) return `Agenda del ${diaEscrito(fechas[0], hoy)} cargada`
   const rango = `del ${diaEscrito(fechas[0], hoy)} al ${diaEscrito(fechas[fechas.length - 1], hoy)}`
-  return `Agenda de ${fechas.length} dias cargada (${rango})`
+  return `Agenda de ${fechas.length} días cargada (${rango})`
 }
 
 function cuantos(resumen: ResumenParaElOperador) {
   const pacientes = `${citasEnAgenda(resumen)} ${plural(citasEnAgenda(resumen), 'paciente')}`
   if (!resumen.profesionales) return pacientes
-  return `${pacientes} con ${resumen.profesionales} ${plural(resumen.profesionales, 'medico')}`
+  return `${pacientes} con ${resumen.profesionales} ${plural(resumen.profesionales, 'médico')}`
 }
 
 function avisoDeFuturo(fechas: readonly string[], hoy: string) {
   if (!fechas.some((fecha) => fecha > hoy)) return ''
-  return fechas.length === 1 ? ' Se vera ese dia en la agenda.' : ' Cada dia se vera en su fecha en la agenda.'
+  return fechas.length === 1 ? ' Se verá ese día en la agenda.' : ' Cada día se verá en su fecha en la agenda.'
 }
 
 /** "lunes 27 de octubre", o "viernes 30 de octubre y sábado 31 de octubre". */

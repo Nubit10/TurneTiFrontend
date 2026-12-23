@@ -84,7 +84,7 @@ interface Props {
 export default function FormularioDeSaludPlus({ formulario: f, cambiar, errores, secretoGuardado, conexiones }: Props) {
   return (
     <div className="space-y-5">
-      <Bloque numero={1} titulo="Credenciales de Salud Plus" descripcion="DigiTurno pide el token, las citas del día y el paciente de cada cita.">
+      <Bloque numero={1} titulo="Credenciales de Salud Plus" descripcion="Turnetix pide el token, las citas del día y el paciente de cada cita.">
         <p className="mb-4 flex gap-2 rounded-lg bg-brand-50 px-3 py-2.5 text-sm text-brand-900">
           <Info size={18} className="mt-0.5 shrink-0" aria-hidden />
           <span>

@@ -24,5 +24,5 @@ export function simulacionHabilitada(sesion?: { user: { demostracion?: boolean }
  * el registro y en el aviso, no tiene que adivinar que son lo mismo.
  */
 export const MOTIVO_SIMULACION_APAGADA =
-  'La simulacion de carga solo corre en la cuenta de demostracion, que tiene un hospital de prueba ' +
-  'aparte. Aqui estan los datos reales del hospital: entra con la cuenta de demostracion para mostrarla.'
+  'La simulación de carga solo corre en la cuenta de demostración, que tiene un hospital de prueba ' +
+  'aparte. Aquí están los datos reales del hospital: entra con la cuenta de demostración para mostrarla.'

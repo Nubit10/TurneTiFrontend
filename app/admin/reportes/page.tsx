@@ -10,7 +10,7 @@ export default async function Pagina() {
     <RoleShell
       rol="ADMINISTRADOR" seccion="/admin/reportes"
       title="Reportes"
-      description="Elige un periodo, revisa el resumen y descarga el reporte en PDF para el hospital."
+      description="Elige un periodo, revisa el resumen y descarga el reporte en PDF."
     >
       <ReportesClient negocio={negocio} />
     </RoleShell>

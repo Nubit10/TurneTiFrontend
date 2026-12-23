@@ -76,6 +76,7 @@ import ConsultorioDeLaTarjeta from './ConsultorioDeLaTarjeta'
 import { ProveedorDeConsultoriosTemporales } from './ConsultoriosTemporales'
 import { estilosEstado } from './estilos-de-cita'
 import NuevaCitaDeHoy from './NuevaCitaDeHoy'
+import { useHorarioParaAgendar } from './useHorarioParaAgendar'
 import { useRegistroDeLlegada } from './ComprobanteDeLlegada'
 import { ETIQUETA_DEL_TURNO } from '@/lib/citas/llegada'
 import { ErrorApi, hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
@@ -128,7 +129,7 @@ import {
 import type { ResultadoDeCarga } from '@/lib/api/reintento'
 import { cn } from '@/lib/ui'
 import { diaVecino, fechaLarga } from '@/lib/api/dia-elegido'
-import { esFechaValida, horaColombia, horaEn12 } from '@/lib/turnos/tiempo'
+import { aLaHora, esFechaValida, horaColombia, horaEn12 } from '@/lib/turnos/tiempo'
 import type {
   BloqueHorario,
   CitaEnHorario,
@@ -151,7 +152,7 @@ function fechaYHora(iso: string) {
   return new Intl.DateTimeFormat('es-CO', {
     day: '2-digit',
     month: '2-digit',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Bogota',
   }).format(new Date(iso))
@@ -212,6 +213,7 @@ export default function AgendaCitasClient({
   puedeCambiarProfesional = false,
   puedeCambiarConsultorioHabitual = false,
   puedePurgar = false,
+  veProfesionales = false,
 }: {
   /** Tiene la llave `ACCION_CAMBIAR_PROFESIONAL` (el servidor la vuelve a exigir). */
   puedeCambiarProfesional?: boolean
@@ -219,6 +221,8 @@ export default function AgendaCitasClient({
   puedeCambiarConsultorioHabitual?: boolean
   /** Rol ADMIN: ve "Anonimizar datos" (SPEC-15). Al resto no se le muestra. */
   puedePurgar?: boolean
+  /** Tiene la seccion Profesionales: sin medicos, "Nueva cita" le da el enlace. */
+  veProfesionales?: boolean
 }) {
   const [fecha, setFecha] = useState(hoyEnColombia)
   const [purgaAbierta, setPurgaAbierta] = useState(false)
@@ -395,8 +399,10 @@ export default function AgendaCitasClient({
     setJornadaActiva(fecha === hoyEnColombia() ? jornadaDeAhora() : 'MANANA')
   }, [fecha])
 
-  /** La agenda como `HorarioDia`, para el alta, el selector de hora y "Nueva cita". */
+  /** La agenda como `HorarioDia`, para el alta desde la tarjeta y el selector de hora. */
   const horario = useMemo(() => (agenda ? horarioDeLaAgenda(agenda) : null), [agenda])
+  /** "Nueva cita" necesita a todos los medicos de hoy, no solo a los de la agenda filtrada (SPEC-54). */
+  const paraAgendar = useHorarioParaAgendar(agenda, nuevaDeHoyAbierta)
 
   const filtrando = busquedaDiferida.trim() !== '' || servicioFiltro !== ''
   // Un dia que ya paso se consulta, pero no se agenda: el servidor tambien lo
@@ -555,7 +561,7 @@ export default function AgendaCitasClient({
   // si ya llego (paso 2). Otro dia no hay llegada que confirmar.
   function seguirConLaLlegada(citaId: string, elegida: CeldaDeAgenda, nombrePaciente: string) {
     if (elegida.fecha !== hoyEnColombia()) {
-      toast.success('Cita agendada', `${nombrePaciente} a las ${horaEn12(elegida.hora)} con ${elegida.profesionalNombre}.`)
+      toast.success('Cita agendada', `${nombrePaciente} ${aLaHora(elegida.hora)} con ${elegida.profesionalNombre}.`)
       return
     }
     setConfirmacion({
@@ -595,7 +601,7 @@ export default function AgendaCitasClient({
         method: 'POST',
         body: JSON.stringify({ reason: motivoCancelar.trim() || undefined }),
       })
-      toast.info('Cita cancelada', `${aCancelar.nombrePaciente}, ${aCancelar.hora}.`)
+      toast.info('Cita cancelada', `${aCancelar.nombrePaciente}, ${horaEn12(aCancelar.hora)}`)
       setACancelar(null)
       setMotivoCancelar('')
       setDetalle(null)
@@ -636,9 +642,13 @@ export default function AgendaCitasClient({
 
       {nuevaDeHoyAbierta ? (
         <NuevaCitaDeHoy
-          horario={horario?.fecha === hoyEnColombia() ? horario : null}
-          falloLaCarga={falloLaCarga && !cargando && fecha === hoyEnColombia()}
-          onReintentar={() => void recargarAgenda()}
+          horario={paraAgendar.horario}
+          falloLaCarga={paraAgendar.fallo || (falloLaCarga && !cargando && fecha === hoyEnColombia())}
+          veProfesionales={veProfesionales}
+          onReintentar={() => {
+            paraAgendar.reintentar()
+            void recargarAgenda()
+          }}
           guardando={guardando}
           onCerrar={() => setNuevaDeHoyAbierta(false)}
           onAgendar={(elegida, paciente) => registrarCita(elegida, paciente, () => setNuevaDeHoyAbierta(false))}
@@ -709,7 +719,7 @@ export default function AgendaCitasClient({
             </Button>
 
             <span className="hidden min-w-0 pl-1 sm:block">
-              <span className="block text-sm font-semibold capitalize leading-tight tracking-[-0.012em] text-slate-900">
+              <span className="block text-sm font-semibold leading-tight first-letter:uppercase tracking-[-0.012em] text-slate-900">
                 {fechaLarga(fecha)}
               </span>
               {esPasado ? (
@@ -1035,7 +1045,7 @@ export default function AgendaCitasClient({
                   <Entrada
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Juan Carlos Perez"
+                    placeholder="Juan Carlos Pérez"
                     required
                     minLength={3}
                   />
@@ -1081,7 +1091,7 @@ export default function AgendaCitasClient({
         onClose={() => setDetalle(null)}
         size="xl"
         title={detalle?.nombrePaciente ?? ''}
-        description={detalle ? `Cita de las ${detalle.hora}` : undefined}
+        description={detalle ? `Cita ${aLaHora(detalle.hora)}` : undefined}
         footer={
           detalle && (detalle.estado === 'PROGRAMADA' || puedeCambiarProfesional || detalle.turno?.id) ? (
             // Spec §6: "Cambiar profesional" (secundaria) a la izquierda; cancelar
@@ -1147,7 +1157,7 @@ export default function AgendaCitasClient({
               </div>
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <dt className="text-sm font-medium text-slate-500">Hora</dt>
-                <dd className="tabular-nums font-semibold text-slate-900">{detalle.hora}</dd>
+                <dd className="tabular-nums font-semibold text-slate-900">{horaEn12(detalle.hora)}</dd>
               </div>
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <dt className="text-sm font-medium text-slate-500">Estado</dt>
@@ -1206,13 +1216,13 @@ export default function AgendaCitasClient({
             {detalle.estado === 'PROGRAMADA' ? (
               <p className="text-sm leading-6 text-slate-600">
                 Todavía no ha llegado. Si cambia de día u hora, muévela aquí con «Cambiar fecha u hora». Si el
-                cambio se hizo en Salud Plus, cancélala: la nueva fecha llega sola con la carga de ese día. Para
-                pasarlo a otro médico no la canceles: se cambia el profesional.
+                cambio se hizo en el sistema de donde traes la agenda, cancélala: la nueva fecha llega sola con la
+                carga de ese día. Para pasarlo a otro médico no la canceles: usa «Cambiar profesional».
               </p>
             ) : (
               <p className="text-sm leading-6 text-slate-600">
                 El paciente ya registró su llegada, así que la cita no se puede cancelar: su turno ya está
-                en la fila del doctor.
+                en la fila del médico.
               </p>
             )}
 
@@ -1251,7 +1261,7 @@ export default function AgendaCitasClient({
           horario={horario}
           onClose={() => setAReprogramar(null)}
           onMovida={(nueva) => {
-            toast.success('Cita movida', `${aReprogramar.nombrePaciente}: ${fechaLarga(nueva.fecha)}, ${horaEn12(nueva.hora)}.`)
+            toast.success('Cita movida', `${aReprogramar.nombrePaciente}: ${fechaLarga(nueva.fecha)}, ${horaEn12(nueva.hora)}`)
             setAReprogramar(null)
             setDetalle(null)
             void recargarAgenda()
@@ -1270,16 +1280,17 @@ export default function AgendaCitasClient({
         title="Cancelar esta cita"
         description={
           aCancelar
-            ? `Se libera la franja de las ${aCancelar.hora} y ${aCancelar.nombrePaciente} deja de aparecer en la agenda del doctor.`
+            ? `Se libera ese horario (${horaEn12(aCancelar.hora)}) y ${aCancelar.nombrePaciente} deja de aparecer en la agenda del médico.`
             : undefined
         }
         confirmLabel="Cancelar cita"
+        cancelLabel="Volver"
         danger
       >
         <div className="space-y-3">
           <p className="text-sm leading-6 text-slate-600">
-            Cancela también aquí la cita que el paciente canceló o reprogramó en Salud Plus: el cupo queda
-            libre y, si reprogramó, su nueva cita llega con la carga de ese día.
+            Cancela también aquí la que el paciente canceló o reprogramó en el sistema de donde traes la agenda: el
+            cupo queda libre y, si reprogramó, su nueva cita llega con la carga de ese día.
           </p>
           <Campo etiqueta="Motivo" ayuda="Queda guardado junto con quien cancela y a qué hora.">
             <Entrada
@@ -1326,7 +1337,7 @@ export default function AgendaCitasClient({
           <div className="space-y-5">
             <PasosDeVentana pasos={['Cita agendada', 'Llegada registrada']} actual={2} />
             <p className="text-sm leading-6 text-slate-600">
-              <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya está en el hospital?</strong>{' '}
+              <strong className="font-semibold text-slate-900">¿{confirmacion.nombrePaciente} ya llegó?</strong>{' '}
               Al registrar la llegada entra a la fila de su médico y sale el comprobante para dictárselo.
             </p>
           </div>
@@ -1432,10 +1443,10 @@ function JornadaEnColumnas({
                     : 'En esta jornada no hay pacientes, médicos ni consultorios que coincidan con lo que buscas. Prueba con otro texto o quita el filtro.'
                   : soloLectura
                     ? 'Ese día ningún médico tuvo pacientes agendados en esta jornada.'
-                    : 'Ningún médico tiene pacientes agendados aquí. Las citas llegan con el reporte del hospital: usa "Cargar agenda del hospital", arriba.'}
+                    : `${otraJornada ? `Las citas de este día están en la jornada de ${nombreDeJornada(otraJornada)}. ` : ''}Para agendar aquí usa «Nueva cita», o «Cargar agenda» si traes el reporte del día.`}
             </p>
           </div>
-          {filtrando && otraJornada ? (
+          {otraJornada ? (
             <Button type="button" variant="secondary" size="sm" onClick={() => onIrAJornada(otraJornada)}>
               Ver la jornada de {nombreDeJornada(otraJornada)}
             </Button>
@@ -1866,7 +1877,7 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold leading-none tabular-nums tracking-[-0.01em] text-slate-900">
-                        {cita.hora}
+                        {horaEn12(cita.hora)}
                       </span>
                       <Badge tone={estilosEstado[cita.estado].tono}>
                         {estilosEstado[cita.estado].etiqueta}
@@ -1932,7 +1943,7 @@ const ColumnaDoctor = memo(function ColumnaDoctor({
               >
                 <span className="flex items-center gap-1.5">
                   <Plus size={13} weight="bold" />
-                  {libres.length} {libres.length === 1 ? 'hora libre' : 'horas libres'}
+                  {libres.length} {libres.length === 1 ? 'horario libre' : 'horarios libres'}
                 </span>
                 <CaretDown size={13} weight="bold" className={cn('transition-transform', verLibres && 'rotate-180')} />
               </button>

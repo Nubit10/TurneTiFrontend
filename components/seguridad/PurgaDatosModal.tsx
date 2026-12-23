@@ -112,7 +112,7 @@ export default function PurgaDatosModal({
       toast.success(
         'Datos de pacientes anonimizados',
         hecho
-          ? `${hecho.citas} cita(s) y ${hecho.turnos} turno(s) de ${hecho.dias} dia(s) anteriores al ${hecho.limite}.`
+          ? `${hecho.citas} cita(s) y ${hecho.turnos} turno(s) de ${hecho.dias} día(s) anteriores al ${hecho.limite}.`
           : `Lo anterior al ${resumen.limite}.`,
       )
       onCerrar()
@@ -135,7 +135,7 @@ export default function PurgaDatosModal({
       open={abierto}
       onClose={onCerrar}
       title="Anonimizar datos de pacientes"
-      description="Los días anteriores al límite pierden el nombre y el documento del paciente. Conservan la fecha, la hora, el doctor, el servicio y el estado, que es lo que sostiene las estadísticas y las jornadas."
+      description="Los días anteriores al límite pierden el nombre y el documento del paciente. Conservan la fecha, la hora, el médico, el servicio y el estado, que es lo que sostiene las estadísticas y las jornadas."
     >
       <div className="space-y-4">
         <PasosDeVentana pasos={['Fecha límite', 'Confirmar']} actual={pasoVisible} />
@@ -170,13 +170,13 @@ export default function PurgaDatosModal({
           ) : (
             <>
               <p className="text-sm font-semibold text-slate-900">
-                {resumen.dias} dia(s) · {resumen.citas} cita(s) · {resumen.turnos} turno(s)
+                {resumen.dias} día(s) · {resumen.citas} cita(s) · {resumen.turnos} turno(s)
               </p>
               <p className="mt-2 text-sm leading-6 text-slate-600">
                 <strong className="font-semibold">Se borran:</strong> nombre, documento, tipo de
                 documento, procedimiento y CUPS.
                 <br />
-                <strong className="font-semibold">Se conservan:</strong> fecha, hora, doctor, servicio
+                <strong className="font-semibold">Se conservan:</strong> fecha, hora, médico, servicio
                 y estado de cada cita.
               </p>
             </>
@@ -189,13 +189,13 @@ export default function PurgaDatosModal({
         {pasoVisible === 2 && resumen ? (
           <>
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-              Antes del <strong className="font-semibold text-slate-900">{resumen.limite}</strong>: {resumen.dias} dia(s) · {resumen.citas} cita(s) · {resumen.turnos} turno(s)
+              Antes del <strong className="font-semibold text-slate-900">{resumen.limite}</strong>: {resumen.dias} día(s) · {resumen.citas} cita(s) · {resumen.turnos} turno(s)
             </p>
             <div className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
               <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-amber-600" />
               <p className="text-sm leading-6 text-amber-900">
-                Esto no se puede deshacer. Los datos del paciente están en SaludPlus; aquí no
-                vuelven.
+                Esto no se puede deshacer. Los datos del paciente no se
+                pueden recuperar desde aquí.
               </p>
             </div>
 

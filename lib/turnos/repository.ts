@@ -1,6 +1,5 @@
 import type { EstadoDeCierre } from './reglas-cierre'
 import type { MedicoParecido } from './pin-parecido'
-import type { RedHospitalRegistrada } from './redes-hospital'
 import type { AsignacionTemporalConsultorio, NuevaAsignacionTemporal, TemporalCancelada } from './consultorio-temporal'
 import type {
   PinProfesional,
@@ -370,16 +369,6 @@ export interface TurnoRepository {
     datos: Partial<ConfiguracionSistema>,
     opciones?: { visto?: string },
   ): Promise<ConfiguracionGuardada>
-
-  /**
-   * Las redes publicas del hospital registradas por el administrador (ver
-   * `redes-hospital.ts`). Van aparte de `configuracion()` a proposito: esa la
-   * lee tambien el televisor, y la IP del hospital no tiene por que salir en
-   * una pantalla publica. Guardarlas tampoco mueve la marca `actualizadoEn`,
-   * para no invalidar la pantalla de Ajustes que el administrador tiene abierta.
-   */
-  redesHospital(): Promise<RedHospitalRegistrada[]>
-  guardarRedesHospital(redes: RedHospitalRegistrada[]): Promise<RedHospitalRegistrada[]>
 
   // --- Acceso temporal de profesionales (enlace de 24h, sin usuario/clave) ---
   /**

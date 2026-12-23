@@ -32,7 +32,7 @@ test('el aviso de fuera de jornada habla en 12 horas', () => {
   const rangos = { jornadaMananaInicio: '07:00', jornadaMananaFin: '12:00', jornadaTardeInicio: '13:00', jornadaTardeFin: '17:00' }
   assert.equal(
     avisoFueraDeJornada('12:30', rangos),
-    'Las 12:30 p. m. estan fuera de la jornada. Se agenda de 7:00 a. m. a 12:00 p. m. y de 1:00 p. m. a 5:00 p. m.',
+    'Las 12:30 p. m. están fuera de la jornada. Se agenda de 7:00 a. m. a 12:00 p. m. y de 1:00 p. m. a 5:00 p. m.',
   )
 })
 

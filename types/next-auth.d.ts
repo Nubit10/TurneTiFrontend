@@ -20,6 +20,8 @@ declare module 'next-auth' {
     } & DefaultSession['user']
     /** Epoch ms en que la sesion cae si nadie hace nada (ver `lib/seguridad/sesion-personal.ts`). */
     vigenteHasta: number
+    /** Epoch ms del inicio de sesion: distinto en cada ingreso (SPEC-53). */
+    ingreso: number
   }
 
   interface User {

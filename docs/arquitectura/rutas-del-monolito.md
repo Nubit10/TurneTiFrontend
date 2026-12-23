@@ -33,8 +33,8 @@ son del sistema viejo y responden 404.
 
 > 21-dic-2026 (SPEC-49): ya ninguna pantalla del menú llama rutas del monolito.
 > Historial, Reportes, Estadísticas, actividad y ocupación van a rutas del
-> Backend. Siguen sin equivalente unificar consultorios y la red del hospital
-> (`docs/backend/prompt-lo-que-falta.md`); lo demás es de pantallas retiradas.
+> Backend. Unificar consultorios y la red del hospital se descartaron (el dueño,
+> 22-dic-2026); lo demás es de pantallas retiradas.
 
 | Ruta | Para qué |
 | --- | --- |
@@ -42,10 +42,9 @@ son del sistema viejo y responden 404.
 | `/api/turnos/estadisticas` | Estadísticas |
 | `/api/turnos/historial`, `/api/turnos/historico` | Historial, Reportes, Histórico en Turnos en curso |
 | `/api/turnos/catalogo/actividad` | "Con agenda / Sin agenda" en Consultorios |
-| `/api/turnos/modulos/ocupacion`, `/api/turnos/modulos/unificar` | Ocupación y unificar consultorios |
+| `/api/turnos/modulos/ocupacion` | Ocupación |
 | `/api/turnos/simulacion`, `/api/consultorio/llamar-siguiente` | Pruebas (simulación) |
 | `/api/fondos` | Galería de fondos de la cartelera (`/settings/board` guarda la URL, no la galería) |
 | `/api/pantallas/demostracion` | Pantallas de demostración |
-| `/api/seguridad/red-del-hospital` | Red del hospital |
 | `/api/version` | Aviso de versión (lo responde el propio proxy) |
 | `/api/turnos/stream`, `/api/pantallas/stream`, `/api/consultorio/stream` | Canal viejo; las pantallas ya usan `/api/realtime/stream`, `/api/screens/stream`, `/api/doctor/stream` |

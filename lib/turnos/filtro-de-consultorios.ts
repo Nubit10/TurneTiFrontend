@@ -48,14 +48,17 @@ export function filtrarConsultorios<M extends ModuloFiltrable>(
   return modulos.filter((m) => esDelServicio(m, filtro.servicioId) && textoDe(m).includes(buscado))
 }
 
-/** Servicios activos que tienen consultorios, y "Ventanilla general" si hay modulos sin servicio. */
+/** El consultorio sin servicio: llama de cualquier fila por orden de llegada. */
+export const NOMBRE_SIN_SERVICIO = 'Cualquier fila por orden de llegada'
+
+/** Servicios activos que tienen consultorios, y la opcion de los que no tienen servicio, si hay. */
 export function opcionesDeServicio(
   modulos: readonly ModuloFiltrable[],
   servicios: readonly ServicioDeLaLista[],
 ): OpcionDeServicio[] {
   const usados = new Set(modulos.map((m) => m.servicioId ?? VENTANILLA_GENERAL))
   const conConsultorios = servicios.filter((s) => s.activo && usados.has(s.id))
-  const ventanilla = usados.has(VENTANILLA_GENERAL) ? [{ valor: VENTANILLA_GENERAL, nombre: 'Ventanilla general' }] : []
+  const ventanilla = usados.has(VENTANILLA_GENERAL) ? [{ valor: VENTANILLA_GENERAL, nombre: NOMBRE_SIN_SERVICIO }] : []
   return [...conConsultorios.map((s) => ({ valor: s.id, nombre: s.nombre })), ...ventanilla]
 }
 

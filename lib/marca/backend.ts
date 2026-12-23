@@ -14,6 +14,8 @@ export interface LogoDelNegocio {
 }
 
 export interface EstadoDeLaMarca {
+  /** El nombre del negocio (SPEC-51); `null` si no vino. */
+  nombre: string | null
   /** El servidor puede subir imagenes (Cloudinary configurado). */
   configurada: boolean
   /** `null` = logo de fabrica. */
@@ -47,10 +49,15 @@ export function logoDesde(valor: unknown): LogoDelNegocio | null {
   }
 }
 
-/** Un `BrandStatus` (o la respuesta del `DELETE`, que solo trae `logo`). */
+/** El nombre del negocio, o `null` si no vino o esta vacio. */
+export function nombreDelNegocioDesde(valor: unknown): string | null {
+  return typeof valor === 'string' && valor.trim() ? valor.trim() : null
+}
+
+/** Un `BrandStatus`. */
 export function estadoDeLaMarcaDesde(valor: unknown): EstadoDeLaMarca {
-  if (!esObjeto(valor)) return { configurada: false, logo: null }
-  return { configurada: valor.configured === true, logo: logoDesde(valor.logo) }
+  if (!esObjeto(valor)) return { nombre: null, configurada: false, logo: null }
+  return { nombre: nombreDelNegocioDesde(valor.name), configurada: valor.configured === true, logo: logoDesde(valor.logo) }
 }
 
 /**

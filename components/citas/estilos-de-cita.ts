@@ -36,7 +36,7 @@ export const estilosEstado: Record<
   PRESENTADO: {
     barra: 'bg-amber-400',
     fila: 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
-    etiqueta: 'Ya llego',
+    etiqueta: 'Ya llegó',
     tono: 'amber',
   },
   ATENDIDA: {

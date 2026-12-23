@@ -42,7 +42,7 @@ export function TarjetasDeResumen({
         icono={CalendarCheck}
         etiqueta="Con agenda"
         valor={resumen.conAgenda}
-        detalle="Atienden hoy"
+        detalle="Con citas hoy"
         tono={TONOS_INDICADOR.verde}
       />
       <TarjetaIndicador

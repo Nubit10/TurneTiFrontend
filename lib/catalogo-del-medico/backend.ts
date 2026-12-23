@@ -49,6 +49,7 @@ export function servicioDesdeBackend(dto: ServicioDelBackend): Servicio {
     nombre: dto.name,
     modoFila: MODO_DESDE_BACKEND[dto.queueMode] ?? 'COMPARTIDA',
     activo: dto.isActive,
+    ...(dto.isAdmissions === true ? { esAdmisiones: true } : {}),
   }
 }
 

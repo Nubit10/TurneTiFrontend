@@ -1,13 +1,14 @@
 /**
- * CONTRATO CON EL BACKEND: el LOGO DEL NEGOCIO (SPEC-24 del Backend; SPEC-29
- * del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
+ * CONTRATO CON EL BACKEND: el NOMBRE y el LOGO DEL NEGOCIO (SPEC-24 y SPEC-45
+ * del Backend; SPEC-29 y SPEC-51 del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
  *   GET    /api/brand               Bearer del personal  -> BrandStatus
  *   GET    /api/screens/brand       Bearer del televisor -> BrandStatus
  *   GET    /api/brand/logo/:negocio publico (el id del negocio) -> 302 a la imagen | 404 (sin logo o negocio desconocido)
  *   PUT    /api/brand/logo          FormData { file } (seccion Ajustes) -> BrandStatus
- *   DELETE /api/brand/logo          -> { logo: null }
- *   canal: { type: 'brand.changed', logo: BrandLogo | null }
+ *   DELETE /api/brand/logo          -> BrandStatus con logo: null
+ *   canal: { type: 'brand.changed', name: string, logo: BrandLogo | null }
+ *          (cambio el logo o el nombre del negocio)
  *
  * Errores con `message` en español: 400 (archivo), 413 (> 5 MB), 403 (sin
  * Ajustes), 503 (Cloudinary sin configurar o caido; el logo anterior sigue).
@@ -26,6 +27,8 @@ export interface BrandLogo {
 }
 
 export interface BrandStatus {
+  /** El nombre del negocio. */
+  name: string
   /** El servidor puede subir imagenes. */
   configured: boolean
   /** `null` = logo de fabrica. */

@@ -174,7 +174,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
       setPrueba(null)
       setCambiado(false)
       setConfirmarBorrar(false)
-      toast.success('Conector borrado', 'DigiTurno ya no entra al sistema del negocio. Las citas cargadas siguen.')
+      toast.success('Conector borrado', 'Turnetix ya no entra al sistema del negocio. Las citas cargadas siguen.')
     } catch (e) {
       toast.error('No se pudo borrar', mensajeDeError(e))
     } finally {
@@ -220,7 +220,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
         <EmptyState
           icon={CalendarCheck}
           title="Traer la agenda de su sistema"
-          description="Si el sistema del negocio no sabe mandar la agenda, DigiTurno puede entrar con sus credenciales, pedirla cada pocos minutos y cargarla sola."
+          description="Si el sistema del negocio no sabe mandar la agenda, Turnetix puede entrar con sus credenciales, pedirla cada pocos minutos y cargarla sola."
           action={
             <Button onClick={() => setFormulario(formularioVacio(sirven[0]?.id ?? '', null))}>
               <Plus size={16} weight="bold" aria-hidden />
@@ -323,7 +323,7 @@ export default function PanelDelConector({ conexiones, alCrearConexion, ahora }:
         loading={borrando}
         danger
         title="Borrar el conector"
-        description="DigiTurno deja de traer la agenda de su sistema y se borran las credenciales guardadas. Las citas ya cargadas se quedan."
+        description="Turnetix deja de traer la agenda de su sistema y se borran las credenciales guardadas. Las citas ya cargadas se quedan."
         confirmLabel="Borrar conector"
       />
     </div>
@@ -440,7 +440,7 @@ function ResultadoDeLaPrueba({ prueba, saludPlus, alCerrar }: { prueba: Resultad
           ) : null}
           {prueba.preview.length ? (
             <div className="mt-5">
-              <p className="mb-2 text-sm font-medium text-slate-700">Así las entendió DigiTurno (las primeras {prueba.preview.length})</p>
+              <p className="mb-2 text-sm font-medium text-slate-700">Así las entendió Turnetix (las primeras {prueba.preview.length})</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs text-slate-500">

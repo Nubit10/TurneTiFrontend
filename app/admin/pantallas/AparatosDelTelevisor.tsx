@@ -23,6 +23,7 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { MAXIMO_DE_APARATOS, rutaDelAparato, rutaDelPinDelTelevisor, rutaDelTelevisor } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, haceCuanto } from '@/lib/pantallas/diseno-del-televisor'
 import { televisorRespondido, type AparatoDelTelevisor, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { dondeSaleElCodigo, textoDelAparato } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
 import { fechaCorta } from './compartido'
 import { PasosParaConectar } from './VentanasDeSalas'
@@ -40,12 +41,15 @@ function useAhora(): number | null {
 
 export default function AparatosDelTelevisor({
   televisor,
+  publicidad,
   nombreDeLaSala,
   codigoDelNegocio,
   recargar,
   alBorrar,
 }: {
   televisor: TelevisorDeLaSala
+  /** Sin turnos no hay nada que anunciar: el interruptor de la voz no sale (SPEC-52). */
+  publicidad: boolean
   nombreDeLaSala: string
   codigoDelNegocio: string
   recargar: () => Promise<void>
@@ -110,7 +114,7 @@ export default function AparatosDelTelevisor({
           <Television size={32} weight="duotone" className="mx-auto text-slate-400" aria-hidden />
           <p className="mt-2 text-sm font-semibold text-tinta">Sin dispositivos vinculados</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-tinta-suave">
-            En el televisor, abre la app Turnetix TV o la página de vinculación: verás un código de 6 números y un código QR. El código cambia cada 10 minutos. Escríbelo con «Agregar dispositivo».
+            {dondeSaleElCodigo(typeof window === 'undefined' ? null : window.location.host)} Escríbelo con «Agregar dispositivo».
           </p>
         </div>
       ) : (
@@ -119,6 +123,7 @@ export default function AparatosDelTelevisor({
             <FilaDelAparato
               key={a.id}
               aparato={a}
+              publicidad={publicidad}
               ocupado={ocupado === a.id}
               alRenombrar={(nombre) => void cambiarAparato(a, { name: nombre }, `Dispositivo renombrado a «${nombre}»`)}
               alCambiarVoz={(voz) => void cambiarAparato(a, { voice: voz }, voz ? `${a.nombre} anuncia los turnos en voz alta` : `${a.nombre} ya no anuncia los turnos en voz alta`)}
@@ -134,7 +139,7 @@ export default function AparatosDelTelevisor({
         </Button>
         <span className="text-sm text-tinta-suave">{lleno ? `Máximo ${MAXIMO_DE_APARATOS} dispositivos por televisor.` : 'Todos los dispositivos muestran la misma información.'}</span>
       </div>
-      {televisor.aparatos.length > 1 ? (
+      {televisor.aparatos.length > 1 && !publicidad ? (
         <p className="flex items-start gap-2 rounded-xl border border-brand-100 bg-brand-50/60 px-3.5 py-2.5 text-sm text-tinta">
           <SpeakerHigh size={18} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
           Si hay dos dispositivos en la misma sala, deja la voz activa solo en uno para que los anuncios no se escuchen dos veces.
@@ -193,12 +198,14 @@ export default function AparatosDelTelevisor({
 
 function FilaDelAparato({
   aparato,
+  publicidad,
   ocupado,
   alRenombrar,
   alCambiarVoz,
   alDesvincular,
 }: {
   aparato: AparatoDelTelevisor
+  publicidad: boolean
   ocupado: boolean
   alRenombrar: (nombre: string) => void
   alCambiarVoz: (voz: boolean) => void
@@ -208,7 +215,7 @@ function FilaDelAparato({
   const [nombre, setNombre] = useState(aparato.nombre)
   const ahora = useAhora()
   const visto = ahora !== null ? haceCuanto(aparato.ultimaConexion, ahora) : null
-  const equipo = [aparato.agente, aparato.ip].filter(Boolean).join(' · ')
+  const equipo = textoDelAparato(aparato)
 
   function terminar(guardar: boolean) {
     setEditando(false)
@@ -251,11 +258,18 @@ function FilaDelAparato({
             {aparato.enLinea ? 'Conectado' : visto ? `Sin conexión · última vez ${visto}` : 'Sin conexión'}
           </span>
         </span>
-        <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
-          {aparato.conVoz ? <SpeakerHigh size={16} aria-hidden /> : <SpeakerSlash size={16} className="text-slate-400" aria-hidden />}
-          Anunciar en voz alta
-          <Interruptor activo={aparato.conVoz} disabled={ocupado} onChange={alCambiarVoz} etiqueta={`Anunciar en voz alta en ${aparato.nombre}`} />
-        </span>
+        {publicidad ? (
+          <span className="flex items-center gap-2 text-sm text-tinta-suave">
+            <SpeakerSlash size={16} className="text-slate-400" aria-hidden />
+            Sin anuncios: es de publicidad
+          </span>
+        ) : (
+          <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
+            {aparato.conVoz ? <SpeakerHigh size={16} aria-hidden /> : <SpeakerSlash size={16} className="text-slate-400" aria-hidden />}
+            Anunciar en voz alta
+            <Interruptor activo={aparato.conVoz} disabled={ocupado} onChange={alCambiarVoz} etiqueta={`Anunciar en voz alta en ${aparato.nombre}`} />
+          </span>
+        )}
         <Button size="sm" variant="secondary" className="text-red-600" onClick={alDesvincular} disabled={ocupado}>
           Desvincular
         </Button>

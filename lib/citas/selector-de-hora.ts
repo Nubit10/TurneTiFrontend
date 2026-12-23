@@ -49,6 +49,14 @@ export function normalizarHoraEscrita(texto: string): string | null {
   return horaSiEsValida(...partirDigitos(limpio))
 }
 
+/**
+ * La hora, solo si ya se escribio entera ("11:40", "9.05", "1140"); `null`
+ * mientras falte algo: "11:4" todavia puede ser las 11:45.
+ */
+export function horaCompletaEscrita(texto: string): string | null {
+  return /^(\d{1,2}[:.]\d{2}|\d{4})$/.test(texto.trim()) ? normalizarHoraEscrita(texto) : null
+}
+
 /** Primer y ultimo minuto (del dia) que se pueden agendar, o `null` si la jornada no sirve. */
 function limitesDeLaJornada(jornada: JornadaDelSelector): { primero: number; ultimo: number } | null {
   const primero = aMinutos(jornada.desde)

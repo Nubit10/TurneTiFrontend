@@ -39,7 +39,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Loader'
-import { ErrorApi, hoyEnColombia, horaCorta, pedir } from '@/lib/api/cliente'
+import { hoyEnColombia, horaCorta, pedir } from '@/lib/api/cliente'
 import { pedirConsultorios, pedirProfesionales, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import type { ResultadoDeCarga } from '@/lib/api/reintento'
 import { useCargaConReintento, useLimitador, useNombresDeRespaldo, useRecargaEnVivo, useUltimaPeticion } from '@/lib/hooks'
@@ -50,7 +50,8 @@ import { iconoDeServicio } from '@/components/ui/iconos-servicio'
 import { TarjetaIndicador, TONOS_INDICADOR } from '@/components/ui/TarjetaIndicador'
 import { nombreAbreviado } from '@/lib/turnos/nombre-abreviado'
 import type { CasillaPantalla, Modulo, Profesional, Servicio } from '@/lib/turnos/types'
-import { consultaDelReporte, turnosDelDiaDesdeElBackend, type TurnoDelDia } from '@/lib/informes/backend'
+import { turnosDelDiaDesdeElBackend, type TurnoDelDia } from '@/lib/informes/backend'
+import { RUTA_TURNOS_DE_HOY } from '@/lib/contratos/informes'
 import { RUTA_FOTO_DE_LA_CARTELERA } from '@/lib/contratos/cartelera'
 import { fotoDesdeElBackend } from '@/lib/cartelera/backend'
 import { CONFIGURACION_INICIAL } from '@/lib/turnos/configuracion-inicial'
@@ -137,7 +138,6 @@ export default function TurnosEnCursoClient() {
   const [modulos, setModulos] = useState<Modulo[]>([])
   const [profesionales, setProfesionales] = useState<Profesional[]>([])
   const [cargando, setCargando] = useState(true)
-  const [sinPermiso, setSinPermiso] = useState(false)
   /**
    * Cuando se trajeron estos datos por ultima vez.
    *
@@ -202,24 +202,15 @@ export default function TurnosEnCursoClient() {
   /**
    * Los turnos del dia: la consulta pesada, limitada (ver abajo).
    *
-   * La fecha se calcula en CADA carga, no al montar: esta pantalla vive abierta
-   * en el puesto del administrador y tiene que pasar sola al dia siguiente.
+   * "Hoy" lo pone el Backend en cada lectura: esta pantalla vive abierta en el
+   * puesto del administrador y pasa sola al dia siguiente.
    */
   const cargarDia = useCallback(async (): Promise<ResultadoDeCarga> => {
     const carga = cargasDelDia.iniciar()
-    const hoy = hoyEnColombia()
     try {
-      const reporte = await pedir<unknown>(consultaDelReporte({ desde: hoy, hasta: hoy }), { signal: carga.signal })
+      const deHoy = await pedir<unknown>(RUTA_TURNOS_DE_HOY, { signal: carga.signal })
       if (!carga.esVigente()) return 'reemplazada'
-      setTurnos(turnosDelDiaDesdeElBackend(reporte))
-      setSinPermiso(false)
-    } catch (error) {
-      if (!carga.esVigente()) return 'reemplazada'
-      // Los turnos del dia salen de Reportes: sin ese permiso no se arregla
-      // reintentando, y un tablero en ceros se leeria como "no hay nadie".
-      if (!(error instanceof ErrorApi && error.status === 403)) throw error
-      setSinPermiso(true)
-      return
+      setTurnos(turnosDelDiaDesdeElBackend(deHoy))
     } finally {
       setCargando(false)
     }
@@ -371,18 +362,6 @@ export default function TurnosEnCursoClient() {
     )
   }
 
-  if (sinPermiso) {
-    return (
-      <Card>
-        <EmptyState
-          icon={WarningCircle}
-          title="Falta el permiso de Reportes"
-          description="Los turnos del día salen de Reportes. Pídele al administrador que te active esa sección en Usuarios."
-        />
-      </Card>
-    )
-  }
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
@@ -452,7 +431,7 @@ export default function TurnosEnCursoClient() {
             <EmptyState
               icon={Ticket}
               title="Sin servicios configurados"
-              description="Crea los servicios del hospital para que empiecen a generarse turnos."
+              description="Crea los servicios para que empiecen a generarse turnos."
             />
           ) : (
             // `items-start`: cada tarjeta mide lo suyo. Sin esto, al desplegar
@@ -463,6 +442,7 @@ export default function TurnosEnCursoClient() {
                 <TarjetaServicio
                   key={tablero.servicio.id}
                   nombre={tablero.servicio.nombre}
+                  esAdmisiones={servicios.some((s) => s.id === tablero.servicio.id && s.esAdmisiones)}
                   consultorios={tablero.consultorios}
                   cola={tablero.cola}
                   paleta={PALETAS_SERVICIO[indice % PALETAS_SERVICIO.length]}
@@ -488,12 +468,14 @@ const FILAS_VISIBLES = 3
  */
 function TarjetaServicio({
   nombre,
+  esAdmisiones,
   consultorios,
   cola,
   paleta,
   nombreDeModulo,
 }: {
   nombre: string
+  esAdmisiones: boolean
   /** Consultorios que ahora mismo estan atendiendo este servicio. */
   consultorios: string[]
   cola: TurnoDelDia[]
@@ -529,7 +511,7 @@ function TarjetaServicio({
             atendiendola se ven igual y no son lo mismo.
           */}
           <p className="mt-0.5 truncate text-xs font-medium leading-tight text-slate-500">
-            {consultorios.length > 0 ? consultorios.join(' · ') : 'Sin consultorio abierto'}
+            {consultorios.length > 0 ? consultorios.join(' · ') : esAdmisiones ? 'Ninguna ventanilla atendiendo' : 'Ningún consultorio atendiendo'}
           </p>
         </div>
         <span

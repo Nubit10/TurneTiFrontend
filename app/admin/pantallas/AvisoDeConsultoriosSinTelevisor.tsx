@@ -49,7 +49,7 @@ export default function AvisoDeConsultoriosSinTelevisor({
         titulo={cuantos === 1 ? '1 consultorio no sale en ningún televisor' : `${cuantos} consultorios no salen en ningún televisor`}
         descripcion="Cuando llamen a sus pacientes, el turno no se verá en la sala de espera."
         elementos={consultorios.map((c) => (c.numero !== null ? `${c.numero} · ${c.nombre}` : c.nombre))}
-        accion={{ texto: 'Ver cuáles', ariaLabel: `${cuantos} consultorios sin televisor. Ver cuáles`, onClick: () => setAbierto(true) }}
+        accion={{ texto: 'Ver cuáles', ariaLabel: `${cuantos === 1 ? '1 consultorio' : `${cuantos} consultorios`} sin televisor. Ver cuáles`, onClick: () => setAbierto(true) }}
       />
       {abierto ? (
         <VentanaDeConsultorios

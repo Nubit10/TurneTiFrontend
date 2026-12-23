@@ -13,6 +13,7 @@ import { auth } from '@/lib/auth'
 import PantallaConSesion from './PantallaConSesion'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Pantalla de la sala' }
 
 export default async function PantallaDeFuncionariosPage() {
   const sesion = await auth()

@@ -109,7 +109,7 @@ export default function PanelDeInicioDeSesion() {
         <EmptyState
           icon={SignIn}
           title="Entrar con el usuario de su sistema"
-          description="El personal puede entrar a DigiTurno con el usuario y la contraseña que ya usa en Salud Plus u otro sistema. Configura una vez cómo se validan y luego, en Usuarios, marca qué cuentas entran así."
+          description="El personal puede entrar a Turnetix con el usuario y la contraseña que ya usa en Salud Plus u otro sistema. Configura una vez cómo se validan y luego, en Usuarios, marca qué cuentas entran así."
           action={
             <Button onClick={() => setFormulario(formularioVacio())}>
               <Plus size={16} weight="bold" aria-hidden />
@@ -184,8 +184,8 @@ function TarjetaDeEstado({ encendido, nombre }: { encendido: boolean | null; nom
       </p>
       <p className="mt-1 text-xs leading-5 opacity-90">
         {encendido
-          ? 'Las cuentas marcadas en Usuarios validan su contraseña allá. Las demás siguen con la de DigiTurno.'
-          : 'Las cuentas que entran con el otro sistema ven un error y no pueden entrar. Las de DigiTurno, sí.'}
+          ? 'Las cuentas marcadas en Usuarios validan su contraseña allá. Las demás siguen con la de Turnetix.'
+          : 'Las cuentas que entran con el otro sistema ven un error y no pueden entrar. Las de Turnetix, sí.'}
       </p>
     </section>
   )
@@ -216,7 +216,7 @@ function FormularioDelIngreso({ formulario: f, cambiar, errores }: { formulario:
           <div data-campo="isActive" className="md:pt-6">
             <InterruptorConAyuda
               titulo={f.encendido ? 'Encendido' : 'Apagado'}
-              ayuda={f.encendido ? 'Las cuentas marcadas entran con este sistema.' : 'Nadie entra con este sistema; las cuentas de DigiTurno sí.'}
+              ayuda={f.encendido ? 'Las cuentas marcadas entran con este sistema.' : 'Nadie entra con este sistema; las cuentas de Turnetix sí.'}
               activo={f.encendido}
               onChange={(encendido) => cambiar({ encendido })}
               etiqueta="Entrar con este sistema"
@@ -225,7 +225,7 @@ function FormularioDelIngreso({ formulario: f, cambiar, errores }: { formulario:
         </div>
       </Bloque>
 
-      <Bloque numero={2} titulo="Petición" descripcion="A dónde manda DigiTurno el usuario y la contraseña para validarlos.">
+      <Bloque numero={2} titulo="Petición" descripcion="A dónde manda Turnetix el usuario y la contraseña para validarlos.">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
           <Dato campo="config.url" etiqueta="Dirección del login (URL)" obligatorio errores={errores} ayuda="Se manda con POST.">
             <Entrada value={f.url} onChange={(e) => cambiar({ url: e.target.value })} placeholder="https://his.x.com/api/login" className="font-mono" spellCheck={false} />
@@ -290,7 +290,7 @@ function FormularioDelIngreso({ formulario: f, cambiar, errores }: { formulario:
             </p>
           ) : (
             <p className="mt-1.5 text-xs leading-5 text-slate-500">
-              DigiTurno pone ahí lo que escribe la persona al entrar. Los dos son obligatorios
+              Turnetix pone ahí lo que escribe la persona al entrar. Los dos son obligatorios
               {f.formato === 'json' ? '; en JSON van entre comillas.' : '.'}
             </p>
           )}
@@ -335,7 +335,7 @@ function FormularioDelIngreso({ formulario: f, cambiar, errores }: { formulario:
 
       <Bloque numero={4} titulo="Opcional" descripcion="El nombre de la persona, si la cuenta sigue activa allá y cuánto esperar.">
         <div className="grid gap-4 md:grid-cols-2">
-          <Dato campo="config.namePath" etiqueta="Ruta al nombre completo" errores={errores} ayuda="El nombre se actualiza en DigiTurno al entrar. Por ejemplo $.data.nombreCompleto">
+          <Dato campo="config.namePath" etiqueta="Ruta al nombre completo" errores={errores} ayuda="El nombre se actualiza en Turnetix al entrar. Por ejemplo $.data.nombreCompleto">
             <Entrada value={f.rutaDelNombre} onChange={(e) => cambiar({ rutaDelNombre: e.target.value })} placeholder="$.data.nombreCompleto" className="font-mono" spellCheck={false} />
           </Dato>
           <Dato campo="config.timeoutMs" etiqueta="Tiempo máximo (segundos)" errores={errores} ayuda="De 1 a 15. Si no responde a tiempo, la persona ve un error.">

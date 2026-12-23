@@ -9,7 +9,7 @@ export const loginSchema = z.object({
     .max(40, 'El usuario es demasiado largo.'),
   // Con tope: la contrasena se compara con bcrypt en el servidor, y una de
   // megas es trabajo gratis para quien quiera cansarlo.
-  password: z.string().min(1, 'Ingresa tu contrasena.').max(200, 'La contrasena es demasiado larga.'),
+  password: z.string().min(1, 'Ingresa tu contraseña.').max(200, 'La contraseña es demasiado larga.'),
 })
 
 export type LoginInput = z.infer<typeof loginSchema>

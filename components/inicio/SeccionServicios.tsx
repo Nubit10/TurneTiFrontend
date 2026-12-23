@@ -67,7 +67,7 @@ const MODULOS: Modulo[] = [
     nombre: 'Pantallas de atención',
     resumen: 'Visualiza el avance de la atención.',
     detalle: 'Muestra en los televisores de la sala quién está siendo llamado y a qué consultorio debe ir.',
-    puntos: ['Grupos de televisores', 'Contenido por sala', 'Actualización en tiempo real', 'Imagen de tu institución'],
+    puntos: ['Televisores por sala', 'Contenido propio en cada uno', 'Actualización en tiempo real', 'Imagen de tu institución'],
   },
   {
     id: 'consultorios',

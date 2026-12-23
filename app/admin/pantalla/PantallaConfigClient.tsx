@@ -101,7 +101,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm leading-6 text-slate-600">
-            Los televisores de la sala usan la app Turnos TV, que abre esta dirección y se vincula con el PIN de
+            Los televisores de la sala abren esta dirección y muestran un código; un administrador lo escribe en{' '}
             {nombreDeSeccion('/admin/pantallas', configuracion.nombresSecciones)} (en{' '}
             {nombreDeSeccion('/admin/ajustes', configuracion.nombresSecciones)}). Aquí puedes ver la misma cartelera en otra pestaña, con tu sesión: sin sesión no
             muestra nada, porque lleva nombres de pacientes.
@@ -128,7 +128,7 @@ export default function PantallaConfigClient({ puedeCambiarFondo, alGuardar }: P
           <CardContent className="space-y-5">
             {configuracion.audioActivo ? null : (
               <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-                El sonido del llamado esta apagado. Se enciende en{' '}
+                El sonido del llamado está apagado. Se enciende en{' '}
                 <Link href="/admin/ajustes" className="font-semibold underline">
                   Ajustes
                 </Link>

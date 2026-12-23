@@ -16,7 +16,7 @@ export default async function UsuariosPage() {
     <RoleShell
       rol="ADMINISTRADOR" seccion="/admin/usuarios"
       title="Usuarios"
-      description="Funcionarios que usan el sistema. Las cuentas no se borran: se desactivan, para no perder el rastro de quien llamo cada turno."
+      description="Funcionarios que usan el sistema. Las cuentas no se borran: se desactivan, para no perder el rastro de quién llamó cada turno."
     >
       {/*
         El ALCANCE de quien esta mirando, no solo su id. La pantalla no puede

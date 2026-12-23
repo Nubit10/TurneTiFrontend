@@ -53,6 +53,7 @@ import {
   copiarLoQueMuestra,
   cuerpoDeLoQueMuestra,
   disenoHaciaElBackend,
+  consultoriosQueMuestra,
   loQueMuestraEnPalabras,
   loQueTiene,
   presentacionHaciaElBackend,
@@ -71,7 +72,6 @@ import SelectorDeContenido from './SelectorDeContenido'
 import { EstadoDelTelevisor, EtiquetaDePublicidad, MarcoDeTelevisor, PantallaEnMiniatura, muestrasDe } from './TelevisorDibujado'
 import VistaPreviaEnElTelevisor from './VistaPreviaEnElTelevisor'
 import { pantallaDeVistaPrevia } from '@/lib/pantallas/vista-previa'
-import type { Servicio } from '@/lib/turnos/types'
 
 type IdDePestana = 'general' | 'muestra' | 'columna' | 'diseno' | 'contenido' | 'aparatos'
 
@@ -182,7 +182,6 @@ const firmaDelTelevisor = (t: TelevisorDeLaSala) => {
 interface Props {
   televisor: TelevisorDeLaSala
   salas: Sala[]
-  servicios: Servicio[]
   /** Los consultorios que se pueden elegir (sin las ventanillas de admisiones). */
   consultorios: readonly ConsultorioElegible[]
   codigoDelNegocio: string
@@ -197,7 +196,6 @@ interface Props {
 export default function EditorDelTelevisor({
   televisor: recibido,
   salas,
-  servicios,
   consultorios,
   codigoDelNegocio,
   galeria,
@@ -244,6 +242,8 @@ export default function EditorDelTelevisor({
   }
   const sala = salas.find((s) => s.id === base.salaId)
   const nombreDeLaSala = sala?.nombre ?? ''
+  /** La elegida en «Nombre y sala», aunque no se haya guardado: de ella salen los consultorios y las ventanillas (SPEC-52). */
+  const salaElegida = salas.find((s) => s.id === borradores.salaId) ?? sala
   const elementos = galeria.galeria?.elementos ?? null
   const todosLosTelevisores = salas.flatMap((s) => s.televisores.map((t) => (t.id === base.id ? conBorradores(base, borradores, sucias) : t)))
 
@@ -336,7 +336,9 @@ export default function EditorDelTelevisor({
     else onClose()
   }
 
-  const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, sala, borradores.muestra.admisiones)
+  const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, salaElegida, borradores.muestra.admisiones)
+  const soloAdmisiones = borradores.muestra.muestra === 'ninguno'
+  const mostrados = consultoriosQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds, salaElegida, consultorios)
   const muestras = muestrasDe(borradores.contenido, elementos)
   const enSala = sala?.televisores.length ?? 1
   const encontrada = PESTANAS.find((p) => p.id === pestana) ?? PESTANAS[0]
@@ -347,7 +349,7 @@ export default function EditorDelTelevisor({
     general: borradores.nombre.trim() ? (salas.find((s) => s.id === borradores.salaId)?.nombre ?? '') : 'Falta el nombre',
     aparatos: vivo.aparatos.length ? textoDeAparatos(vivo) : 'Falta vincular',
     muestra: publicidad ? 'Sin turnos (publicidad)' : queMuestra,
-    columna: publicidad ? 'Sin turnos (publicidad)' : resumenDeColumna(borradores.columna),
+    columna: publicidad ? 'Sin turnos (publicidad)' : soloAdmisiones ? 'No aplica: solo admisiones' : resumenDeColumna(borradores.columna),
     diseno: resumenDelDiseno(borradores.diseno),
     contenido: resumenDelContenido(borradores.contenido, borradores.diseno),
   }
@@ -483,16 +485,20 @@ export default function EditorDelTelevisor({
                   valor={borradores.muestra}
                   tiene={loQueTiene(base)}
                   onChange={(muestra) => setBorradores((b) => ({ ...b, muestra }))}
-                  sala={sala ?? null}
+                  sala={salaElegida ?? null}
                   consultorios={consultorios}
-                  alCambiarLosDeLaSala={sala ? () => alCambiarLosDeLaSala(sala.id) : undefined}
+                  alCambiarLosDeLaSala={salaElegida ? () => alCambiarLosDeLaSala(salaElegida.id) : undefined}
                 />
               </fieldset>
             ) : null}
 
-            {pestana === 'columna' ? (
+            {pestana === 'columna' && soloAdmisiones && !publicidad ? (
+              <p role="note" className="rounded-xl border border-borde bg-canvas px-4 py-3 text-sm leading-6 text-slate-700">
+                Este televisor es solo de admisiones: sus llamados son de las ventanillas, no de un médico, así que no hay programa ni especialidad que mostrar.
+              </p>
+            ) : pestana === 'columna' ? (
               <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
-                <ColumnaServicioDelTelevisor valor={borradores.columna} onChange={(columna) => setBorradores((b) => ({ ...b, columna }))} servicios={servicios} />
+                <ColumnaServicioDelTelevisor valor={borradores.columna} onChange={(columna) => setBorradores((b) => ({ ...b, columna }))} consultorios={consultorios} mostrados={mostrados} />
               </fieldset>
             ) : null}
 
@@ -516,6 +522,7 @@ export default function EditorDelTelevisor({
             {pestana === 'aparatos' ? (
               <AparatosDelTelevisor
                 televisor={vivo}
+                publicidad={publicidad}
                 nombreDeLaSala={nombreDeLaSala}
                 codigoDelNegocio={codigoDelNegocio}
                 recargar={recargar}

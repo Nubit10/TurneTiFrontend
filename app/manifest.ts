@@ -15,9 +15,9 @@ import { LOGO_DE_FABRICA } from '@/lib/marca/tamanos-logo'
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Turnos · ESE Hospital San Rafael de Chinu',
+    name: 'Turnos · Turnetix',
     short_name: 'Turnos',
-    description: 'Sistema de turnos de la ESE Hospital San Rafael de Chinu.',
+    description: 'Sistema de turnos de atención al usuario.',
     lang: 'es',
     // La pagina publica vive en '/'; la app instalada abre directo en su pantalla.
     start_url: '/auth/redirect',

@@ -137,8 +137,8 @@ export function puedeCambiarDeMedico(cola: ColaSinRed | null): boolean {
 export type MotivoDeDescarte = 'sesion-cerrada' | 'otra-sesion'
 
 const CAUSA_DEL_DESCARTE: Record<MotivoDeDescarte, string> = {
-  'sesion-cerrada': 'no se enviaron porque tu sesion se cerro',
-  'otra-sesion': 'eran de otra sesion u otro medico en este equipo y no se enviaron',
+  'sesion-cerrada': 'no se enviaron porque tu sesión se cerró',
+  'otra-sesion': 'eran de otra sesión u otro médico en este equipo y no se enviaron',
 }
 
 /**

@@ -36,9 +36,7 @@ test('a un operador se le puede dar una seccion de administracion', () => {
 })
 
 test('una seccion retirada del catalogo no la ve nadie, ni el administrador', () => {
-  // Historico salio del menu (ver rutas.ts). Sus
-  // pantallas siguen en el repositorio, asi que lo que las mantiene cerradas
-  // es justamente no estar en el catalogo.
+  // Historico y Llamado de turnos se borraron (SPEC-52); una cuenta vieja puede conservar la llave.
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/historico'), false)
   assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/operador/historico'), false)
   // El operador no pasa turnos: eso lo hace cada medico desde su consultorio.

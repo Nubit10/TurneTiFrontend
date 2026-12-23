@@ -31,7 +31,7 @@ export function useReglasDeCierre(abierta: boolean) {
       const reglas = reglasDesdeElBackend(await pedir<ReglasDeCierreDelBackend>(URL_REGLAS_DE_CIERRE))
       setLectura({ reglas, faltaMigrar: false })
     } catch (error) {
-      setFallo(mensajeDeError(error) ?? 'Revisa la conexion e intenta de nuevo.')
+      setFallo(mensajeDeError(error) ?? 'Revisa la conexión e intenta de nuevo.')
     }
   }, [])
 
@@ -47,7 +47,7 @@ export function useReglasDeCierre(abierta: boolean) {
         body: JSON.stringify(reglasParaElBackend(reglas)),
       })
       setLectura({ reglas: reglasDesdeElBackend(guardadas), faltaMigrar: false })
-      toast.success('Cierre automatico guardado', 'El proximo cierre ya usa estas horas.')
+      toast.success('Cierre automático guardado', 'El próximo cierre ya usa estas horas.')
       return true
     } catch (error) {
       toast.error('No se pudo guardar', mensajeDeError(error))

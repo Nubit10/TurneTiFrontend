@@ -52,7 +52,7 @@ const PASOS = [
 const FUNCIONES = [
   'Turnos en curso y filas por servicio, en tiempo real',
   'Citas por jornada, consultorios y profesionales',
-  'Pantallas de sala por grupos, con tu logo',
+  'Televisores por sala, con tu logo',
 ]
 
 const FOCO = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-inicio-azul'

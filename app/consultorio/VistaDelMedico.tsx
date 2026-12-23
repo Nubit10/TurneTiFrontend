@@ -88,9 +88,9 @@ export function VistaDelMedico({
         <PacienteEnConsulta escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
         <EnviadasPorAdmisiones escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
         <PacientesDeHoy escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
-        <p className="pb-2 text-center text-xs text-slate-400">
+        <p className="hidden pb-2 text-center text-xs text-slate-400 lg:block">
           Atajos: <kbd className="font-sans font-semibold">S</kbd> llamar al siguiente · <kbd className="font-sans font-semibold">R</kbd> repetir llamado ·{' '}
-          <kbd className="font-sans font-semibold">A</kbd> terminar consulta · <kbd className="font-sans font-semibold">N</kbd> no se presentó
+          <kbd className="font-sans font-semibold">A</kbd> marcar como atendido · <kbd className="font-sans font-semibold">N</kbd> no se presentó
         </p>
       </main>
     </div>

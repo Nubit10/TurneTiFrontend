@@ -2,14 +2,14 @@
  * "Nueva cita" desde la cabecera de Citas: el paciente que se presenta en el
  * mostrador y se le da cita para HOY, sin buscar la tarjeta de su medico.
  *
- * TODO SALE DEL HORARIO DE HOY YA CARGADO. Mientras se escribe la cedula o el
+ * TODO SALE DEL HORARIO DE HOY LEIDO AL ABRIR (`horario-para-agendar.ts`). Mientras se escribe la cedula o el
  * nombre del medico no se pide nada al servidor: la fila del mostrador no
  * espera a la red por cada tecla. El servidor sigue teniendo la ultima palabra
  * al guardar (`POST /api/appointments`).
  *
- * LOS MEDICOS SON LAS COLUMNAS DEL DIA. El servidor manda una columna por cada
- * medico activo que atiende la jornada, tenga o no citas (ver
- * `agenda-del-dia.ts`); los consultorios y servicios desactivados no vienen.
+ * LOS MEDICOS SON LAS COLUMNAS DEL DIA: uno por cada medico al que hoy se le
+ * puede dar una cita en esa jornada, tenga o no citas; los consultorios y
+ * servicios desactivados no vienen.
  */
 import { normalizarDocumento } from '@/lib/turnos/documento'
 import { rotuloDeLoQueAtiende } from '@/lib/catalogo-del-medico/lo-que-atiende'
@@ -83,7 +83,7 @@ export function conSuMedico(horario: Pick<HorarioDia, 'bloques'>, citas: readonl
   const medicos = new Map(horario.bloques.flatMap((b) => b.columnas).map((c) => [c.profesionalId, c] as const))
   return citas.map((cita) => {
     const medico = medicos.get(cita.profesionalId)
-    return { ...cita, profesionalNombre: medico?.profesionalNombre ?? 'Doctor sin columna', moduloNombre: medico?.moduloNombre ?? null }
+    return { ...cita, profesionalNombre: medico?.profesionalNombre ?? 'Médico sin columna', moduloNombre: medico?.moduloNombre ?? null }
   })
 }
 

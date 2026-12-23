@@ -10,7 +10,7 @@ Empieza por [`AGENTS.md`](AGENTS.md): reglas, estado, specs activas y tareas.
 
 | Ruta | Para quién | Sesión |
 | --- | --- | --- |
-| `/operador`, `/operador/*` | Admisiones y ventanilla | Usuario y contraseña |
+| `/operador/*` | Admisiones y ventanilla | Usuario y contraseña |
 | `/admin/*` | Administrador | Usuario y contraseña |
 | `/medico`, `/consultorio` | Médico | PIN |
 | `/tv` | Televisor de la sala de espera (app Android) | PIN del televisor |

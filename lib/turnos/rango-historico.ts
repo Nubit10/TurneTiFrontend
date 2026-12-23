@@ -39,7 +39,7 @@ function cantidadDeDias(desde: string, hasta: string): number {
 function exigirRangoRazonable(desde: string, hasta: string) {
   if (desde > hasta) errorDeNegocio('La fecha inicial no puede ser posterior a la final.')
   if (cantidadDeDias(desde, hasta) > DIAS_MAXIMOS_HISTORICO) {
-    errorDeNegocio(`El rango maximo es de ${DIAS_MAXIMOS_HISTORICO} dias. Consulta por partes.`)
+    errorDeNegocio(`El rango máximo es de ${DIAS_MAXIMOS_HISTORICO} días. Consulta por partes.`)
   }
 }
 

@@ -122,7 +122,7 @@ export function crearCanalDelBackend(manejo: ManejoDelCanalDelBackend): CanalDel
       manejo.alSesionCerrada?.()
     } else if (mensaje.tipo === 'evento') {
       // El logo no es un dato de turnos: se repinta la imagen y nada mas (SPEC-29).
-      if (mensaje.evento.tipo === 'marca.cambiada') avisarLogoCambiado(mensaje.evento.logo)
+      if (mensaje.evento.tipo === 'marca.cambiada') avisarLogoCambiado(mensaje.evento.logo, mensaje.evento.nombre)
       else manejo.alEvento(mensaje.evento)
     }
   }

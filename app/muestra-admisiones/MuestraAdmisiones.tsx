@@ -48,7 +48,7 @@ export default function MuestraAdmisiones({ vista }: { vista: VistaDeLaMuestra }
         ))}
       </nav>
       {!listo ? null : vista === 'llamar' ? (
-        <LlamarClient veCitas />
+        <LlamarClient />
       ) : vista === 'registrar' ? (
         <RegistrarClient />
       ) : vista === 'usuarios' ? (

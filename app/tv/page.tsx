@@ -8,7 +8,7 @@
 import type { Viewport } from 'next'
 import TvCliente from './TvCliente'
 
-export const metadata = { title: 'Turnos TV' }
+export const metadata = { title: { absolute: 'Turnetix TV' } }
 
 /**
  * SE DIBUJA SIEMPRE A 1920 DE ANCHO, como en el PC por HDMI.

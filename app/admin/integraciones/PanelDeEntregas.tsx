@@ -79,7 +79,7 @@ export default function PanelDeEntregas({ conexion, onClose }: { conexion: Integ
       onClose={onClose}
       size="3xl"
       title={`Entregas del webhook — ${conexion.name}`}
-      description="Los avisos que DigiTurno mandó a su URL en los últimos 7 días."
+      description="Los avisos que Turnetix mandó a su URL en los últimos 7 días."
       headerAction={
         <Button size="sm" variant="secondary" onClick={() => void leer()} loading={cargando}>
           {cargando ? null : <ArrowClockwise size={14} weight="bold" aria-hidden />}

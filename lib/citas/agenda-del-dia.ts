@@ -105,12 +105,12 @@ function datoDeEnSala(avance: AvanceDeAtencion, momento: MomentoDelAvance): Dato
 
 function datoDeNoRespondieron(avance: AvanceDeAtencion): DatoDelAvance | null {
   if (avance.noSeAtendieron === 0) return null
-  return { tono: 'NO_RESPONDIO', texto: enPlural(avance.noSeAtendieron, 'no respondio', 'no respondieron') }
+  return { tono: 'NO_RESPONDIO', texto: enPlural(avance.noSeAtendieron, 'no respondió', 'no respondieron') }
 }
 
 function datoDeNoLlegaron(avance: AvanceDeAtencion, momento: MomentoDelAvance): DatoDelAvance | null {
   if (!momento.jornadaTerminada || avance.sinLlegar === 0) return null
-  return { tono: 'SIN_LLEGAR', texto: enPlural(avance.sinLlegar, 'no llego', 'no llegaron') }
+  return { tono: 'SIN_LLEGAR', texto: enPlural(avance.sinLlegar, 'no llegó', 'no llegaron') }
 }
 
 /**

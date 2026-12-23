@@ -32,6 +32,7 @@ import {
   minutosDeLaHora,
   minutosQueQuedan,
   moverMinutos,
+  horaCompletaEscrita,
   normalizarHoraEscrita,
   type JornadaDelSelector,
 } from '@/lib/citas/selector-de-hora'
@@ -95,9 +96,17 @@ function Rotulo({ children }: { children: React.ReactNode }) {
 
 /** La hora grande, que tambien se escribe, con el ajuste fino de un minuto a los lados. */
 function HoraEscrita({ valor, onCambio, jornada, id, descritoPor, invalido }: SelectorDeHoraProps) {
-  // Lo que se esta escribiendo se guarda aparte y se entrega al salir o con
-  // Enter: normalizar en cada tecla convertiria "10" en "10:00" a medio camino.
+  // Lo que se esta escribiendo se guarda aparte y se entrega al salir, con
+  // Enter o en cuanto la hora esta completa: normalizar en cada tecla
+  // convertiria "10" en "10:00" a medio camino.
   const [borrador, setBorrador] = useState<string | null>(null)
+
+  /** "11:40" ya es una hora: sin entregarla aqui, el boton seguia apagado hasta tocar otro sitio. */
+  function escribir(texto: string) {
+    setBorrador(texto)
+    const completa = horaCompletaEscrita(texto)
+    if (completa) onCambio(completa)
+  }
 
   function confirmar() {
     if (borrador === null) return
@@ -125,7 +134,7 @@ function HoraEscrita({ valor, onCambio, jornada, id, descritoPor, invalido }: Se
           aria-invalid={invalido || undefined}
           aria-describedby={descritoPor}
           value={borrador ?? valor}
-          onChange={(e) => setBorrador(e.target.value)}
+          onChange={(e) => escribir(e.target.value)}
           onBlur={confirmar}
           onKeyDown={(e) => {
             // Enter dentro del formulario lo enviaria con la hora aun sin normalizar.
@@ -251,8 +260,8 @@ function estiloDelChip({ elegido, ocupado, pasado }: Pick<ChipProps, 'elegido' |
 }
 
 function avisoDelChip({ etiqueta, ocupado, pasado }: Pick<ChipProps, 'etiqueta' | 'ocupado' | 'pasado'>): string | undefined {
-  if (ocupado) return `Ya hay un paciente a las ${etiqueta}`
-  if (pasado) return `Las ${etiqueta} ya pasaron hoy`
+  if (ocupado) return 'Ya hay un paciente a esa hora'
+  if (pasado) return 'Esa hora ya pasó hoy'
   return undefined
 }
 

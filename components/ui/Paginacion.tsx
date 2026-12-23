@@ -57,7 +57,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
   if (cantidad <= TAMANOS_DE_PAGINA[0]) return null
   return (
     <nav
-      aria-label="Paginacion"
+      aria-label="Paginación"
       className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
@@ -68,7 +68,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
             tamano="sm"
             value={String(porPagina)}
             onChange={(e) => cambiarPorPagina(Number(e.target.value))}
-            aria-label="Registros por pagina"
+            aria-label="Registros por página"
             className="w-[4.25rem] tabular-nums"
           >
             {TAMANOS_DE_PAGINA.map((tamano) => (
@@ -77,7 +77,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
               </option>
             ))}
           </SeleccionPropia>
-          por pagina
+          por página
         </div>
         <span className="tabular-nums" aria-live="polite">
           {desde}–{hasta} de {cantidad}
@@ -89,7 +89,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
           type="button"
           onClick={() => irA(actual - 1)}
           disabled={actual === 1}
-          aria-label="Pagina anterior"
+          aria-label="Página anterior"
           className={`${BOTON} ${BOTON_NORMAL} ${BOTON_APAGADO} w-9 px-0`}
         >
           <CaretLeft size={14} weight="bold" />
@@ -105,7 +105,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
               key={numero}
               type="button"
               onClick={() => irA(numero)}
-              aria-label={`Pagina ${numero}`}
+              aria-label={`Página ${numero}`}
               aria-current={numero === actual ? 'page' : undefined}
               className={`${BOTON} ${numero === actual ? 'bg-slate-900 font-semibold text-white' : BOTON_NORMAL}`}
             >
@@ -118,7 +118,7 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
           type="button"
           onClick={() => irA(actual + 1)}
           disabled={actual === total}
-          aria-label="Pagina siguiente"
+          aria-label="Página siguiente"
           className={`${BOTON} ${BOTON_NORMAL} ${BOTON_APAGADO} w-9 px-0`}
         >
           <CaretRight size={14} weight="bold" />

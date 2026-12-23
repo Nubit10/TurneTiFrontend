@@ -127,7 +127,7 @@ export default function VentanillaClient() {
     return errorOpciones ? (
       <EmptyState
         icon={WifiSlash}
-        title="No se pudieron cargar las ventanillas"
+        title="No se pudieron cargar los puntos de atención"
         description={errorOpciones}
         action={
           <Button variant="secondary" onClick={() => void cargarOpciones()}>
@@ -174,8 +174,8 @@ function SelectorDeVentanilla({
     return (
       <EmptyState
         icon={Storefront}
-        title="No hay servicios de ventanilla"
-        description="Créalos en Servicios eligiendo «Ventanilla» y sus ventanillas en Consultorios."
+        title="No hay servicios por orden de llegada"
+        description="El administrador los crea en Servicios, eligiendo «Por orden de llegada», y sus puntos de atención en Consultorios."
       />
     )
   }
@@ -185,7 +185,7 @@ function SelectorDeVentanilla({
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
           <CardTitle>¿Dónde atiendes?</CardTitle>
-          <CardDescription>Elige el servicio y la ventanilla. Este equipo lo recordará la próxima vez.</CardDescription>
+          <CardDescription>Elige el servicio y el punto donde atiendes. Este equipo lo recordará la próxima vez.</CardDescription>
         </div>
         {onCancelar ? (
           <Button variant="ghost" onClick={onCancelar}>
@@ -203,7 +203,7 @@ function SelectorDeVentanilla({
               <Badge tone={servicio.esperando > 0 ? 'blue' : 'slate'}>{enEspera(servicio.esperando)}</Badge>
             </div>
             {servicio.ventanillas.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">Sin ventanillas para ti en este servicio. Créalas en Consultorios.</p>
+              <p className="mt-3 text-sm text-slate-500">Este servicio no tiene puntos de atención para ti. El administrador los crea en Consultorios.</p>
             ) : (
               <div className="mt-3 flex flex-wrap gap-2">
                 {servicio.ventanillas.map((v) => {
@@ -356,7 +356,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
         toast.warning('Tu pantalla no estaba al día', 'Ya se actualizó. Revisa el turno abierto y vuelve a intentarlo.')
         return
       case 'ventanilla-ocupada':
-        setOcupada(mensajeDeError(e) ?? 'Esa ventanilla la está usando otra persona.')
+        setOcupada(mensajeDeError(e) ?? 'Ese punto de atención lo está usando otra persona.')
         return
       default:
         toast.error('No se pudo completar', mensajeDeError(e))
@@ -374,7 +374,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
     return error ? (
       <EmptyState
         icon={WifiSlash}
-        title="No se pudo abrir la ventanilla"
+        title="No se pudo abrir el punto de atención"
         description={error}
         action={
           <div className="flex gap-2">
@@ -383,7 +383,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
               Intentar de nuevo
             </Button>
             <Button variant="ghost" onClick={onCambiar}>
-              Cambiar ventanilla
+              Cambiar punto
             </Button>
           </div>
         }
@@ -411,7 +411,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
           <IndicadorConexion estado={conexion} />
           <Button variant="secondary" onClick={onCambiar} disabled={ocupado}>
             <ArrowsClockwise size={16} weight="bold" aria-hidden="true" />
-            Cambiar ventanilla
+            Cambiar punto
           </Button>
         </div>
       </div>
@@ -423,7 +423,7 @@ function EscritorioDeLaVentanilla({ eleccion, onCambiar }: { eleccion: Ventanill
             {ocupada}
           </p>
           <Button size="sm" variant="secondary" onClick={onCambiar}>
-            Cambiar de ventanilla
+            Cambiar de punto
           </Button>
         </div>
       ) : null}

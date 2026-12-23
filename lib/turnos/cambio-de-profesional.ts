@@ -31,7 +31,7 @@ const POR_ESTADO_DE_CITA: Record<EstadoCita, (estado: EstadoParaMover) => string
   PROGRAMADA: () => null,
   PRESENTADO: ({ turno, llamadoPor }) => (turno === 'EN_ESPERA' ? null : yaLlamado(llamadoPor)),
   ATENDIDA: () => 'El paciente ya fue atendido; no se puede mover.',
-  CANCELADA: () => 'La cita esta cancelada; no se puede mover.',
+  CANCELADA: () => 'La cita está cancelada; no se puede mover.',
 }
 
 function yaLlamado(llamadoPor: string | null | undefined) {
@@ -56,7 +56,7 @@ export function motivoQueImpideLaPeticion(peticion: { actual: string; destino: s
 }
 
 export const CHOQUE_CON_OTRA_CITA = (medico: string) =>
-  `${medico} ya tiene a este paciente a esa hora; no se puede mover alli.`
+  `${medico} ya tiene a este paciente a esa hora; no se puede mover allí.`
 
 /** Un medico al que se puede pasar el paciente, con lo que el operador necesita para elegir. */
 export interface MedicoDestino {
@@ -65,6 +65,8 @@ export interface MedicoDestino {
   consultorio: string | null
   /** La de ese dia segun sus citas; sin citas ese dia, la de su ficha. */
   jornada: Jornada
+  /** `bookable`: en que jornadas se le puede dar una cita ese dia. */
+  agendable?: ('MANANA' | 'TARDE')[]
 }
 
 export interface GrupoDeDestino {

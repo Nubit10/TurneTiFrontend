@@ -12,8 +12,8 @@
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Clock, UsersThree, Video } from '@phosphor-icons/react/dist/ssr'
-import { useLogoDelNegocio } from '@/components/brand/useLogoDelNegocio'
-import { LEMA_INSTITUCION, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { useLogoDelNegocio, useNombreDelNegocio } from '@/components/brand/useLogoDelNegocio'
+import { LEMA_INSTITUCION, NOMBRE_SISTEMA } from '@/components/brand/Marca'
 import { rutaDelFondo, SIN_FONDO, videoDelFondo, type Encuadre } from '@/lib/turnos/fondo-pantalla'
 import { AZUL_PROFUNDO, FONDO_DE_LA_SALA } from './colores-cartelera'
 import { ESTILO_DEL_MEDIO, MedioCompleto } from './MedioCompleto'
@@ -109,13 +109,14 @@ function Separador({ alto }: { alto: string }) {
 
 /**
  * La cabecera (imagen del dueño, dic. 2026): una barra blanca redondeada con
- * el logo y el nombre del hospital a la izquierda; a la derecha la marca
+ * el logo y el nombre del negocio (SPEC-51) a la izquierda; a la derecha la marca
  * Turnetix y la hora en su pastilla. La conexion solo se nota cuando se cae
  * (`conexion`, el aviso rojo): conectada, un punto verde junto a la hora. Los
  * mandos (sonido, pantalla completa) van al final en `controles`: ver
  * `ControlesPantalla`.
  */
 export function CabeceraCartelera({ hora, conectada, conexion, controles }: { hora: string | null; conectada: boolean; conexion: ReactNode; controles: ReactNode }) {
+  const nombre = useNombreDelNegocio()
   return (
     <header className="relative z-10 shrink-0 px-[1.8vmin] pt-[1.6vmin]">
       <div
@@ -131,7 +132,8 @@ export function CabeceraCartelera({ hora, conectada, conexion, controles }: { ho
           <Separador alto="7vmin" />
           <div className="min-w-0">
             <p className="truncate text-[clamp(1.3rem,3.9vmin,3rem)] font-extrabold leading-[1.1] tracking-[-0.02em]" style={{ color: AZUL_PROFUNDO }}>
-              {NOMBRE_INSTITUCION}
+              {/* Mientras se averigua, el renglon guarda su alto: la cabecera no salta. */}
+              {nombre === undefined ? '\u00a0' : (nombre ?? NOMBRE_SISTEMA)}
             </p>
             <p className="mt-[0.3vmin] truncate text-[clamp(0.85rem,2.2vmin,1.7rem)] font-medium leading-tight text-slate-500">{LEMA_INSTITUCION}</p>
           </div>

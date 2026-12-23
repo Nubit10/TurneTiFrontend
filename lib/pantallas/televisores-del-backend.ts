@@ -37,7 +37,7 @@ export function esperaDelEquipo(cuerpo: unknown): { blockedUntil: string; messag
   if (!esObjeto(cuerpo) || cuerpo.blocked !== true) return null
   const hasta = fecha(cuerpo.until)
   if (!hasta) return null
-  return { blockedUntil: hasta, message: texto(cuerpo.message) ?? 'Este televisor quedo bloqueado. Espera y vuelve a intentarlo.' }
+  return { blockedUntil: hasta, message: texto(cuerpo.message) ?? 'Este televisor quedó bloqueado. Espera y vuelve a intentarlo.' }
 }
 
 /** El 429 de `POST /screens/link`: el mensaje y los segundos de `Retry-After`. */

@@ -91,3 +91,12 @@ test('Consultorio: el personal ve name aunque label traiga lo del paciente', () 
   assert.equal(m.nombreEnPantalla, 'Obstetricia')
   assert.equal(modulosDesdeBackend([{ id: 'o-2', name: 'CONS 06', screenName: null }])[0].nombreEnPantalla, null)
 })
+
+test('una ventanilla de admisiones llega marcada: no sale en Consultorios (SPEC-52)', () => {
+  const [ventanilla, consultorio] = modulosDesdeBackend([
+    { id: 'v', name: 'Ventanilla 1', isDesk: true },
+    { id: 'c', name: 'CONS 05', isDesk: false },
+  ])
+  assert.equal(ventanilla.esVentanilla, true)
+  assert.equal(consultorio.esVentanilla, undefined)
+})

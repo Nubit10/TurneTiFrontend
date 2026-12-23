@@ -55,7 +55,7 @@ export function esDemasiadasAcciones(error: unknown): boolean {
  */
 export class PeticionCancelada extends Error {
   constructor() {
-    super('La peticion se cancelo porque salio otra mas nueva.')
+    super('La petición se canceló porque salió otra más nueva.')
     this.name = 'PeticionCancelada'
   }
 }
@@ -65,8 +65,8 @@ export function esCancelacion(error: unknown): boolean {
 }
 
 /** Lo que ve el funcionario cuando no hay red. Nada de "Failed to fetch". */
-export const MENSAJE_SIN_CONEXION = 'Sin conexion con el servidor. Revisa el internet e intenta de nuevo.'
-const MENSAJE_SIN_RESPUESTA = 'El servidor tardo demasiado en responder. Revisa la conexion e intenta de nuevo.'
+export const MENSAJE_SIN_CONEXION = 'Sin conexión con el servidor. Revisa el internet e intenta de nuevo.'
+const MENSAJE_SIN_RESPUESTA = 'El servidor tardó demasiado en responder. Revisa la conexión e intenta de nuevo.'
 
 /**
  * Traduce lo que lanza `fetch` a algo que se pueda leer en un mostrador.
@@ -331,15 +331,15 @@ export function mensajeDeLaApi(cuerpo: unknown): string | null {
  * el funcionario leia "Ocurrio un error inesperado", que no dice que hacer.
  */
 const MENSAJE_POR_ESTADO: Record<number, string> = {
-  413: 'El archivo es demasiado grande para subirlo. Divide el reporte e intentalo de nuevo.',
+  413: 'El archivo es demasiado grande para subirlo. Divide el reporte e inténtalo de nuevo.',
   429: 'Se hicieron demasiadas acciones seguidas. Espera unos segundos y vuelve a intentarlo.',
-  502: 'El servidor no esta disponible en este momento (puede estar reiniciandose). Vuelve a intentarlo en unos segundos.',
-  503: 'El servidor no esta disponible en este momento (esta muy ocupado). Vuelve a intentarlo en unos segundos.',
+  502: 'El servidor no está disponible en este momento (puede estar reiniciándose). Vuelve a intentarlo en unos segundos.',
+  503: 'El servidor no está disponible en este momento (está muy ocupado). Vuelve a intentarlo en unos segundos.',
   504: MENSAJE_SIN_RESPUESTA,
 }
 
 function mensajePorEstado(status: number): string {
-  return MENSAJE_POR_ESTADO[status] ?? 'Ocurrio un error inesperado. Vuelve a intentarlo; si sigue pasando, avisa a sistemas.'
+  return MENSAJE_POR_ESTADO[status] ?? 'Ocurrió un error inesperado. Vuelve a intentarlo; si sigue pasando, avisa a sistemas.'
 }
 
 /** Si la `signal` de quien llama se cancela, cancela tambien la propia. */
@@ -400,7 +400,8 @@ export function hoyEnColombia() {
 export function horaCorta(iso?: string | null) {
   if (!iso) return '—'
   return new Intl.DateTimeFormat('es-CO', {
-    hour: '2-digit',
+    // "4:00 p. m.", como `horaEn12`: con dos digitos salia "04:00 p. m." al lado de "4:00 p. m.".
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Bogota',
   }).format(new Date(iso))

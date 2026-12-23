@@ -18,7 +18,6 @@ import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backe
 import { RUTA_CONSULTORIOS_SIN_TELEVISOR, RUTA_SALAS } from '@/lib/contratos/salas'
 import {
   avisoDesdeElBackend,
-  idsDePuestos,
   salaDeCadaConsultorio,
   salasDesdeElBackend,
   type AvisoDeConsultoriosSinTelevisor,
@@ -48,11 +47,11 @@ async function leerCatalogo(): Promise<CatalogoDeTelevisores> {
 
 /** Los consultorios que se pueden poner en una sala o un televisor: sin las ventanillas de admisiones, con su sala. */
 export function consultoriosElegibles(catalogo: CatalogoDeTelevisores, salas: readonly Sala[]): ConsultorioElegible[] {
-  const puestos = idsDePuestos(salas)
+  const deAdmisiones = new Set(catalogo.servicios.filter((s) => s.esAdmisiones).map((s) => s.id))
   const salaDe = salaDeCadaConsultorio(salas)
   const nombreDeSala = new Map(salas.map((s) => [s.id, s.nombre]))
   return catalogo.consultorios
-    .filter((c) => !puestos.has(c.id))
+    .filter((c) => !c.esVentanilla && !(c.servicioId && deAdmisiones.has(c.servicioId)))
     .map((c) => {
       const sala = salaDe.get(c.id) ?? (c.salaId && nombreDeSala.has(c.salaId) ? { id: c.salaId, nombre: nombreDeSala.get(c.salaId) ?? '' } : null)
       return {

@@ -6,18 +6,13 @@
  * `lib/pantallas/grupos/presentacion.ts`). Siempre sale lo del medico que
  * llama; si no tiene uno solo, el servicio. Solo cambia lo que se ve, no la voz.
  */
-import { useEffect, useState } from 'react'
 import { Plus, Trash } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { Seleccion } from '@/components/admin/Campos'
-import { pedir } from '@/lib/api/cliente'
-import { modulosDesdeBackend } from '@/lib/citas/backend'
-import { RUTA_CONSULTORIOS } from '@/lib/contratos/agenda-y-consultorios'
 import { rotuloDeConsultorio } from '@/lib/turnos/nombre-consultorio'
-import { ordenarModulos } from '@/lib/turnos/orden-consultorios'
 import type { LoQueMuestraElServicio, LoQueMuestraEnConsultorio } from '@/lib/turnos/columnas-cartelera'
-import type { Modulo, Servicio } from '@/lib/turnos/types'
 import { cn } from '@/lib/ui'
+import type { ConsultorioElegible } from './SelectorDeConsultorios'
 
 /** Lo que se edita: `muestra` vacia = lo general de Ajustes. */
 export interface BorradorDeColumna {
@@ -48,40 +43,20 @@ const EN_CONSULTORIO: { valor: LoQueMuestraEnConsultorio; texto: string }[] = [
   { valor: 'programaOEspecialidad', texto: 'Programa o especialidad' },
 ]
 
-type Consultorio = { id: string; rotulo: string }
-
-/** Los consultorios activos, en el orden del hospital, con su servicio para distinguir los numeros repetidos. */
-function useConsultorios(servicios: Servicio[]) {
-  const [consultorios, setConsultorios] = useState<Consultorio[] | null>(null)
-  const [error, setError] = useState(false)
-  useEffect(() => {
-    let vigente = true
-    pedir<unknown>(`${RUTA_CONSULTORIOS}?all=true`)
-      .then((respuesta) => {
-        if (!vigente) return
-        const modulos: Modulo[] = modulosDesdeBackend(respuesta)
-        const nombreDe = new Map(servicios.map((s) => [s.id, s.nombre]))
-        const activos = ordenarModulos(modulos.filter((m) => m.activo), servicios)
-        setConsultorios(activos.map((m) => ({ id: m.id, rotulo: `${rotuloDeConsultorio(m)}${m.servicioId && nombreDe.get(m.servicioId) ? ` · ${nombreDe.get(m.servicioId)}` : ''}` })))
-      })
-      .catch(() => vigente && setError(true))
-    return () => {
-      vigente = false
-    }
-  }, [servicios])
-  return { consultorios, error }
-}
+/** Con su servicio, para distinguir los numeros repetidos. */
+const rotuloDe = (c: ConsultorioElegible) => `${rotuloDeConsultorio(c)}${c.servicio ? ` · ${c.servicio}` : ''}`
 
 interface Props {
   valor: BorradorDeColumna
   onChange: (valor: BorradorDeColumna) => void
-  servicios: Servicio[]
+  consultorios: readonly ConsultorioElegible[]
+  /** Los que muestra este televisor: solo a esos se les pone una excepcion (SPEC-52). */
+  mostrados: ReadonlySet<string>
 }
 
-export default function ColumnaServicioDelTelevisor({ valor, onChange, servicios }: Props) {
-  const { consultorios, error } = useConsultorios(servicios)
+export default function ColumnaServicioDelTelevisor({ valor, onChange, consultorios, mostrados }: Props) {
   const usados = new Set(valor.excepciones.map((e) => e.moduloId))
-  const libres = (consultorios ?? []).filter((c) => !usados.has(c.id))
+  const libres = consultorios.filter((c) => c.activo && mostrados.has(c.id) && !usados.has(c.id))
 
   function cambiarExcepcion(indice: number, cambio: Partial<BorradorDeColumna['excepciones'][number]>) {
     onChange({ ...valor, excepciones: valor.excepciones.map((e, i) => (i === indice ? { ...e, ...cambio } : e)) })
@@ -139,29 +114,26 @@ export default function ColumnaServicioDelTelevisor({ valor, onChange, servicios
             type="button"
             variant="secondary"
             size="sm"
-            disabled={!consultorios || libres.length === 0}
+            disabled={libres.length === 0}
             onClick={() => onChange({ ...valor, excepciones: [...valor.excepciones, { moduloId: libres[0].id, muestra: 'especialidad' }] })}
           >
             <Plus size={16} weight="bold" />
             Agregar excepción
           </Button>
         </div>
-        {error ? (
-          <p role="alert" className="text-sm text-red-600">
-            No se pudieron cargar los consultorios. Cierra y vuelve a abrir la ventana.
-          </p>
-        ) : null}
         {valor.excepciones.length ? (
           <ul className="divide-y divide-borde overflow-hidden rounded-xl border border-borde">
             {valor.excepciones.map((excepcion, i) => {
-              const opciones = (consultorios ?? []).filter((c) => c.id === excepcion.moduloId || !usados.has(c.id))
+              // El suyo se conserva aunque el televisor ya no lo muestre.
+              const opciones = consultorios.filter((c) => c.id === excepcion.moduloId || libres.includes(c))
               return (
                 <li key={excepcion.moduloId} className="flex flex-col gap-2 bg-white p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <Seleccion aria-label="Consultorio" value={excepcion.moduloId} onChange={(e) => cambiarExcepcion(i, { moduloId: e.target.value })}>
                       {opciones.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.rotulo}
+                          {rotuloDe(c)}
+                          {mostrados.has(c.id) ? '' : ' (no sale en este televisor)'}
                         </option>
                       ))}
                     </Seleccion>

@@ -9,7 +9,7 @@ type RoleLoadingShellProps = {
 
 export default function RoleLoadingShell({ rol, title, children }: RoleLoadingShellProps) {
   return (
-    <AppShell rol={rol} title={title} description="Cargando la informacion de esta seccion.">
+    <AppShell rol={rol} title={title} description="Cargando la información de esta sección.">
       {children}
     </AppShell>
   )

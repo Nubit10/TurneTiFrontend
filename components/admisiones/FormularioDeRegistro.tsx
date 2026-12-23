@@ -1,15 +1,15 @@
 'use client'
 
 /**
- * Registrar a quien llega sin cita (SPEC-39, SPEC-47): Nombre y Apellido grandes, el
- * módulo de admisiones en tarjetas y "Registrar". Objetivo: menos de 5 segundos por persona.
+ * Registrar a quien llega sin cita (SPEC-39, SPEC-47, SPEC-53): Nombre y Apellido
+ * grandes y a qué admisión va. Objetivo: menos de 5 segundos por persona.
  *
- * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido; Enter en
- *   Apellido registra.
+ * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido.
  * - Los errores van junto a su campo y lo escrito nunca se borra por un error.
- * - El módulo sugerido por la API llega marcado. Si nadie toca otro, el
- *   registro va SIN módulo y la API elige el menos lleno en ese momento; con
- *   uno solo no se pregunta. Lo elegido vale para esa persona.
+ * - Con varias admisiones (portero) NINGUNA viene marcada: tocar una registra.
+ *   Enter en Apellido lleva a elegirla, no elige por nadie.
+ * - Con una sola, con la fija de la cuenta o dentro de una ventanilla va a esa:
+ *   Enter en Apellido registra, y se puede cambiar.
  * - Al registrar: a dónde va, en grande, con Deshacer (20 s, llama a anular);
  *   el formulario queda limpio y con el foco en Nombre.
  * - Repetido (409 `already_waiting`): una ventana con [No] enfocado y
@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { ArrowCounterClockwise, CaretDown, CheckCircle, MapPin, UserPlus } from '@phosphor-icons/react/dist/ssr'
+import { ArrowCounterClockwise, CaretDown, CheckCircle, CircleNotch, MapPin, UserPlus } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { toast } from '@/components/ui/toast'
@@ -35,7 +35,8 @@ import {
   problemaDelNombre,
   registroDesdeBackend,
   repetidoDesdeError,
-  salaPreseleccionada,
+  marcaRecomendada,
+  salaSinPreguntar,
   type DestinoParaEnviar,
   type PersonaEnAdmision,
   type SalaParaRegistrar,
@@ -54,6 +55,7 @@ export default function FormularioDeRegistro({
   alCambiar,
   compacto = false,
   enfocar = true,
+  deLaVentanilla = null,
   directo,
 }: {
   salas: SalaParaRegistrar[]
@@ -63,6 +65,8 @@ export default function FormularioDeRegistro({
   compacto?: boolean
   /** Lleva el foco a Nombre al abrir. */
   enfocar?: boolean
+  /** La sala de la ventanilla desde donde se registra: va a esa si no se toca otra. */
+  deLaVentanilla?: string | null
   /**
    * «Registrar y enviar» de la ventanilla: los consultorios bajo el nombre. Con
    * ella, Enter no registra y la fila de admisiones queda plegada.
@@ -76,20 +80,25 @@ export default function FormularioDeRegistro({
 }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
-  /** El módulo que alguien tocó; null = nadie eligió y va el sugerido. */
+  /** La admisión que se tocó para esta persona. */
   const [elegido, setElegido] = useState<string | null>(null)
   const [errores, setErrores] = useState<Errores>({})
   const [enviando, setEnviando] = useState(false)
+  /** La admisión que se tocó y se está registrando (o espera el «ya está registrado»). */
+  const [tocada, setTocada] = useState<string | null>(null)
   const [repetido, setRepetido] = useState<PersonaEnAdmision | null>(null)
   const [ultimo, setUltimo] = useState<{ persona: PersonaEnAdmision; antes: number } | null>(null)
   const [deshaciendo, setDeshaciendo] = useState(false)
   const [esperaAbierta, setEsperaAbierta] = useState(false)
   const campoNombre = useRef<HTMLInputElement>(null)
   const campoApellido = useRef<HTMLInputElement>(null)
+  const grupoDeSalas = useRef<HTMLFieldSetElement>(null)
 
-  // Si el módulo tocado ya no existe, vuelve a mandar el sugerido.
-  const salaElegida = elegido && salas.some((s) => s.id === elegido) ? elegido : null
-  const salaId = salaElegida ?? salaPreseleccionada(salas)
+  const sinPreguntar = salaSinPreguntar(salas, deLaVentanilla)
+  /** Varias y ninguna obvia: tocar la tarjeta registra. */
+  const tocarRegistra = sinPreguntar === null
+  // Si la que se tocó ya no existe, vuelve a la de siempre.
+  const salaId = elegido && salas.some((s) => s.id === elegido) ? elegido : sinPreguntar
 
   useEffect(() => {
     if (enfocar) campoNombre.current?.focus()
@@ -123,12 +132,18 @@ export default function FormularioDeRegistro({
     return e.nombre || e.apellido ? null : { nombre, apellido }
   }
 
-  async function registrar(confirmarRepetido = false) {
+  async function registrar(destino: string | null, confirmarRepetido = false) {
     if (enviando || !listos()) return
+    if (!destino) {
+      setErrores({ sala: 'Toca a qué admisión va.' })
+      grupoDeSalas.current?.focus()
+      return
+    }
+    setTocada(destino)
     setEnviando(true)
     try {
       const r = registroDesdeBackend(
-        await pedir<unknown>(RUTA_REGISTRAR_PERSONA, { method: 'POST', body: JSON.stringify(cuerpoDeRegistro(nombre, apellido, salaElegida, confirmarRepetido)) }),
+        await pedir<unknown>(RUTA_REGISTRAR_PERSONA, { method: 'POST', body: JSON.stringify(cuerpoDeRegistro(nombre, apellido, destino, confirmarRepetido)) }),
       )
       setRepetido(null)
       if (r?.tipo === 'registrada') setUltimo({ persona: r.persona, antes: r.antes })
@@ -148,7 +163,7 @@ export default function FormularioDeRegistro({
       const mensaje = mensajeDeError(err) ?? 'No se pudo registrar. Intenta de nuevo.'
       if (/apellido/i.test(mensaje)) setErrores({ apellido: mensaje })
       else if (/nombre/i.test(mensaje)) setErrores({ nombre: mensaje })
-      else if (!unaSola && /sala|m[oó]dulo/i.test(mensaje)) setErrores({ sala: mensaje })
+      else if (!unaSola && /sala|admisi[oó]n/i.test(mensaje)) setErrores({ sala: mensaje })
       else setErrores({ general: mensaje })
     } finally {
       setEnviando(false)
@@ -177,17 +192,24 @@ export default function FormularioDeRegistro({
     campoApellido.current?.focus()
   }
 
+  /** Sin boton de registrar, el navegador no envia el formulario con Enter: se pide la admision aqui. */
+  function alEnterEnApellido(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== 'Enter' || !tocarRegistra || directo) return
+    e.preventDefault()
+    void registrar(null)
+  }
+
   function enviar(e: FormEvent) {
     e.preventDefault()
     // Con consultorios a la vista, Enter no decide por nadie: se toca el destino.
-    if (!directo) void registrar()
+    if (!directo) void registrar(salaId)
   }
 
   if (salas.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
-        <p className="text-base font-semibold text-tinta">No hay módulos de admisiones</p>
-        <p className="mt-1 text-sm text-slate-500">Pide al administrador que cree uno en Admisiones.</p>
+        <p className="text-base font-semibold text-tinta">No hay admisiones para mandar personas</p>
+        <p className="mt-1 text-sm text-slate-500">Pide al administrador que cree una con ventanillas activas, o que te habilite una en Usuarios.</p>
       </div>
     )
   }
@@ -201,7 +223,7 @@ export default function FormularioDeRegistro({
           </span>
           <div>
             <h2 className="text-xl font-semibold tracking-[-0.01em] text-tinta">Registrar persona</h2>
-            <p className="text-sm text-slate-500">Nombre, apellido y Enter. El módulo menos lleno ya viene elegido.</p>
+            <p className="text-sm text-slate-500">{tocarRegistra ? 'Escribe el nombre y toca a qué admisión va.' : 'Nombre, apellido y Enter.'}</p>
           </div>
         </div>
       ) : null}
@@ -229,6 +251,7 @@ export default function FormularioDeRegistro({
             setApellido(v)
             if (errores.apellido) setErrores((x) => ({ ...x, apellido: undefined }))
           }}
+          onKeyDown={alEnterEnApellido}
           error={errores.apellido}
           campo={campoApellido}
           autoComplete="family-name"
@@ -268,41 +291,53 @@ export default function FormularioDeRegistro({
           {salas[0].piso ? <span className="text-slate-500">({salas[0].piso})</span> : null}
         </p>
       ) : (
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-tinta">Módulo de admisiones</legend>
-          <div role="radiogroup" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+        <fieldset ref={grupoDeSalas} tabIndex={-1} className="min-w-0 focus:outline-none">
+          <legend className="mb-2 text-base font-semibold text-tinta">
+            ¿A qué admisión va?
+            {tocarRegistra ? <span className="ml-2 text-sm font-normal text-slate-500">Al tocarla queda registrada.</span> : null}
+          </legend>
+          {/* Encima de las tarjetas: en el celular, debajo queda fuera de la vista. */}
+          {errores.sala ? (
+            <p role="alert" className="mb-2 text-sm font-medium text-red-600">
+              {errores.sala}
+            </p>
+          ) : null}
+          <div role={tocarRegistra ? 'group' : 'radiogroup'} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {salas.map((s) => {
-              const elegida = s.id === salaId
+              const elegida = !tocarRegistra && s.id === salaId
+              const registrandoAqui = tocarRegistra && enviando && tocada === s.id
               return (
                 <button
                   key={s.id}
                   type="button"
-                  role="radio"
-                  aria-checked={elegida}
+                  role={tocarRegistra ? undefined : 'radio'}
+                  aria-checked={tocarRegistra ? undefined : elegida}
+                  aria-busy={registrandoAqui || undefined}
+                  disabled={enviando}
                   onClick={() => {
-                    setElegido(s.id)
                     setErrores((x) => ({ ...x, sala: undefined }))
+                    if (tocarRegistra) void registrar(s.id)
+                    else setElegido(s.id)
                   }}
                   className={cn(
                     'flex min-h-[4rem] items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
-                    elegida ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
+                    elegida || registrandoAqui ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold text-tinta">{s.nombre}</span>
+                    <span className="block break-words text-base font-semibold text-tinta">{s.nombre}</span>
                     {s.piso ? <span className="block text-sm text-slate-600">{s.piso}</span> : null}
                     <span className="block text-xs text-slate-500">{ocupacionDelModulo(s)}</span>
                   </span>
-                  {s.sugerida ? <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Sugerido</span> : null}
+                  {registrandoAqui ? (
+                    <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" />
+                  ) : marcaRecomendada(s, salas) ? (
+                    <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">Recomendada</span>
+                  ) : null}
                 </button>
               )
             })}
           </div>
-          {errores.sala ? (
-            <p role="alert" className="mt-2 text-sm font-medium text-red-600">
-              {errores.sala}
-            </p>
-          ) : null}
         </fieldset>
       )}
 
@@ -312,13 +347,13 @@ export default function FormularioDeRegistro({
         </p>
       ) : null}
 
-      {conFila ? (
+      {conFila && !tocarRegistra ? (
         <Button
           type={directo ? 'button' : 'submit'}
           variant={directo ? 'secondary' : 'primary'}
           size="lg"
           loading={enviando}
-          onClick={directo ? () => void registrar() : undefined}
+          onClick={directo ? () => void registrar(salaId) : undefined}
           className="h-14 w-full text-lg sm:w-auto sm:min-w-[14rem]"
         >
           <UserPlus size={20} weight="bold" aria-hidden="true" />
@@ -353,7 +388,7 @@ export default function FormularioDeRegistro({
           setRepetido(null)
           campoNombre.current?.focus()
         }}
-        onSi={() => void registrar(true)}
+        onSi={() => void registrar(tocada, true)}
       />
     </form>
   )

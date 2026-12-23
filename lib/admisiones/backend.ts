@@ -170,7 +170,7 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
 }
 
 /** "Módulo 1 · Piso 1": a donde quedo, para decirlo en grande. */
-export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin módulo')
+export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin admisión')
 
 /** Cuantas personas tiene delante quien se acaba de registrar. */
 export function colaEnPalabras(antes: number): string {
@@ -255,11 +255,18 @@ export function salasParaRegistrarDesdeBackend(v: unknown): SalaParaRegistrar[] 
   })
 }
 
-/** El modulo que llega elegido: el sugerido; sin sugerencia, el de la cuenta o el unico. */
-export function salaPreseleccionada(salas: readonly SalaParaRegistrar[]): string | null {
-  const elegida = salas.find((s) => s.sugerida) ?? salas.find((s) => s.mia) ?? (salas.length === 1 ? salas[0] : undefined)
+/**
+ * La admision que se usa sin preguntar (SPEC-53): la de la ventanilla donde se
+ * registra, la fija de la cuenta o la unica. `null` = hay varias y se elige.
+ */
+export function salaSinPreguntar(salas: readonly Pick<SalaParaRegistrar, 'id' | 'mia'>[], deLaVentanilla: string | null = null): string | null {
+  const elegida = salas.find((s) => s.id === deLaVentanilla) ?? salas.find((s) => s.mia) ?? (salas.length === 1 ? salas[0] : undefined)
   return elegida?.id ?? null
 }
+
+/** «Recomendada» (la que la API sugiere por gente y ventanillas) solo ayuda si en alguna hay gente esperando. */
+export const marcaRecomendada = (sala: SalaParaRegistrar, salas: readonly SalaParaRegistrar[]): boolean =>
+  sala.sugerida && salas.length > 1 && salas.some((s) => s.esperando > 0)
 
 /** "4 esperando · 2 ventanillas atendiendo". */
 export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'puestosActivos' | 'puestosAtendiendo'>): string {
@@ -269,7 +276,7 @@ export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'pue
   return `${fila} · ${s.puestosAtendiendo === 1 ? '1 ventanilla' : `${s.puestosAtendiendo} ventanillas`} atendiendo`
 }
 
-/** `salaId: null` = nadie eligio modulo: no se manda y la API usa el menos lleno en ese momento. */
+/** `salaId: null` = no se manda: la API solo lo acepta si no hay duda de a cual va (SPEC-47 del Backend). */
 export function cuerpoDeRegistro(nombre: string, apellido: string, salaId: string | null, confirmarRepetido = false): Record<string, unknown> {
   const cuerpo: Record<string, unknown> = { firstName: nombre.trim(), lastName: apellido.trim() }
   if (salaId) cuerpo.roomId = salaId
@@ -307,6 +314,8 @@ export interface PuestoParaElegir extends PuestoDeAdmision {
   mio: boolean
   /** El administrador se la asigno a esta cuenta (SPEC-50): se entra directo a ella. */
   asignada: boolean
+  /** Otra persona tiene abierta esa pantalla ahora: se avisa, no se bloquea (SPEC-53). */
+  abiertaPor: string | null
 }
 
 export interface SalaConPuestos extends LugarDeAdmision {
@@ -323,7 +332,7 @@ export function opcionesDeAdmisionDesdeBackend(v: unknown): SalaConPuestos[] {
       const puesto = puestoDesdeBackend(d)
       if (!puesto || !esObjeto(d)) return null
       const ocupado = esObjeto(d.busyBy) ? texto(d.busyBy.name) : null
-      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true, asignada: d.assigned === true }
+      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true, asignada: d.assigned === true, abiertaPor: esObjeto(d.openBy) ? texto(d.openBy.name) : null }
     }).sort((a, b) => a.numero - b.numero)
     return { ...lugar, esperando: Math.max(0, entero(x.waiting) ?? 0), mia: x.mine === true, puestos }
   })
@@ -395,13 +404,18 @@ export interface PuestoElegido {
   puestoId: string
 }
 
+/** Lo que recuerda el equipo: la ultima ventanilla y en que ingreso se eligio. */
+export interface PuestoGuardado extends PuestoElegido {
+  ingreso: number | null
+}
+
 export const LLAVE_PUESTO_DEL_EQUIPO = 'turnos-admisiones-puesto'
 
-export function leerPuestoGuardado(crudo: string | null): PuestoElegido | null {
+export function leerPuestoGuardado(crudo: string | null): PuestoGuardado | null {
   if (!crudo) return null
   try {
     const v: unknown = JSON.parse(crudo)
-    return esObjeto(v) && texto(v.salaId) && texto(v.puestoId) ? { salaId: v.salaId as string, puestoId: v.puestoId as string } : null
+    return esObjeto(v) && texto(v.salaId) && texto(v.puestoId) ? { salaId: v.salaId as string, puestoId: v.puestoId as string, ingreso: entero(v.ingreso) } : null
   } catch {
     return null
   }
@@ -414,6 +428,25 @@ export function puestoAsignado(opciones: readonly SalaConPuestos[]): PuestoElegi
     if (puesto) return { salaId: sala.id, puestoId: puesto.id }
   }
   return null
+}
+
+/**
+ * A que ventanilla se entra sin preguntar (SPEC-53): la asignada; aquella donde
+ * dejo a alguien llamado; la que eligio en ESTE ingreso (recargar no pregunta
+ * otra vez); o la unica que hay, si nadie la usa. `null` = se pregunta.
+ */
+export function puestoSinPreguntar(opciones: readonly SalaConPuestos[], guardado: PuestoGuardado | null, ingreso: number): PuestoElegido | null {
+  const asignado = puestoAsignado(opciones)
+  if (asignado) return asignado
+  const todos = opciones.flatMap((sala) => sala.puestos.map((puesto) => ({ sala, puesto })))
+  const mio = todos.find(({ puesto }) => puesto.mio)
+  if (mio) return { salaId: mio.sala.id, puestoId: mio.puesto.id }
+  if (guardado && guardado.ingreso === ingreso) {
+    const vigente = puestoVigente(guardado, opciones)
+    if (vigente) return { salaId: vigente.salaId, puestoId: vigente.puestoId }
+  }
+  const [unico, otro] = todos
+  return unico && !otro && !unico.puesto.ocupadoPor && !unico.puesto.abiertaPor ? { salaId: unico.sala.id, puestoId: unico.puesto.id } : null
 }
 
 /** El guardado, si su puesto sigue entre las opciones y no lo usa otra persona. */
@@ -545,6 +578,8 @@ export function accionDeEnvio(p: Pick<PersonaEnAdmision, 'envio'>): 'enviar' | '
 export interface PermisosDeEnvio {
   sinEntrar?: boolean
   repetida?: boolean
+  /** Registrar la llegada de su cita de hoy con ese medico (SPEC-48 del Backend). */
+  conCita?: boolean
 }
 
 export function cuerpoDeEnvio(destino: Pick<DestinoParaEnviar, 'consultorioId' | 'medicoId'>, permisos: PermisosDeEnvio = {}): Record<string, unknown> {
@@ -553,6 +588,7 @@ export function cuerpoDeEnvio(destino: Pick<DestinoParaEnviar, 'consultorioId' |
     ...(destino.medicoId ? { professionalId: destino.medicoId } : {}),
     ...(permisos.sinEntrar ? { confirmNotHere: true } : {}),
     ...(permisos.repetida ? { confirmDuplicate: true } : {}),
+    ...(permisos.conCita ? { withAppointment: true } : {}),
   }
 }
 
@@ -581,8 +617,8 @@ export type ErrorDeEnvio =
   | { tipo: 'no-ha-entrado' }
   /** Ya espera a ese medico: se pregunta y se repite con `repetida`. */
   | { tipo: 'ya-espera' }
-  /** Tiene cita hoy: registrar su llegada en Citas, o enviarla sin cita (`repetida`). */
-  | { tipo: 'tiene-cita'; hora: string | null }
+  /** Tiene cita hoy con ese medico: registrar su llegada (`conCita`) o enviarla sin cita (`repetida`). */
+  | { tipo: 'tiene-cita'; hora: string | null; medico: string | null }
   /** El destino ya no sirve: se vuelven a pedir los destinos. */
   | { tipo: 'destino-invalido' }
   /** La pantalla quedo vieja o no se puede: se muestra y se relee. */
@@ -598,15 +634,20 @@ export function clasificarErrorDeEnvio(status: number, cuerpo: unknown): ErrorDe
   if (codigo === 'already_waiting') return { tipo: 'ya-espera' }
   if (codigo === 'has_appointment') {
     const cita = esObjeto(cuerpo) && esObjeto(cuerpo.appointment) ? cuerpo.appointment : null
-    return { tipo: 'tiene-cita', hora: cita ? horaLegible(texto(cita.time)) : null }
+    return { tipo: 'tiene-cita', hora: cita ? horaLegible(texto(cita.time)) : null, medico: cita ? texto(cita.professionalName) : null }
   }
   return { tipo: 'releer' }
 }
 
-/** El permiso que falta para repetir el envio tras ese error; null = no es de confirmar. */
+/**
+ * El permiso que falta para repetir el envio tras ese error; null = no es de
+ * confirmar. Con cita, lo que toca es registrar su llegada: "sin cita" es la
+ * excepcion y la ventana la ofrece aparte.
+ */
 export function permisoQueFalta(error: ErrorDeEnvio): keyof PermisosDeEnvio | null {
   if (error.tipo === 'no-ha-entrado') return 'sinEntrar'
-  return error.tipo === 'ya-espera' || error.tipo === 'tiene-cita' ? 'repetida' : null
+  if (error.tipo === 'tiene-cita') return 'conCita'
+  return error.tipo === 'ya-espera' ? 'repetida' : null
 }
 
 /** Si cambian las tarjetas de destino: una fila (`queue.changed`) o la cartelera (`board.changed`). */

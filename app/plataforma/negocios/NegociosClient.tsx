@@ -13,6 +13,8 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import EmptyState from '@/components/ui/EmptyState'
+import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
+import { EntradaDeBusqueda } from '@/components/ui/campo-de-busqueda'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { RUTA_NEGOCIOS, rutaDelNegocio } from '@/lib/contratos/negocios'
@@ -51,6 +53,7 @@ export default function NegociosClient() {
   }, [cargar])
 
   const visibles = useMemo(() => filtrarNegocios(negocios ?? [], busqueda), [negocios, busqueda])
+  const pagina = usePaginacion(visibles, [busqueda])
 
   async function cambiarEstado(negocio: Negocio, activo: boolean) {
     setCambiando(true)
@@ -97,7 +100,7 @@ export default function NegociosClient() {
   } else {
     contenido = (
       <Tabla columnas={COLUMNAS}>
-        {visibles.map((negocio) => (
+        {pagina.visibles.map((negocio) => (
           <tr key={negocio.id} onClick={() => setEditando(negocio)} className="cursor-pointer hover:bg-slate-50">
             <td className="px-4 py-3">
               <button type="button" className="text-left font-semibold text-slate-900 hover:underline">
@@ -131,8 +134,7 @@ export default function NegociosClient() {
             <CardDescription>Toca uno para cambiarle el nombre</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Entrada
-              type="search"
+            <EntradaDeBusqueda
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Nombre o código"
@@ -145,7 +147,10 @@ export default function NegociosClient() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent padded={false}>{contenido}</CardContent>
+        <CardContent padded={false}>
+          {contenido}
+          {visibles.length > 0 ? <Paginacion {...pagina} /> : null}
+        </CardContent>
       </Card>
 
       {creando ? (

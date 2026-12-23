@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { horaEn12 } from '@/lib/turnos/tiempo'
 import { rutaDeLaLlegada, rutaDelComprobante } from '@/lib/contratos/llegada'
 import {
   comprobanteDesdeBackend,
@@ -43,7 +44,7 @@ export function useRegistroDeLlegada({ alTerminar }: { alTerminar: () => void })
       setOcupado(citaId)
       try {
         const llegada = llegadaDesdeBackend(await pedir<unknown>(rutaDeLaLlegada(citaId), { method: 'POST' }))
-        if (!llegada) throw new Error('El servidor no devolvio el comprobante. Busca la cita otra vez.')
+        if (!llegada) throw new Error('El servidor no devolvió el comprobante. Busca la cita otra vez.')
         setEnPantalla({ comprobante: llegada.comprobante, recienRegistrada: !llegada.yaRegistrada, yaRegistrada: llegada.yaRegistrada })
       } catch (error) {
         const titulo =
@@ -63,7 +64,7 @@ export function useRegistroDeLlegada({ alTerminar }: { alTerminar: () => void })
     setOcupado(turnoId)
     try {
       const comprobante = comprobanteDesdeBackend(await pedir<unknown>(rutaDelComprobante(turnoId)))
-      if (!comprobante) throw new Error('El servidor no devolvio el comprobante.')
+      if (!comprobante) throw new Error('El servidor no devolvió el comprobante.')
       setEnPantalla({ comprobante, recienRegistrada: false, yaRegistrada: false })
     } catch (error) {
       toast.error('No se pudo abrir el comprobante', mensajeDeError(error))
@@ -126,7 +127,7 @@ function VentanaDelComprobante({
             ) : (
               <Fila icono={Stethoscope} etiqueta="Servicio" valor={c.servicio ?? '—'} />
             )}
-            {c.horaCita || c.profesional ? <Fila icono={Clock} etiqueta="Hora de la cita" valor={c.horaCita ?? 'Sin hora'} /> : null}
+            {c.horaCita || c.profesional ? <Fila icono={Clock} etiqueta="Hora de la cita" valor={c.horaCita ? horaEn12(c.horaCita) : 'Sin hora'} /> : null}
             {c.antes !== null ? <Fila icono={UsersThree} etiqueta="En la fila" valor={pacientesAntes(c.antes)} /> : null}
           </dl>
         </div>

@@ -173,7 +173,7 @@ export default function VinculacionConCodigo({ alVincular }: { alVincular: (tele
           <ol className={s.pasos} aria-label="Pasos para vincular">
             <Paso numero={1} icono={<IconoPortatil />} titulo="Abre Turnetix" detalle="En el PC o el celular" />
             <IconoFlecha />
-            <Paso numero={2} icono={<IconoMonitor />} titulo="Televisores" detalle="En el menú del panel" />
+            <Paso numero={2} icono={<IconoMonitor />} titulo="Televisores" detalle="En Ajustes, Sala de espera" />
             <IconoFlecha />
             <Paso numero={3} icono={<IconoEnlace />} titulo="Vincular televisor" detalle="Y escribe el código" />
           </ol>

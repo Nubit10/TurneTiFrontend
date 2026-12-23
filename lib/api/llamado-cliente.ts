@@ -73,12 +73,7 @@ export async function llamarSiguienteDesde(
 
 /** El aviso del rellamado cuando la pantalla no veia al paciente que el doctor tiene en atencion. */
 export function avisoDeRellamadoConOtroAbierto(turno: Turno): string {
-  return `Tienes en atencion a ${turno.nombrePaciente ?? 'un paciente sin nombre'}. Revisalo antes de volver a llamar a otro paciente.`
-}
-
-/** El aviso para el funcionario cuando ya tenia un paciente llamado. */
-export function avisoDePacienteYaLlamado(turno: Turno): string {
-  return `${turno.nombrePaciente ?? 'Un paciente sin nombre'} ya fue llamado. Cierralo o repitelo antes de llamar al siguiente.`
+  return `Tienes en atención a ${turno.nombrePaciente ?? 'un paciente sin nombre'}. Revísalo antes de volver a llamar a otro paciente.`
 }
 
 /**

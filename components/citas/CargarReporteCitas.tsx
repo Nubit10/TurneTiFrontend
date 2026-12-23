@@ -242,7 +242,7 @@ export default function CargarReporteCitas({
         className={boton.className}
       >
         <UploadSimple size={17} weight="bold" />
-        {subiendo ? 'Cargando agenda...' : 'Cargar agenda del hospital'}
+        {subiendo ? 'Cargando agenda...' : 'Cargar agenda'}
       </Button>
 
       {/* --- Que archivo se puede subir, ANTES de abrir el explorador --- */}
@@ -255,7 +255,7 @@ export default function CargarReporteCitas({
           if (!subiendo) setAbierto(false)
         }}
         size="lg"
-        title="Cargar agenda del hospital"
+        title="Cargar agenda"
         description="El Reporte de citas asignadas que se exporta desde el servidor de informes."
         headerIcon={
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500">

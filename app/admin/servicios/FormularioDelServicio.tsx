@@ -2,8 +2,10 @@
 
 /**
  * Los datos del servicio en su modal, en el orden en que se deciden: como
- * atiende (ventanilla o consultorio) y como se llama. Si ya existe, tambien si
- * esta activo. Sin prefijo (SPEC-48): los turnos no llevan codigo, a la gente
+ * atiende (con cita o por orden de llegada) y como se llama. Si ya existe, tambien si
+ * esta activo. "Con cita" va primero y viene marcado (SPEC-54): es lo que casi
+ * siempre se crea, y la fila por orden de llegada solo recibe turnos de otro
+ * sistema (Integraciones); quien llega sin cita pasa por Admisiones. Sin prefijo (SPEC-48): los turnos no llevan codigo, a la gente
  * se le llama por su nombre.
  *
  * El boton de guardar vive en el pie del modal (fijo aunque el contenido sea
@@ -24,27 +26,27 @@ export interface DatosDelServicio {
   activo: boolean
 }
 
-export const DATOS_VACIOS: DatosDelServicio = { nombre: '', modoFila: 'COMPARTIDA', activo: true }
+export const DATOS_VACIOS: DatosDelServicio = { nombre: '', modoFila: 'POR_PROFESIONAL', activo: true }
 
 export const ETIQUETA_MODO: Record<ModoFila, string> = {
-  COMPARTIDA: 'Ventanilla (orden de llegada)',
-  POR_PROFESIONAL: 'Consultorio (con cita)',
+  COMPARTIDA: 'Por orden de llegada',
+  POR_PROFESIONAL: 'Con médico y cita',
 }
 
 const MODOS: { modo: ModoFila; titulo: string; ayuda: string; ejemplo: string; icono: Icon }[] = [
   {
-    modo: 'COMPARTIDA',
-    titulo: 'Ventanilla',
-    ayuda: 'Por orden de llegada. Para entregar medicamentos, fórmulas u órdenes.',
-    ejemplo: 'Farmacia',
-    icono: Storefront,
-  },
-  {
     modo: 'POR_PROFESIONAL',
-    titulo: 'Consultorio',
-    ayuda: 'Con cita. Cada profesional atiende a sus propios pacientes.',
+    titulo: 'Con médico y cita',
+    ayuda: 'Cada médico atiende a sus pacientes: los que tienen cita y los que le envía Admisiones.',
     ejemplo: 'Odontología',
     icono: Stethoscope,
+  },
+  {
+    modo: 'COMPARTIDA',
+    titulo: 'Por orden de llegada',
+    ayuda: 'Una sola fila, sin médico ni cita. Los turnos los crea otro sistema conectado en Integraciones.',
+    ejemplo: 'Farmacia',
+    icono: Storefront,
   },
 ]
 
@@ -52,11 +54,13 @@ interface Props {
   id: string
   datos: DatosDelServicio
   esNuevo: boolean
+  /** El de Admisiones: aqui solo se le cambia el nombre (SPEC-52). */
+  soloNombre: boolean
   onChange: (cambio: Partial<DatosDelServicio>) => void
   onSubmit: () => void
 }
 
-export default function FormularioDelServicio({ id, datos, esNuevo, onChange, onSubmit }: Props) {
+export default function FormularioDelServicio({ id, datos, esNuevo, soloNombre, onChange, onSubmit }: Props) {
   const ejemplo = MODOS.find((m) => m.modo === datos.modoFila)?.ejemplo
 
   return (
@@ -68,14 +72,14 @@ export default function FormularioDelServicio({ id, datos, esNuevo, onChange, on
       }}
       className="space-y-5"
     >
-      <ComoAtiende elegido={datos.modoFila} onElegir={(modoFila) => onChange({ modoFila })} />
+      {soloNombre ? null : <ComoAtiende elegido={datos.modoFila} onElegir={(modoFila) => onChange({ modoFila })} />}
       <Campo etiqueta="Nombre del servicio">
         <Entrada value={datos.nombre} onChange={(e) => onChange({ nombre: e.target.value })} placeholder={`Por ejemplo, ${ejemplo}`} required minLength={3} autoComplete="off" />
       </Campo>
-      {esNuevo ? null : (
+      {esNuevo || soloNombre ? null : (
         <InterruptorConAyuda
           titulo={datos.activo ? 'Servicio activo' : 'Servicio inactivo'}
-          ayuda={datos.activo ? 'Genera turnos y se puede elegir en el sistema.' : 'No genera turnos ni se ofrece al agendar. Su historial se conserva.'}
+          ayuda={datos.activo ? 'Se puede elegir en el sistema.' : 'No se ofrece al agendar ni recibe pacientes. Su historial se conserva.'}
           activo={datos.activo}
           onChange={(activo) => onChange({ activo })}
           etiqueta={`Activar ${datos.nombre}`}

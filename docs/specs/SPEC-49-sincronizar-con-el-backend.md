@@ -60,9 +60,10 @@ No cambia: el contrato, el televisor, el consultorio del médico ni Admisiones.
 - D-1 (resuelta): "Hoy" en Servicios y Consultorios dice cuántos médicos
   atienden y en qué jornada, en vez de cuántas citas. Contar citas obligaba a
   bajar los datos de todos los pacientes del día a una pantalla que no los usa.
-- D-2 (pendiente, del dueño): "Unificar consultorios", "Red del hospital", el
-  nombre del negocio en el televisor y "Turnos en curso" sin el permiso de
-  Reportes necesitan cambios en el Backend. Ver `docs/backend/prompt-lo-que-falta.md`.
+- D-3 (resuelta, el dueño, 22-dic-2026): "Unificar consultorios" y "Red del
+  hospital" se descartan: eran del sistema viejo, que ya no se usa. Se borró su código.
+- D-2 (resuelta, el dueño, 22-dic-2026): el nombre del negocio en el televisor y
+  "Turnos en curso" sin Reportes se hicieron: SPEC-51 aquí, SPEC-45 en el Backend.
 
 ## Tareas
 
@@ -75,6 +76,7 @@ No cambia: el contrato, el televisor, el consultorio del médico ni Admisiones.
 - [x] T-49.7 Quitar de la vista lo que no tiene Backend
 - [x] T-49.8 Prueba de rutas contra el Backend
 - [x] T-49.9 Probar en vivo contra la API
+- [x] T-49.10 Segunda comparación (22-dic-2026): lista de usuarios completa, `.env.example` y puerto 3010
 
 ## Criterios de aceptación
 
@@ -105,6 +107,25 @@ No cambia: el contrato, el televisor, el consultorio del médico ni Admisiones.
     televisor y cierre.
 - Sin probar: el túnel (3010, fase 1), el televisor físico, la voz y el PDF de
   Reportes con el nombre del negocio.
+
+## Segunda comparación (22-dic-2026, T-49.10)
+
+Contra el código del Backend con la fase 2 y su SPEC-44 (puerto 3011, copia de la
+base ya borrada), a través del Frontend compilado:
+
+- Corregido: **la lista de usuarios se cortaba en 50** (`GET /users` pagina). Con
+  81 usuarios, en Usuarios y al asignar ventanillas solo salían 50. Ahora
+  `lib/api/usuarios-del-backend.ts` los pide todos.
+- Corregido: `pedirProgramas` y `pedirEspecialidades` aceptaban un `all` que el
+  Backend rechaza con 400. Ninguna pantalla lo usaba.
+- Repuesto `.env.example` (se había borrado) y la dirección de fábrica del Backend
+  pasa del puerto 3001 al 3010.
+- Borrado el código de "Unificar consultorios" y "Red del hospital" (D-3) y su prueba.
+- Rutas, eventos en vivo y secciones coinciden. Sin usar a propósito: las de
+  sistemas externos (`/v1/integration/*`) y `walk-in-tickets` (SPEC-50).
+- Lint, build y 1332 pruebas en verde (12 menos: las de lo borrado). Jornada completa en vivo: cita, llegada,
+  PIN, llamado en el televisor, cierre, portero, admisionista y envío al médico.
+- Sin probar: el 3010 (sigue en la fase 1), el televisor físico y subir archivos.
 
 ## Fuera de alcance
 

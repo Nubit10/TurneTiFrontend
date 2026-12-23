@@ -131,7 +131,7 @@ class FotoNoRecibida extends Error {
   readonly motivo: MotivoDeFalloDeCarga
 
   constructor(motivo: MotivoDeFalloDeCarga) {
-    super(`La pantalla no pudo ponerse al dia (${motivo}).`)
+    super(`La pantalla no pudo ponerse al día (${motivo}).`)
     this.motivo = motivo
   }
 }
@@ -917,7 +917,7 @@ export default function PantallaEnVivo({
       resaltes={resaltes}
       hora={ahora ? horaColombiana(ahora) : null}
       conexion={conexion}
-      mensajeSinLlamados={estadoDeCarga === 'listo' ? 'Aun no se ha llamado ningun turno.' : mensajeSinCasillas(estadoDeCarga, motivoDeFallo)}
+      mensajeSinLlamados={estadoDeCarga === 'listo' ? 'Aún no se ha llamado ningún turno.' : mensajeSinCasillas(estadoDeCarga, motivoDeFallo)}
       controles={
         <ControlesPantalla
           conexion={conexion}

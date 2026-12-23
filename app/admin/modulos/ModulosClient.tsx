@@ -1,10 +1,10 @@
 'use client'
 
 /**
- * Administracion de modulos: consultorios y ventanillas (seccion 15).
+ * Los consultorios (seccion 15). Las ventanillas de admisiones, en Admisiones.
  *
- * Un modulo con servicio es un consultorio de ese servicio; un modulo sin
- * servicio es una ventanilla generica que sirve para cualquier fila compartida.
+ * Todo consultorio nuevo es de un servicio (SPEC-54). Uno viejo sin servicio
+ * sirve para cualquier fila por orden de llegada.
  *
  * SOLO HOY (nov. 2026), con el mismo diseno que Profesionales: las cuatro
  * cifras arriba y la fecha fija. Lo que se uso en dias anteriores se consulta
@@ -34,14 +34,14 @@ import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeConsultorio, modulosDesdeBackend } from '@/lib/citas/backend'
 import { serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
-import { idsDePuestos, salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
+import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { consultoriosSinNumero, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
 import { CeldaMedicoDeLaJornada } from '@/components/admin/OcupacionDeConsultorios'
 import { PanelDeJornada, PestanasDeJornada } from '@/components/ui/PestanasDeJornada'
 import { jornadaDeAhora, porCadaJornada, type JornadaDePestana, type RangoDePestana } from '@/lib/turnos/pestanas-de-jornada'
 import { actividadDeHoy, consultoriosDeLaJornada, contarOcupados, ocupantesDeHoy } from '@/lib/turnos/ocupacion-de-consultorios'
-import { FILTRO_VACIO, filtrarConsultorios, hayFiltro, opcionesDeServicio } from '@/lib/turnos/filtro-de-consultorios'
+import { FILTRO_VACIO, filtrarConsultorios, hayFiltro, NOMBRE_SIN_SERVICIO, opcionesDeServicio } from '@/lib/turnos/filtro-de-consultorios'
 import { BarraDeFiltros } from '@/components/admin/BarraDeFiltros'
 import { useValorConRetraso } from '@/lib/hooks'
 import ModalDelConsultorio, { type DatosDelConsultorio } from './ModalDelConsultorio'
@@ -53,13 +53,10 @@ const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consul
 export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
   const [todos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
-  // Las salas (SPEC-43), para el campo «Sala»; sin ellas el campo no sale.
+  // Las salas (SPEC-43): se elige al crear; despues se cambia en Televisores (SPEC-52).
   const [salas, setSalas] = useState<Sala[]>([])
   // Las ventanillas de admisiones se manejan solo en Admisiones (SPEC-50).
-  const modulos = useMemo(() => {
-    const ventanillas = idsDePuestos(salas)
-    return todos.filter((m) => !ventanillas.has(m.id))
-  }, [todos, salas])
+  const modulos = useMemo(() => todos.filter((m) => !m.esVentanilla), [todos])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
   const [editando, setEditando] = useState<Modulo | null>(null)
@@ -96,7 +93,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
 
   const nombreServicio = useCallback(
     (id?: string | null) =>
-      id ? (servicios.find((s) => s.id === id)?.nombre ?? 'Servicio eliminado') : 'Ventanilla general',
+      id ? (servicios.find((s) => s.id === id)?.nombre ?? 'Servicio eliminado') : NOMBRE_SIN_SERVICIO,
     [servicios],
   )
 
@@ -128,9 +125,11 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   }))
   const pagina = usePaginacion(porJornada[jornadaActiva], [jornadaActiva, filtro])
 
+  /** Los de un servicio por orden de llegada no llevan citas: no son "sin agenda". */
+  const llevaCitas = useCallback((modulo: Modulo) => servicios.find((s) => s.id === modulo.servicioId)?.modoFila === 'POR_PROFESIONAL', [servicios])
   const resumen = useMemo(
-    () => resumirCatalogo(modulos, (modulo) => Boolean(actividad[modulo.id])),
-    [modulos, actividad],
+    () => resumirCatalogo(modulos, (modulo) => Boolean(actividad[modulo.id]), llevaCitas),
+    [modulos, actividad, llevaCitas],
   )
 
   const cargar = useCallback(async () => {
@@ -168,14 +167,12 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
 
   async function guardar({ salaId: sala, nombreEnPantalla, ...datos }: DatosDelConsultorio) {
     setGuardando(true)
-    // Al editar, la sala y el nombre en la pantalla van solo si cambiaron (una ventanilla de admision no los lleva: 400).
     try {
       if (editando) {
         const cambioNombre = nombreEnPantalla !== undefined && nombreEnPantalla !== (editando.nombreEnPantalla ?? null)
-        const cambioSala = sala !== undefined && sala !== (editando.salaId ?? null)
         await pedir(`${RUTA_CONSULTORIOS}/${editando.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, ...(cambioSala ? { salaId: sala } : {}), ...(cambioNombre ? { nombreEnPantalla } : {}) }, false)),
+          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, ...(cambioNombre ? { nombreEnPantalla } : {}) }, false)),
         })
         toast.success('Consultorio actualizado', datos.nombre)
       } else {
@@ -249,8 +246,8 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-4 md:px-5">
           <EtiquetaDeHoy fecha={fecha} />
           <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-slate-500">
-            Un consultorio puede estar activo en el catalogo y no usarse hoy: la columna
-            &laquo;Hoy&raquo; sale de las citas, no del interruptor.
+            La columna &laquo;Hoy&raquo; sale de las citas del día, no del interruptor: un consultorio puede
+            estar activo y no tener citas hoy.
           </p>
         </div>
         <BarraDeFiltros
@@ -378,6 +375,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                           actividad={actividad[modulo.id]}
                           cargando={ocupantes === null}
                           error={errorDelDia}
+                          sinCitas={!llevaCitas(modulo)}
                         />
                       </td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -423,7 +421,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         onConfirm={confirmarDesactivar}
         loading={desactivando}
         title={`Desactivar ${aDesactivar?.nombre ?? ''}`}
-        description="Deja de aparecer en la pantalla de la sala de espera y no se le podrán asignar turnos. Los doctores asignados aquí no podrán llamar pacientes: si alguno tiene pacientes hoy, primero asígnale otro consultorio en Profesionales. El histórico no se pierde y se puede volver a activar cuando haga falta."
+        description="Deja de aparecer en la pantalla de la sala de espera y no se le podrán asignar turnos. Los médicos asignados aquí no podrán llamar pacientes. Si alguno tiene pacientes en la sala, no se podrá desactivar hasta cerrar su atención. El histórico no se pierde y se puede volver a activar cuando haga falta."
         confirmLabel="Desactivar consultorio"
         danger
       />

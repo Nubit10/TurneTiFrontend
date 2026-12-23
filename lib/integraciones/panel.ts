@@ -15,7 +15,7 @@ export const PERMISOS: ReadonlyArray<{ permiso: Permiso; texto: string; grupo: G
   { permiso: 'catalog:write', texto: 'Crear y actualizar profesionales, servicios y consultorios', grupo: 'Catálogo' },
   { permiso: 'catalog:read', texto: 'Leer profesionales, servicios y consultorios', grupo: 'Catálogo' },
   { permiso: 'arrivals:write', texto: 'Registrar la llegada del paciente', grupo: 'Turnos' },
-  { permiso: 'walk-in:write', texto: 'Sacar turnos de ventanilla', grupo: 'Turnos' },
+  { permiso: 'walk-in:write', texto: 'Sacar turnos por orden de llegada', grupo: 'Turnos' },
   { permiso: 'tickets:read', texto: 'Leer los turnos del día', grupo: 'Turnos' },
   { permiso: 'events:read', texto: 'Recibir eventos (webhook, WebSocket o consulta)', grupo: 'Eventos' },
 ]

@@ -118,7 +118,7 @@ export function revisarCambio(actor: Actor, objetivo: Usuario, cambio: CambioPed
   // Cambiar la clave propia exige la actual: sin eso, una sesion olvidada
   // abierta basta para apropiarse de la cuenta.
   if (esYo && cambio.password !== undefined) {
-    return { motivo: 'Tu propia contrasena se cambia desde Mi cuenta, con la contrasena actual.', estado: 403 }
+    return { motivo: 'Tu propia contraseña se cambia desde Mi cuenta, con la contraseña actual.', estado: 403 }
   }
 
   const rolResultante = cambio.rol ?? objetivo.rol
@@ -173,7 +173,7 @@ export function revisarCambio(actor: Actor, objetivo: Usuario, cambio: CambioPed
   // cambiar la contraseña es lo que esa cuenta ya tiene.
   if (!esYo && !cabeEn(alcanceDe(objetivo.rol, objetivo.secciones), alcanceDelActor)) {
     return {
-      motivo: 'No puedes modificar una cuenta con mas accesos que la tuya.',
+      motivo: 'No puedes modificar una cuenta con más accesos que la tuya.',
       estado: 403,
     }
   }
@@ -200,7 +200,7 @@ function revisarQueTengaDondeEntrar(rol: RolUsuario, secciones: string[] | null 
   if (rol === 'ADMINISTRADOR') return null
   // Una llave de accion no es una pantalla: con solo llaves no hay a donde entrar.
   if (secciones && !secciones.some((href) => !esLlaveDeAccion(href))) {
-    return { motivo: 'Selecciona al menos una seccion para el operador.', estado: 400 as const }
+    return { motivo: 'Selecciona al menos una sección para el operador.', estado: 400 as const }
   }
   return null
 }
@@ -238,5 +238,5 @@ export function revisarQueQuedeUnAdministrador(
   if (!esAdministradorActivo(objetivo) || !leQuitaLaAdministracion(cambio)) return null
   const quedan = usuarios.filter((usuario) => usuario.id !== objetivo.id && esAdministradorActivo(usuario))
   if (quedan.length > 0) return null
-  return { motivo: 'Es el ultimo administrador activo: nombra otro antes de quitarle el acceso.', estado: 400 }
+  return { motivo: 'Es el último administrador activo: nombra otro antes de quitarle el acceso.', estado: 400 }
 }

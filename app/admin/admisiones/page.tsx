@@ -10,7 +10,7 @@ export default function Pagina() {
       rol="ADMINISTRADOR"
       seccion={SECCION_MODULOS_DE_ADMISIONES}
       title="Admisiones"
-      description="Los módulos donde se atiende a quien llega sin cita: sus ventanillas y quién atiende cada una."
+      description="Los lugares donde se atiende a quien llega sin cita: sus ventanillas y quién atiende cada una."
     >
       <ModulosDeAdmisionesClient />
     </RoleShell>

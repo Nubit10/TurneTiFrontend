@@ -646,3 +646,11 @@
     appearance: none;
   }
 }
+
+/*
+ * Los avisos: la libreria (sileo) pone En Mayuscula Cada Palabra del titulo
+ * («Llamaste A Marta»). En español se escribe como se escribio.
+ */
+[data-sileo-title] {
+  text-transform: none !important;
+}

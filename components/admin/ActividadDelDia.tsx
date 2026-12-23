@@ -9,9 +9,9 @@
  * hacer su trabajo. Lo que hacia falta era poder DISTINGUIRLO, y para eso basta
  * con decirlo en cada fila.
  *
- * "NO ATIENDE HOY" ES UNA RESPUESTA, NO UN HUECO. Es el mismo criterio que la
- * columna equivalente de Profesionales: el servicio sin ni una cita hoy no
- * atiende, y decirlo asi es justo lo que se vino a preguntar.
+ * "SIN CITAS HOY" ES UNA RESPUESTA, NO UN HUECO. Decia "No atiende hoy", y no
+ * era cierto: se le puede dar una cita en cualquier momento y Admisiones puede
+ * enviarle gente (SPEC-54). Lo que va por orden de llegada no lleva citas.
  *
  * SOLO HOY (decision del hospital, nov. 2026). Servicios y Consultorios ya no
  * navegan dias, igual que Profesionales: lo de dias anteriores se consulta en
@@ -86,12 +86,17 @@ export function CeldaActividad({
   actividad,
   cargando,
   error,
+  sinCitas = false,
 }: {
   actividad?: ActividadDelDia
   cargando: boolean
   /** No se pudo consultar. Ver la nota de abajo: NO es lo mismo que "no atiende". */
   error?: boolean
+  /** Atiende por orden de llegada: no lleva citas, ni hoy ni nunca. */
+  sinCitas?: boolean
 }) {
+  if (sinCitas) return <span className="text-sm text-slate-500">No lleva citas</span>
+
   if (cargando) return <span className="text-sm font-semibold text-slate-300">…</span>
 
   /*
@@ -110,18 +115,11 @@ export function CeldaActividad({
     )
   }
 
-  if (!actividad) {
-    return (
-      <div className="flex flex-col items-start gap-1">
-        <Badge tone="slate">No atiende hoy</Badge>
-        <span className="text-xs text-slate-500">sin citas hoy</span>
-      </div>
-    )
-  }
+  if (!actividad) return <Badge tone="slate">Sin citas hoy</Badge>
 
   return (
     <div className="flex flex-col items-start gap-1">
-      <Badge tone="green">Atiende hoy</Badge>
+      <Badge tone="green">Con citas hoy</Badge>
       <span className="text-xs text-slate-500">
         {actividad.medicos} {actividad.medicos === 1 ? 'médico' : 'médicos'} · {CUANDO[actividad.jornada]}
       </span>

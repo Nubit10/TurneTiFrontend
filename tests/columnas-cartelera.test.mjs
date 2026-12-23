@@ -110,7 +110,7 @@ test('las reglas: una columna por campo, al menos una activa, como mucho cinco y
   assert.match(problemaDeColumnas([col('paciente', false)]), /al menos una/)
   assert.match(problemaDeColumnas(CAMPOS_CARTELERA.slice(0, MAXIMO_COLUMNAS_ACTIVAS + 1).map((c) => col(c))), /Como mucho/)
   assert.equal(problemaDeColumnas(CAMPOS_CARTELERA.map((c, i) => col(c, i < MAXIMO_COLUMNAS_ACTIVAS))), null, 'las de mas, apagadas, si')
-  assert.match(problemaDeColumnas([col('paciente', true, '   ')]), /titulo/)
+  assert.match(problemaDeColumnas([col('paciente', true, '   ')]), /título/)
   assert.match(problemaDeColumnas([col('paciente', true, 'x'.repeat(25))]), /largo/)
 })
 
@@ -123,7 +123,7 @@ test('lo guardado se valida al leerlo: invalido o vacio, las de partida', () => 
     normalizarColumnas([{ campo: 'inventado' }, { campo: 'turno', titulo: 'Turno', activa: true }, { campo: 'documento', titulo: ' Documento ', activa: true }, { campo: 'medico', activa: false }]),
     [
       { campo: 'documento', titulo: 'Documento', activa: true },
-      { campo: 'medico', titulo: 'Medico', activa: false },
+      { campo: 'medico', titulo: 'Médico', activa: false },
     ],
   )
 })
@@ -160,12 +160,12 @@ test('cada campo sale de su dato real', () => {
     profesionalNombre: 'Dr. Salas',
     documentoParcial: '6789',
     turnoId: 't3',
-    horaLlamado: '2026-10-01T13:30:00.000Z', // 08:30 en Colombia
+    horaLlamado: '2026-10-01T13:30:00.000Z', // 8:30 en Colombia
   }
   assert.equal(celda('paciente', casilla), 'Ana Ruiz')
   assert.equal(celda('medico', casilla), 'Dr. Salas')
   assert.equal(celda('documento', casilla), '•••6789')
-  assert.match(celda('horaLlamado', casilla), /^08:30/)
+  assert.match(celda('horaLlamado', casilla), /^8:30/)
   assert.equal(celda('consultorio', casilla), '2')
 })
 

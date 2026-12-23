@@ -24,7 +24,7 @@ export const MS_ENTRE_AVISOS_DE_ACTIVIDAD = 2 * 60 * 1000
 /** El codigo del 401 de una sesion cerrada por inactividad, para que la pantalla vuelva al PIN. */
 export const CODIGO_SESION_INACTIVA = 'sesion_inactiva'
 
-export const MENSAJE_SESION_INACTIVA = 'Tu sesion se cerro por 3 horas sin uso. Escribe tu PIN para volver.'
+export const MENSAJE_SESION_INACTIVA = 'Tu sesión se cerró por 3 horas sin uso. Escribe tu PIN para volver.'
 
 /** El parametro con el que la pantalla del consultorio manda al PIN tras el cierre. */
 export const MOTIVO_INACTIVIDAD = 'inactividad'

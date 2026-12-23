@@ -49,7 +49,7 @@ export interface ConsultorioDelCatalogo extends PiezaDelCatalogo {
  */
 export function motivoDeConsultorioFueraDeUso(consultorio: ConsultorioDelCatalogo): string | null {
   const causa = causaDelConsultorio(consultorio)
-  return causa ? `${FRASE[causa.que](causa.nombre, 'El')}; no se puede llamar desde ahi.` : null
+  return causa ? `${FRASE[causa.que](causa.nombre, 'El')}; no se puede llamar desde ahí.` : null
 }
 
 function causaDelConsultorio(consultorio: ConsultorioDelCatalogo): Causa | null {
@@ -80,10 +80,10 @@ function causaPorLaQueNoAtiende({ profesional, servicio, consultorio }: MedicoEn
 
 /** La pieza desactivada, dicha a un tercero ("El") o al propio medico ("Tu"). */
 const FRASE: Record<Causa['que'], (nombre: string, articulo: 'El' | 'Tu') => string> = {
-  profesional: (_nombre, articulo) => (articulo === 'Tu' ? 'Tu perfil de profesional esta inactivo' : 'El profesional esta inactivo'),
+  profesional: (_nombre, articulo) => (articulo === 'Tu' ? 'Tu perfil de profesional está inactivo' : 'El profesional está inactivo'),
   sin_servicio: (_nombre, articulo) => `${articulo} servicio no existe`,
-  servicio: (nombre, articulo) => `${articulo} servicio ${nombre} esta desactivado`,
-  consultorio: (nombre, articulo) => `${articulo} consultorio ${nombre} esta desactivado`,
+  servicio: (nombre, articulo) => `${articulo} servicio ${nombre} está desactivado`,
+  consultorio: (nombre, articulo) => `${articulo} consultorio ${nombre} está desactivado`,
   servicio_del_consultorio: (nombre, articulo) => `${articulo} consultorio ${nombre} es de un servicio desactivado`,
 }
 

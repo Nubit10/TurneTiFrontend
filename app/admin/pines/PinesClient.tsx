@@ -204,8 +204,8 @@ export default function PinesClient({ puedeGestionar = false, jornadas }: PinesC
         <p>
           Los médicos entran <strong className="font-semibold">solo con su PIN</strong> (3 letras y 6 números, como{' '}
           <span className="font-mono font-semibold">ABC-123456</span>), desde el botón{' '}
-          <strong className="font-semibold">¿Eres médico?</strong> del inicio de sesión o en{' '}
-          <span className="font-mono">/medico</span>. No necesitan el código del hospital. Cada PIN abre únicamente la agenda de su médico.
+          <strong className="font-semibold">Acceso médico</strong> del inicio de sesión o en{' '}
+          <span className="font-mono">/medico</span>. No escriben nada más. Cada PIN abre únicamente la agenda de su médico.
         </p>
       </div>
       {puedeGestionar && conPinViejo.length > 0 ? (

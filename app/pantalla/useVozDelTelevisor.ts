@@ -118,7 +118,7 @@ function intentarDecir(locucion: LocucionDelTelevisor, intento: number) {
 
 /** Para quien revise el equipo; sin datos del paciente. */
 function avisarSiNoSono(motor: string | null) {
-  if (!motor) console.warn('[voz] Un llamado no sono con ningun motor tras reintentar: el medico puede darle Repetir.')
+  if (!motor) console.warn('[voz] Un llamado no sonó con ningún motor tras reintentar: el médico puede darle Repetir.')
 }
 
 interface QuienDice {
@@ -142,7 +142,7 @@ async function decir({ anunciados, casillasActuales }: QuienDice, locucion: Locu
 /** Para quien revise el equipo; sin datos del paciente. */
 function contadorDeDescartes(): () => void {
   let descartados = 0
-  return () => console.info(`[voz] Un llamado viejo que ya no estaba en pantalla se descarto sin decirse (${++descartados} en esta pantalla).`)
+  return () => console.info(`[voz] Un llamado viejo que ya no estaba en pantalla se descartó sin decirse (${++descartados} en esta pantalla).`)
 }
 
 function useColaDeVoz(quienDice: QuienDice) {

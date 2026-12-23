@@ -11,7 +11,7 @@ export default function Pagina() {
       rol="ADMINISTRADOR"
       seccion="/admin/integraciones"
       title="Integraciones"
-      description="Conecta DigiTurno con el sistema de tu negocio: llaves, permisos y webhooks."
+      description="Conecta Turnetix con el sistema de tu negocio: llaves, permisos y webhooks."
     >
       <Suspense>
         <IntegracionesClient />

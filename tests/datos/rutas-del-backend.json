@@ -175,6 +175,7 @@
   "GET /api/tickets/*/receipt",
   "GET /api/tickets/board",
   "GET /api/tickets/board/voice/*",
+  "GET /api/tickets/today",
   "GET /api/tickets/unrecorded-closes",
   "DELETE /api/tickets/unrecorded-closes/*",
   "GET /api/users",

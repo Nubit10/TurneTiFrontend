@@ -42,6 +42,8 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
   const activas = columnas.filter((columna) => columna.activa)
   const problema = problemaDeColumnas(columnas)
   const conDatosPersonales = activas.filter((columna) => CAMPOS[columna.campo].datoPersonal)
+  /** "el nombre y el documento": el nombre va siempre, este o no su columna. */
+  const loQueVe = conDatosPersonales.some((columna) => columna.campo !== 'paciente') ? 'el nombre y el documento' : 'el nombre'
 
   function cambiar(indice: number, cambio: Partial<ColumnaCartelera>) {
     onChange(columnas.map((columna, i) => (i === indice ? { ...columna, ...cambio } : columna)))
@@ -166,9 +168,8 @@ export default function EditorColumnas({ columnas, onChange }: Props) {
 
       {conDatosPersonales.length ? (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
-          La sala verá {conDatosPersonales.map((columna) => CAMPOS[columna.campo].titulo.toLowerCase()).join(' y ')} de cada paciente
-          que se llama. El nombre sale siempre, aunque quites su columna: así se sabe a quién
-          llaman. El documento deja de enviarse al televisor si quitas la suya.
+          La sala verá {loQueVe} de cada paciente que se llama. El nombre sale siempre, aunque
+          quites su columna: así se sabe a quién llaman. El documento deja de enviarse al televisor si quitas la suya.
         </p>
       ) : null}
 

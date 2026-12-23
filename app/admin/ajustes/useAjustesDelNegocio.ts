@@ -31,7 +31,7 @@ export function useAjustesDelNegocio() {
   }, [])
 
   useEffect(() => {
-    recargar().catch((error) => toast.error('No se pudo cargar la configuracion', mensajeDeError(error)))
+    recargar().catch((error) => toast.error('No se pudo cargar la configuración', mensajeDeError(error)))
   }, [recargar])
 
   const guardar = useCallback(

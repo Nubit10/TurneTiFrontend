@@ -169,7 +169,7 @@ test('la tarjeta dice cuantos estan en sala y cuantos no respondieron', () => {
 
   assert.deepEqual(datos, [
     { tono: 'EN_SALA', texto: '3 en sala' },
-    { tono: 'NO_RESPONDIO', texto: '1 no respondio' },
+    { tono: 'NO_RESPONDIO', texto: '1 no respondió' },
   ])
 })
 
@@ -186,6 +186,6 @@ test('en un dia pasado los que siguen abiertos no estan en sala: quedaron sin ce
 
   assert.deepEqual(datos, [
     { tono: 'EN_SALA', texto: '1 sin cerrar' },
-    { tono: 'SIN_LLEGAR', texto: '1 no llego' },
+    { tono: 'SIN_LLEGAR', texto: '1 no llegó' },
   ])
 })

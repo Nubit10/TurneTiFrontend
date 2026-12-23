@@ -12,7 +12,7 @@ export default async function Pagina() {
   const puedeEditar = session?.user ? puedeEditarServicios({ rol: session.user.rol, secciones: session.user.secciones }) : false
 
   return (
-    <RoleShell rol="ADMINISTRADOR" seccion="/admin/servicios" title="Servicios" description="Crea y edita los servicios de atención y elige si atienden en ventanilla o en consultorio.">
+    <RoleShell rol="ADMINISTRADOR" seccion="/admin/servicios" title="Servicios" description="Los servicios que atiendes: con médico y cita, o por orden de llegada.">
       <ServiciosClient puedeEditar={puedeEditar} />
     </RoleShell>
   )

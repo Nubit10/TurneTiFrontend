@@ -11,7 +11,7 @@
  * franjas sugeridas son solo atajos para no escribirla. Cambiarla no toca la
  * fecha fijada.
  */
-import { avisoFueraDeJornada, horaEn12, jornadaParaAgendar, type RangosDeJornada } from '@/lib/turnos/tiempo'
+import { aLaHora, avisoFueraDeJornada, jornadaParaAgendar, type RangosDeJornada } from '@/lib/turnos/tiempo'
 import type { BloqueHorario, FilaHorario } from '@/lib/turnos/types'
 
 /** La franja elegida en la parrilla: de que dia, con que doctor y a que hora. */
@@ -72,7 +72,7 @@ export function problemaConLaHora(
   if (!HORA_VALIDA.test(hora)) return 'Escribe la hora de la cita (HH:MM).'
   const rangos = rangosDeLosBloques(opciones.bloques)
   if (!jornadaParaAgendar(hora, rangos)) return avisoFueraDeJornada(hora, rangos)
-  if (opciones.ocupadas.includes(hora)) return `${opciones.doctor} ya tiene un paciente a las ${horaEn12(hora)}. Elige otra hora.`
+  if (opciones.ocupadas.includes(hora)) return `${opciones.doctor} ya tiene un paciente ${aLaHora(hora)} Elige otra hora.`
   return null
 }
 

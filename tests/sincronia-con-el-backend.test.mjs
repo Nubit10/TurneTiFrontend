@@ -42,13 +42,11 @@ test('los medicos a los que se puede pasar un paciente, por servicio', () => {
   assert.deepEqual(destinosDesdeBackend(null), [])
 })
 
-test('Turnos en curso lee las filas del reporte; un estado desconocido se descarta', () => {
-  const turnos = turnosDelDiaDesdeElBackend({
-    rows: [
-      { ticketId: 't1', status: 'WAITING', arrivedAt: '2026-12-21T13:00:00Z', firstCalledAt: null, professionalId: null, serviceId: 's1', officeId: null, patient: 'LUIS' },
-      { ticketId: 't2', status: 'RARO' },
-    ],
-  })
+test('Turnos en curso lee los turnos de hoy; un estado desconocido se descarta', () => {
+  const turnos = turnosDelDiaDesdeElBackend([
+    { ticketId: 't1', status: 'WAITING', arrivedAt: '2026-12-21T13:00:00Z', firstCalledAt: null, professionalId: null, serviceId: 's1', officeId: null, patient: 'LUIS' },
+    { ticketId: 't2', status: 'RARO' },
+  ])
   assert.deepEqual(turnos, [
     { id: 't1', servicioId: 's1', estado: 'EN_ESPERA', fechaGeneracion: '2026-12-21T13:00:00Z', horaLlamado: null, moduloId: null, profesionalId: undefined, nombrePaciente: 'LUIS' },
   ])

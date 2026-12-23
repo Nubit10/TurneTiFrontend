@@ -228,11 +228,14 @@ export function eleccionVigente(guardada: VentanillaElegida | null, opciones: re
   return servicio?.ventanillas.some((v) => v.id === guardada.ventanillaId) ? guardada : null
 }
 
-/** "Ventanilla 1" o el nombre; con numero y nombre distinto, "Ventanilla 1 · Caja rapida". */
+/**
+ * El nombre del punto; el numero solo si el nombre no lo trae: "Farmacia 1",
+ * "Caja rapida · N.º 2". Sin "Ventanilla N": las ventanillas son las de Admisiones.
+ */
 export function rotuloDeVentanilla(v: { nombre: string; numero: number | null }): string {
   if (v.numero === null) return v.nombre
-  const corto = `Ventanilla ${v.numero}`
-  return v.nombre && v.nombre.toLowerCase() !== corto.toLowerCase() ? `${corto} · ${v.nombre}` : corto
+  if (!v.nombre) return `N.º ${v.numero}`
+  return new RegExp(`(^|\\D)0*${v.numero}(\\D|$)`).test(v.nombre) ? v.nombre : `${v.nombre} · N.º ${v.numero}`
 }
 
 /** "3 en espera", "1 en espera", "Nadie en espera". */

@@ -10,7 +10,7 @@
  * token de la sesion. Asi el token no queda al alcance del JavaScript de la
  * pagina.
  */
-const URL_POR_DEFECTO = 'http://localhost:3001'
+const URL_POR_DEFECTO = 'http://localhost:3010'
 
 /**
  * La raiz del Backend, sin `/` final y sin `/api`: las rutas del contrato ya

@@ -272,7 +272,7 @@ export function instalarAdmisionesDePrueba() {
       return json([
         { role: 'ADMIN', label: 'Administrador', description: 'Configura el negocio y ve todo el sistema.', usesRoom: false, usesReferralOffices: false, defaultSections: [] },
         { role: 'ADMISSIONS', label: 'Admisionista', description: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.', usesRoom: true, usesReferralOffices: true, defaultSections: ['admissions', 'agenda'] },
-        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y lo manda a un módulo de admisiones.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
+        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y elige a qué admisión va.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
       ])
     }
     if (ruta === '/api/users' && metodo === 'GET') return json(usuarios)
@@ -300,8 +300,8 @@ export function instalarAdmisionesDePrueba() {
         SALAS.map((s) => ({
           ...s,
           waiting: enEspera(s.id).length,
-          mine: s.id === 'sala-lab',
-          desks: puestos.filter((d) => d.roomId === s.id && d.isActive).map((d) => ({ id: d.id, name: d.name, number: d.number, busyBy: d.busyBy, mine: false })),
+          mine: false,
+          desks: puestos.filter((d) => d.roomId === s.id && d.isActive).map((d) => ({ id: d.id, name: d.name, number: d.number, busyBy: d.busyBy, openBy: d.id === 'p-3' ? { userId: 'u-luz', name: 'Luz' } : null, mine: false })),
         })),
       )
     }
@@ -325,7 +325,8 @@ export function instalarAdmisionesDePrueba() {
       const firstName = capitalizar(String(cuerpo.firstName ?? ''))
       const lastName = capitalizar(String(cuerpo.lastName ?? ''))
       if (!firstName) return error(400, 'Escribe el nombre.')
-      const roomId = typeof cuerpo.roomId === 'string' ? cuerpo.roomId : menosLlena()
+      if (typeof cuerpo.roomId !== 'string') return error(400, 'Elige a qué admisión va.')
+      const roomId = cuerpo.roomId
       const ya = personas.find((p) => p.roomId === roomId && ['WAITING', 'CALLED'].includes(p.status) && nombre(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase())
       if (ya && !cuerpo.confirmDuplicate) return error(409, `${nombre(ya)} ya está esperando.`, { code: 'already_waiting', ticket: ticket(ya) })
       const p: Persona = {

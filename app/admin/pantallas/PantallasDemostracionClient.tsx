@@ -78,7 +78,7 @@ export default function PantallasDemostracionClient() {
             ) : null}
           </div>
           <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-slate-600">
-            <li>Abre la app <strong className="font-semibold">Turnos TV</strong> en el televisor.</li>
+            <li>Abre la app <strong className="font-semibold">Turnetix TV</strong> en el televisor.</li>
             <li>Escribe este código con el control remoto: el televisor muestra el hospital de demostración.</li>
             <li>
               No queda vinculado: al salir de la app o reabrirla vuelve a pedir el código. Los televisores reales del

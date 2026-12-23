@@ -42,10 +42,11 @@ export async function pedirProfesionales({ todos, signal, fecha }: Opciones & { 
   )
 }
 
-export async function pedirProgramas({ todos, signal }: Opciones = {}): Promise<ElementoDelCatalogo[]> {
-  return elementosDesdeBackend(await pedir<unknown>(conConsulta(RUTA_PROGRAMAS, { all: todosSi(todos) }), { signal }))
+/** Programas y especialidades llegan siempre completos, con los inactivos: el Backend rechaza `all` (400). */
+export async function pedirProgramas({ signal }: Pick<OpcionesPedir, 'signal'> = {}): Promise<ElementoDelCatalogo[]> {
+  return elementosDesdeBackend(await pedir<unknown>(RUTA_PROGRAMAS, { signal }))
 }
 
-export async function pedirEspecialidades({ todos, signal }: Opciones = {}): Promise<ElementoDelCatalogo[]> {
-  return elementosDesdeBackend(await pedir<unknown>(conConsulta(RUTA_ESPECIALIDADES, { all: todosSi(todos) }), { signal }))
+export async function pedirEspecialidades({ signal }: Pick<OpcionesPedir, 'signal'> = {}): Promise<ElementoDelCatalogo[]> {
+  return elementosDesdeBackend(await pedir<unknown>(RUTA_ESPECIALIDADES, { signal }))
 }

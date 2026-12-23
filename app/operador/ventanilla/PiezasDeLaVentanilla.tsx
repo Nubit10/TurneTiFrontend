@@ -125,15 +125,15 @@ export function TarjetaDelLlamado({
 
   if (!abierto) {
     return (
-      <section aria-label="Ventanilla libre" className={`${estilos.tarjeta} ${estilos.tarjetaLibre}`}>
+      <section aria-label="Punto de atención libre" className={`${estilos.tarjeta} ${estilos.tarjetaLibre}`}>
         <div className={`flex flex-col items-center py-2 text-center ${estilos.centro}`}>
           <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600 ring-4 ring-brand-50/60">
             <Storefront size={26} weight="duotone" />
           </span>
-          <h2 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-tinta">Ventanilla libre</h2>
+          <h2 className="mt-3 text-xl font-semibold tracking-[-0.02em] text-tinta">Punto de atención libre</h2>
           <p className="mt-1.5 max-w-md text-sm text-slate-500">
             {sinNadie
-              ? 'Nadie está esperando. Cuando entreguen un turno de este servicio aparece en la fila de la derecha.'
+              ? 'Nadie está esperando. Cuando llegue alguien a este servicio, aparece en la fila de la derecha.'
               : enFila === 1
                 ? 'Hay 1 persona esperando. Llámala cuando quieras.'
                 : `Hay ${enFila} personas esperando. Llama a la siguiente cuando quieras.`}
@@ -430,7 +430,7 @@ function Vacio({ titulo, texto }: { titulo: string; texto: string }) {
 }
 
 function ListaEnEspera({ fila }: { fila: TurnoEnLaFila[] }) {
-  if (fila.length === 0) return <Vacio titulo="Nadie en espera" texto="Cuando entreguen un turno de este servicio aparece aquí solo." />
+  if (fila.length === 0) return <Vacio titulo="Nadie en espera" texto="Cuando llegue alguien a este servicio, aparece aquí solo." />
   return (
     <>
       <p className="px-5 pt-3 text-xs font-medium text-slate-500">Por orden de llegada</p>
@@ -487,7 +487,7 @@ function ListaDeAtendidos({ cerrados, nombres, noVinieron }: { cerrados: TurnoCe
   return (
     <>
       <p className="px-5 pt-3 text-xs font-medium text-slate-500">
-        Hoy en esta ventanilla, lo más reciente arriba
+        Hoy en este punto de atención, lo más reciente arriba
         {noVinieron > 0 ? ` · ${noVinieron === 1 ? '1 no se presentó' : `${noVinieron} no se presentaron`}` : ''}
       </p>
       <ol className={`p-2 ${estilos.lista}`}>

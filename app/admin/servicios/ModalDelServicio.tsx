@@ -4,9 +4,9 @@
  * El modal de un servicio, que se abre al hacer clic en su fila; sin servicio
  * es el alta (SPEC-07 T-07.9).
  *
- * - Ventanilla: una sola pantalla con sus datos. No tiene programas ni
- *   especialidades: atiende por orden de llegada.
- * - Consultorio: pestañas Datos, Programas y Especialidades, que salen al
+ * - Por orden de llegada: una sola pantalla con sus datos, sin programas ni
+ *   especialidades.
+ * - Con medico y cita: pestañas Datos, Programas y Especialidades, que salen al
  *   elegirlo (T-07.12). Mientras no este guardado como consultorio, las otras
  *   dos pestañas piden guardar primero; al guardar, la ventana sigue abierta.
  *
@@ -15,6 +15,7 @@
  */
 
 import { useId, useState } from 'react'
+import Link from 'next/link'
 import { flushSync } from 'react-dom'
 import { CheckCircle, FirstAidKit, Info, SlidersHorizontal, Stack } from '@phosphor-icons/react/dist/ssr'
 import Modal from '@/components/ui/Modal'
@@ -24,6 +25,7 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { contarDelServicio, cuantosDelCatalogo } from '@/lib/ui/resumen-plegable'
 import { cambiosDelServicio } from '@/lib/turnos/cambios-del-servicio'
+import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeServicio, serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
@@ -74,6 +76,8 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
   const idFormulario = useId()
   const idPestanas = useId()
 
+  /** Sus ventanillas viven en Admisiones: aqui solo cambia de nombre (SPEC-52). */
+  const esAdmisiones = servicio?.esAdmisiones === true
   const eraConsultorio = servicio?.modoFila === 'POR_PROFESIONAL'
   const esConsultorio = datos.modoFila === 'POR_PROFESIONAL'
   /** Los programas solo se agregan a un consultorio ya guardado: al guardar, la ventana sigue abierta para agregarlos. */
@@ -127,6 +131,7 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
           id={idFormulario}
           datos={datos}
           esNuevo={servicio === null}
+          soloNombre={esAdmisiones}
           onChange={(cambio) => setDatos((previos) => ({ ...previos, ...cambio }))}
           onSubmit={() => void guardar()}
         />
@@ -141,7 +146,16 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
           recargar={recargar}
         />
       ) : null}
-      {servicio && puedeEditar ? <EliminarServicio servicio={servicio} usos={usos} alEliminar={alEliminar} /> : null}
+      {esAdmisiones ? (
+        <Nota>
+          Es el servicio de las ventanillas de admisiones. Sus ventanillas se crean, se activan y se quitan en{' '}
+          <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
+            Admisiones
+          </Link>
+          .
+        </Nota>
+      ) : null}
+      {servicio && puedeEditar && !esAdmisiones ? <EliminarServicio servicio={servicio} usos={usos} alEliminar={alEliminar} /> : null}
     </div>
   )
 
@@ -153,15 +167,18 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
       }}
       size="xl"
       title={servicio ? servicio.nombre : 'Nuevo servicio'}
-      description={servicio ? ETIQUETA_MODO[servicio.modoFila] : 'Elige cómo atiende y ponle un nombre.'}
+      description={esAdmisiones ? 'Ventanillas de admisiones' : servicio ? ETIQUETA_MODO[servicio.modoFila] : 'Elige cómo atiende y ponle un nombre.'}
       footer={
         puedeEditar ? (
           <>
-            <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
-              {sinGuardar ? 'Cancelar' : 'Cerrar'}
-            </Button>
+            {sinGuardar ? (
+              <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
+                Cancelar
+              </Button>
+            ) : null}
+            {/* Sin nada que guardar (recien creado, o solo se vieron sus programas), «Listo» cierra. */}
             <Button type="submit" form={idFormulario} loading={guardando} onClick={(evento) => mostrarLoQueFalta(evento.currentTarget.form)}>
-              {servicio ? 'Guardar cambios' : 'Crear servicio'}
+              {!servicio ? 'Crear servicio' : sinGuardar ? 'Guardar cambios' : 'Listo'}
             </Button>
           </>
         ) : (
@@ -235,7 +252,7 @@ function Nota({ children }: { children: React.ReactNode }) {
 function FaltaGuardar({ que, esNuevo }: { que: 'programas' | 'especialidades'; esNuevo: boolean }) {
   return (
     <Nota>
-      {esNuevo ? `Primero crea el servicio con el botón «Crear servicio». Aquí mismo podrás agregar sus ${que}.` : `Primero guarda el cambio a consultorio con el botón «Guardar cambios». Aquí mismo podrás agregar sus ${que}.`}
+      {esNuevo ? `Primero crea el servicio con el botón «Crear servicio». Aquí mismo podrás agregar sus ${que}, si los usa.` : `Primero guarda el cambio con el botón «Guardar cambios». Aquí mismo podrás agregar sus ${que}.`}
     </Nota>
   )
 }
@@ -250,7 +267,7 @@ function SeGuardaSolo() {
 }
 
 /**
- * Una ventanilla no usa programas ni especialidades, pero puede tenerlos de
+ * Un servicio por orden de llegada no usa programas ni especialidades, pero puede tenerlos de
  * antes. No se borran solos: se avisa y se dejan quitar, porque mientras los
  * tenga el servidor no deja eliminar el servicio.
  */
@@ -276,7 +293,7 @@ function CatalogoSobrante({
     <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
       <div className="flex flex-wrap items-center gap-3">
         <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-amber-900">
-          <strong className="font-semibold">Tiene {cuantos}.</strong> Una ventanilla no usa programas ni especialidades.{puedeQuitar ? '' : ' Si guardas el cambio, no se borran, pero dejan de usarse.'}
+          <strong className="font-semibold">Tiene {cuantos}.</strong> Un servicio por orden de llegada no usa programas ni especialidades.{puedeQuitar ? '' : ' Si guardas el cambio, no se borran, pero dejan de usarse.'}
         </p>
         {puedeQuitar ? (
           <Button type="button" size="sm" variant="secondary" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>

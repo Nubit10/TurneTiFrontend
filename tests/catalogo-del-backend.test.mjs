@@ -76,3 +76,12 @@ test('editar pide la seccion services; el administrador sin lista propia puede',
   assert.equal(puedeEditarServicios({ rol: 'ADMISIONISTA', secciones: ['services'] }), true)
   assert.equal(puedeEditarServicios({ rol: 'ADMINISTRADOR', secciones: ['offices'] }), false)
 })
+
+test('el servicio de Admisiones llega marcado: se maneja en Admisiones (SPEC-52)', () => {
+  const [admisiones, caja] = serviciosDesdeBackend([
+    { id: 's1', name: 'Admisiones', queueMode: 'SHARED', isActive: true, isAdmissions: true },
+    { id: 's2', name: 'Caja', queueMode: 'SHARED', isActive: true, isAdmissions: false },
+  ])
+  assert.equal(admisiones.esAdmisiones, true)
+  assert.equal(caja.esAdmisiones, undefined)
+})

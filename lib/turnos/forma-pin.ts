@@ -60,9 +60,9 @@ function escalera(desde: number, paso: number): string {
  * los medicos de prueba (ver `esPinDeDemostracion`).
  */
 export function motivoQueImpideElegirPin(pin: string, mundo: { demostracion: boolean }): string | null {
-  if (!esPinValido(pin)) return `El PIN debe tener ${DIGITOS_PIN} digitos, solo numeros.`
-  if (mundo.demostracion) return esPinFacil(pin) ? null : 'En la demostracion el PIN debe ser uno de prueba (todos iguales o en escalera).'
-  return esPinFacil(pin) ? 'Ese PIN es demasiado facil de adivinar (todos iguales o en escalera). Escribe otro.' : null
+  if (!esPinValido(pin)) return `El PIN debe tener ${DIGITOS_PIN} dígitos, solo números.`
+  if (mundo.demostracion) return esPinFacil(pin) ? null : 'En la demostración el PIN debe ser uno de prueba (todos iguales o en escalera).'
+  return esPinFacil(pin) ? 'Ese PIN es demasiado fácil de adivinar (todos iguales o en escalera). Escribe otro.' : null
 }
 
-export const MENSAJE_PIN_DE_OTRO_MEDICO = 'Ese PIN ya lo tiene otro medico. Escribe otro.'
+export const MENSAJE_PIN_DE_OTRO_MEDICO = 'Ese PIN ya lo tiene otro médico. Escribe otro.'

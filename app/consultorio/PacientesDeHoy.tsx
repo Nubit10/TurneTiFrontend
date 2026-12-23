@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * "Pacientes de hoy" (SPEC-45): pestañas En espera / Atendidos / Aún no
+ * "Pacientes de hoy" (SPEC-45): pestañas En espera / Ya llamados / Aún no
  * llegan, buscador y una tabla con lo que se puede hacer en cada fila
  * (llamar, confirmar si entro, volver a llamar). Solo la agenda de hoy: el
  * medico llama a los pacientes del dia (sin selector de fecha).
@@ -61,8 +61,9 @@ const ESTADO: Record<EstadoDeLaFila, { texto: string; clase: string }> = {
 }
 
 const PESTANAS: { clave: PestanaDelMedico; texto: string; icono: typeof UsersThree; vacia: string }[] = [
-  { clave: 'espera', texto: 'En espera', icono: UsersThree, vacia: 'Nadie está esperando. Cuando registren la llegada de un paciente, aparece aquí solo.' },
-  { clave: 'atendidos', texto: 'Atendidos', icono: CheckCircle, vacia: 'Todavía no has atendido a nadie hoy.' },
+  { clave: 'espera', texto: 'En espera', icono: UsersThree, vacia: 'Ningún paciente con cita está esperando. Cuando registren su llegada, aparece aquí solo.' },
+  // Tambien trae a quien no se presento y a quien falta por confirmar: "Atendidos" los contaba como vistos.
+  { clave: 'atendidos', texto: 'Ya llamados', icono: CheckCircle, vacia: 'Todavía no has llamado a nadie hoy.' },
   { clave: 'sin-llegar', texto: 'Aún no llegan', icono: Hourglass, vacia: 'Todos los pacientes con cita ya llegaron.' },
 ]
 
@@ -92,8 +93,8 @@ export function PacientesDeHoy({
       <div id="titulo-pacientes-de-hoy">
         <EncabezadoDeTarjeta
           icono={<CalendarCheck size={26} weight="duotone" />}
-          titulo="Pacientes de hoy"
-          descripcion="Listado de pacientes programados para el día."
+          titulo="Pacientes con cita hoy"
+          descripcion="Tu agenda del día, por estado."
         >
           <div className="w-full sm:w-72">
             <EntradaDeBusqueda

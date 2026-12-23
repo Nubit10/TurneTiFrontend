@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const {
+  horaCompletaEscrita,
   normalizarHoraEscrita,
   horasDeLaJornada,
   minutosDeLaHora,
@@ -169,4 +170,11 @@ test('a las 11:50, con franjas de 12 min, a la mañana no le queda ninguna hora'
 
 test('con franjas de 5 min, a las 10:50 la hora de las 10 aun conserva minutos', () => {
   assert.deepEqual(horasQueQuedan(MANANA, { desde: '10:50', paso: 5 }), [10, 11])
+})
+
+test('la hora se entrega en cuanto esta completa, no a medio escribir', () => {
+  assert.equal(horaCompletaEscrita('11:40'), '11:40')
+  assert.equal(horaCompletaEscrita('9.05'), '09:05')
+  assert.equal(horaCompletaEscrita('1140'), '11:40')
+  for (const aMedias of ['', '1', '11', '11:', '11:4', '114', '25:00']) assert.equal(horaCompletaEscrita(aMedias), null, aMedias)
 })

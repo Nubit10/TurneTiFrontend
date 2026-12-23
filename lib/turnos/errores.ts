@@ -36,7 +36,7 @@ export class ErrorPasajero extends Error {
   readonly vuelveAIntentarlo = true
 
   constructor() {
-    super('El sistema esta muy ocupado en este momento. Vuelve a intentarlo en unos segundos.')
+    super('El sistema está muy ocupado en este momento. Vuelve a intentarlo en unos segundos.')
     this.name = 'ErrorPasajero'
   }
 }
@@ -76,7 +76,7 @@ export class ErrorDeConfirmacion extends Error {
   readonly confirmacion: ConfirmacionAntesDeHora
 
   constructor(confirmacion: ConfirmacionAntesDeHora) {
-    super('Aun no es la hora de la cita de este paciente. Confirma si quieres llamarlo igual.')
+    super('Aún no es la hora de la cita de este paciente. Confirma si quieres llamarlo igual.')
     this.name = 'ErrorDeConfirmacion'
     this.confirmacion = confirmacion
   }

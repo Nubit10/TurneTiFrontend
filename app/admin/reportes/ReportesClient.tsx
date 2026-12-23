@@ -329,12 +329,12 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
       <Card padded={false}>
         <CardHeader className="items-center">
           <div className="min-w-0">
-            <CardTitle>Pacientes atendidos en el periodo</CardTitle>
+            <CardTitle>Turnos del periodo</CardTitle>
             <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-500">
               <Funnel size={14} weight="bold" />
               {periodoEnPalabras(filtros.fechaDesde, filtros.fechaHasta)}
               {' · '}
-              <span data-cifras>{turnos.length}</span> {turnos.length === 1 ? 'paciente' : 'pacientes'}
+              <span data-cifras>{turnos.length}</span> {turnos.length === 1 ? 'turno' : 'turnos'}
             </p>
           </div>
           <Button type="button" onClick={descargar} loading={generando} disabled={buscando || turnos.length === 0}>

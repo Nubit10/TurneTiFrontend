@@ -10,7 +10,7 @@
 import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
 import { RUTA_DE_LA_ACCION, rolDelBackend, secciones as seccionesDesdeLlaves } from '@/lib/backend/adaptador-ingreso'
 import type { RolDelNegocio } from '@/lib/contratos/admisiones'
-import type { RolDelNegocioLocal, RolUsuario, Usuario } from './types'
+import type { RolDelNegocioLocal, RolUsuario, SalaDelUsuario, Usuario } from './types'
 
 type Objeto = Record<string, unknown>
 const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -35,6 +35,13 @@ function rolDelNegocio(v: unknown): RolDelNegocioLocal | null {
   return rol === 'PLATAFORMA' ? null : rol
 }
 
+function salaDelUsuario(v: unknown): SalaDelUsuario | null {
+  if (!esObjeto(v)) return null
+  const id = texto(v.id)
+  const nombre = texto(v.name)
+  return id && nombre ? { id, nombre, piso: texto(v.floor) } : null
+}
+
 /** Un usuario de `GET /api/users`; sin id, usuario o rol conocido se descarta. */
 export function usuarioDesdeBackend(v: unknown): Usuario | null {
   if (!esObjeto(v)) return null
@@ -42,9 +49,8 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
   const usuario = texto(v.username) ?? texto(v.usuario)
   const rol = rolDelNegocio(v.role ?? v.rol)
   if (!id || !usuario || !rol) return null
-  const sala = esObjeto(v.room) && texto(v.room.id) && texto(v.room.name)
-    ? { id: v.room.id as string, nombre: v.room.name as string, piso: texto(v.room.floor) }
-    : null
+  const sala = salaDelUsuario(v.room)
+  const ventanilla = salaDelUsuario(v.desk)
   return {
     id,
     usuario,
@@ -55,6 +61,8 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
     fechaCreacion: texto(v.createdAt) ?? texto(v.fechaCreacion) ?? '',
     secciones: seccionesDesdeLlaves(v.sections ?? v.secciones),
     sala: rol === 'ADMINISTRADOR' ? null : sala,
+    admisiones: Array.isArray(v.admissionRooms) ? v.admissionRooms.map(salaDelUsuario).filter((s) => s !== null) : [],
+    ventanilla: ventanilla ? { id: ventanilla.id, nombre: ventanilla.nombre } : null,
     entraCon: v.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
     usuarioExterno: texto(v.externalUsername),
     consultoriosQueEnvia: Array.isArray(v.referralOffices)
@@ -85,7 +93,7 @@ export interface RolDisponible {
 export const ROLES_DE_RESPALDO: readonly RolDisponible[] = [
   { rol: 'ADMINISTRADOR', etiqueta: 'Administrador', descripcion: 'Configura el negocio y ve todo el sistema.', usaSala: false, enviaAConsultorios: false, seccionesPorDefecto: [] },
   { rol: 'ADMISIONISTA', etiqueta: 'Admisionista', descripcion: 'Llama desde una ventanilla de admisiones a quien llega sin cita.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: [] },
-  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y lo manda a un módulo de admisiones.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: ['/operador/registrar'] },
+  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y elige a qué admisión va.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: ['/operador/registrar'] },
 ]
 
 export function rolesDesdeBackend(v: unknown): RolDisponible[] {
@@ -120,6 +128,10 @@ export interface DatosDelFormulario {
   secciones: string[] | null
   /** `null` = sin sala fija. */
   salaId: string | null
+  /** Portero: a que admisiones puede mandar; `[]` = todas. Sin ella, el Backend conserva las que tenia. */
+  admisionIds?: string[]
+  /** Admisionista: su ventanilla fija; `null` = la elige al entrar. Sin ella, sigue como estaba. */
+  ventanillaId?: string | null
   /** La lista completa de consultorios a los que envia; sin ella, el Backend conserva los que tenia. */
   consultorioIds?: string[]
   /** SPEC-44: de fabrica `LOCAL`. */
@@ -141,6 +153,16 @@ export function cuerpoDeUsuario(datos: DatosDelFormulario, alCrear: boolean): Re
     area: datos.area.trim() || null,
     roomId: datos.rol === 'ADMINISTRADOR' ? null : datos.salaId,
   }
+  // SPEC-53: el portero lleva su lista de admisiones, y la admisionista su
+  // ventanilla; con ellas la sala no se manda (la pone el Backend).
+  if (datos.rol === 'PORTERO') {
+    delete cuerpo.roomId
+    if (datos.admisionIds) cuerpo.admissionRoomIds = [...new Set(datos.admisionIds)]
+  }
+  if (datos.rol === 'ADMISIONISTA' && datos.ventanillaId !== null) {
+    delete cuerpo.roomId
+    if (datos.ventanillaId) cuerpo.deskId = datos.ventanillaId
+  } else if (datos.rol === 'ADMISIONISTA') cuerpo.deskId = null
   if (datos.rol === 'ADMISIONISTA') cuerpo.sections = datos.secciones ? datos.secciones.map(llaveDeLaSeccion) : null
   else if (!alCrear) cuerpo.sections = datos.rol === 'PORTERO' ? [] : null
   if (datos.rol === 'ADMISIONISTA' && datos.consultorioIds) cuerpo.referralOfficeIds = [...new Set(datos.consultorioIds)]
@@ -158,8 +180,8 @@ export function porterosActivos(usuarios: readonly Usuario[]): number {
   return usuarios.filter((u) => u.rol === 'PORTERO' && u.activo).length
 }
 
-/** "Hay 2 porteros registrando: ella solo llamará." */
+/** "Hay 2 porteros registrando: esta cuenta solo llamará." */
 export function motivoDeRegistrar(porteros: number): string {
-  if (porteros === 0) return 'No hay porteros activos: ella misma registra a quien llega.'
-  return porteros === 1 ? 'Hay 1 portero registrando: ella solo llamará.' : `Hay ${porteros} porteros registrando: ella solo llamará.`
+  if (porteros === 0) return 'No hay porteros activos: alguien tiene que registrar a quien llega.'
+  return porteros === 1 ? 'Hay 1 portero registrando: esta cuenta solo llamará.' : `Hay ${porteros} porteros registrando: esta cuenta solo llamará.`
 }

@@ -81,7 +81,7 @@ export interface FormularioDelConector {
 }
 
 export const SISTEMAS: ReadonlyArray<{ sistema: Adaptador; texto: string; ayuda: string }> = [
-  { sistema: 'saludplus', texto: 'Salud Plus', ayuda: 'DigiTurno ya sabe hablar con Salud Plus: solo pide el ambiente y las credenciales.' },
+  { sistema: 'saludplus', texto: 'Salud Plus', ayuda: 'Turnetix ya sabe hablar con Salud Plus: solo pide el ambiente y las credenciales.' },
   { sistema: 'generic', texto: 'Otro sistema', ayuda: 'Se configura a mano: credenciales, dirección y dónde viene cada dato.' },
 ]
 
@@ -98,7 +98,7 @@ export const TIPOS_DE_CREDENCIAL: ReadonlyArray<{ tipo: TipoDeCredencial; texto:
   { tipo: 'basic', texto: 'Usuario y contraseña (Basic)', ayuda: 'Se mandan en la cabecera Authorization.' },
   { tipo: 'bearer', texto: 'Token fijo (Bearer)', ayuda: 'Un token que no vence: «Authorization: Bearer …».' },
   { tipo: 'header', texto: 'Llave en una cabecera', ayuda: 'Por ejemplo «X-Api-Key: …».' },
-  { tipo: 'login', texto: 'Iniciar sesión y usar su token', ayuda: 'DigiTurno entra con usuario y contraseña y usa el token que le dan.' },
+  { tipo: 'login', texto: 'Iniciar sesión y usar su token', ayuda: 'Turnetix entra con usuario y contraseña y usa el token que le dan.' },
   { tipo: 'oauth2', texto: 'OAuth 2 (client credentials)', ayuda: 'Pide el token con el id y el secreto del cliente.' },
 ]
 

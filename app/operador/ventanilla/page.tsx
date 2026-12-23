@@ -9,7 +9,7 @@ export default function VentanillaPage() {
       rol="ADMISIONISTA"
       seccion="/operador/ventanilla"
       title="Turnos por servicio"
-      description="Llama, repite y cierra los turnos de la fila de tu ventanilla."
+      description="Llama, repite y cierra los turnos de un servicio por orden de llegada."
     >
       <VentanillaClient />
     </RoleShell>

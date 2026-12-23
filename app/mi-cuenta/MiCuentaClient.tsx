@@ -108,7 +108,7 @@ function CambiarUsuario({ id, usuarioActual, alCambiar }: { id: string; usuarioA
       </CardHeader>
       <CardContent>
         <form onSubmit={guardar} className="space-y-4">
-          <Campo etiqueta="Usuario nuevo" ayuda={`Ahora entras con "${usuarioActual}". Letras, numeros, punto o guion.`}>
+          <Campo etiqueta="Usuario nuevo" ayuda={`Ahora entras con "${usuarioActual}". Letras, números, punto o guion.`}>
             <Entrada
               value={nuevo}
               onChange={(e) => setNuevo(e.target.value.toLowerCase())}

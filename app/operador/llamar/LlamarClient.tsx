@@ -56,6 +56,7 @@ import {
   leerPuestoGuardado,
   opcionesDeAdmisionDesdeBackend,
   puestoAsignado,
+  puestoSinPreguntar,
   puestoVigente,
   resultadoDeAdmisionDesdeBackend,
   rotuloDelPuesto,
@@ -63,6 +64,8 @@ import {
   type EscritorioDeAdmision,
   type PersonaEnAdmision,
   type PuestoElegido,
+  type PuestoGuardado,
+  type PuestoParaElegir,
   type SalaConPuestos,
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
@@ -72,7 +75,7 @@ import estilos from './admisiones.module.css'
 const LLAVE_SONIDO = 'turnos-admisiones-sonido'
 const MS_RELECTURA_DE_LA_VENTANILLA = 60_000
 
-function leerGuardado(): PuestoElegido | null {
+function leerGuardado(): PuestoGuardado | null {
   try {
     return leerPuestoGuardado(window.localStorage.getItem(LLAVE_PUESTO_DEL_EQUIPO))
   } catch {
@@ -80,7 +83,7 @@ function leerGuardado(): PuestoElegido | null {
   }
 }
 
-function guardar(eleccion: PuestoElegido) {
+function guardar(eleccion: PuestoGuardado) {
   try {
     window.localStorage.setItem(LLAVE_PUESTO_DEL_EQUIPO, JSON.stringify(eleccion))
   } catch {
@@ -88,7 +91,12 @@ function guardar(eleccion: PuestoElegido) {
   }
 }
 
-export default function LlamarClient({ veCitas = false }: { veCitas?: boolean }) {
+export default function LlamarClient({
+  ingreso = 0,
+}: {
+  /** Cuando inicio sesion: la ventanilla se pregunta una vez por ingreso (SPEC-53). */
+  ingreso?: number
+}) {
   const [opciones, setOpciones] = useState<SalaConPuestos[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [eleccion, setEleccion] = useState<PuestoElegido | null>(null)
@@ -101,11 +109,11 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
       setOpciones(lista)
       const asignado = puestoAsignado(lista)
       if (asignado) setEligiendo(false)
-      setEleccion((actual) => asignado ?? actual ?? puestoVigente(leerGuardado(), lista))
+      setEleccion((actual) => asignado ?? actual ?? puestoSinPreguntar(lista, leerGuardado(), ingreso))
     } catch (e) {
       setError(mensajeDeError(e) ?? 'No hubo respuesta del servidor.')
     }
-  }, [])
+  }, [ingreso])
 
   useEffect(() => {
     void cargarOpciones()
@@ -135,8 +143,9 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
       <SelectorDePuesto
         opciones={opciones}
         actual={eleccion}
+        ultima={puestoVigente(leerGuardado(), opciones)}
         onElegir={(nueva) => {
-          guardar(nueva)
+          guardar({ ...nueva, ingreso })
           setEleccion(nueva)
           setEligiendo(false)
         }}
@@ -149,7 +158,6 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
     <EscritorioDelPuesto
       key={eleccion.puestoId}
       eleccion={eleccion}
-      veCitas={veCitas}
       fija={fija}
       onCambiar={() => {
         if (!fija) setEligiendo(true)
@@ -166,16 +174,22 @@ export default function LlamarClient({ veCitas = false }: { veCitas?: boolean })
 function SelectorDePuesto({
   opciones,
   actual,
+  ultima,
   onElegir,
   onCancelar,
 }: {
   opciones: SalaConPuestos[]
+  /** Donde esta ahora; null = acaba de entrar. */
   actual: PuestoElegido | null
+  /** La ultima que se uso en este equipo, si sigue libre. */
+  ultima: PuestoElegido | null
   onElegir: (e: PuestoElegido) => void
   onCancelar?: () => void
 }) {
   // Sin sala fija y con varias salas: primero la sala; con una sola, directo a sus ventanillas.
-  const [salaId, setSalaId] = useState<string | null>(() => (opciones.length === 1 ? opciones[0].id : (opciones.find((s) => s.mia)?.id ?? actual?.salaId ?? null)))
+  const [salaId, setSalaId] = useState<string | null>(() => (opciones.length === 1 ? opciones[0].id : (actual?.salaId ?? ultima?.salaId ?? null)))
+  /** Otra persona la tiene abierta: se confirma antes de entrar. */
+  const [confirmando, setConfirmando] = useState<PuestoParaElegir | null>(null)
   const sala = opciones.find((s) => s.id === salaId) ?? null
 
   if (opciones.length === 0) {
@@ -198,8 +212,8 @@ function SelectorDePuesto({
     <div className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-borde bg-superficie p-5 sm:p-7">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-tinta">{sala ? 'Elige tu ventanilla' : '¿En qué sala atiendes?'}</h2>
-          <p className="text-sm text-slate-500">Este equipo lo recordará la próxima vez.</p>
+          <h2 className="text-xl font-semibold text-tinta">{sala ? '¿En qué ventanilla atiendes hoy?' : '¿En qué admisión atiendes hoy?'}</h2>
+          <p className="text-sm text-slate-500">{actual ? 'La fila es la misma en todas: llamas a quien siga.' : 'Te lo preguntamos cada vez que inicias sesión.'}</p>
         </div>
         {onCancelar ? (
           <Button variant="ghost" onClick={onCancelar}>
@@ -214,25 +228,27 @@ function SelectorDePuesto({
             <button type="button" onClick={() => setSalaId(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">
               <MapPin size={15} weight="fill" className="text-brand-600" aria-hidden="true" />
               {sala.nombre}
-              <span className="font-normal text-slate-500">· cambiar sala</span>
+              <span className="font-normal text-slate-500">· cambiar admisión</span>
             </button>
           ) : null}
           {sala.puestos.length === 0 ? (
-            <p className="text-sm text-slate-500">Esta sala no tiene ventanillas.</p>
+            <p className="text-sm text-slate-500">Esta admisión no tiene ventanillas.</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {sala.puestos.map((p) => {
                 const deOtra = Boolean(p.ocupadoPor) && !p.mio
+                const esLaUltima = !actual && ultima?.puestoId === p.id
                 return (
                   <button
                     key={p.id}
                     type="button"
                     disabled={deOtra}
-                    onClick={() => onElegir({ salaId: sala.id, puestoId: p.id })}
-                    className={tarjeta(actual?.puestoId === p.id, deOtra)}
+                    onClick={() => (p.abiertaPor ? setConfirmando(p) : onElegir({ salaId: sala.id, puestoId: p.id }))}
+                    className={tarjeta((actual ?? ultima)?.puestoId === p.id, deOtra)}
                   >
                     <span className="text-lg font-semibold text-tinta">{p.nombre}</span>
-                    <span className="text-sm text-slate-500">{deOtra ? `La está usando ${p.ocupadoPor}` : p.mio ? 'Es tuya' : 'Libre'}</span>
+                    <span className="text-sm text-slate-500">{deOtra ? `${p.ocupadoPor} está atendiendo aquí` : p.abiertaPor ? `La tiene abierta ${p.abiertaPor}` : actual?.puestoId === p.id ? 'Estás aquí' : 'Libre'}</span>
+                    {esLaUltima ? <span className="text-xs font-semibold text-brand-700">La última que usaste en este equipo</span> : null}
                   </button>
                 )
               })}
@@ -251,6 +267,25 @@ function SelectorDePuesto({
           ))}
         </div>
       )}
+
+      <Modal
+        open={confirmando !== null}
+        onClose={() => setConfirmando(null)}
+        size="sm"
+        title={`${confirmando?.abiertaPor ?? 'Otra persona'} la tiene abierta`}
+        footer={
+          <div className="flex w-full flex-wrap justify-end gap-2">
+            <Button variant="secondary" className="min-h-12" onClick={() => setConfirmando(null)}>
+              Elegir otra
+            </Button>
+            <Button className="min-h-12" onClick={() => sala && confirmando && onElegir({ salaId: sala.id, puestoId: confirmando.id })}>
+              Entrar de todos modos
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-base text-slate-700">Entra solo si vas a reemplazarla: si las dos llaman desde {confirmando?.nombre}, el televisor mandaría a dos personas al mismo sitio.</p>
+      </Modal>
     </div>
   )
 }
@@ -261,12 +296,10 @@ function SelectorDePuesto({
 
 function EscritorioDelPuesto({
   eleccion,
-  veCitas,
   fija,
   onCambiar,
 }: {
   eleccion: PuestoElegido
-  veCitas: boolean
   /** Se la asigno el administrador: no hay otra que elegir. */
   fija: boolean
   onCambiar: () => void
@@ -338,8 +371,8 @@ function EscritorioDelPuesto({
   }, [recargar])
 
   const envio = useEnvioAlConsultorio({
-    veCitas,
-    alEnviar: (persona, quien) => {
+    alEnviar: (persona, quien, conCita) => {
+      if (conCita) toast.success('Llegada registrada', `${persona.nombreCompleto} espera al médico con la hora de su cita.`)
       setUltimoEnvio(persona)
       setMoviendo(null)
       if (quien.tipo === 'nueva') {
@@ -499,7 +532,7 @@ function EscritorioDelPuesto({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-slate-500">Admisiones{escritorio.sala.piso ? ` · ${escritorio.sala.piso}` : ''}</p>
-            <h1 className="truncate text-2xl font-semibold tracking-[-0.02em] text-tinta">{rotuloDelPuesto(escritorio.sala, escritorio.puesto)}</h1>
+            <h1 className="text-xl font-semibold tracking-[-0.02em] text-tinta sm:truncate sm:text-2xl">{rotuloDelPuesto(escritorio.sala, escritorio.puesto)}</h1>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -564,6 +597,7 @@ function EscritorioDelPuesto({
                     key={envios}
                     compacto
                     enfocar={enfocarRegistro}
+                    deLaVentanilla={eleccion.salaId}
                     salas={salasParaRegistrar}
                     alCambiar={() => {
                       void recargar()

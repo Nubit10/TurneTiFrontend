@@ -69,7 +69,7 @@ export type EstadoDeCarga = 'cargando' | 'listo' | 'sin_conexion'
  * falso. La pantalla sigue intentandolo sola.
  */
 export function mensajeSinCasillas(estado: EstadoDeCarga, motivo: MotivoDeFalloDeCarga | null = null): string {
-  if (estado === 'listo') return 'Aun no hay consultorios ni ventanillas activos.'
+  if (estado === 'listo') return 'Aún no hay consultorios ni ventanillas activos.'
   if (estado === 'sin_conexion' && motivo) return `${MENSAJE_DEL_FALLO[motivo]} La pantalla lo vuelve a intentar sola.`
   return 'Conectando con el sistema de turnos...'
 }
@@ -81,8 +81,8 @@ export function mensajeSinCasillas(estado: EstadoDeCarga, motivo: MotivoDeFalloD
 export type MotivoDeFalloDeCarga = 'sin_red' | 'servidor_ocupado' | 'error_del_servidor'
 
 const MENSAJE_DEL_FALLO: Record<MotivoDeFalloDeCarga, string> = {
-  sin_red: 'No hay conexion con el sistema de turnos. Revisa el internet de este televisor.',
-  servidor_ocupado: 'El sistema de turnos esta ocupado en este momento.',
+  sin_red: 'No hay conexión con el sistema de turnos. Revisa el internet de este televisor.',
+  servidor_ocupado: 'El sistema de turnos está ocupado en este momento.',
   error_del_servidor: 'El sistema de turnos tuvo un problema y no envio los turnos.',
 }
 

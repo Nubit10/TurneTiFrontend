@@ -108,7 +108,7 @@ export function origenDeRecuperacion(turno: TurnoParaRecuperar): OrigenDeRecuper
 
 /** El 409 del rellamado con la pantalla desactualizada: `aviso` de `exigirTurnoAbiertoEsperado`. */
 export function avisoAlRellamar(real: Turno): string {
-  return `Tu pantalla no estaba al dia: tienes en atencion al paciente del turno ${real.codigo}. Revisalo antes de volver a llamar a otro paciente.`
+  return `Tu pantalla no estaba al día: tienes en atención al paciente del turno ${real.codigo}. Revísalo antes de volver a llamar a otro paciente.`
 }
 
 export function esRecuperable(turno: TurnoParaRecuperar): boolean {
@@ -118,7 +118,7 @@ export function esRecuperable(turno: TurnoParaRecuperar): boolean {
 /** Por que no se puede volver a llamar, segun el estado en que esta. */
 const MOTIVO_DEL_RECHAZO: Partial<Record<Turno['estado'], string>> = {
   EN_ESPERA: 'sigue en la fila de espera: lo llamas con "Llamar siguiente" cuando le toque, sin saltarte a nadie.',
-  CANCELADO: 'tiene el turno cancelado, asi que no se puede volver a llamar.',
+  CANCELADO: 'tiene el turno cancelado, así que no se puede volver a llamar.',
 }
 
 type TurnoParaDecidir = TurnoParaRecuperar & Pick<Turno, 'codigo' | 'profesionalId' | 'fechaGeneracion'>
@@ -145,7 +145,7 @@ function recuperarSiSigueLaJornada(turno: TurnoParaDecidir, jornada: JornadaDelI
 }
 
 function exigirDelDoctorYDeHoy(turno: TurnoParaDecidir, contexto: { profesionalId: string; hoy: string }) {
-  if (turno.profesionalId !== contexto.profesionalId) errorDeNegocio('Ese paciente no esta en tu agenda.')
+  if (turno.profesionalId !== contexto.profesionalId) errorDeNegocio('Ese paciente no está en tu agenda.')
   if (diaColombia(turno.fechaGeneracion) !== contexto.hoy) {
     errorDeNegocio('Solo se puede volver a llamar a un paciente de hoy.')
   }

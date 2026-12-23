@@ -191,6 +191,21 @@ export function loQueMuestraEnPalabras(
   return `${cuales}${admisiones ? ' y admisiones' : ''}${nota}`
 }
 
+/**
+ * Los consultorios que salen en un televisor con esa eleccion (SPEC-52): a esos,
+ * y solo a esos, se les puede poner una excepcion en «Columna Servicio».
+ */
+export function consultoriosQueMuestra(
+  muestra: LoQueMuestraElTelevisor,
+  elegidos: readonly string[],
+  sala: { consultorios: readonly { id: string }[] } | null | undefined,
+  todos: readonly { id: string }[],
+): Set<string> {
+  if (muestra === 'ninguno') return new Set()
+  if (muestra === 'consultorios') return new Set(elegidos)
+  return new Set((muestra === 'todo' ? todos : (sala?.consultorios ?? [])).map((c) => c.id))
+}
+
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */
 export function textoDeAparatos(t: Pick<TelevisorDeLaSala, 'aparatos' | 'aparatosConectados'>): string {
   const n = t.aparatos.length
@@ -253,11 +268,6 @@ const porNumero = (a: { numero: number | null; nombre: string }, b: { numero: nu
 export function consultoriosDeLaSalaDesdeElBackend(valor: unknown): ConsultorioDeLaSala[] {
   if (!Array.isArray(valor)) return []
   return valor.map(consultorioDeLaSalaDesde).filter((c): c is ConsultorioDeLaSala => c !== null).sort(porNumero)
-}
-
-/** Los ids de todas las ventanillas de admisiones: no se ponen en salas ni en televisores. */
-export function idsDePuestos(salas: readonly Pick<Sala, 'puestos'>[]): Set<string> {
-  return new Set(salas.flatMap((s) => s.puestos.map((p) => p.id)))
 }
 
 /** La sala de cada consultorio, segun `GET /rooms`. */

@@ -180,6 +180,12 @@ export default function FichaDelProfesional({
                 ))}
               </Seleccion>
             </Campo>
+            {editando?.consultorioDelDia?.temporal ? (
+              <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+                Hoy atiende en {editando.consultorioDelDia.nombre}, un consultorio temporal{hastaElDia(editando.consultorioDelDia.hasta)}. El de esta ficha vuelve a mandar cuando
+                termine; para quitarlo antes, hazlo en Citas, en la tarjeta del médico.
+              </p>
+            ) : null}
             {formulario.moduloId ? (
               <InterruptorConAyuda
                 titulo="Consultorio fijo"
@@ -221,6 +227,9 @@ export default function FichaDelProfesional({
     </form>
   )
 }
+
+/** " hasta el 24/12"; sin fecha, nada. */
+const hastaElDia = (hasta: string | null) => (hasta ? ` hasta el ${hasta.slice(8, 10)}/${hasta.slice(5, 7)}` : '')
 
 function JornadaHabitual({ elegida, onElegir }: { elegida: Jornada; onElegir: (jornada: Jornada) => void }) {
   const grupo = useId()

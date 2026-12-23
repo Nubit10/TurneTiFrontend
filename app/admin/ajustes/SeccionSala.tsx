@@ -10,7 +10,7 @@
  *   subirlo (`EditorLogo`).
  * - Sonido y voz: sonido encendido y volumen de la campana (`/api/settings`)
  *   y la voz del llamado (`/api/settings/voice`), cada una con su Guardar.
- * - Televisores: los vinculados, sus grupos y el PIN.
+ * - Televisores: las salas, sus televisores y sus dispositivos.
  *
  * Una pestana se monta la primera vez que se abre y despues queda montada
  * (oculta): cambiar de pestana no borra lo que se estaba editando.
@@ -172,7 +172,7 @@ function ParteCartelera({
           </TarjetaDeAjuste>
         </div>
         <div className="space-y-6">
-          <TarjetaDeAjuste titulo="Logo del hospital" descripcion="Sale en el televisor, la barra lateral, el ingreso y los reportes en PDF. Se guarda al subirlo.">
+          <TarjetaDeAjuste titulo="Logo del negocio" descripcion="Sale en el televisor, la barra lateral, el ingreso y los reportes en PDF. Se guarda al subirlo.">
             <EditorLogo />
           </TarjetaDeAjuste>
         </div>
@@ -228,8 +228,8 @@ function ParteSonido({ ajustes, guardar }: { ajustes: AjustesDelNegocio; guardar
   return (
     <div className="grid gap-6 xl:grid-cols-[380px_minmax(0,1fr)] xl:items-start">
       <TarjetaDeAjuste
-        titulo="Campana del llamado"
-        descripcion="Suena en el televisor cada vez que se llama a un paciente."
+        titulo="Sonido de los televisores"
+        descripcion="La campana y la voz de cada llamado, en todos los televisores."
         className="xl:sticky xl:top-6"
         pie={
           <>
@@ -245,13 +245,13 @@ function ParteSonido({ ajustes, guardar }: { ajustes: AjustesDelNegocio; guardar
         <div className="space-y-5">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-semibold text-slate-800">Sonar en cada llamado</p>
+              <p className="text-sm font-semibold text-slate-800">Sonido encendido</p>
               <p className="text-xs leading-5 text-slate-500">Apagado: ni campana ni voz; la pantalla sigue mostrando los turnos.</p>
             </div>
             <Interruptor
               activo={sonido.audioActivo}
               onChange={(audioActivo) => setBorrador({ ...sonido, audioActivo })}
-              etiqueta="Sonar en cada llamado"
+              etiqueta="Sonido encendido"
             />
           </div>
           <Campo etiqueta={`Volumen de la campana (${Math.round(sonido.volumen * 100)}%)`}>
@@ -271,7 +271,7 @@ function ParteSonido({ ajustes, guardar }: { ajustes: AjustesDelNegocio; guardar
           </Button>
         </div>
       </TarjetaDeAjuste>
-      <TarjetaVozDelLlamado />
+      <TarjetaVozDelLlamado sonidoActivo={guardado.audioActivo} />
     </div>
   )
 }

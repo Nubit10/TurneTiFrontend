@@ -250,6 +250,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.entraCon = token.entraCon === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL'
       session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
+      session.ingreso = token.iniciada ?? 0
       // `token.accessToken` NO se copia aqui: no debe llegar al navegador.
       return session
     },

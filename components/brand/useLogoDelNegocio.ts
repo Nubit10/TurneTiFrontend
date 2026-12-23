@@ -27,12 +27,14 @@ const PERSONAL: FuenteDelLogo = { tipo: 'personal' }
 /** De donde sale el logo en esta parte de la pagina. Por defecto, el del personal. */
 export const ContextoFuenteDelLogo = createContext<FuenteDelLogo>(PERSONAL)
 
-type Leido = { ruta: string; url: string | null }
+type Leido = { ruta: string; url: string | null; nombre: string | null }
 
 /** Lo leido en esta pagina, compartido por todos los logos. */
 let leido: Leido | null = null
 let pidiendo: { ruta: string; promesa: Promise<void> } | null = null
 const oyentes = new Set<() => void>()
+
+const nombreLeidoDe = (ruta: string) => (leido?.ruta === ruta ? leido.nombre : null)
 
 function avisar() {
   for (const oyente of oyentes) oyente()
@@ -43,11 +45,13 @@ function leer(ruta: string): Promise<void> {
   const promesa = pedir<unknown>(ruta, { sinRedirigirAlLogin: true })
     .then(
       (cuerpo) => {
-        leido = { ruta, url: estadoDeLaMarcaDesde(cuerpo).logo?.url ?? null }
+        const { logo, nombre } = estadoDeLaMarcaDesde(cuerpo)
+        leido = { ruta, url: logo?.url ?? null, nombre }
       },
       () => {
         // Sin red o sin permiso: el de fabrica, nunca una imagen rota.
-        leido = { ruta, url: null }
+        // El nombre ya leido sigue siendo cierto: se queda.
+        leido = { ruta, url: null, nombre: nombreLeidoDe(ruta) }
       },
     )
     .finally(() => {
@@ -61,6 +65,23 @@ function leer(ruta: string): Promise<void> {
 /** Lo leido ya no vale (el televisor se vinculo a otro negocio): el proximo logo lo vuelve a pedir. */
 export function olvidarLogoLeido(): void {
   leido = null
+}
+
+/** El nombre que ya se leyo en esta pagina, sin pedir nada (para el aviso de error del televisor). */
+export function nombreDelNegocioLeido(): string | null {
+  return leido?.nombre ?? null
+}
+
+/**
+ * El nombre del negocio (SPEC-51), de la misma lectura que el logo. `null` si
+ * no se sabe (sin red al arrancar) y `undefined` mientras se averigua.
+ */
+export function useNombreDelNegocio(): string | null | undefined {
+  const ruta = rutaDeLectura(useContext(ContextoFuenteDelLogo))
+  // Pide, comparte y repinta: lo mismo que el logo.
+  useLogoDelNegocio()
+  if (!ruta) return null
+  return leido?.ruta === ruta ? leido.nombre : undefined
 }
 
 function rutaDeLectura(fuente: FuenteDelLogo): string | null {
@@ -84,12 +105,12 @@ export function useLogoDelNegocio(fuenteExplicita?: FuenteDelLogo): string | nul
     const repintar = () => setVuelta((n) => n + 1)
     oyentes.add(repintar)
     if (ruta && leido?.ruta !== ruta) void leer(ruta)
-    const dejar = alCambiarElLogo(({ logo }) => {
+    const dejar = alCambiarElLogo(({ logo, nombre }) => {
       if (ruta) {
         if (logo === undefined) {
           void leer(ruta)
         } else {
-          leido = { ruta, url: logo?.url ?? null }
+          leido = { ruta, url: logo?.url ?? null, nombre: nombre ?? nombreLeidoDe(ruta) }
           avisar()
         }
         return

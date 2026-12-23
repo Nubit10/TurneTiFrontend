@@ -162,9 +162,9 @@ export type TurnoDelDia = Pick<
   'id' | 'servicioId' | 'estado' | 'fechaGeneracion' | 'horaLlamado' | 'moduloId' | 'profesionalId' | 'nombrePaciente'
 >
 
-/** Los turnos de `GET /api/reports/tickets`, para "Turnos en curso" (SPEC-49). */
+/** Los turnos de `GET /api/tickets/today`, para "Turnos en curso" (SPEC-51). */
 export function turnosDelDiaDesdeElBackend(respuesta: unknown): TurnoDelDia[] {
-  return lista(esObjeto(respuesta) ? respuesta.rows : null).flatMap((fila) => {
+  return lista(respuesta).flatMap((fila) => {
     const estado = ESTADO_DEL_TURNO[fila.status as TicketStatus]
     if (!estado || typeof fila.ticketId !== 'string') return []
     return [{

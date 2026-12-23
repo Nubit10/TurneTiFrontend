@@ -323,7 +323,6 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           key={televisorAbierto.id}
           televisor={televisorAbierto}
           salas={salas}
-          servicios={catalogo.servicios}
           consultorios={consultorios}
           codigoDelNegocio={codigoDelNegocio}
           alCambiarLosDeLaSala={(salaId) => {

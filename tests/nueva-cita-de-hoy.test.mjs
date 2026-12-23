@@ -105,7 +105,7 @@ test('las citas de hoy del paciente se encuentran por documento exacto, escrito 
   assert.deepEqual(citas.map((c) => c.id), ['c1', 'c4'])
   assert.equal(citas[0].profesionalNombre, 'DRA. ANA RUIZ')
   assert.equal(citas[0].moduloNombre, 'Consultorio 1')
-  assert.equal(citas[1].profesionalNombre, 'Doctor sin columna')
+  assert.equal(citas[1].profesionalNombre, 'Médico sin columna')
 })
 
 test('un documento parecido o a medio escribir no trae citas de otro paciente', () => {

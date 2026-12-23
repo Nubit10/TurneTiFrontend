@@ -106,7 +106,7 @@ const COMPARACION: { funcion: string; tv: Celda; solo: Celda }[] = [
   { funcion: 'Estadísticas, historial y reportes en PDF', tv: true, solo: true },
   { funcion: 'Pantalla de sala con nombre y consultorio', tv: true, solo: 'En tu pantalla' },
   { funcion: 'Voz por consultorio y campana de aviso', tv: true, solo: 'En tu pantalla' },
-  { funcion: 'Grupos de televisores y logo de tu institución', tv: true, solo: 'En tu pantalla' },
+  { funcion: 'Televisores por sala y logo de tu institución', tv: true, solo: 'En tu pantalla' },
   { funcion: 'Televisor para la sala de espera', tv: true, solo: false },
   { funcion: 'App Android instalada en el televisor', tv: true, solo: false },
   { funcion: 'Implementación y acompañamiento', tv: true, solo: true },

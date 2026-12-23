@@ -159,7 +159,7 @@ export default function IntegracionesClient() {
         <div>
           <h2 className="text-xl font-semibold tracking-[-0.015em] text-tinta">Integraciones</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Conecta DigiTurno con el sistema de tu negocio (Salud Plus u otro). Cada conexión tiene su llave y sus permisos.
+            Conecta Turnetix con el sistema de tu negocio (Salud Plus u otro). Cada conexión tiene su llave y sus permisos.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -200,7 +200,7 @@ export default function IntegracionesClient() {
             <EmptyState
               icon={PlugsConnected}
               title="Todavía no hay conexiones"
-              description="Crea una para que el sistema de tu negocio mande la agenda a DigiTurno y reciba los turnos."
+              description="Crea una para que el sistema de tu negocio mande la agenda a Turnetix y reciba los turnos."
               action={
                 <Button onClick={() => setEditando('nueva')}>
                   <Plus size={16} weight="bold" aria-hidden />

@@ -163,8 +163,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-46 Traer la agenda de Salud Plus | en progreso: conectada; falta la prueba por el túnel con `admin` y credenciales de Salud Plus |
 | SPEC-47 Ventanillas de admisiones y envío al consultorio | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-48 Sin códigos ni números de turno | en progreso: hecha; falta la prueba por el túnel con `admin` y un PIN, y la fase 2 del Backend |
-| SPEC-49 El Frontend usa todo lo que tiene el Backend | hecha y probada en local contra la fase 2; falta el túnel y D-2 (cuatro cambios en el Backend) |
-| SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; falta que el 3010 pase a la fase 2 y repetirla por el túnel |
+| SPEC-49 El Frontend usa todo lo que tiene el Backend | hecha y probada en local contra la fase 2; D-2 cerrada con SPEC-51 |
+| SPEC-51 Nombre real del negocio en el televisor y Turnos en curso sin Reportes | hecha y probada en local; necesita la SPEC-45 del Backend |
+| SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
+| SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
+| SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; el 3010 ya está en la fase 2; falta que el dueño la pruebe en su base |
 | SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
 ## Tablero de tareas
@@ -332,14 +336,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
-- SPEC-50 T-50.8: repetir la prueba por el túnel cuando el 3010 pase a la fase 2
-  (hasta entonces no se puede asignar persona a una ventanilla). El dueño lo dejó
-  para después; pasos en `docs/PASAR-A-LA-FASE-2.md` del Backend.
-- SPEC-49 D-2: el dueño decide si pasa al Backend `docs/backend/prompt-lo-que-falta.md`
-  (nombre del negocio en el televisor, «Turnos en curso» sin Reportes, unificar
-  consultorios, red del hospital).
-- SPEC-48 T-48.7: espera que el túnel pase a la fase 2, y eso espera la prueba
-  T-48.6. Entonces: repetir la prueba, ver que el nombre no salga en ninguna URL de
+- El túnel ya no es requisito para probar (el dueño, 22-dic-2026): el Backend está en
+  este equipo. Las pruebas pendientes "por el túnel" se hacen en local contra el 3010.
+- El 3010 ya tiene la versión nueva del Backend (22-dic-2026: su fase 2, SPEC-44 y
+  SPEC-45). SPEC-50 T-50.8 y SPEC-51: falta que el dueño pruebe en su base asignar una
+  persona a una ventanilla y llamar. Comprobado allí solo con lecturas.
+- SPEC-48 T-48.7: ya se puede hacer (el 3010 está en la fase 2): repetir la prueba, ver que el nombre no salga en ninguna URL de
   Citas, quitar el `GET` de respaldo (`lib/api/agenda-de-citas.ts`) y avisar al
   Backend.
 - SPEC-45 T-45.5: que el dueño revise la vista del médico
@@ -380,8 +382,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 `backend/configuracion.ts`
   (`/settings`), voz de la pantalla (`/screens/voice/:id`), logo (`/brand`,
   SPEC-29), catálogos (`lib/api/catalogos-del-backend.ts`). Lista al día:
-  `docs/arquitectura/rutas-del-monolito.md`. Sin equivalente: red del hospital, estadísticas, historial, histórico,
-  simulación, ocupación/unificar/actividad de consultorios, pantallas de
+  `docs/arquitectura/rutas-del-monolito.md`. Sin equivalente: estadísticas, historial, histórico,
+  simulación, ocupación/actividad de consultorios, pantallas de
   demostración y la ventanilla del operador (pendientes, llamar, repetir).
 - T-03.1 Contrato contra el Backend real (Swagger en `<TURNOS_API_URL>/api/docs`).
   Hecho: login `{ username, password }`, roles ADMIN/OPERATOR, renovación con
@@ -433,6 +435,34 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 22-dic-2026 — SPEC-54: recorrido de cada flujo por rol y corrección de lo que no dejaba
+  terminar, se contradecía o confundía: la admisionista registra la llegada de la cita al
+  enviar al médico, «Nueva cita» ofrece a todos los médicos, «Primeros pasos» para un
+  negocio nuevo, una sola forma de decir la hora (`horaEn12`, `aLaHora`) y una sola palabra
+  por cosa. Contrato: SPEC-48 del Backend. 1350 pruebas y navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-53: el portero toca a qué admisión va (solo las suyas), la ventanilla
+  de la admisionista se define en Usuarios (fija o la elige en cada ingreso) y el login
+  ya no entra en un círculo con una sesión que el Backend rechazó.
+- 22-dic-2026 — SPEC-52: la sala de un consultorio se cambia solo en Televisores y el
+  servicio Admisiones solo en Admisiones; la voz avisa si el sonido está apagado; el
+  televisor de publicidad no ofrece voz, el de admisiones no ofrece la columna Servicio y
+  el de consultorios solo pone excepciones a los que muestra. Contrato: SPEC-46 del
+  Backend. Borradas, con el sí del dueño, las pantallas viejas sin menú `/operador`,
+  `/admin/historico` y `/operador/historico`. 1332 pruebas y navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-51: el televisor muestra el nombre real del negocio (`name` de
+  `/screens/brand`, en vivo con `brand.changed`) en vez del hospital escrito en el
+  código; «Turnos en curso» lee `/tickets/today` y no necesita Reportes. Contrato:
+  SPEC-45 del Backend. 1333 pruebas y prueba en el navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-49 T-49.10: segunda comparación con el Backend (fase 2 y
+  SPEC-44). La lista de usuarios se cortaba en 50: `lib/api/usuarios-del-backend.ts`
+  los pide todos (Usuarios y Admisiones). Repuesto `.env.example`; la dirección de
+  fábrica del Backend es el puerto 3010. Borrado el código de «Unificar
+  consultorios» y «Red del hospital»: el dueño las descartó. 1332 pruebas y jornada completa en vivo.
+  En GitHub.
 
 - 22-dic-2026 — SPEC-50: nueva pantalla Admisiones (`/admin/admisiones`): módulos,
   ventanillas y quién atiende cada una; la admisionista entra directo a la suya.

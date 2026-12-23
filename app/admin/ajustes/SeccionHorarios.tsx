@@ -63,7 +63,7 @@ export default function SeccionHorarios({ ajustes, guardar }: Props) {
         return
       }
       setBorrador(horariosDe(resultado))
-      toast.success('Horarios guardados', 'Los cambios ya rigen para todo el hospital.')
+      toast.success('Horarios guardados', 'Los cambios ya rigen para todos.')
     } catch (error) {
       toast.error('No se pudo guardar', mensajeDeError(error))
     } finally {

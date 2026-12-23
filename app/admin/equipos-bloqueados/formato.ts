@@ -1,15 +1,14 @@
 /** Horas y fechas de "Equipos bloqueados", en la hora de Colombia. */
-const formatoHora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const formatoHora = new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
 const formatoMomento = new Intl.DateTimeFormat('es-CO', {
   timeZone: 'America/Bogota',
   day: 'numeric',
   month: 'short',
-  hour: '2-digit',
+  hour: 'numeric',
   minute: '2-digit',
-  hourCycle: 'h23',
 })
 
-/** "15:23" */
+/** "3:23 p. m." */
 export const hora = (iso: string) => formatoHora.format(new Date(iso))
-/** "9 dic, 15:23" */
+/** "9 dic, 3:23 p. m." */
 export const momento = (iso: string) => formatoMomento.format(new Date(iso))

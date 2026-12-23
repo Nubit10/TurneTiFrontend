@@ -21,10 +21,10 @@ export default function ErrorGlobal({ retry }: ErrorInfo) {
   return (
     <html lang="es">
       <body className={GeistSans.className}>
-        <title>Algo salió mal | Sistema de Turnos</title>
+        <title>Algo salió mal | Turnetix</title>
         <PantallaDeError
           titulo="El sistema de turnos no pudo cargarse"
-          descripcion="Ocurrió un error inesperado. Pulsa Reintentar; si vuelve a pasar, avisa a la oficina de sistemas del hospital."
+          descripcion="Ocurrió un error inesperado. Pulsa Reintentar; si vuelve a pasar, avisa a la persona que administra el sistema."
         >
           <Button type="button" onClick={retry}>
             Reintentar

@@ -53,19 +53,19 @@ const MS_ESPERA_MAXIMA = 20_000
 
 /** Texto para cada fallo. Solo uno culpa a la contrasena, y a proposito. */
 export const MENSAJES_DE_INGRESO: Record<FalloDeIngreso, string> = {
-  credenciales_invalidas: 'Usuario o contrasena incorrectos.',
+  credenciales_invalidas: 'Usuario o contraseña incorrectos.',
   cuenta_en_espera:
-    'Por seguridad, esta cuenta quedo en espera tras varios intentos fallidos. Espera unos minutos (como maximo 15) y vuelve a intentarlo, o pide a sistemas que la revise.',
+    'Por seguridad, esta cuenta quedó en espera tras varios intentos fallidos. Espera unos minutos (como máximo 15) y vuelve a intentarlo, o pide a sistemas que la revise.',
   origen_en_espera:
     'Hay demasiados intentos de entrada desde esta red. Espera unos minutos y vuelve a intentarlo; si sigue pasando, avisa a sistemas.',
   fuente_no_disponible:
-    'No se pudo verificar tu acceso: el servidor del sistema no responde. Avisa a soporte; no es tu contrasena.',
+    'No se pudo verificar tu acceso: el servidor del sistema no responde. Avisa a soporte; no es tu contraseña.',
   sistema_del_negocio:
     'No pudimos validar tu usuario con el sistema del negocio. Intenta de nuevo; si sigue pasando, avisa a sistemas. No es tu contraseña.',
   servidor_ocupado:
-    'El servidor esta ocupado o reiniciandose y no pudo atenderte. Espera unos segundos y vuelve a intentarlo; no es tu contrasena.',
+    'El servidor está ocupado o reiniciándose y no pudo atenderte. Espera unos segundos y vuelve a intentarlo; no es tu contraseña.',
   sin_conexion:
-    'No hay conexion con el servidor: el internet esta caido o muy lento. Revisa la conexion y vuelve a intentarlo; no es tu contrasena.',
+    'No hay conexión con el servidor: el internet está caído o muy lento. Revisa la conexión y vuelve a intentarlo; no es tu contraseña.',
   fallo_inesperado:
     'No se pudo completar la entrada por un problema del sistema. Vuelve a intentarlo; si sigue pasando, avisa a sistemas.',
 }

@@ -144,7 +144,8 @@ const COLUMNAS_DE_INDICADORES = (primera: string) => [
   "Turnos",
   "Atendidos",
   "Ausentes",
-  "% atendidos",
+  // Sobre los llamados, no sobre todos como el "% atendidos" de Reportes.
+  "% que respondió",
   "Inasistencia",
   "Espera prom.",
   "Atención prom.",
@@ -208,9 +209,9 @@ export function TablaDeVentanilla({
     <Card padded={false} className={cn(cargando && "opacity-60")}>
       <CardHeader>
         <div>
-          <CardTitle>Turnos por servicio</CardTitle>
+          <CardTitle>Por funcionario</CardTitle>
           <p className="mt-1 text-sm font-medium text-slate-500">
-            Quién cerró cada turno de las filas por orden de llegada.
+            Quién cerró cada turno de admisiones y de las filas por orden de llegada.
           </p>
         </div>
       </CardHeader>
@@ -220,7 +221,7 @@ export function TablaDeVentanilla({
           "Turnos",
           "Atendidos",
           "Ausentes",
-          "% atendidos",
+          "% que respondió",
           "Espera prom.",
           "Atención prom.",
         ]}

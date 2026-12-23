@@ -26,7 +26,7 @@ test('sin el id, la confirmacion no vale nunca', () => {
 test('sin el id responde de inmediato 409 y pide recargar', () => {
   assert.throws(
     () => exigirPantallaAlDia({ confirmadoAntesDeHora: true }),
-    (error) => error.status === 409 && error.message === 'Tu pantalla es de una version anterior del sistema. Recarga la pagina y vuelve a llamar.',
+    (error) => error.status === 409 && error.message === 'Tu pantalla es de una versión anterior del sistema. Recarga la página y vuelve a llamar.',
   )
 })
 

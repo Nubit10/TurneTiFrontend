@@ -76,13 +76,13 @@ export function conConsultorioDelDia<P extends MedicoConConsultorio>(
 /** Como lo lee la tarjeta de Citas: "solo hoy", "solo este dia" o "hasta el DD/MM". */
 export function plazoVisible(asignacion: Pick<AsignacionTemporalConsultorio, 'hasta'>, dia: string, hoy: string): string {
   if (asignacion.hasta !== dia) return `hasta el ${asignacion.hasta.slice(8, 10)}/${asignacion.hasta.slice(5, 7)}`
-  return dia === hoy ? 'solo hoy' : 'solo este dia'
+  return dia === hoy ? 'solo hoy' : 'solo este día'
 }
 
 /** Las validaciones del plazo que no dependen de nadie mas. */
 export function motivoQueImpideAsignar(peticion: { desde: string; hasta: string; hoy: string }): string | null {
-  if (peticion.desde < peticion.hoy) return 'No se puede cambiar el consultorio de un dia que ya paso.'
-  if (peticion.hasta < peticion.desde) return 'La fecha final no puede ser antes del dia elegido.'
+  if (peticion.desde < peticion.hoy) return 'No se puede cambiar el consultorio de un día que ya pasó.'
+  if (peticion.hasta < peticion.desde) return 'La fecha final no puede ser antes del día elegido.'
   if (peticion.hasta > sumarDias(peticion.desde, DIAS_MAXIMOS)) {
     return 'El plazo es mayor a un año: para eso cambia el consultorio habitual en Profesionales.'
   }
@@ -120,7 +120,7 @@ export function jornadasSeCruzan(a: Jornada, b: Jornada) {
 export function planearAsignacion(peticion: PeticionDeAsignacion): PlanDeAsignacion {
   const dias = diasEntre(peticion.desde, peticion.hasta)
   if (dias.every((dia) => estaEn(peticion.profesional, peticion, dia))) {
-    return { tipo: 'error', motivo: 'El medico ya esta en ese consultorio todo el plazo.' }
+    return { tipo: 'error', motivo: 'El médico ya está en ese consultorio todo el plazo.' }
   }
   const decision = decidirCupo({ ...peticion, ocupantes: choquesEnElDestino(peticion, dias) })
   if (decision.tipo === 'lleno') return { tipo: 'error', motivo: decision.motivo }

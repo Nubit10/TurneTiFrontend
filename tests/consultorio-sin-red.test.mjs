@@ -310,7 +310,7 @@ test('el aviso de cierres de otra sesion nombra a los pacientes y no dice "tu se
   const aviso = avisoDeDescartados([cierre('t1'), cierre('t2')], 'otra-sesion', ['Ana Pérez', 'Luis Gómez'])
   assert.match(aviso.detalle, /Ana Pérez, Luis Gómez/)
   assert.doesNotMatch(aviso.detalle, /C-t/)
-  assert.match(aviso.detalle, /otra sesion/)
+  assert.match(aviso.detalle, /otra sesión/)
   assert.doesNotMatch(aviso.detalle, /tu sesion se cerro/)
   assert.match(avisoDeDescartados([cierre('t1')], 'sesion-cerrada').detalle, /\(1 paciente\)/)
 })

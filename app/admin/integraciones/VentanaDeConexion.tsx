@@ -129,7 +129,7 @@ export default function VentanaDeConexion({ conexion, onClose, alGuardar }: Prop
               <legend className="text-sm font-semibold text-slate-900">Webhook (opcional)</legend>
               <p className="mt-0.5 text-xs leading-5 text-slate-500">
                 {conEventos
-                  ? 'Avisar a una URL cuando pase algo. DigiTurno hará un POST firmado a esta dirección. Si no responde, reintenta durante unas 21 horas.'
+                  ? 'Avisar a una URL cuando pase algo. Turnetix hará un POST firmado a esta dirección. Si no responde, reintenta durante unas 21 horas.'
                   : "Necesita el permiso 'Recibir eventos'."}
               </p>
             </div>

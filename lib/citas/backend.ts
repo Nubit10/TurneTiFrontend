@@ -308,7 +308,7 @@ export function choquesDesdeBackend(cuerpo: unknown): ChoqueDeConsultorio[] | nu
     .filter(esObjeto)
     .map((c) => ({
       id: texto(c, ['id']) ?? '',
-      nombre: texto(c, ['name']) ?? 'Otro medico',
+      nombre: texto(c, ['name']) ?? 'Otro médico',
       jornada: jornadaDesdeBackend(c.shift) ?? 'COMPLETA',
       pacientes: numero(c, ['patients']) ?? 0,
     }))
@@ -432,7 +432,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
       const id = texto(o, ['id'])
       const nombre = texto(o, ['name'])
       if (!id || !nombre) return []
-      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), salaId: texto(o, ['roomId']) }]
+      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), salaId: texto(o, ['roomId']), ...(o.isDesk === true ? { esVentanilla: true } : {}) }]
     })
 }
 
@@ -542,7 +542,11 @@ export function destinosDesdeBackend(cuerpo: unknown): GrupoDeDestino[] {
     const medicos = (Array.isArray(g.professionals) ? g.professionals : []).filter(esObjeto).flatMap((m) => {
       const id = texto(m, ['id'])
       const nombre = texto(m, ['name'])
-      return id && nombre ? [{ id, nombre, consultorio: texto(m, ['office']), jornada: jornadaDesdeBackend(m.shift) ?? 'COMPLETA' }] : []
+      if (!id || !nombre) return []
+      const agendable = Array.isArray(m.bookable)
+        ? m.bookable.map(jornadaDesdeBackend).filter((j): j is 'MANANA' | 'TARDE' => j === 'MANANA' || j === 'TARDE')
+        : undefined
+      return [{ id, nombre, consultorio: texto(m, ['office']), jornada: jornadaDesdeBackend(m.shift) ?? 'COMPLETA', ...(agendable ? { agendable } : {}) }]
     })
     return servicioId && medicos.length > 0 ? [{ servicioId, servicio: texto(g, ['service']) ?? '', medicos }] : []
   })

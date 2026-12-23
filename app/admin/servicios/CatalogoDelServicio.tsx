@@ -59,7 +59,7 @@ interface Props {
   textos: TextosDelCatalogo
   /** Sin la seccion `services` del Backend: la lista se ve, sin botones. */
   puedeEditar: boolean
-  /** Lo que le quedo a una ventanilla de antes: solo la lista, sin agregar. */
+  /** Lo que le quedo de antes a un servicio por orden de llegada: solo la lista, sin agregar. */
   soloQuitar?: boolean
   /** Tras cada cambio: vuelve a pedir el catalogo. */
   alCambiar: () => Promise<void>
@@ -391,7 +391,7 @@ function Fila({
           <p className={cn('truncate text-sm font-semibold', elemento.activo ? 'text-tinta' : 'text-slate-500')}>{elemento.nombre}</p>
           <p className="flex items-center gap-1 text-xs text-slate-500">
             {soloQuitar ? (
-              `${textos.singular.charAt(0).toUpperCase()}${textos.singular.slice(1)} sin uso en una ventanilla`
+              `${textos.singular.charAt(0).toUpperCase()}${textos.singular.slice(1)} sin uso en un servicio por orden de llegada`
             ) : elemento.activo ? (
               <>
                 <CheckCircle size={12} weight="fill" className="text-emerald-500" aria-hidden="true" />

@@ -136,7 +136,7 @@ function anotarSinAudio(identidad: string) {
 
 /** 400/401/403 son de programacion o de sesion: se registran (sin el texto, que trae el nombre). */
 function registrarFallaDelAudio(estado: number) {
-  if (estado === 400 || estado === 401 || estado === 403) console.warn(`[voz] El audio del servidor respondio ${estado}: se dice con la voz del equipo.`)
+  if (estado === 400 || estado === 401 || estado === 403) console.warn(`[voz] El audio del servidor respondió ${estado}: se dice con la voz del equipo.`)
 }
 
 async function bajarAudio(pedido: PedidoDeVoz, senal: AbortSignal): Promise<Blob | null> {
@@ -279,7 +279,7 @@ function soltarColaAtascada(sintesis: SpeechSynthesis) {
 
 /** Para quien revise el equipo: por que el llamado no se dice en voz alta. */
 function avisarSinVozEnEspanol(): null {
-  console.warn('[voz] Este navegador no tiene ninguna voz en español: el llamado no se dice (suena el aviso solo si esta encendido). Instale una voz en español en el sistema o configure Piper en el servidor.')
+  console.warn('[voz] Este navegador no tiene ninguna voz en español: el llamado no se dice (suena el aviso solo si está encendido). Instale una voz en español en el sistema o configure Piper en el servidor.')
   return null
 }
 

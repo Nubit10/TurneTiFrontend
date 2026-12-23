@@ -13,14 +13,14 @@ const appUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
-  applicationName: 'Sistema de Turnos',
+  applicationName: 'Turnetix',
   title: {
-    default: 'Sistema de Turnos | ESE Hospital San Rafael de Chinu',
-    template: '%s | Sistema de Turnos',
+    default: 'Turnetix | Sistema de turnos',
+    template: '%s | Turnetix',
   },
   description:
-    'Gestion, llamado y visualizacion de turnos de atencion al usuario de la ESE Hospital San Rafael de Chinu.',
-  authors: [{ name: 'ESE Hospital San Rafael de Chinu' }],
+    'Gestión, llamado y visualización de turnos de atención al usuario.',
+  authors: [{ name: 'Turnetix' }],
   manifest: '/manifest.webmanifest',
   alternates: { canonical: '/' },
   appleWebApp: {

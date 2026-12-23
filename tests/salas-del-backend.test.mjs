@@ -13,7 +13,7 @@ const {
   disenoDesdeElBackend,
   copiarLoQueMuestra,
   disenoHaciaElBackend,
-  idsDePuestos,
+  consultoriosQueMuestra,
   loQueTiene,
   loQueMuestraEnPalabras,
   pantallaDelTelevisorDesdeElBackend,
@@ -176,9 +176,18 @@ test('copiar de otro televisor no agrega lo que este no tiene (SPEC-50)', () => 
   assert.equal(copiarLoQueMuestra(soloAdmisiones, { consultorios: true, admisiones: false }), null)
 })
 
-test('consultorios: puestos, sala de cada uno y grupos por servicio', () => {
+test('los consultorios que salen en un televisor (SPEC-52)', () => {
+  const sala = { consultorios: [{ id: 'a' }] }
+  const todos = [{ id: 'a' }, { id: 'b' }]
+  assert.deepEqual([...consultoriosQueMuestra('sala', ['b'], sala, todos)], ['a'])
+  assert.deepEqual([...consultoriosQueMuestra('consultorios', ['b'], sala, todos)], ['b'])
+  assert.deepEqual([...consultoriosQueMuestra('todo', [], null, todos)], ['a', 'b'])
+  assert.deepEqual([...consultoriosQueMuestra('ninguno', ['b'], sala, todos)], [])
+  assert.deepEqual([...consultoriosQueMuestra('sala', [], null, todos)], [])
+})
+
+test('consultorios: sala de cada uno y grupos por servicio', () => {
   const salas = salasDesdeElBackend(ROOMS)
-  assert.deepEqual([...idsDePuestos(salas)], ['p1'])
   assert.deepEqual(salaDeCadaConsultorio(salas).get('o3'), { id: 'r1', nombre: 'Sala de espera' })
   const grupos = agruparPorServicio([
     { id: 'b', nombre: 'Cons 2', numero: 2, servicio: 'Odontología' },

@@ -8,7 +8,7 @@
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 import { casillaDesdeSlot } from '@/lib/cartelera/backend'
 import { vozDelServidorDesde } from '@/lib/voz/backend'
-import { logoDelAviso } from '@/lib/marca/backend'
+import { logoDelAviso, nombreDelNegocioDesde } from '@/lib/marca/backend'
 
 export type MensajeDelCanal =
   | { tipo: 'listo'; alDia: boolean }
@@ -61,7 +61,7 @@ function eventoDesdeBackend(m: Objeto): EventoTurno | null {
           }
         : null
     case 'brand.changed':
-      return { tipo: 'marca.cambiada', logo: logoDelAviso(m.logo) }
+      return { tipo: 'marca.cambiada', logo: logoDelAviso(m.logo), nombre: nombreDelNegocioDesde(m.name) }
     default:
       return null
   }

@@ -1,7 +1,9 @@
 # Prompt para el Backend: lo que al Frontend le falta (SPEC-49)
 
+> **Hecho el 22-dic-2026** (SPEC-45 del Backend, SPEC-51 aquí). Queda como historia.
+
 El Frontend ya no llama ninguna ruta que el Backend no tenga
-(`tests/rutas-del-backend.test.mjs`). Al compararlos quedaron cuatro cosas que
+(`tests/rutas-del-backend.test.mjs`). Al compararlos quedaron dos cosas que
 solo se pueden hacer con un cambio en el Backend. Cada una necesita la
 aprobación del dueño antes de escribir código.
 
@@ -25,18 +27,10 @@ y no `reports` le sale «Falta el permiso de Reportes».
   `ticketId`, `status`, `serviceId`, `professionalId`, `officeId`, `arrivedAt`,
   `firstCalledAt` y `patient`. Sin documento: esa pantalla no lo usa.
 
-## 3. Unificar consultorios
+## Descartadas por el dueño (22-dic-2026)
 
-El monolito unía dos consultorios que eran la misma puerta escrita de dos formas
-(pasaba médicos, citas, asignaciones y turnos al que se queda, y desactivaba el
-otro). En el Backend no existe. Mientras tanto el Frontend quitó el botón, y el
-aviso de «número repetido» sugiere corregir el número o desactivar uno.
-
-## 4. Red del hospital
-
-El monolito guardaba la IP pública del hospital para decir si un equipo bloqueado
-por PIN estaba adentro o afuera. En el Backend no existe (SPEC-17 dejó por fuera
-la ubicación). El Frontend quitó la opción de Ajustes.
+Unificar consultorios y la red del hospital eran del sistema viejo, que ya no se
+usa. No se piden al Backend y su código salió del Frontend.
 
 ## Al terminar
 

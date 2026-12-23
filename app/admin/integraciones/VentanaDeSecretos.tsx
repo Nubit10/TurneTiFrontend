@@ -63,7 +63,7 @@ export default function VentanaDeSecretos({ secretos, motivo, onClose }: Props) 
           <Secreto titulo="Secreto de entrada" valor={secretos.inboundSecret} para="Con él su sistema firma los webhooks que nos manda." />
         ) : null}
         {secretos.webhookSecret ? (
-          <Secreto titulo="Secreto del webhook" valor={secretos.webhookSecret} para="Con él su sistema comprueba que los avisos que recibe son de DigiTurno." />
+          <Secreto titulo="Secreto del webhook" valor={secretos.webhookSecret} para="Con él su sistema comprueba que los avisos que recibe son de Turnetix." />
         ) : null}
         <Secreto
           titulo="Id de la conexión"

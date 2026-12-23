@@ -17,7 +17,7 @@ import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import { Campo, Entrada } from '@/components/admin/Campos'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { cn } from '@/lib/ui'
-import { ETIQUETA_CORTA_JORNADA } from '@/lib/turnos/tiempo'
+import { ETIQUETA_CORTA_JORNADA, horaEn12 } from '@/lib/turnos/tiempo'
 import {
   MOTIVOS_RAPIDOS,
   filtrarDestinos,
@@ -152,7 +152,7 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
           </div>
           <div className="flex flex-wrap gap-x-2">
             <dt className="text-slate-500">Hora:</dt>
-            <dd className="font-semibold tabular-nums text-slate-900">{cita?.hora} (se mantiene)</dd>
+            <dd className="font-semibold tabular-nums text-slate-900">{cita ? horaEn12(cita.hora) : ''} (se mantiene)</dd>
           </div>
         </dl>
 
@@ -181,7 +181,7 @@ export default function CambiarProfesional({ cita, fecha, ahora, onClose, onMovi
           </span>
           <ArrowRight size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
           <span className="min-w-0 flex-1 text-right">
-            <span className="block text-xs text-slate-500">Pasa a · {cita?.hora}</span>
+            <span className="block text-xs text-slate-500">Pasa a · {cita ? horaEn12(cita.hora) : ''}</span>
             <span className="block truncate font-medium text-slate-900">{elegido?.nombre}</span>
           </span>
         </div>

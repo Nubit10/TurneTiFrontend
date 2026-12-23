@@ -83,26 +83,26 @@ export const CAMPOS: Record<CampoCartelera, DefinicionDeCampo> = {
   documento: {
     campo: 'documento',
     titulo: 'Documento',
-    descripcion: 'Ultimos 4 digitos del documento del paciente (nunca el documento completo).',
+    descripcion: 'Últimos 4 dígitos del documento del paciente (nunca el documento completo).',
     forma: 'cifra',
     datoPersonal: true,
   },
   especialidad: {
     campo: 'especialidad',
     titulo: 'Servicio',
-    descripcion: 'Servicio o tipo de atencion del consultorio, con su abreviatura si tiene una.',
+    descripcion: 'Servicio o tipo de atención del consultorio, con su abreviatura si tiene una.',
     forma: 'texto',
   },
   consultorio: {
     campo: 'consultorio',
     titulo: 'N.º',
-    descripcion: 'Numero del consultorio donde se atiende el turno (el del nombre del consultorio).',
+    descripcion: 'Número del consultorio donde se atiende el turno (el del nombre del consultorio).',
     forma: 'cajita',
   },
   medico: {
     campo: 'medico',
-    titulo: 'Medico',
-    descripcion: 'Nombre del profesional que llamo al paciente.',
+    titulo: 'Médico',
+    descripcion: 'Nombre del profesional que llamó al paciente.',
     forma: 'nombre',
     reservaEm: 11.5,
     // Un apellido mediano en su renglon ("JARAMILLO", unos 6,5 em) y algo de aire.
@@ -111,19 +111,19 @@ export const CAMPOS: Record<CampoCartelera, DefinicionDeCampo> = {
   horaLlamado: {
     campo: 'horaLlamado',
     titulo: 'Hora',
-    descripcion: 'Hora del ultimo llamado.',
+    descripcion: 'Hora del último llamado.',
     forma: 'cifra',
   },
   programa: {
     campo: 'programa',
     titulo: 'Programa',
-    descripcion: 'Programa del medico (PYM, Cronicos...) si tiene uno solo; con varios o ninguno queda en blanco.',
+    descripcion: 'Programa del médico (PYM, Crónicos...) si tiene uno solo; con varios o ninguno queda en blanco.',
     forma: 'texto',
   },
   especialidadMedico: {
     campo: 'especialidadMedico',
     titulo: 'Especialidad',
-    descripcion: 'Especialidad del medico (Pediatria, Ginecologia...) si tiene una sola; con varias o ninguna queda en blanco.',
+    descripcion: 'Especialidad del médico (Pediatría, Ginecología...) si tiene una sola; con varias o ninguna queda en blanco.',
     forma: 'texto',
   },
 }
@@ -228,16 +228,16 @@ export function problemaDeColumnas(columnas: readonly ColumnaCartelera[]): strin
   const vistos = new Set<string>()
   for (const columna of columnas) {
     if (!esCampoCartelera(columna.campo)) return 'Hay una columna con un campo que no existe.'
-    if (vistos.has(columna.campo)) return `La columna "${CAMPOS[columna.campo].titulo}" esta repetida.`
+    if (vistos.has(columna.campo)) return `La columna "${CAMPOS[columna.campo].titulo}" está repetida.`
     vistos.add(columna.campo)
     const titulo = columna.titulo.trim()
-    if (!titulo) return `Ponle un titulo a la columna de ${CAMPOS[columna.campo].titulo.toLowerCase()}.`
-    if (titulo.length > MAXIMO_TITULO) return `El titulo "${titulo}" es demasiado largo (maximo ${MAXIMO_TITULO} letras).`
+    if (!titulo) return `Ponle un título a la columna de ${CAMPOS[columna.campo].titulo.toLowerCase()}.`
+    if (titulo.length > MAXIMO_TITULO) return `El título "${titulo}" es demasiado largo (máximo ${MAXIMO_TITULO} letras).`
   }
   const activas = columnas.filter((columna) => columna.activa).length
-  if (activas === 0) return 'Deja al menos una columna activa: sin columnas la cartelera queda vacia.'
+  if (activas === 0) return 'Deja al menos una columna activa: sin columnas la cartelera queda vacía.'
   if (activas > MAXIMO_COLUMNAS_ACTIVAS) {
-    return `Como mucho ${MAXIMO_COLUMNAS_ACTIVAS} columnas activas: con mas, no se leen desde el fondo de la sala.`
+    return `Como mucho ${MAXIMO_COLUMNAS_ACTIVAS} columnas activas: con más, no se leen desde el fondo de la sala.`
   }
   return null
 }
@@ -376,7 +376,7 @@ export function problemaDeAbreviaturas(abreviaturas: readonly Abreviatura[]): st
     if (clave.length < 2) return 'Escribe el nombre del servicio de cada abreviatura.'
     if (!abreviatura.trim()) return `Escribe la abreviatura de "${nombre.trim()}".`
     if (abreviatura.trim().length > MAXIMO_ABREVIATURA) {
-      return `La abreviatura de "${nombre.trim()}" es demasiado larga (maximo ${MAXIMO_ABREVIATURA} letras).`
+      return `La abreviatura de "${nombre.trim()}" es demasiado larga (máximo ${MAXIMO_ABREVIATURA} letras).`
     }
     if (vistos.has(clave)) return `"${nombre.trim()}" tiene dos abreviaturas: deja solo una.`
     vistos.add(clave)
@@ -441,12 +441,12 @@ function delMedicoEnLaColumna(casilla: CasillaDeCartelera, muestra: LoQueMuestra
   return ''
 }
 
-/** La hora del llamado, en hora de Colombia ("08:30 a. m."). */
+/** La hora del llamado, en hora de Colombia ("8:30 a. m."). */
 export function horaDeLlamado(iso: string | null | undefined): string {
   if (!iso) return ''
   const fecha = new Date(iso)
   if (Number.isNaN(fecha.getTime())) return ''
-  return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(fecha)
+  return new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }).format(fecha)
 }
 
 /** Como se escriben los ultimos digitos del documento: la parte oculta se marca. */

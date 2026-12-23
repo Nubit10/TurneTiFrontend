@@ -44,7 +44,7 @@ export default function FormularioDelConector({ formulario: f, cambiar, errores,
   const tipo = TIPOS_DE_CREDENCIAL.find((t) => t.tipo === f.credencial)
   return (
     <div className="space-y-5">
-      <Bloque numero={1} titulo="Credenciales" descripcion="Con qué entra DigiTurno al sistema del negocio.">
+      <Bloque numero={1} titulo="Credenciales" descripcion="Con qué entra Turnetix al sistema del negocio.">
         <div className="grid gap-4 md:grid-cols-2">
           <Dato campo="integrationId" etiqueta="Conexión que usa" obligatorio errores={errores} ayuda="Las citas entran a nombre de esta conexión.">
             <Seleccion value={f.integracionId} onChange={(e) => cambiar({ integracionId: e.target.value })}>
@@ -105,7 +105,7 @@ export default function FormularioDelConector({ formulario: f, cambiar, errores,
             <Dato campo="auth.loginUrl" etiqueta="Dirección para iniciar sesión" obligatorio errores={errores} className="md:col-span-2">
               <Entrada value={f.urlDeIngreso} onChange={(e) => cambiar({ urlDeIngreso: e.target.value })} placeholder="https://his.x.com/api/login" className="font-mono" />
             </Dato>
-            <Dato campo="auth.loginBody" etiqueta="Lo que se manda al iniciar sesión" errores={errores} className="md:col-span-2" ayuda="Usa {{username}} y {{password}}: DigiTurno pone los guardados.">
+            <Dato campo="auth.loginBody" etiqueta="Lo que se manda al iniciar sesión" errores={errores} className="md:col-span-2" ayuda="Usa {{username}} y {{password}}: Turnetix pone los guardados.">
               <textarea className={AREA} value={f.cuerpoDeIngreso} onChange={(e) => cambiar({ cuerpoDeIngreso: e.target.value })} spellCheck={false} />
             </Dato>
             <Dato campo="auth.tokenPath" etiqueta="Dónde viene el token" obligatorio errores={errores} ayuda="Por ejemplo $.data.token">
@@ -211,7 +211,7 @@ export default function FormularioDelConector({ formulario: f, cambiar, errores,
 
         <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
           <div className="hidden grid-cols-[220px_minmax(0,1fr)] gap-4 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-500 md:grid">
-            <span>Dato de DigiTurno</span>
+            <span>Dato de Turnetix</span>
             <span>Dónde viene en cada cita</span>
           </div>
           <ul className="divide-y divide-slate-100">

@@ -10,6 +10,7 @@
  *
  * TypeScript puro: sin red ni React. Pruebas en `tests/vinculacion.test.mjs`.
  */
+import { equipoLegible, ipLegible } from './nombre-del-equipo'
 import { aparatoDesdeElBackend, televisorDeLaSalaDesdeElBackend, type TelevisorDeLaSala } from './salas-del-backend'
 
 type Objeto = Record<string, unknown>
@@ -57,6 +58,15 @@ export function direccionDelQr(origen: string, codigo: string): string {
 }
 
 // --- El televisor --------------------------------------------------------------------------
+
+/**
+ * Donde sale el codigo, con la direccion que hay que escribir en el televisor:
+ * "la pagina de vinculacion" no decia cual. Sin `host` (al dibujar en el servidor), sin direccion.
+ */
+export function dondeSaleElCodigo(host: string | null | undefined): string {
+  const direccion = host ? ` o entra a ${host}/tv en su navegador` : ''
+  return `En el televisor, abre la app Turnetix TV${direccion}: verás un código de 6 números y un código QR. El código cambia cada 10 minutos.`
+}
 
 export interface Emparejamiento {
   id: string
@@ -140,8 +150,8 @@ export function vinculacionRespondida(cuerpo: unknown): { televisor: TelevisorDe
 }
 
 /** "Chrome en Android TV, 190.x.x.x" — o lo que se sepa. */
-export function textoDelAparato(aparato: AparatoVinculado): string | null {
-  const partes = [aparato.agente, aparato.ip].filter((p): p is string => Boolean(p))
+export function textoDelAparato(aparato: Pick<AparatoVinculado, 'agente' | 'ip'>): string | null {
+  const partes = [equipoLegible(aparato.agente), ipLegible(aparato.ip)].filter((p): p is string => Boolean(p))
   return partes.length ? partes.join(', ') : null
 }
 

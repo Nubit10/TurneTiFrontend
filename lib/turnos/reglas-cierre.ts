@@ -100,7 +100,7 @@ export function exigirTurnoDeHoy(turno: Pick<Turno, 'fechaGeneracion'>, hoy: str
 }
 
 function exigirQueFueLlamado(turno: TurnoParaDecidir) {
-  if (turno.estado === 'EN_ESPERA') errorDeNegocio(`El turno ${turno.codigo} todavia no ha sido llamado.`)
+  if (turno.estado === 'EN_ESPERA') errorDeNegocio(`El turno ${turno.codigo} todavía no ha sido llamado.`)
 }
 
 /**
@@ -116,7 +116,7 @@ export function decidirCierre(turno: TurnoParaDecidir, pedido: EstadoDeCierre, h
   if (turno.estado === pedido) return 'ya_aplicada'
 
   throw new ConflictoDeTurno(
-    `El turno ${turno.codigo} ya se cerro como ${comoSeCerro(turno)}; no se puede marcar como ${NOMBRE_DEL_CIERRE[pedido]}.`,
+    `El turno ${turno.codigo} ya se cerró como ${comoSeCerro(turno)}; no se puede marcar como ${NOMBRE_DEL_CIERRE[pedido]}.`,
   )
 }
 
@@ -131,7 +131,7 @@ export function decidirRepeticion(turno: TurnoParaDecidir, vecesLlamadoVisto?: n
   exigirTurnoDeHoy(turno, hoy)
   exigirQueFueLlamado(turno)
   if (!estaAbierto(turno)) {
-    throw new ConflictoDeTurno(`El turno ${turno.codigo} ya se cerro; no se puede volver a llamar.`)
+    throw new ConflictoDeTurno(`El turno ${turno.codigo} ya se cerró; no se puede volver a llamar.`)
   }
   // Distinto y no solo mayor: es la misma condicion con la que PostgreSQL
   // condiciona el update (`vecesLlamado = visto`), y las dos implementaciones

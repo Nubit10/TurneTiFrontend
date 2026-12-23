@@ -3,6 +3,7 @@ import { permitePin } from '@/lib/turnos/types'
 import LoginClient from './LoginClient'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { title: 'Iniciar sesión' }
 
 /**
  * El inicio de sesion. Con la entrada de medicos por PIN encendida EN EL

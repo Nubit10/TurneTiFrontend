@@ -48,7 +48,7 @@ function soloLosCambiados(nombres: Record<string, string | undefined>): NombresS
 }
 
 /** Lista cerrada: solo las secciones del catalogo admiten nombre. */
-const SECCION_INEXISTENTE = 'Uno de los nombres es de una seccion que no existe.'
+const SECCION_INEXISTENTE = 'Uno de los nombres es de una sección que no existe.'
 
 export const nombresSeccionesSchema = z
   .strictObject(Object.fromEntries(secciones.map((seccion) => [seccion.href, nombreSchema.optional()])), {

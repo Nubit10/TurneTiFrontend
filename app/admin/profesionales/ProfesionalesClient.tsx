@@ -218,11 +218,11 @@ function avisarEdicionHecha(respuesta: unknown, nombre: string) {
   }
 }
 
-/** "07:00" → "07:00 a. m.", que es como se dice y como se lee en el horario. */
+/** "07:00" → "7:00 a. m.", que es como se dice y como se lee en el horario. */
 function enDoceHoras(hhmm: string) {
   const [hora, minuto] = hhmm.split(':').map(Number)
   return new Intl.DateTimeFormat('es-CO', {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(2000, 0, 1, hora, minuto)))
@@ -652,7 +652,8 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
         method: 'PATCH',
         body: JSON.stringify(cuerpoDeLaFicha({ ...formulario, moduloId: formulario.moduloId || null }, alChocar)),
       })
-      avisarEdicionHecha(respuesta, formulario.nombre)
+      // Al crearlo ya salio «Profesional creado».
+      if (!creado) avisarEdicionHecha(respuesta, formulario.nombre)
       await guardarProgramas(objetivo.id)
       await especialidades.guardar(objetivo.id)
       if (creado && hayCatalogoQueOfrecer) {
@@ -799,8 +800,8 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 aria-pressed={verSinAgenda}
                 title={
                   verSinAgenda
-                    ? 'Dejar en la lista solo a los doctores que atienden hoy'
-                    : 'Traer a la lista los doctores que hoy no tienen citas'
+                    ? 'Dejar en la lista solo a los médicos que atienden hoy'
+                    : 'Traer a la lista los médicos que hoy no tienen citas'
                 }
               >
                 {verSinAgenda ? (
@@ -835,7 +836,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                 <EmptyState
                   icon={IdentificationCard}
                   title="Sin profesionales"
-                  description="Crea el primer doctor para poder agendarle citas."
+                  description="Crea el primer médico para poder agendarle citas."
                 />
               </div>
             ) : filtrados.length === 0 ? (
@@ -949,7 +950,7 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
                             <ChipDeJornada jornada={jornada} />
                           ) : (
                             <Badge tone="slate">
-                              No trabaja hoy
+                              Sin citas hoy
                             </Badge>
                           )}
                           {/* La de su ficha, solo si hoy hace otra: repetirla en cada fila no decia nada. */}

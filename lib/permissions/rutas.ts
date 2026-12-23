@@ -86,7 +86,7 @@ export type VentanaDeAjustes = { parte: ParteDeLaSala }
 /** Llave de accion: pasar una cita a otro profesional (ver `puedeHacerAccion`). */
 export const ACCION_CAMBIAR_PROFESIONAL = '/acciones/cambiar-profesional'
 
-/** Llave de accion: escribir, eliminar, sortear y desactivar el PIN de un medico. */
+/** Llave de accion: generar, eliminar y desactivar el PIN de un medico. */
 export const ACCION_GESTIONAR_PINES = '/acciones/gestionar-pines'
 
 /** Llave de accion: llamar a cualquier persona de la fila de admisiones, no solo a la primera (SPEC-39). */
@@ -191,7 +191,7 @@ export const secciones: SeccionSistema[] = [
     label: 'Registrar persona',
     grupo: 'Atención',
     rol: 'PORTERO',
-    descripcion: 'Registra con nombre y apellido a quien llega sin cita y lo manda a un módulo de admisiones.',
+    descripcion: 'Registra con nombre y apellido a quien llega sin cita y elige a qué admisión va.',
   },
   { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA' },
   { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA' },
@@ -235,38 +235,22 @@ export const secciones: SeccionSistema[] = [
     rol: 'ADMINISTRADOR',
     esAccion: true,
   },
-  // Escribir, eliminar, sortear y activar/desactivar el PIN de un medico: lo
+  // Generar, eliminar y activar/desactivar el PIN de un medico: lo
   // deja fuera de su consultorio en el acto o elige la llave de su puerta. El
   // administrador siempre; un operador solo si el administrador se la da
   // (decision del hospital, nov. 2026). Ver la seccion '/admin/pines'.
   {
     href: ACCION_GESTIONAR_PINES,
-    label: 'Gestionar PIN de medicos',
-    descripcion: 'Puede escribir, sortear, desactivar y eliminar el PIN de un medico.',
+    label: 'Gestionar PIN de médicos',
+    descripcion: 'Puede generar, desactivar y eliminar el PIN de un médico.',
     grupo: 'Permisos especiales',
     rol: 'ADMINISTRADOR',
     esAccion: true,
   },
 
-  // RETIRADAS del menu por decision del hospital (no borradas). Al no estar en
-  // este catalogo, `puedeVerSeccion` se las niega a todo el mundo: la pantalla
-  // redirige y las APIs que las exigen responden 403. Para devolver cualquiera,
-  // basta con volver a listarla aqui.
-  //
-  // Historico: fuera mientras se define de donde van a venir esos datos. Su
-  // codigo sigue en `app/admin/historico` y `app/operador/historico`.
-  // (Estadisticas volvio con SPEC-33, contra `/api/statistics`.)
-  //   { href: '/admin/historico', label: 'Historico', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
-  //   { href: '/operador/historico', label: 'Historico', grupo: 'Atención', rol: 'ADMISIONISTA' },
-  //
-  // Llamado de turnos: EL OPERADOR NO PASA TURNOS. Cada medico llama a sus
-  // propios pacientes desde el enlace de su consultorio, y el operador solo
-  // agenda citas y registra llegadas. Esta pantalla servia para las filas por
-  // orden de llegada (ventanilla), que el hospital no usa. Su codigo sigue en
-  // `app/operador/page.tsx`, y las APIs de pasar turno exigen esta seccion
-  // (ver los `requireSeccion('/operador')`), asi que hoy no las puede usar
-  // nadie. Si algun dia se abre una ventanilla, se descomenta y todo vuelve.
-  //   { href: '/operador', label: 'Llamado de turnos', grupo: 'Atención', rol: 'ADMISIONISTA' },
+  // Una direccion que no esta en este catalogo no la ve nadie: `puedeVerSeccion`
+  // la niega. «Llamado de turnos» (`/operador`) y los dos «Historico» se borraron
+  // (SPEC-52): repetian Turnos por servicio e Historial de turnos.
 ]
 
 /**

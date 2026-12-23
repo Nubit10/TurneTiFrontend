@@ -1,9 +1,8 @@
 /**
- * CONTRATO CON EL BACKEND: respuestas de seguridad (bloqueos de PIN y redes
- * del hospital). Las calcula el Backend; el Frontend solo las muestra.
+ * CONTRATO CON EL BACKEND: respuestas de seguridad (bloqueos de PIN).
+ * Las calcula el Backend; el Frontend solo las muestra.
  * NO CAMBIAR EL CONTRATO SOLO AQUI (ver `docs/specs/SPEC-03-contrato-backend.md`).
  */
-import type { RedHospitalRegistrada } from '@/lib/turnos/redes-hospital'
 
 /**
  * Equipos bloqueados por PIN equivocados (SPEC-17 del Backend, SPEC-20 aqui).
@@ -82,18 +81,3 @@ export const RUTA_EQUIPOS_BLOQUEADOS = '/api/blocked-devices'
 export const rutaDelDesbloqueo = (id: string) => `${RUTA_EQUIPOS_BLOQUEADOS}/${encodeURIComponent(id)}/unlock`
 export const rutaDelHistorialDeBloqueos = (horas: number, limite = 100) =>
   `${RUTA_EQUIPOS_BLOQUEADOS}/history?hours=${horas}&limit=${limite}`
-
-/** Estado de la IP de quien abre "Red del hospital" en Ajustes. */
-export type EstadoDeTuIp = 'registrada' | 'no-registrada' | 'no-visible' | 'interna'
-
-export interface SugerenciaDeRed {
-  ip: string
-  accesos: number
-  ultimo: string
-}
-
-export interface PanoramaDeRedes {
-  redes: RedHospitalRegistrada[]
-  tuIp: { ip: string | null; estado: EstadoDeTuIp }
-  sugerencias: SugerenciaDeRed[]
-}

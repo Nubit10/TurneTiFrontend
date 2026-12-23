@@ -126,7 +126,7 @@ export default function EditorLogo() {
         <Isotipo size={150} className="shadow-[0_10px_30px_rgba(11,59,122,.22)] ring-1 ring-slate-200" />
         <div className="max-w-md">
           <p className="text-sm font-semibold text-slate-900">
-            {estado?.logo ? 'Logo subido por el hospital' : 'Logo original del sistema'}
+            {estado?.logo ? 'Logo del negocio' : 'Logo original del sistema'}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
             Sale en la barra lateral, en la cartelera, en los televisores de la sala y en la entrada con PIN.

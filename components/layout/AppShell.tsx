@@ -64,7 +64,7 @@ function FechaYHora() {
     timeZone: 'America/Bogota',
   }).format(ahora)
   const hora = new Intl.DateTimeFormat('es-CO', {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Bogota',
   }).format(ahora)
@@ -176,7 +176,7 @@ export default function AppShell({
     try {
       await logoutAction()
     } catch (error) {
-      console.error('No se pudo cerrar la sesion.', error)
+      console.error('No se pudo cerrar la sesión.', error)
       setCerrandoSesion(false)
     }
   }
@@ -382,7 +382,7 @@ export default function AppShell({
     <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">
       <button
         type="button"
-        aria-label="Cerrar menu"
+        aria-label="Cerrar menú"
         className={cn(
           'fixed inset-0 z-40 touch-none bg-slate-950/40 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden',
           menuMovilAbierto ? 'opacity-100' : 'pointer-events-none opacity-0',
@@ -405,7 +405,7 @@ export default function AppShell({
             type="button"
             onClick={() => setMenuMovilAbierto(false)}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 active:scale-95"
-            aria-label="Ocultar menu"
+            aria-label="Ocultar menú"
           >
             <CaretLeft size={16} weight="bold" />
           </button>
@@ -447,7 +447,7 @@ export default function AppShell({
               type="button"
               onClick={() => setMenuMovilAbierto(true)}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100 active:scale-[.98]"
-              aria-label="Abrir menu"
+              aria-label="Abrir menú"
               aria-expanded={menuMovilAbierto}
               aria-controls="menu-lateral"
             >
@@ -471,14 +471,14 @@ export default function AppShell({
               type="button"
               onClick={alternarSidebar}
               className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-slate-500 transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-100 hover:text-slate-900 active:scale-[.98] active:transition-transform active:duration-[var(--toque)]"
-              aria-label={sidebarColapsado ? 'Expandir menu lateral' : 'Contraer menu lateral'}
+              aria-label={sidebarColapsado ? 'Expandir menú lateral' : 'Contraer menú lateral'}
               aria-expanded={!sidebarColapsado}
-              title={sidebarColapsado ? 'Expandir menu lateral' : 'Contraer menu lateral'}
+              title={sidebarColapsado ? 'Expandir menú lateral' : 'Contraer menú lateral'}
             >
               <List size={18} />
             </button>
             <span aria-hidden="true" className="h-5 w-px bg-slate-200" />
-            <nav aria-label="Ubicacion" className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
+            <nav aria-label="Ubicación" className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
               <span>{rolLabels[rol]}</span>
               {area ? (
                 <>

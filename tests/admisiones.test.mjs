@@ -73,17 +73,21 @@ test('nombre y apellido con las reglas del Backend', () => {
   assert.equal(a.conMayusculaInicial('ÑOÑO'), 'Ñoño')
 })
 
-test('el modulo que llega elegido: el sugerido, luego el mio, luego el unico', () => {
+test('SPEC-53: a que admision va sin preguntar, y cuando se pregunta', () => {
   const salas = a.salasParaRegistrarDesdeBackend([
     { id: 'r1', name: 'Lab', floor: null, waiting: 5, desksActive: 1, desksInUse: 0, mine: false, suggested: true },
     { id: 'r2', name: 'Rayos', floor: 'Piso 1', waiting: 0, desksActive: 2, mine: true },
   ])
-  assert.equal(a.salaPreseleccionada(salas), 'r1')
-  const sinSugerir = salas.map((s) => ({ ...s, sugerida: false }))
-  assert.equal(a.salaPreseleccionada(sinSugerir), 'r2')
-  const sinNada = sinSugerir.map((s) => ({ ...s, mia: false }))
-  assert.equal(a.salaPreseleccionada(sinNada), null)
-  assert.equal(a.salaPreseleccionada([sinNada[0]]), 'r1')
+  assert.equal(a.salaSinPreguntar(salas), 'r2', 'la fija de la cuenta')
+  assert.equal(a.salaSinPreguntar(salas, 'r1'), 'r1', 'la de la ventanilla donde se registra')
+  const portero = salas.map((s) => ({ ...s, mia: false }))
+  assert.equal(a.salaSinPreguntar(portero), null, 'la de menos espera no se elige sola')
+  assert.equal(a.salaSinPreguntar(portero, 'otra'), null)
+  assert.equal(a.salaSinPreguntar([portero[0]]), 'r1')
+  assert.equal(a.marcaRecomendada(salas[0], salas), true)
+  assert.equal(a.marcaRecomendada(salas[1], salas), false)
+  const vacias = salas.map((s) => ({ ...s, esperando: 0 }))
+  assert.equal(a.marcaRecomendada(vacias[0], vacias), false, 'sin nadie esperando no dice nada')
   assert.equal(a.ocupacionDelModulo(salas[0]), '5 esperando · ninguna ventanilla atendiendo')
   assert.equal(a.ocupacionDelModulo({ esperando: 4, puestosActivos: 3, puestosAtendiendo: 2 }), '4 esperando · 2 ventanillas atendiendo')
   assert.equal(a.ocupacionDelModulo({ esperando: 0, puestosActivos: 0, puestosAtendiendo: 0 }), 'Nadie esperando · sin ventanillas')
@@ -129,10 +133,29 @@ test('el puesto guardado sirve si sigue existiendo y no lo usa otra persona', ()
   ])
   assert.deepEqual(opciones[0].puestos.map((p) => p.numero), [1, 2])
   assert.equal(opciones[0].puestos[1].ocupadoPor, 'Ana')
-  const guardado = a.leerPuestoGuardado(JSON.stringify({ salaId: 'r1', puestoId: 'd1' }))
+  const guardado = a.leerPuestoGuardado(JSON.stringify({ salaId: 'r1', puestoId: 'd1', ingreso: 7 }))
+  assert.equal(guardado.ingreso, 7)
+  assert.equal(a.leerPuestoGuardado(JSON.stringify({ salaId: 'r1', puestoId: 'd1' })).ingreso, null)
   assert.deepEqual(a.puestoVigente(guardado, opciones), guardado)
   assert.equal(a.puestoVigente({ salaId: 'r1', puestoId: 'd2' }, opciones), null)
   assert.equal(a.leerPuestoGuardado('{roto'), null)
+})
+
+test('SPEC-53: la ventanilla se pregunta una vez por ingreso', () => {
+  const con = (...desks) => a.opcionesDeAdmisionDesdeBackend([{ id: 'r1', name: 'Lab', floor: null, waiting: 0, mine: false, desks }])
+  const d1 = { id: 'd1', name: 'Ventanilla 1', number: 1, busyBy: null, openBy: null, mine: false }
+  const d2 = { ...d1, id: 'd2', number: 2 }
+  const guardado = { salaId: 'r1', puestoId: 'd2', ingreso: 7 }
+  const en = (puestoId) => ({ salaId: 'r1', puestoId })
+  assert.equal(a.puestoSinPreguntar(con(d1, d2), null, 7), null)
+  assert.deepEqual(a.puestoSinPreguntar(con(d1, d2), guardado, 7), en('d2'), 'recargar no pregunta')
+  assert.equal(a.puestoSinPreguntar(con(d1, d2), guardado, 8), null, 'otro ingreso, si')
+  assert.deepEqual(a.puestoSinPreguntar(con({ ...d1, assigned: true }), guardado, 8), en('d1'), 'la fija manda')
+  assert.deepEqual(a.puestoSinPreguntar(con({ ...d1, busyBy: { userId: 'yo', name: 'Yo' }, mine: true }, d2), null, 8), en('d1'), 'donde dejo a alguien llamado')
+  assert.deepEqual(a.puestoSinPreguntar(con(d1), null, 8), en('d1'), 'la unica')
+  const abierta = con({ ...d1, openBy: { userId: 'u9', name: 'Ana' } })
+  assert.equal(abierta[0].puestos[0].abiertaPor, 'Ana')
+  assert.equal(a.puestoSinPreguntar(abierta, null, 8), null, 'la tiene abierta otra: se avisa')
 })
 
 test('los puestos de una sala y el siguiente numero libre', () => {
@@ -275,13 +298,14 @@ test('los errores al enviar', () => {
   const de = (status, cuerpo) => a.clasificarErrorDeEnvio(status, cuerpo)
   assert.equal(de(409, { code: 'doctor_not_here' }).tipo, 'no-ha-entrado')
   assert.equal(de(409, { code: 'already_waiting' }).tipo, 'ya-espera')
-  assert.deepEqual(de(409, { code: 'has_appointment', appointment: { id: 'c', time: '10:30' } }), { tipo: 'tiene-cita', hora: '10:30 a. m.' })
+  assert.deepEqual(de(409, { code: 'has_appointment', appointment: { id: 'c', time: '10:30' } }), { tipo: 'tiene-cita', hora: '10:30 a. m.', medico: null })
+  assert.equal(de(409, { code: 'has_appointment', appointment: { id: 'c', time: '10:30', professionalName: 'Dra. Lina Gil' } }).medico, 'Dra. Lina Gil')
   assert.equal(de(409, { message: 'El médico ya la llamó.' }).tipo, 'releer')
   assert.equal(de(400, {}).tipo, 'destino-invalido')
   assert.equal(de(403, {}).tipo, 'releer')
   assert.equal(de(500, {}).tipo, 'otro')
   assert.equal(a.permisoQueFalta(de(409, { code: 'doctor_not_here' })), 'sinEntrar')
-  assert.equal(a.permisoQueFalta(de(409, { code: 'has_appointment' })), 'repetida')
+  assert.equal(a.permisoQueFalta(de(409, { code: 'has_appointment' })), 'conCita', 'lo que se ofrece es registrar la llegada de su cita')
   assert.equal(a.permisoQueFalta(de(400, {})), null)
   assert.equal(a.interesaALosDestinos({ tipo: 'fila.cambiada', servicioId: 's', profesionalId: null }), true)
   assert.equal(a.interesaALosDestinos({ tipo: 'marca.cambiada' }), false)
@@ -297,4 +321,28 @@ test('usuarios: los consultorios a los que envia la admisionista', async () => {
   assert.deepEqual(u.cuerpoDeUsuario({ ...datos, consultorioIds: [] }, false).referralOfficeIds, [])
   assert.deepEqual(u.cuerpoDeUsuario({ ...datos, consultorioIds: ['o1', 'o1'] }, true).referralOfficeIds, ['o1'])
   assert.equal('referralOfficeIds' in u.cuerpoDeUsuario({ ...datos, rol: 'PORTERO', consultorioIds: ['o1'] }, true), false)
+})
+
+test('SPEC-53: admisiones del portero y ventanilla de la admisionista, al leer y al guardar', async () => {
+  const u = await import('@/lib/usuarios/backend')
+  const portero = u.usuarioDesdeBackend({ id: 'u1', username: 'pe', role: 'PORTER', admissionRooms: [{ id: 'r1', name: 'Lab', floor: 'Piso 2' }, {}], desk: null })
+  assert.deepEqual(portero.admisiones, [{ id: 'r1', nombre: 'Lab', piso: 'Piso 2' }])
+  assert.equal(portero.ventanilla, null)
+  assert.deepEqual(u.usuarioDesdeBackend({ id: 'u2', username: 'ana', role: 'ADMISSIONS', desk: { id: 'd1', name: 'Ventanilla 1', number: 1 } }).ventanilla, { id: 'd1', nombre: 'Ventanilla 1' })
+
+  const datos = { nombre: 'Ana', usuario: 'ana', rol: 'ADMISIONISTA', area: '', password: '', secciones: null, salaId: 'r1' }
+  const fija = u.cuerpoDeUsuario({ ...datos, ventanillaId: 'd1' }, true)
+  assert.equal(fija.deskId, 'd1')
+  assert.equal('roomId' in fija, false, 'la sala la pone la ventanilla')
+  const elige = u.cuerpoDeUsuario({ ...datos, ventanillaId: null }, true)
+  assert.equal(elige.deskId, null)
+  assert.equal(elige.roomId, 'r1')
+  const igual = u.cuerpoDeUsuario(datos, false)
+  assert.equal('deskId' in igual || 'roomId' in igual, false, 'sin saberlo, queda como estaba')
+
+  const po = { ...datos, rol: 'PORTERO' }
+  assert.deepEqual(u.cuerpoDeUsuario({ ...po, admisionIds: ['r1', 'r1'] }, true).admissionRoomIds, ['r1'])
+  assert.deepEqual(u.cuerpoDeUsuario({ ...po, admisionIds: [] }, true).admissionRoomIds, [])
+  const sin = u.cuerpoDeUsuario(po, false)
+  assert.equal('admissionRoomIds' in sin || 'roomId' in sin || 'deskId' in sin, false)
 })

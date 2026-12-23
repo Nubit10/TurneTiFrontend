@@ -10,7 +10,7 @@ import ConsultorioClient from './ConsultorioClient'
   direcciones, ni el `Referer`, ni el registro de peticiones del servidor
   vuelven a ver el token.
 */
-export const metadata = { robots: { index: false, follow: false } }
+export const metadata = { title: 'Mi consultorio', robots: { index: false, follow: false } }
 
 export default function Pagina() {
   return <ConsultorioClient />

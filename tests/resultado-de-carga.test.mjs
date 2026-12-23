@@ -19,20 +19,20 @@ test('todo bien: un solo mensaje con el dia, los pacientes y los medicos', () =>
 
   assert.equal(resultado.tono, 'exito')
   assert.equal(resultado.titulo, 'Agenda cargada')
-  assert.equal(resultado.mensaje, 'Agenda del lunes 2 de noviembre cargada: 294 pacientes con 11 medicos.')
+  assert.equal(resultado.mensaje, 'Agenda del lunes 2 de noviembre cargada: 294 pacientes con 11 médicos.')
 })
 
 test('un dia futuro avisa que se vera en su fecha', () => {
   const { mensaje } = resultadoDeCarga(resumen({ fechas: ['2026-11-09'] }), HOY)
 
   assert.match(mensaje, /^Agenda del lunes 9 de noviembre cargada/)
-  assert.match(mensaje, /se vera ese dia en la agenda/i)
+  assert.match(mensaje, /se verá ese día en la agenda/i)
 })
 
 test('varios dias se dicen de forma breve, del primero al ultimo', () => {
   const { mensaje } = resultadoDeCarga(resumen({ fechas: ['2026-11-02', '2026-11-03', '2026-11-04'] }), HOY)
 
-  assert.match(mensaje, /^Agenda de 3 dias cargada \(del lunes 2 de noviembre al miércoles 4 de noviembre\)/)
+  assert.match(mensaje, /^Agenda de 3 días cargada \(del lunes 2 de noviembre al miércoles 4 de noviembre\)/)
 })
 
 test('un año distinto al actual se escribe, para no confundir', () => {
@@ -44,7 +44,7 @@ test('un año distinto al actual se escribe, para no confundir', () => {
 test('singular cuando es uno', () => {
   const { mensaje } = resultadoDeCarga(resumen({ creadas: 1, omitidas: 0, profesionales: 1 }), HOY)
 
-  assert.match(mensaje, /1 paciente con 1 medico\./)
+  assert.match(mensaje, /1 paciente con 1 médico\./)
 })
 
 test('con filas que no entraron, el titulo dice cuantos problemas hay', () => {
@@ -62,7 +62,7 @@ test('si no entro ninguna cita, es un error y no un exito', () => {
   const resultado = resultadoDeCarga(resumen({ creadas: 0, omitidas: 0, errores }), HOY)
 
   assert.equal(resultado.tono, 'nada')
-  assert.match(resultado.titulo, /no se cargo/i)
+  assert.match(resultado.titulo, /no se cargó/i)
 })
 
 test('los dias pasados de la pregunta se escriben como se dicen', async () => {
@@ -98,10 +98,10 @@ test('las guardadas ocultas por consultorio o servicio inactivo se cuentan apart
   )
 
   assert.equal(resultado.tono, 'exito')
-  assert.equal(resultado.mensaje, 'Agenda del lunes 2 de noviembre cargada: 294 pacientes con 11 medicos.')
+  assert.equal(resultado.mensaje, 'Agenda del lunes 2 de noviembre cargada: 294 pacientes con 11 médicos.')
   assert.equal(
     resultado.omitidasPorInactivos,
-    '12 citas se guardaron pero no se ven porque su medico, consultorio o servicio esta desactivado: DRA PRUEBA UNO y DR PRUEBA DOS. Apareceran cuando el administrador lo active.',
+    '12 citas se guardaron pero no se ven porque su médico, consultorio o servicio está desactivado: DRA PRUEBA UNO y DR PRUEBA DOS. Aparecerán cuando el administrador lo active.',
   )
 })
 
@@ -110,7 +110,7 @@ test('una sola guardada oculta se dice en singular', () => {
 
   assert.equal(
     omitidasPorInactivos,
-    '1 cita se guardo pero no se ve porque su medico, consultorio o servicio esta desactivado: DRA PRUEBA UNO. Aparecera cuando el administrador lo active.',
+    '1 cita se guardó pero no se ve porque su médico, consultorio o servicio está desactivado: DRA PRUEBA UNO. Aparecerá cuando el administrador lo active.',
   )
 })
 
@@ -142,8 +142,8 @@ test('el consultorio fijo respetado y el medico no movido se dicen como informac
 
   assert.equal(tono, 'exito')
   assert.deepEqual(avisosDeConsultorio, [
-    'Salud Plus trajo a DRA UNO en CONS 05; se dejo en CONS 03 (consultorio fijo).',
-    'DR DOS se dejo en su consultorio: Salud Plus lo traia en uno fuera de uso y tiene pacientes en la sala.',
+    'Salud Plus trajo a DRA UNO en CONS 05; se dejó en CONS 03 (consultorio fijo).',
+    'DR DOS se dejó en su consultorio: Salud Plus lo traía en uno fuera de uso y tiene pacientes en la sala.',
   ])
 })
 

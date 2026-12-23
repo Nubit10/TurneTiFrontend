@@ -2,13 +2,13 @@
 //
 // Lo que importa: se busca sin tildes ni mayusculas en el nombre del
 // consultorio, en su servicio y en los medicos que lo ocupan hoy en cualquier
-// jornada; el servicio deja solo sus consultorios ("Ventanilla general" = los
+// jornada; el servicio deja solo sus consultorios ("Cualquier fila por orden de llegada" = los
 // que no tienen servicio); sin filtro salen todos en el orden recibido; y la
 // lista de servicios ofrece solo los activos que tienen consultorios.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { filtrarConsultorios, opcionesDeServicio, VENTANILLA_GENERAL, FILTRO_VACIO, hayFiltro } = await import(
+const { filtrarConsultorios, opcionesDeServicio, NOMBRE_SIN_SERVICIO, VENTANILLA_GENERAL, FILTRO_VACIO, hayFiltro } = await import(
   '@/lib/turnos/filtro-de-consultorios'
 )
 
@@ -18,7 +18,7 @@ const servicios = [
   { id: 's3', nombre: 'Laboratorio', activo: true },
   { id: 's4', nombre: 'Vacunación', activo: false },
 ]
-const nombreServicio = (id) => (id ? servicios.find((s) => s.id === id)?.nombre ?? '' : 'Ventanilla general')
+const nombreServicio = (id) => (id ? servicios.find((s) => s.id === id)?.nombre ?? '' : NOMBRE_SIN_SERVICIO)
 
 const modulos = [
   { id: 'm1', nombre: 'Consultorio 1', servicioId: 's1' },
@@ -45,9 +45,9 @@ test('busca por nombre del consultorio sin tildes ni mayusculas', () => {
   assert.deepEqual(filtrar({ texto: '  CONSULTORIO 2 ', servicioId: '' }), ['m2'])
 })
 
-test('busca por el servicio del consultorio, tambien "ventanilla general"', () => {
+test('busca por el servicio del consultorio, tambien el que no tiene servicio', () => {
   assert.deepEqual(filtrar({ texto: 'odontologia', servicioId: '' }), ['m3'])
-  assert.deepEqual(filtrar({ texto: 'ventanilla general', servicioId: '' }), ['m4'])
+  assert.deepEqual(filtrar({ texto: 'orden de llegada', servicioId: '' }), ['m4'])
 })
 
 test('busca por el medico que lo ocupa hoy en cualquier jornada', () => {
@@ -71,7 +71,7 @@ test('la lista ofrece los servicios activos con consultorios y ventanilla genera
   assert.deepEqual(opcionesDeServicio(modulos, servicios), [
     { valor: 's1', nombre: 'Consulta externa' },
     { valor: 's2', nombre: 'Odontología' },
-    { valor: VENTANILLA_GENERAL, nombre: 'Ventanilla general' },
+    { valor: VENTANILLA_GENERAL, nombre: NOMBRE_SIN_SERVICIO },
   ])
 })
 

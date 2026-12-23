@@ -15,7 +15,7 @@ test('sin red: mensaje claro en español', async () => {
 
   await assert.rejects(
     () => pedir('/api/x'),
-    (error) => /sin conexion con el servidor/i.test(error.message) && !/failed/i.test(error.message),
+    (error) => /sin conexión con el servidor/i.test(error.message) && !/failed/i.test(error.message),
   )
 })
 
@@ -39,9 +39,9 @@ test('un error de verdad no se confunde con una cancelacion', () => {
 test('un 429 o un 50x de nginx con HTML da un mensaje humano, no "error inesperado"', async () => {
   const casos = [
     [429, /demasiadas acciones/i],
-    [502, /no esta disponible/i],
-    [503, /no esta disponible/i],
-    [504, /tardo demasiado/i],
+    [502, /no está disponible/i],
+    [503, /no está disponible/i],
+    [504, /tardó demasiado/i],
     [413, /demasiado grande/i],
   ]
   for (const [status, esperado] of casos) {
@@ -81,7 +81,7 @@ test('una subida lenta puede pedir su propio limite de tiempo', async () => {
 
 test('un 200 que no es JSON (portal cautivo) es "sin conexion", no una respuesta vacia', async () => {
   globalThis.fetch = async () => new Response('<html>Inicie sesion en la red WiFi</html>', { status: 200 })
-  await assert.rejects(() => pedir('/api/x'), /sin conexion con el servidor/i)
+  await assert.rejects(() => pedir('/api/x'), /sin conexión con el servidor/i)
 })
 
 test('429 del Backend: el mensaje tal cual, con los segundos de Retry-After', async () => {

@@ -27,10 +27,11 @@ export type EventoTurno =
   /** El administrador guardo la configuracion: la pantalla vuelve a pedir su estado. */
   | { tipo: 'configuracion.cambiada' }
   /**
-   * Cambio el logo del negocio (`brand.changed`, SPEC-29): se repinta con
-   * `logo` (`null` = el de fabrica); sin el, se vuelve a pedir.
+   * Cambio el logo o el nombre del negocio (`brand.changed`, SPEC-29 y 51): se
+   * repinta con `logo` (`null` = el de fabrica) y `nombre`; sin `logo`, se
+   * vuelve a pedir todo.
    */
-  | { tipo: 'marca.cambiada'; logo?: LogoDelNegocio | null }
+  | { tipo: 'marca.cambiada'; logo?: LogoDelNegocio | null; nombre?: string | null }
   /**
    * Cambio algo de esos televisores (`screen.changed`, SPEC-34): su diseño,
    * contenido, lo que muestran, nombre, sala, o se conecto o desconecto el

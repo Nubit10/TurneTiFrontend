@@ -33,11 +33,9 @@ import { nombreDelMedico } from '@/lib/consultorio/sesion-del-medico'
 import { LARGO_DEL_PIN, cuerpoDelIngreso, negocioDelIngreso, pinAlEscribir, tecladoDelPin, tipoDePin, type NegocioDelMedico } from '@/lib/consultorio/pin-nuevo'
 
 export default function MedicoClient({
-  conPin,
   cerradaPorInactividad,
   codigoPorDefecto,
 }: {
-  conPin: boolean
   cerradaPorInactividad: boolean
   codigoPorDefecto: string
 }) {
@@ -53,7 +51,7 @@ export default function MedicoClient({
         </div>
 
         <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-[var(--sombra-sm)] sm:p-8">
-          {conPin ? <EntradaConPin cerradaPorInactividad={cerradaPorInactividad} codigoPorDefecto={codigoPorDefecto} /> : <SoloEnlaces />}
+          <EntradaConPin cerradaPorInactividad={cerradaPorInactividad} codigoPorDefecto={codigoPorDefecto} />
         </div>
 
         <div className="mt-5 flex justify-center">
@@ -67,18 +65,6 @@ export default function MedicoClient({
         </div>
       </div>
     </main>
-  )
-}
-
-function SoloEnlaces() {
-  return (
-    <div className="text-center">
-      <p className="text-base font-semibold text-slate-900">El hospital esta usando enlaces</p>
-      <p className="mt-2 text-sm leading-6 text-slate-600">
-        Por ahora se entra al consultorio con el enlace que te envian. Si el hospital activa la entrada con PIN, la
-        podras usar desde aqui.
-      </p>
-    </div>
   )
 }
 
@@ -205,7 +191,7 @@ function EntradaConPin({ cerradaPorInactividad, codigoPorDefecto }: { cerradaPor
       {tipo === 'viejo' ? (
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
           <label htmlFor="codigo-del-hospital" className="block text-sm font-semibold text-amber-900">
-            ¿Tienes un PIN viejo? Escribe el código del hospital
+            ¿Tienes un PIN viejo? Escribe el código que te dieron con él
           </label>
           <input
             id="codigo-del-hospital"
@@ -277,7 +263,7 @@ function Bienvenida({ nombre, negocio }: { nombre: string; negocio: NegocioDelMe
 function SesionAbierta({ nombre, alContinuar, alSerOtro }: { nombre: string; alContinuar: () => void; alSerOtro: () => void }) {
   return (
     <div className="text-center">
-      <p className="text-sm font-medium text-slate-500">En este equipo esta dentro</p>
+      <p className="text-sm font-medium text-slate-500">En este equipo está dentro</p>
       <p className="mt-1 text-xl font-semibold tracking-[-0.02em] text-slate-900">{nombre}</p>
       <div className="mt-6 grid gap-3">
         <button
@@ -294,7 +280,7 @@ function SesionAbierta({ nombre, alContinuar, alSerOtro }: { nombre: string; alC
           className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-brand-800 transition hover:bg-slate-50 active:scale-[.98]"
         >
           <UserSwitch size={18} weight="bold" />
-          Soy otro medico
+          Soy otro médico
         </button>
       </div>
     </div>

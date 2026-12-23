@@ -1,11 +1,9 @@
-// Lo que hace la pantalla del doctor y la del operador cuando el servidor dice
-// que el estado real es otro, y con que ventanilla arranca el operador.
+// Lo que hace la pantalla que llama cuando el servidor dice que el estado real es otro.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const { llamarSiguienteDesde } = await import('@/lib/api/llamado-cliente')
 const { pedir, esCancelacion } = await import('@/lib/api/cliente')
-const { ventanillaInicial } = await import('@/lib/ventanilla-recordada')
 
 const TURNO_A = { id: 'a', codigo: 'C-001', estado: 'LLAMADO', vecesLlamado: 1 }
 
@@ -53,30 +51,6 @@ test('cancelar la peticion desde fuera la corta aunque pedir lleve su propio lim
   control.abort()
 
   await assert.rejects(peticion, (error) => esCancelacion(error))
-})
-
-// --- Ventanilla con la que arranca el operador ---------------------------------
-
-const VENTANILLAS = [
-  { id: 'v1', nombre: 'Ventanilla 1', activo: true },
-  { id: 'v2', nombre: 'Ventanilla 2', activo: true },
-]
-
-test('con varias ventanillas y ninguna recordada, no se preselecciona ninguna', () => {
-  // Preseleccionar "la primera" dejaba a dos operadores en la misma ventanilla.
-  assert.equal(ventanillaInicial('s1', VENTANILLAS, null), '')
-})
-
-test('se retoma la ventanilla que este equipo eligio', () => {
-  assert.equal(ventanillaInicial('s1', VENTANILLAS, 'v2'), 'v2')
-})
-
-test('si la recordada ya no existe, no se inventa otra', () => {
-  assert.equal(ventanillaInicial('s1', VENTANILLAS, 'v9'), '')
-})
-
-test('si solo hay una ventanilla, se preselecciona', () => {
-  assert.equal(ventanillaInicial('s1', [VENTANILLAS[0]], null), 'v1')
 })
 
 // En hora pico la base puede estar sin conexion libre un instante: el servidor

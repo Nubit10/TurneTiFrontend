@@ -32,7 +32,7 @@ export class ConfirmarDiaPasado extends Error {
   readonly datosParaCliente: PeticionDeConfirmacion
 
   constructor(fechas: string[]) {
-    super('El archivo es de un dia que ya paso. Confirma que quieres cargarlo.')
+    super('El archivo es de un día que ya pasó. Confirma que quieres cargarlo.')
     this.name = 'ConfirmarDiaPasado'
     this.datosParaCliente = { requiereConfirmacion: 'dia-pasado', fechas }
   }

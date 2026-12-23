@@ -5,8 +5,8 @@
  * `/api/users` del Backend (SPEC-39).
  *
  * Roles: Administrador, Admisionista (antes Operador) y Portero. El rol se
- * elige con tarjetas grandes; la admisionista y el portero operan en una sala
- * (o en ninguna fija). La admisionista tiene dos interruptores claros
+ * elige con tarjetas grandes. Al portero se le dice a que admisiones puede mandar
+ * y a la admisionista su ventanilla, o que la elija al entrar (SPEC-53). Ella tiene dos interruptores claros
  * ("Tambien registra personas" y "Puede llamar en cualquier orden") y el
  * resto de sus secciones plegado en "Opciones avanzadas". El portero no tiene
  * secciones: solo registra personas.
@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CaretLeft, CaretRight, Info, Key, MapPin, Plus, SignIn, UsersThree, X } from '@phosphor-icons/react/dist/ssr'
+import { CaretLeft, CaretRight, Key, MapPin, Plus, SignIn, UsersThree } from '@phosphor-icons/react/dist/ssr'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -38,7 +38,6 @@ import {
 import { conNombresPersonalizados, nombreDeSeccion, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import { RUTA_ROLES_DE_USUARIO, RUTA_USUARIOS, rutaDelUsuario } from '@/lib/contratos/admisiones'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
-import { permiteAsignar, ventanillaDeCadaPersona } from '@/lib/admisiones/modulos'
 import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import {
   ROLES_DE_RESPALDO,
@@ -46,13 +45,13 @@ import {
   motivoDeRegistrar,
   porterosActivos,
   rolesDesdeBackend,
-  usuariosDesdeBackend,
   type RolDisponible,
 } from '@/lib/usuarios/backend'
 import type { RolDelNegocioLocal, RolUsuario, Usuario } from '@/lib/usuarios/types'
 import { consultoriosParaEnviar, type CatalogoDeTelevisores } from '@/app/admin/pantallas/useSalas'
 import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
-import { ConsultoriosParaEnviar, QueHaceLaAdmisionista, SalasParaElegir, TarjetasDeRol, VentanillaDeLaAdmisionista } from './PiezasDeLaFicha'
+import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
+import { ConsultoriosParaEnviar, AdmisionesDelPortero, QueHaceLaAdmisionista, TarjetasDeRol, VentanillaDeLaAdmisionista } from './PiezasDeLaFicha'
 import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
 import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
 import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
@@ -66,6 +65,12 @@ type Formulario = {
   password: string
   /** Rutas del menu de la admisionista; `null` = las de su rol. */
   secciones: string[] | null
+  /** Portero: a que admisiones manda; null = a todas. */
+  admisionIds: string[] | null
+  /** Admisionista: su ventanilla fija, o que la elija al entrar. */
+  ventanillaFija: boolean
+  ventanillaId: string | null
+  /** Si la elige al entrar, de que admision; null = de cualquiera. */
   salaId: string | null
   /** SPEC-47: consultorios a los que envia la admisionista. */
   consultorioIds: string[]
@@ -82,13 +87,16 @@ const FORMULARIO_VACIO: Formulario = {
   area: '',
   password: '',
   secciones: null,
+  admisionIds: null,
+  ventanillaFija: true,
+  ventanillaId: null,
   salaId: null,
   consultorioIds: [],
   entraCon: 'LOCAL',
   usuarioExterno: '',
 }
 
-const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Sala', 'Acceso', 'Creado', 'Estado']
+const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Dónde', 'Acceso', 'Creado', 'Estado']
 
 /** Las que se pueden repartir; el nombre a mostrar sale de `nombreDeSeccion`. */
 const hrefsRepartibles = new Set(catalogoSecciones.map((seccion) => seccion.href))
@@ -98,9 +106,6 @@ const CON_INTERRUPTOR = new Set([SECCION_REGISTRAR_PERSONA, ACCION_ADMISIONES_EN
 
 /** Cuantas secciones se nombran en la tabla antes de resumir el resto. */
 const SECCIONES_VISIBLES = 3
-
-/** El aviso "Los Operadores ahora son Admisionistas" sale una sola vez por equipo. */
-const LLAVE_AVISO_DE_OPERADORES = 'turnos-aviso-operadores-a-admisionistas'
 
 function resumenDeAcceso(formulario: Formulario) {
   if (formulario.rol === 'ADMINISTRADOR') return 'acceso a todo el sistema'
@@ -141,6 +146,13 @@ function Acceso({ usuario, nombresSecciones }: { usuario: Usuario; nombresSeccio
       </span>
     </div>
   )
+}
+
+/** Donde trabaja, en la tabla: la ventanilla de la admisionista o las admisiones del portero. */
+function dondeTrabaja(usuario: Usuario): string {
+  if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => s.nombre).join(', ') : 'Todas las admisiones'
+  if (usuario.ventanilla) return [usuario.ventanilla.nombre, usuario.sala?.nombre].filter(Boolean).join(' · ')
+  return usuario.sala ? `Elige ventanilla en ${usuario.sala.nombre}` : 'Elige ventanilla al entrar'
 }
 
 function fechaCorta(iso: string) {
@@ -203,30 +215,29 @@ export default function UsuariosClient({
   const [guardando, setGuardando] = useState(false)
   const [catalogo, setCatalogo] = useState<CatalogoDeTelevisores | null>(null)
   const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null)
-  const [avisoVisible, setAvisoVisible] = useState(false)
   // SPEC-44: `null` = el negocio no configuró el inicio de sesión con su sistema;
   // `false` = no se pudo leer (quien mira no tiene Integraciones): se deja elegir.
   const proveedor = useProveedorDeIngreso()
+  /** Se intento guardar sin elegirla: se dice tambien junto a las ventanillas. */
+  const [faltaVentanilla, setFaltaVentanilla] = useState(false)
   const sistema = nombreDelSistema(proveedor || null)
 
   const porteros = porterosActivos(usuarios)
   const rolActual = roles.find((r) => r.rol === formulario.rol)
-  const ventanillas = useMemo(() => ventanillaDeCadaPersona(salas ?? []), [salas])
-  /** La admisionista ya no elige sala aqui: se le asigna la ventanilla en Admisiones (si la API lo guarda). */
-  const porVentanilla = formulario.rol === 'ADMISIONISTA' && salas !== null && !errorSalas && permiteAsignar(salas)
-  const usaSala = !porVentanilla && (rolActual?.usaSala ?? formulario.rol !== 'ADMINISTRADOR')
+  /** Sin las salas a la vista no se cambia donde trabaja nadie. */
+  const salasListas = salas !== null && !errorSalas
   /** Solo si el Backend lo dice (`usesReferralOffices`, SPEC-47). */
   const enviaAConsultorios = formulario.rol === 'ADMISIONISTA' && rolActual?.enviaAConsultorios === true
   const pasos = [
     'Rol y cuenta',
-    formulario.rol === 'PORTERO' ? 'Sala' : porVentanilla ? 'Permisos' : 'Sala y permisos',
+    formulario.rol === 'PORTERO' ? 'Admisiones' : 'Ventanilla y permisos',
     ...(enviaAConsultorios ? ['Consultorios'] : []),
   ]
   const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
 
   const cargar = useCallback(async () => {
     try {
-      setUsuarios(usuariosDesdeBackend(await pedir<unknown>(RUTA_USUARIOS)))
+      setUsuarios(await pedirUsuarios())
     } catch (error) {
       toast.error('No se pudieron cargar los usuarios', mensajeDeError(error))
     } finally {
@@ -234,8 +245,19 @@ export default function UsuariosClient({
     }
   }, [])
 
+  const cargarSalas = useCallback(async () => {
+    try {
+      setSalas(salasDesdeElBackend(await pedir<unknown>(RUTA_SALAS)))
+      setErrorSalas(null)
+    } catch (e) {
+      setSalas([])
+      setErrorSalas(`No se pudieron cargar las admisiones: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`)
+    }
+  }, [])
+
   useEffect(() => {
     void cargar()
+    void cargarSalas()
     pedir<unknown>(RUTA_ROLES_DE_USUARIO)
       .then((r) => {
         const leidos = rolesDesdeBackend(r)
@@ -244,39 +266,23 @@ export default function UsuariosClient({
       .catch(() => {
         // Sin la lista del Backend quedan los tres roles de respaldo.
       })
-    pedir<unknown>(RUTA_SALAS)
-      .then((r) => setSalas(salasDesdeElBackend(r)))
-      .catch((e) => {
-        setSalas([])
-        setErrorSalas(`No se pudieron cargar las salas: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`)
-      })
     Promise.all([pedirServicios({ todos: true }), pedirConsultorios({ todos: true })])
       .then(([servicios, consultorios]) => setCatalogo({ servicios, consultorios }))
       .catch((e) => setErrorCatalogo(`No se pudieron cargar los consultorios: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`))
-    try {
-      setAvisoVisible(window.localStorage.getItem(LLAVE_AVISO_DE_OPERADORES) !== 'visto')
-    } catch {
-      setAvisoVisible(true)
-    }
-  }, [cargar])
-
-  function cerrarAviso() {
-    setAvisoVisible(false)
-    try {
-      window.localStorage.setItem(LLAVE_AVISO_DE_OPERADORES, 'visto')
-    } catch {
-      // Sin almacenamiento vuelve a salir la proxima vez: no pasa nada.
-    }
-  }
+  }, [cargar, cargarSalas])
 
   function abrirNuevo() {
     setEditando(null)
-    setFormulario({ ...FORMULARIO_VACIO, secciones: seccionesIniciales(roles, porteros === 0) })
+    setFaltaVentanilla(false)
+    // Con una ventanilla libre, lo de siempre es darsela; si no hay, la elige al entrar.
+    const hayLibre = (salas ?? []).some((s) => s.puestos.some((p) => p.activo && !p.asignadaA))
+    setFormulario({ ...FORMULARIO_VACIO, ventanillaFija: hayLibre, secciones: seccionesIniciales(roles, porteros === 0) })
     setAbierto(true)
   }
 
   function abrirEdicion(usuario: Usuario) {
     setEditando(usuario)
+    setFaltaVentanilla(false)
     setFormulario({
       nombre: usuario.nombre,
       usuario: usuario.usuario,
@@ -284,7 +290,10 @@ export default function UsuariosClient({
       area: usuario.area ?? '',
       password: '',
       secciones: usuario.secciones?.filter((href) => hrefsRepartibles.has(href)) ?? null,
-      salaId: usuario.sala?.id ?? null,
+      admisionIds: usuario.admisiones?.length ? usuario.admisiones.map((s) => s.id) : null,
+      ventanillaFija: Boolean(usuario.ventanilla),
+      ventanillaId: usuario.ventanilla?.id ?? null,
+      salaId: usuario.rol === 'ADMISIONISTA' ? (usuario.sala?.id ?? null) : null,
       consultorioIds: usuario.consultoriosQueEnvia?.map((c) => c.id) ?? [],
       entraCon: usuario.entraCon ?? 'LOCAL',
       usuarioExterno: usuario.usuarioExterno ?? '',
@@ -297,7 +306,7 @@ export default function UsuariosClient({
       if (f.rol === rol) return f
       // Al pasar a Admisionista se parte de sus secciones de siempre.
       const secciones = rol === 'ADMISIONISTA' ? (f.secciones ?? seccionesIniciales(roles, porteros === 0)) : f.secciones
-      return { ...f, rol, secciones, salaId: rol === 'ADMINISTRADOR' ? null : f.salaId }
+      return { ...f, rol, secciones }
     })
   }
 
@@ -325,11 +334,30 @@ export default function UsuariosClient({
       toast.error('Marca al menos una sección', 'Sin ninguna, la admisionista entra y no tiene a dónde ir.')
       return
     }
+    if (salasListas && formulario.rol === 'ADMISIONISTA' && formulario.ventanillaFija && !formulario.ventanillaId) {
+      setPaso(2)
+      setFaltaVentanilla(true)
+      toast.error('Elige su ventanilla', 'O marca «La elige cada vez que entra».')
+      return
+    }
+    if (salasListas && formulario.rol === 'PORTERO' && formulario.admisionIds?.length === 0) {
+      setPaso(2)
+      toast.error('Marca al menos una admisión', 'O elige «A todas».')
+      return
+    }
     setGuardando(true)
     try {
-      const cuerpo = cuerpoDeUsuario({ ...formulario, secciones: formulario.rol === 'ADMISIONISTA' ? marcadas : null, consultorioIds: consultoriosPorGuardar() }, !editando)
-      // Su sala la pone la ventanilla: mandar la que se leyo antes podria soltarla.
-      if (porVentanilla) delete cuerpo.roomId
+      const cuerpo = cuerpoDeUsuario(
+        {
+          ...formulario,
+          secciones: formulario.rol === 'ADMISIONISTA' ? marcadas : null,
+          consultorioIds: consultoriosPorGuardar(),
+          // Sin las salas a la vista no se manda nada: queda como estaba.
+          admisionIds: salasListas ? (formulario.admisionIds ?? []) : undefined,
+          ventanillaId: !salasListas ? undefined : formulario.ventanillaFija ? formulario.ventanillaId : null,
+        },
+        !editando,
+      )
       if (editando) {
         await pedir(rutaDelUsuario(editando.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         toast.success('Usuario actualizado', `${formulario.nombre} · ${resumenDeAcceso(formulario)}${avisoDeRenombrado(editando, formulario)}`)
@@ -338,7 +366,7 @@ export default function UsuariosClient({
         toast.success('Usuario creado', `${formulario.nombre} ya puede iniciar sesión, con ${resumenDeAcceso(formulario)}.`)
       }
       setAbierto(false)
-      await cargar()
+      await Promise.all([cargar(), cargarSalas()])
     } catch (error) {
       // La ficha queda abierta con todo lo escrito: solo se dice que fallo.
       toast.error('No se pudo guardar', mensajeDeError(error))
@@ -364,26 +392,11 @@ export default function UsuariosClient({
 
   return (
     <>
-      {avisoVisible ? (
-        <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3">
-          <p className="flex items-start gap-2.5 text-sm text-brand-900">
-            <Info size={18} weight="fill" className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
-            <span>
-              <strong className="font-semibold">Los Operadores ahora son Admisionistas.</strong> Conservan lo que podían hacer. Hay un rol
-              nuevo, Portero, que solo registra a quien llega.
-            </span>
-          </p>
-          <button type="button" onClick={cerrarAviso} aria-label="Cerrar aviso" className="rounded-md p-1 text-brand-700 hover:bg-brand-100">
-            <X size={16} weight="bold" />
-          </button>
-        </div>
-      ) : null}
-
       <Card padded={false}>
         <CardHeader>
           <div className="min-w-0">
             <CardTitle>Funcionarios ({usuarios.length})</CardTitle>
-            <CardDescription>Cuentas del personal, su rol, su sala y las secciones a las que entra</CardDescription>
+            <CardDescription>Cuentas del personal, su rol, dónde trabajan y las secciones a las que entra</CardDescription>
           </div>
           <Button size="sm" onClick={abrirNuevo}>
             <Plus size={17} weight="bold" />
@@ -423,13 +436,13 @@ export default function UsuariosClient({
                       <td className="px-4 py-3">
                         {usuario.rol === 'ADMINISTRADOR' ? (
                           <span className="text-slate-400">—</span>
-                        ) : usuario.sala ? (
+                        ) : usuario.ventanilla || usuario.admisiones?.length ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                            <MapPin size={13} weight="fill" className="text-brand-600" aria-hidden="true" />
-                            {[usuario.sala.nombre, ventanillas.get(usuario.id)?.ventanilla.nombre].filter(Boolean).join(' · ')}
+                            <MapPin size={13} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
+                            {dondeTrabaja(usuario)}
                           </span>
                         ) : (
-                          <span className="text-xs text-slate-500">{usuario.rol === 'ADMISIONISTA' ? 'Sin ventanilla fija' : 'Sin sala fija'}</span>
+                          <span className="text-xs text-slate-500">{dondeTrabaja(usuario)}</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -457,7 +470,7 @@ export default function UsuariosClient({
         onClose={() => setAbierto(false)}
         size="xl"
         title={editando ? 'Editar usuario' : 'Nuevo usuario'}
-        description="Los funcionarios entran con usuario y contraseña de DigiTurno o con los de su sistema."
+        description="Los funcionarios entran con usuario y contraseña de Turnetix o con los de su sistema."
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             {paso > 1 ? (
@@ -531,7 +544,7 @@ export default function UsuariosClient({
             />
 
             {formulario.entraCon === 'EXTERNAL' ? (
-              <Campo etiqueta={`Usuario en ${sistema}`} ayuda="Opcional. Vacío: el mismo usuario de DigiTurno.">
+              <Campo etiqueta={`Usuario en ${sistema}`} ayuda="Opcional. Vacío: el mismo usuario de Turnetix.">
                 <Entrada
                   value={formulario.usuarioExterno}
                   onChange={(e) => setFormulario((f) => ({ ...f, usuarioExterno: e.target.value }))}
@@ -547,7 +560,7 @@ export default function UsuariosClient({
                 ayuda={
                   pideContrasena
                     ? editando
-                      ? 'Para que entre con contraseña de DigiTurno, escribe una. Mínimo 8 caracteres.'
+                      ? 'Para que entre con contraseña de Turnetix, escribe una. Mínimo 8 caracteres.'
                       : 'Mínimo 8 caracteres.'
                     : 'Déjala vacía para no cambiarla.'
                 }
@@ -574,10 +587,18 @@ export default function UsuariosClient({
 
           {formulario.rol !== 'ADMINISTRADOR' ? (
             <div hidden={paso !== 2} className="space-y-5">
-              {porVentanilla ? <VentanillaDeLaAdmisionista suya={(editando && ventanillas.get(editando.id)) ?? null} /> : null}
-              {usaSala ? (
-                <SalasParaElegir salas={salas} error={errorSalas} elegida={formulario.salaId} onElegir={(salaId) => setFormulario((f) => ({ ...f, salaId }))} />
-              ) : null}
+              {formulario.rol === 'PORTERO' ? (
+                <AdmisionesDelPortero salas={salas} error={errorSalas} elegidas={formulario.admisionIds} onChange={(admisionIds) => setFormulario((f) => ({ ...f, admisionIds }))} />
+              ) : (
+                <VentanillaDeLaAdmisionista
+                  salas={salas}
+                  error={errorSalas}
+                  usuarioId={editando?.id ?? null}
+                  falta={faltaVentanilla && formulario.ventanillaFija && !formulario.ventanillaId}
+                  valor={{ fija: formulario.ventanillaFija, ventanillaId: formulario.ventanillaId, salaId: formulario.salaId }}
+                  onChange={(v) => setFormulario((f) => ({ ...f, ventanillaFija: v.fija, ventanillaId: v.ventanillaId, salaId: v.salaId }))}
+                />
+              )}
 
               {formulario.rol === 'ADMISIONISTA' ? (
                 <QueHaceLaAdmisionista
@@ -592,7 +613,7 @@ export default function UsuariosClient({
                 />
               ) : (
                 <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">
-                  El portero solo registra a quien llega y lo manda a un módulo de admisiones. No necesita más permisos.
+                  El portero solo registra a quien llega y elige a qué admisión va. No necesita más permisos.
                 </p>
               )}
             </div>
@@ -627,11 +648,11 @@ function ComoEntra({
   alElegir: (entraCon: FuenteDeIngreso) => void
 }) {
   const opciones = [
-    { valor: 'LOCAL' as const, icono: Key, titulo: 'Contraseña de DigiTurno', ayuda: 'Se la pones aquí.', apagada: false },
+    { valor: 'LOCAL' as const, icono: Key, titulo: 'Contraseña de Turnetix', ayuda: 'Se la pones aquí.', apagada: false },
     {
       valor: 'EXTERNAL' as const,
       icono: SignIn,
-      titulo: `Usuario de ${sistema}`,
+      titulo: `Usuario ${sistema.startsWith('el ') ? `d${sistema}` : `de ${sistema}`}`,
       ayuda: `Usa la contraseña que ya tiene en ${sistema}.`,
       apagada: sinProveedor && entraCon !== 'EXTERNAL',
     },

@@ -43,7 +43,7 @@ export function AvisoDeSinEnlazar({ medicos, alEnlazar }: { medicos: MedicoSinEn
         <Warning size={20} weight="fill" className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
         <div>
           <p className="text-sm font-semibold text-amber-900">{textoDeSinEnlazar(medicos)}</p>
-          <p className="mt-0.5 text-xs leading-5 text-amber-800">Sus citas no se cargan hasta decirle a DigiTurno quién es cada uno.</p>
+          <p className="mt-0.5 text-xs leading-5 text-amber-800">Sus citas no se cargan hasta decirle a Turnetix quién es cada uno.</p>
         </div>
       </div>
       <Button size="sm" onClick={alEnlazar} className="shrink-0">
@@ -93,7 +93,7 @@ export default function VentanaDeEnlaces({ open, onClose, sinEnlazar, conocidos,
       onClose={onClose}
       size="2xl"
       title="Enlazar médicos de Salud Plus"
-      description="Elige quién es cada médico en DigiTurno. Se guarda al momento."
+      description="Elige quién es cada médico en Turnetix. Se guarda al momento."
       footer={
         <>
           {huboCambios && alSincronizar ? (
@@ -148,7 +148,7 @@ export default function VentanaDeEnlaces({ open, onClose, sinEnlazar, conocidos,
                         </div>
                       </div>
                       <Seleccion
-                        aria-label={`Médico de DigiTurno para ${m.name}`}
+                        aria-label={`Médico de Turnetix para ${m.name}`}
                         value={elegido}
                         onChange={(e) => setElegidos((antes) => ({ ...antes, [m.externalUserId]: e.target.value }))}
                         disabled={enCurso !== null}
@@ -168,7 +168,7 @@ export default function VentanaDeEnlaces({ open, onClose, sinEnlazar, conocidos,
                 })}
               </ul>
             )}
-            {medicos.length === 0 ? <p className="mt-2 text-xs text-amber-700">No hay médicos activos en DigiTurno: créalos en Profesionales.</p> : null}
+            {medicos.length === 0 ? <p className="mt-2 text-xs text-amber-700">No hay médicos activos en Turnetix: créalos en Profesionales.</p> : null}
           </section>
 
           <section aria-labelledby="ya-enlazados">
@@ -176,13 +176,13 @@ export default function VentanaDeEnlaces({ open, onClose, sinEnlazar, conocidos,
               Ya enlazados ({enlazados.length})
             </h3>
             {enlazados.length === 0 ? (
-              <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-500">Todavía no enlazaste ninguno a mano. Los que DigiTurno enlazó solo por el nombre no salen aquí.</p>
+              <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-500">Todavía no enlazaste ninguno a mano. Los que Turnetix enlazó solo por el nombre no salen aquí.</p>
             ) : (
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {enlazados.map((e) => (
                   <li key={e.externalUserId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0 text-sm">
-                      <p className="font-medium text-tinta">{e.nombreEnDigiTurno ?? 'Médico que ya no está en DigiTurno'}</p>
+                      <p className="font-medium text-tinta">{e.nombreEnDigiTurno ?? 'Médico que ya no está en Turnetix'}</p>
                       <p className="text-xs text-slate-500">
                         En Salud Plus: {e.nombreEnSaludPlus ? `${e.nombreEnSaludPlus} · ` : ''}usuario {e.externalUserId}
                       </p>

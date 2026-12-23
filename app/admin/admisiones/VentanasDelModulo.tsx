@@ -79,7 +79,7 @@ export function VentanaNuevoModulo({
       if (!sala) {
         const respuesta = await pedir<unknown>(RUTA_SALAS, { method: 'POST', body: JSON.stringify({ name: nombre.trim(), ...(piso.trim() ? { floor: piso.trim() } : {}) }) })
         const nueva = salaRespondida(respuesta)
-        if (!nueva) throw new Error('El servidor respondió algo que no se entiende. Revisa si el módulo quedó creado.')
+        if (!nueva) throw new Error('El servidor respondió algo que no se entiende. Revisa si la admisión quedó creada.')
         sala = { id: nueva.id, nombre: nueva.nombre }
         setCreada(sala)
       }
@@ -90,7 +90,7 @@ export function VentanaNuevoModulo({
         // La ultima se queda a la vista hasta que se cierre la ventana.
         if (fila !== filas[filas.length - 1]) setFilas((actuales) => actuales.filter((f) => f.clave !== fila.clave))
       }
-      toast.success('Módulo creado', sala.nombre)
+      toast.success('Admisión creada', sala.nombre)
       onClose()
     } catch (falla) {
       setError({ texto: mensajeDeError(falla) ?? SIN_RESPUESTA, clave: enCurso })
@@ -105,15 +105,15 @@ export function VentanaNuevoModulo({
       open
       onClose={onClose}
       size="2xl"
-      title="Nuevo módulo de admisiones"
-      description="Un módulo es el lugar donde esperan y se atienden quienes llegan sin cita."
+      title="Nueva admisión"
+      description="Una admisión es el lugar donde esperan y se atienden quienes llegan sin cita."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           <Button variant="secondary" onClick={onClose} disabled={guardando}>
             {creada ? 'Cerrar' : 'Cancelar'}
           </Button>
           <Button type="submit" form={id} loading={guardando} disabled={!listo}>
-            {creada && !guardando ? 'Crear lo que falta' : 'Crear módulo'}
+            {creada && !guardando ? 'Crear lo que falta' : 'Crear admisión'}
           </Button>
         </div>
       }
@@ -128,7 +128,7 @@ export function VentanaNuevoModulo({
         }}
       >
         {creada && !guardando ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">«{creada.nombre}» ya quedó creado. Corrige lo que falta y vuelve a intentar.</p>
+          <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">«{creada.nombre}» ya quedó creada. Corrige lo que falta y vuelve a intentar.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {sinVentanillas.length > 0 ? (
@@ -145,7 +145,7 @@ export function VentanaNuevoModulo({
             ) : null}
             {existente ? null : (
               <>
-                <Campo etiqueta="Nombre del módulo">
+                <Campo etiqueta="Nombre de la admisión">
                   <Entrada autoFocus value={nombre} maxLength={MAXIMO_NOMBRE_DE_SALA} onChange={(e) => setNombre(e.target.value)} placeholder="Admisiones Laboratorio" />
                 </Campo>
                 <Campo etiqueta="Piso (opcional)">
@@ -296,7 +296,7 @@ export function VentanaDeVentanilla({
           void guardar()
         }}
       >
-        <Campo etiqueta="Número" ayuda="No se repite entre módulos.">
+        <Campo etiqueta="Número" ayuda="No se repite en ninguna admisión.">
           <Entrada type="number" min={1} value={numero} onChange={(e) => setNumero(e.target.value)} />
         </Campo>
         <Campo etiqueta={ventanilla ? 'Nombre' : 'Nombre (opcional)'} ayuda="Es el que se ve en el televisor.">

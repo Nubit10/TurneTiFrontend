@@ -57,7 +57,9 @@ test('la ventanilla guardada vale solo si sigue entre las opciones', () => {
   assert.equal(v.eleccionVigente({ servicioId: 's1', ventanillaId: 'o2' }, opciones), null)
   assert.equal(v.leerVentanillaGuardada('{roto'), null)
   assert.equal(v.rotuloDeVentanilla({ nombre: 'Ventanilla 1', numero: 1 }), 'Ventanilla 1')
-  assert.equal(v.rotuloDeVentanilla({ nombre: 'Caja rápida', numero: 2 }), 'Ventanilla 2 · Caja rápida')
+  assert.equal(v.rotuloDeVentanilla({ nombre: 'Caja rápida', numero: 2 }), 'Caja rápida · N.º 2')
+  assert.equal(v.rotuloDeVentanilla({ nombre: 'Farmacia 1', numero: 1 }), 'Farmacia 1')
+  assert.equal(v.rotuloDeVentanilla({ nombre: 'Farmacia 12', numero: 1 }), 'Farmacia 12 · N.º 1')
   assert.equal(v.minutosLegibles(65), '1 h 05 min')
 })
 

@@ -154,6 +154,9 @@ const ESTADO_DE_LA_CITA: Record<string, EstadoCita> = {
 export interface CitaDeAdmision extends Cita {
   turno: TurnoDeLaCita | null
   profesionalNombre: string | null
+  /** El consultorio de HOY; las de otro dia no lo traen (puede cambiar). */
+  consultorio: string | null
+  servicio: string | null
 }
 
 function horaCitaDe(dto: Objeto): string | null {
@@ -184,7 +187,14 @@ export function citaDeAdmisionDesdeBackend(dto: unknown): CitaDeAdmision | null 
     noSeAdmisionaPorque: texto(dto, ['cannotAdmitReason']),
     turno,
     profesionalNombre: texto(dto, ['professionalName']) ?? (profesional ? texto(profesional, ['name']) : null),
+    consultorio: texto(dto, ['office']),
+    servicio: texto(dto, ['serviceName']),
   }
+}
+
+/** "Dr. Mario Paz · CONS 101 · Medicina general": lo que distingue dos citas del mismo paciente. */
+export function conQuienEsLaCita(cita: Pick<CitaDeAdmision, 'profesionalNombre' | 'consultorio' | 'servicio'>): string | null {
+  return [cita.profesionalNombre, cita.consultorio, cita.servicio].filter(Boolean).join(' · ') || null
 }
 
 function listaDe(valor: unknown): CitaDeAdmision[] {

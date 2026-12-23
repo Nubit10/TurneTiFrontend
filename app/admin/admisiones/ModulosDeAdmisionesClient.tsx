@@ -23,12 +23,12 @@ import type { PuestoDeLaSala } from '@/lib/admisiones/backend'
 import { admisionistasActivas, permiteAsignar, separarModulos, ventanillaDeCadaPersona } from '@/lib/admisiones/modulos'
 import { direccionDeSeccion } from '@/lib/ajustes/secciones'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { RUTA_USUARIOS, rutaDelPuesto } from '@/lib/contratos/admisiones'
+import { rutaDelPuesto } from '@/lib/contratos/admisiones'
 import { rutaDeLaSala } from '@/lib/contratos/salas'
 import { pisosExistentes } from '@/lib/pantallas/diseno-del-televisor'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
-import { usuariosDesdeBackend } from '@/lib/usuarios/backend'
+import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
 import type { Usuario } from '@/lib/usuarios/types'
 import QuienAtiende, { type Personas } from './QuienAtiende'
 import { VentanaDeVentanilla, VentanaNuevoModulo } from './VentanasDelModulo'
@@ -55,7 +55,7 @@ export default function ModulosDeAdmisionesClient() {
 
   const cargarUsuarios = useCallback(async () => {
     try {
-      setUsuarios(usuariosDesdeBackend(await pedir<unknown>(RUTA_USUARIOS)))
+      setUsuarios(await pedirUsuarios())
     } catch (error) {
       toast.error('No se pudieron cargar las admisionistas', mensajeDeError(error))
     }
@@ -86,9 +86,9 @@ export default function ModulosDeAdmisionesClient() {
     try {
       for (const v of sala.puestos.filter((p) => p.activo)) await pedir<unknown>(rutaDelPuesto(v.id), { method: 'DELETE' })
       if (quedaVacia(sala)) await pedir<unknown>(rutaDeLaSala(sala.id), { method: 'DELETE' })
-      toast.info('Módulo quitado', sala.nombre)
+      toast.info('Admisión quitada', sala.nombre)
     } catch (error) {
-      toast.error('No se pudo quitar todo el módulo', mensajeDeError(error))
+      toast.error('No se pudo quitar toda la admisión', mensajeDeError(error))
     } finally {
       setQuitando(false)
       setVentana(null)
@@ -100,7 +100,7 @@ export default function ModulosDeAdmisionesClient() {
   if (estado.tipo === 'error') {
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800">
-        <span>No se pudieron cargar los módulos: {estado.mensaje}</span>
+        <span>No se pudieron cargar las admisiones: {estado.mensaje}</span>
         <Button size="sm" variant="secondary" onClick={() => void recargar()}>
           Reintentar
         </Button>
@@ -110,7 +110,7 @@ export default function ModulosDeAdmisionesClient() {
 
   const botonNuevo = (
     <Button onClick={() => setVentana({ tipo: 'modulo-nuevo' })}>
-      <Plus size={16} weight="bold" aria-hidden /> Nuevo módulo
+      <Plus size={16} weight="bold" aria-hidden /> Nueva admisión
     </Button>
   )
 
@@ -118,7 +118,7 @@ export default function ModulosDeAdmisionesClient() {
     <div className="space-y-5">
       {modulos.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-tinta">Módulos de admisiones ({modulos.length})</h2>
+          <h2 className="text-base font-bold text-tinta">Admisiones ({modulos.length})</h2>
           {botonNuevo}
         </div>
       ) : null}
@@ -129,15 +129,15 @@ export default function ModulosDeAdmisionesClient() {
         </p>
       ) : null}
 
-      {asignable && personas.lista !== null && (personas.lista.length === 0 || sinVentanilla.length > 0) ? (
+      {asignable && modulos.length > 0 && personas.lista !== null && (personas.lista.length === 0 || sinVentanilla.length > 0) ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-superficie px-4 py-3">
           <p className="min-w-0 flex-1 basis-72 text-sm text-slate-600">
             {personas.lista.length === 0
-              ? 'Todavía no hay cuentas de admisionista. Crea la primera en Usuarios y vuelve para ponerla en una ventanilla.'
+              ? 'Todavía no hay cuentas de admisionista. Al crearla en Usuarios eliges allí mismo su ventanilla.'
               : `Sin ventanilla asignada: ${sinVentanilla.map((p) => p.nombre).join(', ')}. ${sinVentanilla.length === 1 ? 'Elige una libre cada vez que entra' : 'Eligen una libre cada vez que entran'}.`}
           </p>
           <Link href="/admin/usuarios" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
-            <UserPlus size={16} aria-hidden /> Ir a Usuarios
+            <UserPlus size={16} aria-hidden /> {personas.lista.length === 0 ? 'Crear la cuenta' : 'Ir a Usuarios'}
           </Link>
         </div>
       ) : null}
@@ -145,8 +145,8 @@ export default function ModulosDeAdmisionesClient() {
       {modulos.length === 0 ? (
         <EmptyState
           icon={Headset}
-          title="Todavía no hay módulos de admisiones"
-          description="Crea el primero con sus ventanillas y elige quién atiende cada una. Ahí se llama a quien llega sin cita."
+          title="Todavía no hay admisiones"
+          description="Crea la primera con sus ventanillas. Después, en Usuarios, creas las cuentas de quienes llaman (admisionistas) y de quien registra en la entrada (portero)."
           action={botonNuevo}
         />
       ) : (
@@ -197,7 +197,7 @@ export default function ModulosDeAdmisionesClient() {
           if (ventana?.tipo === 'quitar-modulo') void quitarModulo(ventana.sala)
         }}
         loading={quitando}
-        title="Quitar módulo"
+        title="Quitar admisión"
         description={
           ventana?.tipo === 'quitar-modulo'
             ? quedaVacia(ventana.sala)
@@ -205,7 +205,7 @@ export default function ModulosDeAdmisionesClient() {
               : `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas, y la sala queda con sus televisores y consultorios.`
             : ''
         }
-        confirmLabel="Quitar módulo"
+        confirmLabel="Quitar admisión"
         danger
       />
     </div>
@@ -264,7 +264,7 @@ function TarjetaDelModulo({
                   alQuitar()
                 }}
               >
-                Quitar módulo
+                Quitar admisión
               </OpcionDelMenu>
             )}
           </Menu>
@@ -329,7 +329,7 @@ function TarjetaDelModulo({
 
       <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-[13px]', televisores.length ? 'text-tinta-suave' : 'text-amber-800')}>
         <Television size={16} aria-hidden />
-        {televisores.length ? `Sus llamados salen en: ${televisores.map((t) => t.nombre).join(', ')}.` : 'Ningún televisor muestra los llamados de este módulo.'}
+        {televisores.length ? `Sus llamados salen en: ${televisores.map((t) => t.nombre).join(', ')}.` : 'Ningún televisor muestra los llamados de esta admisión.'}
         <Link href={TELEVISORES} className="font-semibold text-brand-700 hover:underline">
           {televisores.length ? 'Ver televisores' : 'Vincular un televisor'}
         </Link>

@@ -19,9 +19,10 @@
  * hay a quien pedirselo. Sin animaciones: nada que respetar en
  * `prefers-reduced-motion`.
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ErrorInfo } from 'next/error'
-import { Isotipo, NOMBRE_INSTITUCION } from '@/components/brand/Marca'
+import { Isotipo, NOMBRE_SISTEMA } from '@/components/brand/Marca'
+import { nombreDelNegocioLeido } from '@/components/brand/useLogoDelNegocio'
 import { crearRachaDeFallos, programarRecuperacion, recargaDelNavegador } from '@/lib/api/recuperacion'
 
 /** Cuanto tiempo rota, desde el primer fallo, antes de recargar la pagina entera. */
@@ -32,6 +33,8 @@ const MS_HASTA_RECARGAR = 30_000
 const racha = crearRachaDeFallos()
 
 export default function ErrorDelTelevisor({ reset }: ErrorInfo) {
+  // Lo ya leido, sin pedir nada: aqui algo acaba de fallar.
+  const [nombre] = useState(() => nombreDelNegocioLeido() ?? NOMBRE_SISTEMA)
   useEffect(
     () => programarRecuperacion({ racha, reintentar: reset, recarga: recargaDelNavegador(MS_HASTA_RECARGAR) }),
     [reset],
@@ -47,7 +50,7 @@ export default function ErrorDelTelevisor({ reset }: ErrorInfo) {
         <p className="text-[3.2vmin] font-semibold leading-snug text-slate-700">
           La pantalla de turnos se está actualizando y vuelve sola en unos segundos.
         </p>
-        <p className="text-[2.2vmin] font-bold uppercase tracking-[0.12em] text-slate-500">{NOMBRE_INSTITUCION}</p>
+        <p className="text-[2.2vmin] font-bold uppercase tracking-[0.12em] text-slate-500">{nombre}</p>
       </div>
     </main>
   )

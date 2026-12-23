@@ -1,6 +1,7 @@
 // SPEC-29: el logo del negocio contra el Backend. Lectura de `BrandStatus`,
 // el aviso `brand.changed` del canal, y la revision del archivo antes de subir.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const { estadoDeLaMarcaDesde, logoDelAviso, logoDesde, problemaDelArchivoDelLogo } = await import('@/lib/marca/backend')
@@ -19,19 +20,19 @@ const LOGO = {
 }
 
 test('BrandStatus: el logo subido y si se puede subir', () => {
-  assert.deepEqual(estadoDeLaMarcaDesde({ configured: true, logo: LOGO }), {
+  assert.deepEqual(estadoDeLaMarcaDesde({ name: ' Clínica Norte ', configured: true, logo: LOGO }), {
+    nombre: 'Clínica Norte',
     configurada: true,
     logo: { url: LOGO.url, ancho: 1200, alto: 1000, bajaResolucion: false, cambiadoEn: LOGO.updatedAt },
   })
-  assert.deepEqual(estadoDeLaMarcaDesde({ configured: false, logo: null }), { configurada: false, logo: null })
+  assert.deepEqual(estadoDeLaMarcaDesde({ configured: false, logo: null }), { nombre: null, configurada: false, logo: null })
 })
 
 test('sin una url https no hay logo: va el de fabrica', () => {
   assert.equal(logoDesde({ ...LOGO, url: 'http://otro/logo.png' }), null)
   assert.equal(logoDesde({ ...LOGO, url: 42 }), null)
-  assert.deepEqual(estadoDeLaMarcaDesde('nada'), { configurada: false, logo: null })
-  // La respuesta del DELETE solo trae `logo: null`.
-  assert.deepEqual(estadoDeLaMarcaDesde({ logo: null }), { configurada: false, logo: null })
+  assert.deepEqual(estadoDeLaMarcaDesde('nada'), { nombre: null, configurada: false, logo: null })
+  assert.deepEqual(estadoDeLaMarcaDesde({ name: '', logo: null }), { nombre: null, configurada: false, logo: null })
 })
 
 test('baja resolucion: la dice el servidor, o el lado menor < 300', () => {
@@ -42,16 +43,22 @@ test('baja resolucion: la dice el servidor, o el lado menor < 300', () => {
 })
 
 test('brand.changed: logo nuevo, de fabrica (null) o releer (mal formado)', () => {
-  assert.deepEqual(interpretarMensajeDelCanal(JSON.stringify({ type: 'brand.changed', logo: LOGO })), {
+  assert.deepEqual(interpretarMensajeDelCanal(JSON.stringify({ type: 'brand.changed', name: 'Clínica Norte', logo: LOGO })), {
     tipo: 'evento',
-    evento: { tipo: 'marca.cambiada', logo: logoDesde(LOGO) },
+    evento: { tipo: 'marca.cambiada', logo: logoDesde(LOGO), nombre: 'Clínica Norte' },
   })
   assert.deepEqual(interpretarMensajeDelCanal(JSON.stringify({ type: 'brand.changed', logo: null })), {
     tipo: 'evento',
-    evento: { tipo: 'marca.cambiada', logo: null },
+    evento: { tipo: 'marca.cambiada', logo: null, nombre: null },
   })
   assert.equal(logoDelAviso({ url: 'roto' }), undefined)
   assert.equal(logoDelAviso(undefined), undefined)
+})
+
+test('ninguna pantalla lleva escrito el nombre de un negocio (SPEC-51)', () => {
+  for (const archivo of ['components/brand/Marca.tsx', 'app/pantalla/MarcoCartelera.tsx', 'app/pantalla/error.tsx', 'app/layout.tsx', 'app/manifest.ts', 'lib/turnos/configuracion-inicial.ts']) {
+    assert.doesNotMatch(readFileSync(new URL(`../${archivo}`, import.meta.url), 'utf8'), /San Rafael/i, archivo)
+  }
 })
 
 test('el archivo se revisa antes de subirlo', () => {

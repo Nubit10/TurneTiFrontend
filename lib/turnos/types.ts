@@ -57,6 +57,8 @@ export interface Servicio {
   nombre: string
   modoFila: ModoFila
   activo: boolean
+  /** El de las ventanillas de admisiones (SPEC-52): se maneja en Admisiones. */
+  esAdmisiones?: boolean
 }
 
 /** Modulo, consultorio o ventanilla de atencion (seccion 15). */
@@ -78,6 +80,8 @@ export interface Modulo {
   nombreEnPantalla?: string | null
   /** Sala del consultorio (SPEC-43); null = sin sala. */
   salaId?: string | null
+  /** Es una ventanilla de admisiones (SPEC-52): se maneja solo en Admisiones. */
+  esVentanilla?: boolean
 }
 
 /**

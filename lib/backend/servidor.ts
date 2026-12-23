@@ -29,7 +29,7 @@ export class ErrorDelBackend extends Error {
 /** El Backend no respondio (caido, red o tiempo agotado). */
 export class BackendNoDisponible extends Error {
   constructor(causa?: unknown) {
-    super('El Backend no respondio.', { cause: causa })
+    super('El Backend no respondió.', { cause: causa })
     this.name = 'BackendNoDisponible'
   }
 }
@@ -61,7 +61,7 @@ function mensajeDelCuerpo(cuerpo: unknown, status: number): string {
     if (Array.isArray(message) && message.every((m) => typeof m === 'string')) return message.join(' ')
   }
   if (cuerpo && typeof cuerpo === 'object' && 'error' in cuerpo && typeof cuerpo.error === 'string') return cuerpo.error
-  return `El Backend respondio ${status}.`
+  return `El Backend respondió ${status}.`
 }
 
 export async function pedirAlBackend<T>(ruta: string, opciones: OpcionesDePeticion = {}): Promise<T> {

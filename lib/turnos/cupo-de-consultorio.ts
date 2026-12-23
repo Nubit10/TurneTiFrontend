@@ -56,5 +56,5 @@ function choqueDe({ id, nombre, jornada }: OcupanteDelDestino, pacientes: Pacien
 function motivoDeLleno(conPacientes: readonly OcupanteDelDestino[]): string {
   const nombres = conPacientes.map((o) => o.nombre)
   const lista = `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
-  return `En ese consultorio ya atienden ${lista} con pacientes en esa jornada. No cabe un tercer medico: elige otro consultorio.`
+  return `En ese consultorio ya atienden ${lista} con pacientes en esa jornada. No cabe un tercer médico: elige otro consultorio.`
 }

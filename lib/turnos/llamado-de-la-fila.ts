@@ -120,7 +120,7 @@ export function confirmoPara(peticion: PeticionConfirmada, turnoId: string): boo
  */
 export function exigirPantallaAlDia(peticion: PeticionConfirmada) {
   if (esConfirmacionVieja(peticion)) {
-    throw new ConflictoDeTurno('Tu pantalla es de una version anterior del sistema. Recarga la pagina y vuelve a llamar.')
+    throw new ConflictoDeTurno('Tu pantalla es de una versión anterior del sistema. Recarga la página y vuelve a llamar.')
   }
 }
 
@@ -129,8 +129,8 @@ export function motivoDeNoEstarEnLaFila(
   turno: { profesionalId?: string | null } | null | undefined,
   profesionalId: string | undefined,
 ): string {
-  if (turno && turno.profesionalId !== profesionalId) return 'Ese paciente no esta en tu agenda.'
-  return 'Ese paciente ya no esta en espera. Actualiza tu pantalla.'
+  if (turno && turno.profesionalId !== profesionalId) return 'Ese paciente no está en tu agenda.'
+  return 'Ese paciente ya no está en espera. Actualiza tu pantalla.'
 }
 
 /** La pregunta al medico por un paciente que llego tarde, con cuantos puntuales esperan. */

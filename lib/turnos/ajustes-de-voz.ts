@@ -106,7 +106,7 @@ export function moverCampo(campos: CampoVoz[], campo: CampoVoz, direccion: -1 | 
  * cambia, esta prueba (`ajustes-de-voz.test.mjs`) lo avisa.
  */
 export function esFaltaDeMigracionDeVoz(mensaje: string): boolean {
-  return mensaje.includes('aun no tiene donde guardar la voz del llamado')
+  return /a[uú]n no tiene donde guardar la voz del llamado/.test(mensaje)
 }
 
 /** La pieza que queda en el lugar de la quitada (o la anterior, si era la ultima): ahi va el foco. */

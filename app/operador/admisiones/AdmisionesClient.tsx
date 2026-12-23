@@ -49,7 +49,7 @@ import { esReintentable, type ResultadoDeCarga } from '@/lib/api/reintento'
 import { horaCorta, hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
 import type { Cita } from '@/lib/turnos/types'
 import { RUTA_BUSQUEDA_DE_CITAS } from '@/lib/contratos/llegada'
-import { busquedaDesdeBackend, ETIQUETA_DEL_TURNO, type CitaDeAdmision } from '@/lib/citas/llegada'
+import { busquedaDesdeBackend, conQuienEsLaCita, ETIQUETA_DEL_TURNO, type CitaDeAdmision } from '@/lib/citas/llegada'
 import { useRegistroDeLlegada } from '@/components/citas/ComprobanteDeLlegada'
 
 /** Digitos minimos antes de consultar: menos que esto da media EPS. */
@@ -67,7 +67,7 @@ function fechaLarga(iso: string) {
 
 const etiquetaEstado: Record<Cita['estado'], { texto: string; tono: 'blue' | 'green' | 'amber' | 'red' }> = {
   PROGRAMADA: { texto: 'Programada', tono: 'blue' },
-  PRESENTADO: { texto: 'Ya registro llegada', tono: 'green' },
+  PRESENTADO: { texto: 'Ya llegó', tono: 'green' },
   ATENDIDA: { texto: 'Atendida', tono: 'green' },
   CANCELADA: { texto: 'Cancelada', tono: 'red' },
 }
@@ -268,8 +268,8 @@ export default function AdmisionesClient() {
           title="No tiene cita para hoy"
           description={
             otras.length > 0
-              ? 'Este paciente si tiene cita, pero en otra fecha. Mirala abajo y confirmasela; hoy no se le puede registrar la llegada.'
-              : 'Verifica el número. Si el paciente no tiene cita, atiéndelo por la fila de ventanilla.'
+              ? 'Este paciente sí tiene cita, pero en otra fecha. Mírala abajo y confírmasela; hoy no se le puede registrar la llegada.'
+              : 'Verifica el número. Si el paciente no tiene cita, envíalo a admisiones.'
           }
         />
       ) : (
@@ -299,10 +299,8 @@ export default function AdmisionesClient() {
                   </span>
                   <div className="min-w-[12rem] flex-1">
                     <p className="truncate text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
-                    <p className="mt-1 text-sm tabular-nums text-slate-500">
-                      Documento {cita.documentoPaciente}
-                      {cita.profesionalNombre ? ` · ${cita.profesionalNombre}` : null}
-                    </p>
+                    {conQuienEsLaCita(cita) ? <p className="mt-0.5 text-sm font-medium text-slate-700">{conQuienEsLaCita(cita)}</p> : null}
+                    <p className="mt-0.5 text-sm tabular-nums text-slate-500">Documento {cita.documentoPaciente}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-3">
                     {turno ? (
@@ -375,9 +373,10 @@ export default function AdmisionesClient() {
               <li key={cita.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
-                  <p className="mt-1 whitespace-nowrap text-sm font-medium capitalize text-amber-700">
+                  <p className="mt-1 whitespace-nowrap text-sm font-medium text-amber-700 first-letter:uppercase">
                     {fechaLarga(cita.horaCita)} · {horaCorta(cita.horaCita)}
                   </p>
+                  {conQuienEsLaCita(cita) ? <p className="mt-0.5 text-sm text-slate-600">{conQuienEsLaCita(cita)}</p> : null}
                 </div>
                 <Badge tone="amber">Otra fecha</Badge>
               </li>

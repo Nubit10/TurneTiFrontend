@@ -20,7 +20,7 @@ export type AccionDeAdmision = 'siguiente' | 'repeat' | 'attended' | 'absent'
 
 function Tecla({ children }: { children: string }) {
   return (
-    <kbd className="ml-1 inline-flex h-6 items-center rounded-md border border-white/40 bg-white/15 px-1.5 font-sans text-xs font-semibold leading-none">
+    <kbd className="ml-1 hidden h-6 items-center rounded-md border border-white/40 bg-white/15 px-1.5 font-sans text-xs font-semibold leading-none lg:inline-flex">
       {children}
     </kbd>
   )
@@ -108,7 +108,7 @@ export function TarjetaDeLaPersona({
         >
           {siguiente ? (
             <>
-              <span className="truncate">Llamar siguiente: {siguiente.nombreCompleto}</span>
+              <span className="min-w-0 whitespace-normal break-words sm:truncate">Llamar siguiente: {siguiente.nombreCompleto}</span>
               <Tecla>Espacio</Tecla>
             </>
           ) : (

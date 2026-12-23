@@ -108,7 +108,7 @@ async function citasSuficientes(
 /** Antes de borrar nada: contra el repositorio real (sin reubicacion) la simulacion no corre. */
 function exigirHospitalDeDemostracion(repo: object): asserts repo is RepositorioDeSimulacion {
   if (!puedeReubicarCitas(repo)) {
-    throw new Error('La simulacion de carga solo corre en el hospital de demostracion.')
+    throw new Error('La simulación de carga solo corre en el hospital de demostración.')
   }
 }
 
@@ -128,7 +128,7 @@ export async function prepararSimulacionDeCarga(
   const grupos = [...conCitas].slice(0, consultorios)
   if (grupos.length === 0) {
     avisos.push(
-      'No hay citas por atender ni hoy ni en dias anteriores con doctores activos. ' +
+      'No hay citas por atender ni hoy ni en días anteriores con doctores activos. ' +
         'Carga el reporte de citas (o agenda algunas) y vuelve a preparar.',
     )
     return { doctores: [], citasDe, avisos }

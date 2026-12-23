@@ -92,6 +92,12 @@ export function horaEn12(hora: string): string {
   return `${horaDelReloj(horas)}:${minuto} ${meridiano(horas)}`
 }
 
+/** "13:05" -> "a la 1:05 p. m."; "14:20" -> "a las 2:20 p. m.". */
+export function aLaHora(hora: string): string {
+  const dicha = horaEn12(hora)
+  return `${/^1:/.test(dicha) ? 'a la' : 'a las'} ${dicha}`
+}
+
 /** 16 -> "4 p. m.": la hora en punto, sin minutos, para los botones de hora. */
 export function horaEnPuntoEn12(horas: number): string {
   return `${horaDelReloj(horas)} ${meridiano(horas)}`
@@ -183,7 +189,7 @@ export const ETIQUETA_CORTA_JORNADA: Record<Jornada, string> = {
 export const ETIQUETA_JORNADA: Record<Jornada, string> = {
   MANANA: 'la jornada de la mañana',
   TARDE: 'la jornada de la tarde',
-  COMPLETA: 'el dia completo',
+  COMPLETA: 'el día completo',
 }
 
 /** Si el doctor trabaja en esa jornada. `COMPLETA` atiende en las dos. */
@@ -258,7 +264,7 @@ export function avisoFueraDeJornada(hora: string, rangos: RangosDeJornada): stri
   const manana = `${horaEn12(rangos.jornadaMananaInicio)} a ${horaEn12(rangos.jornadaMananaFin)}`
   const tarde = `${horaEn12(rangos.jornadaTardeInicio)} a ${horaEn12(rangos.jornadaTardeFin)}`
   // Sin punto final: la ultima hora ya termina en "p. m.".
-  return `Las ${horaEn12(hora)} estan fuera de la jornada. Se agenda de ${manana} y de ${tarde}`
+  return `Las ${horaEn12(hora)} están fuera de la jornada. Se agenda de ${manana} y de ${tarde}`
 }
 
 /**

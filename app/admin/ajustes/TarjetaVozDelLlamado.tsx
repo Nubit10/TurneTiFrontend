@@ -28,7 +28,8 @@ import { ConsultoriosDichos, FrasesPorServicio, ListaDePiezas } from './PiezasDe
 import { useVozDelLlamado, type CatalogoDeLaVoz } from './useVozDelLlamado'
 import { TarjetaDeAjuste } from './piezas'
 
-export default function TarjetaVozDelLlamado() {
+/** `sonidoActivo`: el sonido guardado de los televisores; apagado, manda sobre la voz (SPEC-52). */
+export default function TarjetaVozDelLlamado({ sonidoActivo }: { sonidoActivo: boolean }) {
   const voz = useVozDelLlamado(true)
   const problema = voz.borrador ? errorDeLaVoz(voz.borrador) : null
 
@@ -41,7 +42,7 @@ export default function TarjetaVozDelLlamado() {
           <Button variant="secondary" onClick={() => voz.lectura && voz.cambiar(voz.lectura.ajustes)} disabled={voz.guardando || !voz.lectura}>
             Descartar
           </Button>
-          <Button variant="secondary" onClick={() => void voz.probar()} loading={voz.probando} disabled={!voz.borrador || problema !== null}>
+          <Button variant="secondary" onClick={() => void voz.probar()} loading={voz.probando} disabled={!sonidoActivo || !voz.borrador || problema !== null}>
             <Broadcast size={17} weight="bold" />
             Probar en los TV
           </Button>
@@ -51,6 +52,11 @@ export default function TarjetaVozDelLlamado() {
         </>
       }
     >
+      {sonidoActivo ? null : (
+        <p role="status" className="mb-6 rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+          El sonido de los televisores está apagado: no se oye ni la campana ni la voz. Enciéndelo y guárdalo en «Sonido de los televisores» para que se oiga lo que elijas aquí.
+        </p>
+      )}
       {voz.fallo ? (
         <EmptyState
           icon={WarningCircle}
@@ -111,7 +117,7 @@ function Formulario({ ajustes, opciones, catalogo, vistas, problema, cambiar, vo
         </p>
       ) : null}
 
-      <Fila titulo="Voz encendida" detalle="Apagada, el llamado no se dice: solo suena la campana si el sonido está encendido.">
+      <Fila titulo="Voz encendida" detalle="Apagada, el llamado no se dice: solo suena la campana.">
         <Interruptor activo={ajustes.activa} onChange={(valor) => poner('activa', valor)} etiqueta="Voz encendida" />
       </Fila>
 

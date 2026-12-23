@@ -15,7 +15,7 @@ import type { ResumenDeTurnos } from './resumen'
 function horaCorta(iso?: string | null) {
   if (!iso) return '—'
   return new Intl.DateTimeFormat('es-CO', {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Bogota',
   }).format(new Date(iso))
@@ -285,7 +285,7 @@ export async function generarReportePdf(params: {
     startY: inicioDelDetalle,
     margin: { left: margen, right: margen },
     // El PACIENTE primero: es lo que se busca en el reporte.
-    head: [['Fecha', 'Paciente', 'Documento', 'Medico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atencion', 'Estado']],
+    head: [['Fecha', 'Paciente', 'Documento', 'Médico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atención', 'Estado']],
     body: filas.map((fila) => [
       fechaCorta(fila.fecha),
       fila.paciente,

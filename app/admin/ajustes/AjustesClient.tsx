@@ -26,13 +26,12 @@
  */
 
 import type { ReactNode } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import {
   ArrowSquareOut,
   Clock,
   ClockCountdown,
   MonitorPlay,
-  PlugsConnected,
   SpeakerHigh,
   SpeakerSlash,
   Television,
@@ -66,7 +65,7 @@ type AjustesProps = {
 /** Titulo y para que sirve cada seccion, arriba de la seccion abierta. */
 const TITULOS: Record<SeccionDeAjustes, { titulo: string; descripcion: string }> = {
   sala: { titulo: 'Sala de espera', descripcion: 'Lo que se ve y se oye en el televisor de la sala, y los televisores vinculados.' },
-  horarios: { titulo: 'Horarios de atención', descripcion: 'Las jornadas del hospital y cuánto dura cada consulta.' },
+  horarios: { titulo: 'Horarios de atención', descripcion: 'Las jornadas y cuánto dura cada consulta.' },
   cierre: {
     titulo: 'Cierre automático de turnos',
     descripcion: 'Hasta qué hora se cierran solos los turnos que un médico deja abiertos al terminar su jornada.',
@@ -160,9 +159,8 @@ type IndiceProps = {
 }
 
 function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
-  const router = useRouter()
   const soloDelHospital = (seccion: SeccionDeAjustes, que: string) => () =>
-    esDemostracion ? toast.info('No disponible en la demostración', `${que} solo lo cambia el administrador del hospital.`) : ir(seccion)
+    esDemostracion ? toast.info('No disponible en la demostración', `${que} solo se cambian en un negocio real.`) : ir(seccion)
 
   return (
     <div className="max-w-[1180px] space-y-7">
@@ -196,7 +194,7 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
           <OpcionDelIndice
             icono={<Television size={19} />}
             titulo="Televisores"
-            detalle="Vincular con PIN, grupos y televisores conectados"
+            detalle="Salas, televisores vinculados y qué muestra cada uno"
             onClick={() => ir('sala', 'televisores')}
           />
         </GrupoDelIndice>
@@ -217,19 +215,13 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
             />
           </GrupoDelIndice>
 
-          <GrupoDelIndice titulo="Sistema" descripcion="Cómo se llaman las cosas y desde dónde se entra">
+          <GrupoDelIndice titulo="Sistema" descripcion="Cómo se llaman las cosas en el menú">
             <OpcionDelIndice
               icono={<Textbox size={19} />}
               titulo="Nombres del sistema"
               detalle={esDemostracion ? 'No disponible en la cuenta de demostración' : resumenDeNombres(configuracion.nombresSecciones)}
               apagado={esDemostracion}
               onClick={soloDelHospital('nombres', 'Los nombres del sistema')}
-            />
-            <OpcionDelIndice
-              icono={<PlugsConnected size={19} />}
-              titulo="Integraciones"
-              detalle="Conexiones con el sistema del negocio (Salud Plus u otro): llaves, permisos y webhooks"
-              onClick={() => router.push('/admin/integraciones')}
             />
           </GrupoDelIndice>
         </div>
@@ -251,7 +243,7 @@ function resumenDeAbreviaturas(cuantas: number): string {
 
 function resumenDeNombres(nombres: NombresSecciones): string {
   const cambiados = Object.values(nombres)
-  return cambiados.length ? `${cambiados.length} renombrada(s): ${cambiados.join(' · ')}` : 'Nombres de fábrica en menus y títulos'
+  return cambiados.length ? `${cambiados.length} renombrada(s): ${cambiados.join(' · ')}` : 'Nombres de fábrica en menús y títulos'
 }
 
 /** La franja de arriba: el hospital y, de un vistazo, como esta configurado. */

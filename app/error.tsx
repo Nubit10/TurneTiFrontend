@@ -20,7 +20,7 @@ export default function ErrorDeLaPantalla({ retry }: ErrorInfo) {
   return (
     <PantallaDeError
       titulo="No se pudo mostrar esta pantalla"
-      descripcion="Ocurrió un error inesperado al mostrarla. Pulsa Reintentar; si vuelve a pasar, avisa a la oficina de sistemas del hospital."
+      descripcion="Ocurrió un error inesperado al mostrarla. Pulsa Reintentar; si vuelve a pasar, avisa a la persona que administra el sistema."
     >
       <Button type="button" onClick={retry}>
         Reintentar

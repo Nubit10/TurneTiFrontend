@@ -83,13 +83,13 @@ export function PasoDeHora(props: Props) {
       <ResumenDeLaCita medico={medico} paciente={props.paciente} />
       {propuesta ? null : (
         <AvisoQueNoBloquea>
-          A {medico.profesionalNombre} no le quedan franjas libres hoy desde las {horaEn12(ahora)}. Puedes escribir cualquier minuto
+          Son las {horaEn12(ahora)} y a {medico.profesionalNombre} no le quedan franjas libres hoy. Puedes escribir cualquier minuto
           de su jornada; el paciente que llega tarde también se agenda.
         </AvisoQueNoBloquea>
       )}
       {jornada.sinFranja ? (
         <AvisoQueNoBloquea>
-          A {medico.profesionalNombre} no le quedan franjas libres en {NOMBRE_DE_JORNADA[jornada.activa]} desde las {horaEn12(ahora)}. Puedes
+          Son las {horaEn12(ahora)} y a {medico.profesionalNombre} no le quedan franjas libres en {NOMBRE_DE_JORNADA[jornada.activa]}. Puedes
           escribir cualquier minuto de esa jornada o elegir la otra.
         </AvisoQueNoBloquea>
       ) : null}

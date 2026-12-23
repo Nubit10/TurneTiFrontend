@@ -38,6 +38,9 @@ import ModalDelServicio from './ModalDelServicio'
 
 const COLUMNAS = ['Servicio', 'Cómo atiende', 'Hoy', 'Estado']
 
+/** Por orden de llegada (y Admisiones) no hay citas: "sin agenda" no dice nada de el. */
+const llevaCitas = (servicio: Servicio) => servicio.modoFila === 'POR_PROFESIONAL'
+
 /** Que modal esta abierto: ninguno, el alta, o el de un servicio. */
 type Abierto = { servicio: Servicio | null } | null
 
@@ -61,7 +64,7 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
   const { fecha, actividad } = actividadDelDia
 
   const resumen = useMemo(
-    () => resumirCatalogo(servicios, (servicio) => Boolean(actividad[servicio.id])),
+    () => resumirCatalogo(servicios, (servicio) => Boolean(actividad[servicio.id]), llevaCitas),
     [servicios, actividad],
   )
 
@@ -119,15 +122,15 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
       <TarjetasDeResumen
         resumen={resumen}
         iconoTotal={Stack}
-        detalles={{ total: 'Servicios registrados', inactivos: 'No generan turnos' }}
+        detalles={{ total: 'Servicios registrados', inactivos: 'Fuera de uso' }}
       />
 
       <Card padded={false} className="mb-5 overflow-hidden rounded-xl">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-4 md:px-5">
           <EtiquetaDeHoy fecha={fecha} />
           <p className="min-w-0 flex-1 basis-60 text-xs leading-5 text-slate-500">
-            Un servicio puede estar activo y no atender hoy: la columna &laquo;Hoy&raquo; sale de
-            las citas cargadas, no del interruptor.
+            La columna &laquo;Hoy&raquo; sale de las citas del día, no del interruptor: un servicio puede
+            estar activo y no tener citas hoy.
           </p>
         </div>
       </Card>
@@ -153,7 +156,7 @@ export default function ServiciosClient({ puedeEditar }: { puedeEditar: boolean 
               <EmptyState
                 icon={Stack}
                 title="Sin servicios"
-                description="Crea el primer servicio de atención para empezar a generar turnos."
+                description="Crea el primero, por ejemplo Medicina general. Después creas sus consultorios y sus médicos."
               />
             </div>
           ) : (
@@ -220,17 +223,19 @@ function FilaDelServicio({ servicio, actividadDelDia, puedeEditar, onAbrir, onCa
           <CaretRight size={14} weight="bold" aria-hidden="true" className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600 motion-reduce:transition-none" />
         </button>
       </td>
-      <td className="px-4 py-3 text-slate-600">{ETIQUETA_MODO[servicio.modoFila]}</td>
+      <td className="px-4 py-3 text-slate-600">{servicio.esAdmisiones ? 'Ventanillas de admisiones' : ETIQUETA_MODO[servicio.modoFila]}</td>
       <td className="px-4 py-3">
         <CeldaActividad
           actividad={actividadDelDia.actividad[servicio.id]}
           cargando={actividadDelDia.cargando}
           error={actividadDelDia.error}
+          sinCitas={!llevaCitas(servicio)}
         />
       </td>
       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
-          {puedeEditar ? (
+          {/* Admisiones se enciende y se apaga con sus ventanillas, en Admisiones (SPEC-52). */}
+          {puedeEditar && !servicio.esAdmisiones ? (
             <Interruptor activo={servicio.activo} onChange={onCambiarEstado} etiqueta={`Activar ${servicio.nombre}`} />
           ) : null}
           <Badge tone={servicio.activo ? 'green' : 'slate'}>{servicio.activo ? 'Activo' : 'Inactivo'}</Badge>

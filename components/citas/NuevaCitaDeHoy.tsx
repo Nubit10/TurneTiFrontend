@@ -8,14 +8,15 @@
  * despues a que hora. "Atras" no borra nada: el estado vive aqui arriba y los
  * pasos solo lo pintan. La fecha queda fijada al abrir (`celdaDeAgenda`).
  *
- * Todo sale del horario de hoy ya cargado (`lib/citas/nueva-cita-de-hoy.ts`):
+ * Todo sale del horario de hoy leido al abrir (`useHorarioParaAgendar`):
  * escribir la cedula o buscar al medico no pide nada al servidor. Guardar y
  * el "¿ya llego?" son los mismos de la tarjeta: los hace quien abre el modal.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckCircle, Warning } from '@phosphor-icons/react/dist/ssr'
+import Link from 'next/link'
+import { CheckCircle, Stethoscope, Warning } from '@phosphor-icons/react/dist/ssr'
 import Modal from '@/components/ui/Modal'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonVariants } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Loader'
@@ -26,7 +27,7 @@ import { AvisoQueNoBloquea, PasoDeHora } from './PasoDeHoraNuevaCita'
 import { estilosEstado } from './estilos-de-cita'
 import { hoyEnColombia } from '@/lib/api/cliente'
 import { fechaLarga } from '@/lib/api/dia-elegido'
-import { horaEn12 } from '@/lib/turnos/tiempo'
+import { aLaHora, horaEn12 } from '@/lib/turnos/tiempo'
 import { useHoraDeColombiaQueAvanza } from '@/lib/hooks'
 import { celdaDeAgenda, type CeldaDeAgenda } from '@/lib/citas/cita-a-mano'
 import {
@@ -44,10 +45,12 @@ import type { CitaEnHorario, HorarioDia } from '@/lib/turnos/types'
 type Paciente = { documento: string; nombre: string }
 
 type Props = {
-  /** El horario de HOY; `null` mientras llega (si se miraba otro dia, la agenda vuelve a hoy). */
+  /** El horario de HOY con todos sus medicos; `null` mientras llega (si se miraba otro dia, la agenda vuelve a hoy). */
   horario: HorarioDia | null
   /** No llego el horario de hoy: en vez de esperar sin fin, se dice y se ofrece reintentar. */
   falloLaCarga: boolean
+  /** Tiene la seccion Profesionales: sin medicos se le ofrece ir a crearlos. */
+  veProfesionales: boolean
   onReintentar: () => void
   guardando: boolean
   onCerrar: () => void
@@ -56,7 +59,7 @@ type Props = {
   onConfirmarLlegada: (cita: CitaEnHorario) => void
 }
 
-export default function NuevaCitaDeHoy({ horario, falloLaCarga, onReintentar, guardando, onCerrar, onAgendar, onConfirmarLlegada }: Props) {
+export default function NuevaCitaDeHoy({ horario, falloLaCarga, veProfesionales, onReintentar, guardando, onCerrar, onAgendar, onConfirmarLlegada }: Props) {
   const formulario = useFormularioDeNuevaCita(horario)
   const enviar = () => {
     const { medico, hora } = formulario
@@ -71,11 +74,13 @@ export default function NuevaCitaDeHoy({ horario, falloLaCarga, onReintentar, gu
       title="Nueva cita para hoy"
       description={fechaLarga(formulario.hoy)}
     >
-      {horario ? (
+      {horario && formulario.medicos.length > 0 ? (
         <PasosDeVentana pasos={['Paciente y médico', 'Hora de la cita']} actual={formulario.paso === 'paciente' ? 1 : 2} className="mb-5" />
       ) : null}
       {!horario ? (
         <SinHorarioDeHoy falloLaCarga={falloLaCarga} onReintentar={onReintentar} />
+      ) : formulario.medicos.length === 0 ? (
+        <SinMedicos veProfesionales={veProfesionales} />
       ) : formulario.paso === 'paciente' ? (
         <PasoDelPaciente formulario={formulario} onCerrar={onCerrar} onConfirmarLlegada={onConfirmarLlegada} />
       ) : formulario.medico ? (
@@ -117,6 +122,24 @@ function SinHorarioDeHoy({ falloLaCarga, onReintentar }: Pick<Props, 'falloLaCar
       <Skeleton className="h-11 w-full" />
       <Skeleton className="h-24 w-full" />
     </div>
+  )
+}
+
+/** Ningun medico atiende hoy: se dice que falta y donde se arregla, no un formulario que no se puede terminar. */
+function SinMedicos({ veProfesionales }: Pick<Props, 'veProfesionales'>) {
+  return (
+    <EmptyState
+      icon={Stethoscope}
+      title="Hoy no hay médicos para agendar"
+      description={`Un médico aparece aquí cuando está activo y su servicio trabaja con citas.${veProfesionales ? '' : ' Pide a quien administra el sistema que lo revise en Profesionales.'}`}
+      action={
+        veProfesionales ? (
+          <Link href="/admin/profesionales" className={buttonVariants({ variant: 'primary' })}>
+            Ir a Profesionales
+          </Link>
+        ) : undefined
+      }
+    />
   )
 }
 
@@ -247,7 +270,7 @@ function PasoDelPaciente({ formulario, onCerrar, onConfirmarLlegada }: { formula
           value={formulario.nombre}
           onChange={(e) => formulario.escribirNombre(e.target.value)}
           onKeyDown={(e) => pasarAlSiguiente(e, medicoRef)}
-          placeholder="Juan Carlos Perez"
+          placeholder="Juan Carlos Pérez"
           required
           minLength={MINIMO_DE_NOMBRE}
           maxLength={80}
@@ -265,7 +288,7 @@ function PasoDelPaciente({ formulario, onCerrar, onConfirmarLlegada }: { formula
 
       {conElMismo ? (
         <AvisoQueNoBloquea>
-          Ya tiene cita hoy con este médico a las {horaEn12(conElMismo.hora)}. Si viene por esa, confirma su llegada arriba en lugar
+          Ya tiene cita hoy {aLaHora(conElMismo.hora)} con este médico. Si viene por esa, confirma su llegada arriba en lugar
           de agendarle otra.
         </AvisoQueNoBloquea>
       ) : null}
