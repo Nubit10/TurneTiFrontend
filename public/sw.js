@@ -4,8 +4,8 @@
  * NINGUNA PAGINA NI NINGUN DATO SE SIRVE DESDE UNA COPIA, salvo la pagina del
  * televisor. El sistema muestra turnos y pacientes en vivo: una pantalla de
  * funcionario servida desde una copia vieja estaria mintiendo. Solo se
- * interceptan los archivos estaticos (`/_next/static`, que nunca cambian, y
- * `/img`, que siempre se piden a la red primero). Chrome y Edge ya no lo
+ * interceptan los archivos estaticos: `/_next/static`, que usa la copia solo si
+ * el servidor dijo que ese archivo nunca cambia, y `/img`, siempre red primero. Chrome y Edge ya no lo
  * exigen para ofrecer "Instalar"; se registra para los que todavia lo piden.
  *
  * LA UNICA EXCEPCION ES /tv, la pagina que abre la app del televisor: tiene que
@@ -39,7 +39,7 @@ self.addEventListener('fetch', (evento) => {
     return
   }
   if (url.pathname.startsWith('/_next/static/')) evento.respondWith(estaticoDelTelevisor(evento))
-  else if (url.pathname.startsWith('/img/')) evento.respondWith(imagenDelTelevisor(evento))
+  else if (url.pathname.startsWith('/img/')) evento.respondWith(redPrimero(evento))
 })
 
 /** Red primero; sin red o con el servidor caido, la ultima copia del cascaron. */
@@ -57,25 +57,29 @@ async function paginaDelTelevisor(peticion) {
 }
 
 /**
- * Los archivos de `/_next/static` llevan su huella en el nombre: no cambian
- * nunca, asi que la copia vale. Solo se guardan los que pide la pagina /tv,
- * para no llenar el disco con los de la administracion.
+ * En produccion los archivos de `/_next/static` llevan su huella en el nombre y
+ * el servidor los marca `immutable`: no cambian nunca, asi que la copia vale.
+ *
+ * Con `next dev` NO: el mismo nombre cambia de contenido con cada edicion. Una
+ * copia vieja mezclada con un archivo nuevo rompia la cartelera ("... is not a
+ * function") y recargar no la quitaba (SPEC-55). Por eso manda la cabecera con
+ * la que se guardo la copia, no la ruta.
  */
 async function estaticoDelTelevisor(evento) {
-  const cache = await caches.open(CACHE_TV)
-  const copia = await cache.match(evento.request)
-  if (copia) return copia
-  const respuesta = await fetch(evento.request)
-  if (respuesta.ok && (await loPideElTelevisor(evento.clientId))) await guardar(evento.request, respuesta.clone())
-  return respuesta
+  const copia = await copiaDe(evento.request)
+  if (copia && /\bimmutable\b/.test(copia.headers.get('Cache-Control') || '')) return copia
+  return redPrimero(evento)
 }
 
 /**
- * Las imagenes de `/img` NO llevan huella en el nombre: el hospital puede
- * reemplazar el fondo con el mismo nombre. Red primero, y la copia solo si la
- * red falla o el servidor responde 5xx, igual que la pagina.
+ * Red primero, y la copia solo si la red falla o el servidor responde 5xx,
+ * igual que la pagina. Las imagenes de `/img` no llevan huella en el nombre: el
+ * hospital puede reemplazar el fondo con el mismo nombre.
+ *
+ * Solo se guarda lo que pide la pagina /tv, para no llenar el disco con los
+ * archivos de la administracion.
  */
-async function imagenDelTelevisor(evento) {
+async function redPrimero(evento) {
   try {
     const respuesta = await fetch(evento.request)
     if (respuesta.status >= 500) return (await copiaDe(evento.request)) || respuesta

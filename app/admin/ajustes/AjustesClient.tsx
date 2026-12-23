@@ -11,10 +11,11 @@
  * vuelve al indice, recargar deja la misma seccion y el enlace se comparte.
  *
  * Lo que va junto esta junto (prueba de usabilidad de SPEC-27):
- * - Sala de espera: cartelera (logo, columnas, abreviaturas, fondo), sonido y
+ * - Sala de espera: cartelera (datos, abreviaturas, fondo, logo), sonido y
  *   voz (campana, volumen, voz del llamado) y televisores, en tres pestanas
  *   de una pagina (`SeccionSala`).
- * - Agenda: horarios de atencion y cierre automatico de turnos.
+ * - Agenda: horarios de atencion, cierre automatico de turnos y formatos de
+ *   archivo de citas.
  * - Sistema: nombres del sistema.
  *
  * Lo que tiene menu propio se gestiona SOLO alli y aqui no se ofrece:
@@ -31,6 +32,7 @@ import {
   ArrowSquareOut,
   Clock,
   ClockCountdown,
+  FileXls,
   MonitorPlay,
   SpeakerHigh,
   SpeakerSlash,
@@ -41,7 +43,8 @@ import Link from 'next/link'
 import { Skeleton } from '@/components/ui/Loader'
 import { toast } from '@/components/ui/toast'
 import { Isotipo } from '@/components/brand/Marca'
-import { columnasActivas, type ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
+import { resumenDeLosDatos } from '@/lib/cartelera/datos-de-la-tarjeta'
+import type { ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import type { ConfiguracionSistema } from '@/lib/turnos/types'
 import { direccionDeSeccion, leerSeccion, type ParteDeLaSala, type SeccionDeAjustes } from '@/lib/ajustes/secciones'
@@ -52,6 +55,7 @@ import SeccionSala, { BotonVerCartelera } from './SeccionSala'
 import SeccionHorarios from './SeccionHorarios'
 import SeccionNombres from './SeccionNombres'
 import SeccionCierreAutomatico from './SeccionCierreAutomatico'
+import SeccionFormatos from './SeccionFormatos'
 import { CabeceraDeSeccion, GrupoDelIndice, OpcionDelIndice } from './piezas'
 
 type AjustesProps = {
@@ -70,6 +74,7 @@ const TITULOS: Record<SeccionDeAjustes, { titulo: string; descripcion: string }>
     titulo: 'Cierre automático de turnos',
     descripcion: 'Hasta qué hora se cierran solos los turnos que un médico deja abiertos al terminar su jornada.',
   },
+  formatos: { titulo: 'Formatos de archivo', descripcion: 'Cómo se leen los archivos de citas de otros sistemas.' },
   nombres: { titulo: 'Nombres del sistema', descripcion: 'Cómo se llama cada sección en el menú y en los títulos.' },
 }
 
@@ -130,6 +135,8 @@ export default function AjustesClient({ esDemostracion, negocio, codigoDelNegoci
     contenido = <SeccionHorarios ajustes={configuracion} guardar={guardarAjustes} />
   } else if (seccion === 'cierre') {
     contenido = <SeccionCierreAutomatico />
+  } else if (seccion === 'formatos') {
+    contenido = <SeccionFormatos />
   } else {
     contenido = <SeccionNombres ajustes={configuracion} guardar={guardarAjustes} />
   }
@@ -173,10 +180,10 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
             titulo="Cartelera"
             detalle={
               columnas && abreviaturas !== null && fondo !== null
-                ? `Logo · ${resumenDeColumnas(columnas)} · ${resumenDeAbreviaturas(abreviaturas)} · Fondo: ${resumenDelFondo(fondo).toLowerCase()}`
+                ? `Turno: ${resumenDeLosDatos(columnas).toLocaleLowerCase('es')} · Fondo: ${resumenDelFondo(fondo).toLocaleLowerCase('es')} · Logo`
                 : errorDeCartelera
                   ? `No se pudo leer: ${errorDeCartelera}`
-                  : 'Logo, columnas, abreviaturas y fondo'
+                  : 'Datos del turno, fondo y logo'
             }
             onClick={() => ir('sala', 'cartelera')}
           />
@@ -185,8 +192,8 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
             titulo="Sonido y voz"
             detalle={
               configuracion.audioActivo
-                ? `Campana al ${Math.round(configuracion.volumen * 100)}% · qué dice la voz al llamar`
-                : 'Sonido apagado: ni campana ni voz'
+                ? 'Tipo de aviso, voz y texto del anuncio'
+                : 'Los televisores están sin sonido'
             }
             apagado={!configuracion.audioActivo}
             onClick={() => ir('sala', 'sonido')}
@@ -200,7 +207,7 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
         </GrupoDelIndice>
 
         <div className="space-y-6">
-          <GrupoDelIndice titulo="Agenda" descripcion="En qué horario se atiende y cómo se cierra el día">
+          <GrupoDelIndice titulo="Agenda" descripcion="Horario de atención, cierre del día y archivos de citas">
             <OpcionDelIndice
               icono={<Clock size={19} />}
               titulo="Horarios de atención"
@@ -212,6 +219,12 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
               titulo="Cierre automático de turnos"
               detalle="Los turnos abiertos al terminar la jornada se cierran solos como Sin confirmar"
               onClick={() => ir('cierre')}
+            />
+            <OpcionDelIndice
+              icono={<FileXls size={19} />}
+              titulo="Formatos de archivo"
+              detalle="Los archivos de citas de otros sistemas que ya configuraste"
+              onClick={() => ir('formatos')}
             />
           </GrupoDelIndice>
 
@@ -228,17 +241,6 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
       </div>
     </div>
   )
-}
-
-/** De un vistazo: si se usan los de fabrica, o cuales se cambiaron. */
-function resumenDeColumnas(columnas: ColumnaCartelera[]): string {
-  const activas = columnasActivas(columnas)
-  return activas.length ? activas.map((columna) => columna.titulo).join(', ') : 'sin columnas activas'
-}
-
-function resumenDeAbreviaturas(cuantas: number): string {
-  if (cuantas === 0) return 'sin abreviaturas'
-  return cuantas === 1 ? '1 abreviatura' : `${cuantas} abreviaturas`
 }
 
 function resumenDeNombres(nombres: NombresSecciones): string {

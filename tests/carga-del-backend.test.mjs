@@ -106,3 +106,17 @@ test('la purga se lee y la vista previa sin fecha la deja al Backend', () => {
   assert.equal(rutaDeVistaPrevia(), '/api/appointments/purge')
   assert.equal(rutaDeVistaPrevia('2026-06-08'), '/api/appointments/purge?before=2026-06-08')
 })
+
+test('el 201 trae los medicos sin consultorio para abrir su ficha (SPEC-58)', () => {
+  const con = (toConfigure) => desenlaceDeCarga({ result: { title: 'T', message: 'M', tone: 'success' }, toConfigure }).porConfigurar
+  assert.deepEqual(con([{ id: 'p1', name: 'ANA RUIZ' }, { name: 'SIN ID' }, null]), [{ id: 'p1', nombre: 'ANA RUIZ' }])
+  assert.deepEqual(con(undefined), [])
+})
+
+test('el formato va junto con la confirmacion del dia pasado', () => {
+  const formato = { name: 'Clinica', columns: { date: 'Dia' }, dateOrder: 'DMY', nameOrder: 'FIRST_NAME_FIRST' }
+  const cuerpo = cuerpoDeCarga(new Blob(['x']), 'citas.xlsx', true, formato)
+  assert.equal(cuerpo.get('confirmPastDays'), 'true')
+  assert.deepEqual(JSON.parse(cuerpo.get('format')), formato)
+  assert.equal(cuerpoDeCarga(new Blob(['x']), 'citas.xlsx', false).get('format'), null)
+})

@@ -64,7 +64,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   /** `null`: nadie lo ha escrito, asi que sigue al del nombre mientras se edita. */
   const [numeroEscrito, setNumeroEscrito] = useState<string | null>(numeroGuardado === null ? null : String(numeroGuardado))
   const [enPantalla, setEnPantalla] = useState(modulo?.nombreEnPantalla ?? '')
-  /** Los que puede tener un consultorio; las ventanillas de Admisiones se crean en Admisiones. */
+  /** Los que puede tener un consultorio; las de admisiones se crean en Ventanillas. */
   const elegibles = servicios.filter((s) => s.activo && !s.esAdmisiones)
   // Al crearlo hay que elegir el servicio (SPEC-54); si solo hay uno, ya viene puesto.
   const [servicioId, setServicioId] = useState(modulo ? (modulo.servicioId ?? '') : elegibles.length === 1 ? elegibles[0].id : '')
@@ -205,7 +205,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
               )}
               {/* Solo los activos; el que ya tiene se queda en la lista aunque este apagado, para no cambiarselo sin querer. */}
               {servicios
-                // Las ventanillas de Admisiones se crean en Admisiones (el servidor no las acepta aqui).
+                // Las de admisiones se crean en Ventanillas (el servidor no las acepta aqui).
                 .filter((s) => (s.activo && !s.esAdmisiones) || s.id === servicioId)
                 .map((s) => (
                   <option key={s.id} value={s.id}>

@@ -29,7 +29,7 @@ test('Ajustes > Cartelera: donde estaba el codigo queda el Paciente, y code no s
 })
 
 test('Ajustes > Cartelera: con cinco columnas activas el Paciente no se enciende', () => {
-  const activas = ['document', 'service', 'office', 'professional', 'calledAt'].map((field) => columna(field))
+  const activas = ['document', 'program', 'office', 'professional', 'calledAt'].map((field) => columna(field))
   const guardadas = columnasGuardadas([columna('code'), columna('patient', false), ...activas])
   assert.equal(guardadas.find((c) => c.field === 'patient').active, false)
   assert.equal(guardadas.filter((c) => c.active).length, 5)

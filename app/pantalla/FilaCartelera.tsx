@@ -1,73 +1,31 @@
 'use client'
 
 /**
- * Una fila de la CARTELERA, con las columnas que eligio el administrador (ver
- * `lib/turnos/columnas-cartelera.ts`).
+ * Una TARJETA de la CARTELERA: un turno.
  *
- * TERCERA IMAGEN DEL DUEÑO (18-dic-2026): cada turno es una TARJETA. Arriba,
- * una franja azul con el consultorio («Consultorio 1»); debajo, en blanco, el
- * nombre del paciente en grande y centrado y, si hay más columnas (médico,
- * especialidad…), una línea con ellas. Una ventanilla de admisiones lleva
- * «Admisiones» en la franja y la ventanilla debajo del nombre. Lo de abajo
- * (SPEC-24) era el diseño anterior, en columnas; se cambió por este.
+ * Tercera imagen del dueño (18-dic-2026): arriba, una franja azul con el
+ * consultorio («Consultorio 1»); debajo, en blanco, el nombre del paciente en
+ * grande y centrado. La recien llamada va en azul claro con la franja oscura.
  *
- * Diseño de SPEC-24: cada fila es una tarjeta blanca con sombra; el paciente
- * con su icono de persona y el nombre en mayusculas, una linea entre columnas
- * y la cajita del consultorio en azul vivo. La fila recien llamada va en
- * azul claro con borde, su cajita en azul oscuro y, bajo el nombre, la
- * pastilla verde "En atencion".
+ * COMPACTA (22-dic-2026, T-24.10): las demas columnas que eligio el
+ * administrador (especialidad, medico...) van en la franja junto al lugar y
+ * solo bajan al cuerpo si no caben; una ventanilla dice «Admisiones ·
+ * Ventanilla 1». Asi el blanco queda entero para el nombre, que se parte en dos
+ * lineas antes que achicarse.
  *
- * SIN FILA DE TITULOS (pedido del dueño, 9-dic-2026): el titulo de cada
- * columna que no es un nombre va DENTRO de la tarjeta, en letra chica sobre
- * su dato ("Consultorio" sobre el 1). El plan ya le hizo sitio (`ETIQUETA_EM`).
- *
- * EN UNA SOLA COLUMNA (hasta 7 turnos, `ancha`), segunda imagen del dueño:
- * el titulo va DENTRO de la cajita, en blanco sobre el numero, y la cajita
- * toma el ancho de su columna (cabe "ECOGRAFIA"); la persona va en un
- * cuadro azul claro (azul vivo con la persona blanca en la recien llamada).
- *
- * Las medidas salen del plan (`planDeCartelera`), en pixeles: aqui solo se
- * pinta. Lo que cada celda pinta ademas del texto (avatar, icono, pastilla) se
- * declara en `adornoDeColumna` para que el plan lo mida igual que se pinta.
+ * Las medidas salen del plan (`planDeTarjetas`), en pixeles: aqui solo se pinta.
  */
-import { iconoDelServicioEnConsultorio, textoDeCelda, type Abreviatura, type CampoCartelera, type ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
-import type { PlanDeCartelera } from '@/lib/turnos/distribucion-pantalla'
+import { textoDeCelda, type Abreviatura, type CampoCartelera, type ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
+import { ALTO_DE_RENGLON, letraDeFranja, repartirNombre, SEPARADOR, type PlanDeTarjetas, type TextosDeTarjeta } from '@/lib/turnos/distribucion-tarjetas'
 import { leerLugarYNumero } from '@/lib/turnos/nombre-consultorio'
 import type { CasillaPantalla } from '@/lib/turnos/types'
 import { cn } from '@/lib/ui'
 import { EtiquetaNuevo } from './EtiquetaNuevo'
 import { AZUL_PROFUNDO, BORDE_FILA_LLAMADA, FONDO_FILA_LLAMADA } from './colores-cartelera'
 
-/** El circulo del avatar y del icono de especialidad, en em de la letra de la celda. */
-const CIRCULO_EM = 1.75
-const HUECO_EM = 0.55
-/** El relleno derecho de la pastilla de la especialidad. */
-const PASTILLA_EM = 0.9
-
-/** Lo que cada celda pinta ademas de su texto, a lo ancho, en em de su letra. */
-const ADORNO_EM: Partial<Record<CampoCartelera, number>> = {
-  paciente: CIRCULO_EM + HUECO_EM,
-  medico: CIRCULO_EM + HUECO_EM,
-  especialidad: CIRCULO_EM + HUECO_EM + PASTILLA_EM,
-}
-
-/**
- * El adorno de una columna con las que se pintan (ver `adornoEm` en
- * `planDeCartelera`): el del campo y, en el consultorio, el icono del servicio
- * si la opcion esta encendida y su columna no esta (ver `iconoDelServicioEnConsultorio`).
- */
-export function adornoDeColumna(campo: CampoCartelera, columnas: readonly ColumnaCartelera[]): number | undefined {
-  if (campo === 'consultorio' && iconoDelServicioEnConsultorio(columnas)) return CIRCULO_EM + HUECO_EM
-  return ADORNO_EM[campo]
-}
-
 type FilaProps = {
-  casilla: CasillaPantalla
-  columnas: ColumnaCartelera[]
-  abreviaturas: Abreviatura[]
-  plan: PlanDeCartelera
-  /** El ancho de la tarjeta, en pixeles (para que el nombre quepa). */
-  ancho: number
+  textos: TextosDeTarjeta
+  plan: PlanDeTarjetas
   /** El turno en curso: la tarjeta en azul claro. */
   destacada: boolean
   /** Recien llamado: se resalta unos segundos. */
@@ -77,16 +35,16 @@ type FilaProps = {
 }
 
 /** La franja de arriba: del azul vivo al profundo, como en la imagen. */
-const FRANJA = 'linear-gradient(90deg, #1668D9 0%, #0F4FAE 55%, #0B3B8C 100%)'
+export const FRANJA = 'linear-gradient(90deg, #1668D9 0%, #0F4FAE 55%, #0B3B8C 100%)'
 const FRANJA_LLAMADA = 'linear-gradient(90deg, #0F4FAE 0%, #0B3B7A 100%)'
 
 /**
- * La franja: «Consultorio 1». El número sale de la columna del consultorio (o
+ * El lugar: «Consultorio 1». El número sale de la columna del consultorio (o
  * del nombre partido, `leerLugarYNumero`); un consultorio sin número
- * («ECOGRAFIA») va con su nombre. Una ventanilla de admisiones: «Admisiones».
+ * («ECOGRAFIA») va con su nombre. Una ventanilla: «Admisiones · Ventanilla 1».
  */
-function textoDeLaFranja(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): string {
-  if (casilla.esAdmision) return casilla.servicioNombre
+function lugarDe(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): string {
+  if (casilla.esAdmision) return [casilla.servicioNombre, casilla.moduloNombre].filter(Boolean).join(SEPARADOR)
   const { lugar, numero } = leerLugarYNumero(casilla.moduloNombre)
   const columna = columnas.find((c) => c.campo === 'consultorio')
   const valor = (columna ? textoDeCelda('consultorio', casilla, [...abreviaturas], columna) : numero ?? '').trim()
@@ -97,19 +55,24 @@ function textoDeLaFranja(casilla: CasillaPantalla, columnas: readonly ColumnaCar
 /** Un turno viejo que quedo sin nombre: se dice que hay alguien, nunca un codigo. */
 const SIN_NOMBRE = 'Paciente en atención'
 
-/**
- * El nombre grande es SIEMPRE el del paciente, aunque su columna este apagada
- * (SPEC-48): es lo unico que dice a quien llaman. Las demas columnas, debajo.
- */
-function textosDelCuerpo(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): { nombre: string; detalle: string } {
-  const nombre = casilla.nombrePaciente?.trim() || SIN_NOMBRE
-  if (casilla.esAdmision) return { nombre, detalle: casilla.moduloNombre }
-  const detalle = columnas
+/** Los demas datos de la tarjeta, en el orden elegido y sin los que vienen vacios. */
+export function detallesDeLaTarjeta(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): { campo: CampoCartelera; texto: string }[] {
+  if (casilla.esAdmision) return []
+  return columnas
     .filter((c) => c.campo !== 'consultorio' && c.campo !== 'paciente')
-    .map((c) => textoDeCelda(c.campo, casilla, [...abreviaturas], c).trim())
-    .filter(Boolean)
-    .join(' · ')
-  return { nombre, detalle }
+    .map((c) => ({ campo: c.campo, texto: textoDeCelda(c.campo, casilla, [...abreviaturas], c).trim() }))
+    .filter((detalle) => detalle.texto)
+}
+
+/**
+ * Lo que dice la tarjeta. El nombre grande es SIEMPRE el del paciente, aunque su
+ * columna este apagada (SPEC-48): es lo unico que dice a quien llaman.
+ */
+export function textosDeLaTarjeta(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): TextosDeTarjeta {
+  const detalle = detallesDeLaTarjeta(casilla, columnas, abreviaturas)
+    .map(({ texto }) => texto)
+    .join(SEPARADOR)
+  return { nombre: casilla.nombrePaciente?.trim() || SIN_NOMBRE, lugar: lugarDe(casilla, columnas, abreviaturas), detalle }
 }
 
 /**
@@ -117,45 +80,46 @@ function textosDelCuerpo(casilla: CasillaPantalla, columnas: readonly ColumnaCar
  * estuvieran escritas aparte, bastaria tocar una para que se viera torcida
  * desde la sala.
  */
-export function FilaCartelera({ casilla, columnas, abreviaturas, plan, ancho, destacada, resaltada, nueva }: FilaProps) {
-  const alto = plan.altoFila
-  const franja = Math.round(alto * 0.33)
-  const cuerpo = alto - franja
-  const { nombre, detalle } = textosDelCuerpo(casilla, columnas, abreviaturas)
-  // El nombre en una linea: tan grande como deje el alto y, si es largo, lo que deje el ancho (~0,62 em por letra).
-  const porAncho = (ancho * 0.9) / Math.max(8, nombre.length * 0.66)
-  const letraNombre = Math.max(12, Math.min(cuerpo * (detalle ? 0.46 : 0.56), porAncho))
-  const letraDetalle = Math.max(10, Math.min(cuerpo * 0.2, ((ancho * 0.9) / Math.max(10, detalle.length * 0.58))))
-  const radio = Math.max(8, Math.round(alto * 0.13))
+export function FilaCartelera({ textos, plan, destacada, resaltada, nueva }: FilaProps) {
+  const nombre = repartirNombre(textos.nombre, plan)
+  const letraLugar = letraDeFranja(textos, plan, nueva)
   return (
     <div
       className={cn('resalte-tv relative flex h-full min-h-0 flex-col overflow-hidden border-2 transition-[background-color,border-color] duration-700 ease-[var(--curva)]', resaltada && 'llamado-tv')}
       style={{
-        borderRadius: radio,
+        // Medido contra la franja: igual de redonda con 1 turno que con 12.
+        borderRadius: Math.round(Math.max(8, plan.altoFranja * 0.34)),
         backgroundColor: destacada ? FONDO_FILA_LLAMADA : '#FFFFFF',
-        borderColor: destacada ? BORDE_FILA_LLAMADA : '#E6EEF9',
-        boxShadow: '0 2px 6px rgba(11,59,122,.06), 0 10px 24px rgba(11,59,122,.10)',
+        borderColor: destacada ? BORDE_FILA_LLAMADA : '#D9E5F5',
+        boxShadow: '0 1px 3px rgba(11,59,122,.08), 0 4px 12px rgba(11,59,122,.08)',
       }}
     >
       <div
-        className="grid shrink-0 place-items-center text-white"
-        style={{ height: franja, paddingInline: '4%', background: destacada ? FRANJA_LLAMADA : FRANJA }}
+        className="flex shrink-0 items-center justify-center text-white"
+        style={{ height: plan.altoFranja, gap: letraLugar * 0.4, paddingInline: '3%', background: destacada ? FRANJA_LLAMADA : FRANJA }}
       >
-        <p className="max-w-full truncate font-bold leading-none" style={{ fontSize: Math.round(franja * 0.56), letterSpacing: '-0.01em' }}>
-          {textoDeLaFranja(casilla, columnas, abreviaturas)}
+        {nueva ? <EtiquetaNuevo tamano={letraLugar * 0.55} className="shrink-0" /> : null}
+        <p className="min-w-0 truncate font-bold" style={{ fontSize: letraLugar, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
+          {textos.lugar}
+          {plan.detalleEnFranja && textos.detalle ? <span style={{ fontWeight: 500, color: '#D6E6FB' }}>{SEPARADOR + textos.detalle}</span> : null}
         </p>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center" style={{ paddingInline: '4%' }}>
-        <p className="max-w-full truncate whitespace-nowrap font-extrabold uppercase" style={{ fontSize: Math.round(letraNombre), lineHeight: 1.1, letterSpacing: '-0.015em', color: AZUL_PROFUNDO }}>
-          {nombre}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center text-center" style={{ paddingInline: '3%' }}>
+        <p className="max-w-full font-extrabold uppercase" style={{ fontSize: nombre.letra, lineHeight: ALTO_DE_RENGLON, letterSpacing: '-0.015em', color: AZUL_PROFUNDO }}>
+          {nombre.lineas.map((linea, i) => (
+            <span key={i} className="block truncate">
+              {/* El espacio: que un lector de pantalla no pegue las dos lineas. */}
+              {i > 0 ? ' ' : ''}
+              {linea}
+            </span>
+          ))}
         </p>
-        {detalle ? (
-          <p className="max-w-full truncate whitespace-nowrap font-semibold leading-tight" style={{ fontSize: Math.round(letraDetalle), marginTop: '0.15em', color: '#2B4366' }}>
-            {detalle}
+        {!plan.detalleEnFranja && textos.detalle ? (
+          <p className="max-w-full truncate font-semibold" style={{ fontSize: plan.letraDetalle, lineHeight: 1.2, color: '#2B4366' }}>
+            {textos.detalle}
           </p>
         ) : null}
       </div>
-      {nueva ? <EtiquetaNuevo tamano={plan.letra * 0.42} className="left-[0.5rem] top-[0.3rem]" /> : null}
     </div>
   )
 }

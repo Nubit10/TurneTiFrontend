@@ -33,7 +33,7 @@ export interface ServicioDelBackend {
   name: string
   queueMode: ModoDeFilaDelBackend
   isActive: boolean
-  /** El de las ventanillas de admisiones (Backend SPEC-46): se maneja en Admisiones. */
+  /** El de las ventanillas de admisiones (Backend SPEC-46): se maneja en Ventanillas. */
   isAdmissions?: boolean
   createdAt?: string
   updatedAt?: string

@@ -1,0 +1,110 @@
+/*
+ * Los movimientos de Ajustes → Sala de espera (SPEC-59): la vista previa que se
+ * acerca y se aleja, lo que se acaba de agregar y el anuncio mientras suena.
+ * Aqui, y no en Tailwind: son de esta pantalla y dependen unos de otros.
+ */
+.acercar {
+  animation: acercar 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.alejar {
+  animation: alejar 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes acercar {
+  from {
+    transform: scale(0.62);
+  }
+}
+@keyframes alejar {
+  from {
+    transform: scale(1.4);
+  }
+}
+
+/* Lo que se agrego o cambio: se resalta y se apaga solo. */
+.nuevo {
+  border-radius: 0.3em;
+  animation: nuevo 2.4s ease-out;
+}
+@keyframes nuevo {
+  0%,
+  45% {
+    background-color: #fde68a;
+    box-shadow: 0 0 0 0.18em #fde68a;
+  }
+}
+
+/* La campana mientras suena: se mece y suelta una onda. */
+.campana {
+  position: relative;
+}
+.campana > svg {
+  transform-origin: 50% 10%;
+  animation: mecer 520ms ease-in-out infinite;
+}
+.campana::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  color: #2563eb;
+  animation: onda 700ms ease-out infinite;
+}
+@keyframes mecer {
+  25% {
+    transform: rotate(18deg);
+  }
+  75% {
+    transform: rotate(-18deg);
+  }
+}
+@keyframes onda {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+/* Las barras de la voz mientras habla. */
+.barras {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.barras > span {
+  width: 3px;
+  height: 100%;
+  border-radius: 9999px;
+  background: currentColor;
+  transform: scaleY(0.25);
+  animation: hablar 760ms ease-in-out infinite;
+}
+.barras > span:nth-child(2) {
+  animation-delay: -220ms;
+}
+.barras > span:nth-child(3) {
+  animation-delay: -480ms;
+}
+.barras > span:nth-child(4) {
+  animation-delay: -340ms;
+}
+@keyframes hablar {
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acercar,
+  .alejar,
+  .campana > svg,
+  .campana::after,
+  .barras > span {
+    animation: none;
+  }
+}

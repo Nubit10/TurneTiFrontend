@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils'
 type Props = {
   valor: number
   alCambiar: (valor: number) => void
+  /** Al soltarlo (o con cada tecla): el valor con que se quedo. */
+  alSoltar?: (valor: number) => void
   min?: number
   max?: number
   paso?: number
@@ -15,11 +17,12 @@ type Props = {
   'aria-label'?: string
 }
 
-export function Slider({ valor, alCambiar, min = 0, max = 100, paso = 1, disabled, className, 'aria-label': etiqueta }: Props) {
+export function Slider({ valor, alCambiar, alSoltar, min = 0, max = 100, paso = 1, disabled, className, 'aria-label': etiqueta }: Props) {
   return (
     <SliderPrimitive.Root
       value={[valor]}
       onValueChange={([nuevo]) => alCambiar(nuevo)}
+      onValueCommit={alSoltar ? ([nuevo]) => alSoltar(nuevo) : undefined}
       min={min}
       max={max}
       step={paso}

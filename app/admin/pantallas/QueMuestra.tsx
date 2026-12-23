@@ -53,7 +53,7 @@ const OPCIONES = [
 
 const TIPOS = [
   { titulo: 'Solo consultorios', ayuda: 'Los médicos llaman aquí.', Icono: Stethoscope, consultorios: true, admisiones: false },
-  { titulo: 'Solo admisiones', ayuda: 'Las ventanillas llaman aquí.', Icono: Headset, consultorios: false, admisiones: true },
+  { titulo: 'Solo ventanillas', ayuda: 'Las admisionistas llaman aquí.', Icono: Headset, consultorios: false, admisiones: true },
   { titulo: 'Las dos cosas', ayuda: 'Consultorios y ventanillas.', Icono: SquaresFour, consultorios: true, admisiones: true },
 ] as const
 
@@ -96,7 +96,7 @@ export default function QueMuestra({ valor, onChange, tiene, ...resto }: Comunes
   const conConsultorios = valor.muestra !== 'ninguno'
   const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
   const ambos = tiene.consultorios && tiene.admisiones
-  const quitado = tiene.consultorios && !conConsultorios ? 'consultorios' : tiene.admisiones && !valor.admisiones ? 'admisiones' : null
+  const quitado = tiene.consultorios && !conConsultorios ? 'consultorios' : tiene.admisiones && !valor.admisiones ? 'ventanillas' : null
 
   return (
     <div className="space-y-4">
@@ -116,21 +116,21 @@ export default function QueMuestra({ valor, onChange, tiene, ...resto }: Comunes
           {conConsultorios ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
         </Bloque>
       ) : (
-        <BloqueCerrado titulo="Consultorios" texto="Este televisor es solo de admisiones: no se le pueden agregar consultorios." />
+        <BloqueCerrado titulo="Consultorios" texto="Este televisor es solo de ventanillas: no se le pueden agregar consultorios." />
       )}
 
       {tiene.admisiones ? (
         <Bloque
           icono={<Headset size={24} weight={valor.admisiones ? 'fill' : 'regular'} aria-hidden />}
-          titulo="Admisiones"
-          ayuda="Las ventanillas de su sala."
+          titulo="Ventanillas"
+          ayuda="Las de su sala."
           activo={valor.admisiones}
           onChange={ambos && conConsultorios ? (admisiones) => onChange({ ...valor, admisiones }) : undefined}
         >
           {valor.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
         </Bloque>
       ) : (
-        <BloqueCerrado titulo="Admisiones" texto="Este televisor es solo de consultorios: no se le pueden agregar admisiones." />
+        <BloqueCerrado titulo="Ventanillas" texto="Este televisor es solo de consultorios: no se le pueden agregar ventanillas." />
       )}
 
       {quitado ? (
@@ -197,9 +197,9 @@ function NotaDeVentanillas({ ventanillas }: { ventanillas: readonly { nombre: st
     <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
       Esta sala aún no tiene ventanillas: hasta que las crees en{' '}
       <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold underline underline-offset-2">
-        Admisiones
+        Ventanillas
       </Link>{' '}
-      no saldrá ningún llamado de admisiones.
+      no saldrá ninguno de sus llamados.
     </p>
   )
 }

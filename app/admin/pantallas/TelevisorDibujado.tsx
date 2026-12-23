@@ -184,7 +184,7 @@ export function MarcoDeTelevisor({ children, className }: { children: React.Reac
 
 interface PropsDeTarjeta {
   televisor: TelevisorDeLaSala
-  /** "Consultorios y admisiones" / "2 consultorios elegidos" / "Admisiones". */
+  /** "Consultorios y ventanillas" / "2 consultorios elegidos" / "Ventanillas". */
   queMuestra: string[]
   muestras: MuestrasDelContenido
   alAbrir: () => void

@@ -1,0 +1,164 @@
+/*
+ * Barra de arriba y pestañas de quien no tiene menu lateral (SPEC-57). El armado
+ * va en un modulo CSS y no en clases nuevas de Tailwind: con un `next dev`
+ * abierto, la hoja de Tailwind puede llegar vieja y la barra se desarmaria.
+ */
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid #e2e8f0;
+  background: rgb(255 255 255 / 0.96);
+}
+
+/* De orilla a orilla: la marca pegada a la izquierda y la cuenta a la derecha. */
+.fila {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem;
+}
+
+.marca,
+.usuario {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.usuario {
+  flex-shrink: 0;
+}
+
+.institucion,
+.persona,
+.textoSalir {
+  display: none;
+}
+
+.institucion {
+  min-width: 0;
+  border-left: 1px solid #e2e8f0;
+  padding-left: 0.75rem;
+}
+
+.persona {
+  max-width: 18rem;
+  line-height: 1.25;
+}
+
+.salir {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .fila {
+    padding: 0.375rem 1rem;
+  }
+
+  .institucion,
+  .persona {
+    display: block;
+  }
+
+  .textoSalir {
+    display: inline;
+  }
+
+  .salir {
+    height: 2.5rem;
+  }
+}
+
+/* ---- Las pestañas, arriba del contenido de la pagina ---- */
+
+.pantallas {
+  display: flex;
+  width: 100%;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  background: #e8edf4;
+  padding: 0.25rem;
+}
+
+.pantalla {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0 0.875rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #475569;
+  transition:
+    background-color var(--suave) var(--curva),
+    color var(--suave) var(--curva);
+}
+
+.pantalla:hover {
+  background: rgb(255 255 255 / 0.65);
+  color: #0f172a;
+}
+
+.pantalla[data-activa] {
+  background: #ffffff;
+  color: #1e40af;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.1);
+}
+
+.desdeTableta {
+  display: none;
+}
+
+/* Con "Más" en el celular son tres: sin icono, el nombre se lee completo. */
+@media (max-width: 639px) {
+  .pantallas[data-con-mas] .pantalla {
+    padding: 0 0.5rem;
+  }
+
+  .pantallas[data-con-mas] a.pantalla > svg {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .pantallas {
+    display: inline-flex;
+    width: auto;
+  }
+
+  .pantalla {
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+    padding: 0 1.125rem;
+  }
+
+  .pantalla.desdeTableta {
+    display: flex;
+  }
+
+  .desdeTableta {
+    display: inline;
+  }
+
+  .soloCelular {
+    display: none !important;
+  }
+}

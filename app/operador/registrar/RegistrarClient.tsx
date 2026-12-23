@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * Registrar persona (SPEC-39): el portero (o la admisionista que tambien
- * registra) anota a quien llega sin cita y elige a que admision va. Arriba el
- * formulario; abajo "Mis registros de hoy" en vivo por el canal del personal
+ * Admisión (SPEC-39, SPEC-55): el portero (o la admisionista que tambien
+ * registra) anota a quien llega sin cita y elige a que sala va. A la izquierda el
+ * formulario y a la derecha (abajo en el celular), como en Atención, "Mis registros de hoy" en vivo por el canal del personal
  * (`admissions.changed`), sin relecturas por reloj.
  */
 
@@ -17,6 +17,7 @@ import FormularioDeRegistro from '@/components/admisiones/FormularioDeRegistro'
 import MisRegistros from '@/components/admisiones/MisRegistros'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { useRecargaEnVivo } from '@/lib/hooks'
+import { cn } from '@/lib/ui'
 import { RUTA_MIS_REGISTROS, RUTA_SALAS_PARA_REGISTRAR } from '@/lib/contratos/admisiones'
 import {
   interesaAAdmisiones,
@@ -25,6 +26,7 @@ import {
   type PersonaEnAdmision,
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
+import estilos from '../llamar/admisiones.module.css'
 
 export default function RegistrarClient() {
   const [salas, setSalas] = useState<SalaParaRegistrar[] | null>(null)
@@ -65,7 +67,7 @@ export default function RegistrarClient() {
     return error ? (
       <EmptyState
         icon={WifiSlash}
-        title="No se pudieron cargar las admisiones"
+        title="No se pudieron cargar las salas"
         description={error}
         action={
           <Button variant="secondary" onClick={recargar}>
@@ -80,12 +82,9 @@ export default function RegistrarClient() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex justify-end">
-        <IndicadorConexion estado={conexion} />
-      </div>
-      <div className="rounded-2xl border border-borde bg-superficie p-5 sm:p-7">
-        <FormularioDeRegistro salas={salas} alCambiar={recargar} />
+    <div className={cn(estilos.escritorio, estilos.parejo)}>
+      <div className="min-w-0 rounded-2xl border border-borde bg-superficie p-5 sm:p-6">
+        <FormularioDeRegistro salas={salas} alCambiar={recargar} estado={<IndicadorConexion estado={conexion} />} />
       </div>
       <MisRegistros personas={mios} salas={salas} alCambiar={recargar} />
     </div>

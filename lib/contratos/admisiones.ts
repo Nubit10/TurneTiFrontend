@@ -22,7 +22,7 @@
  *   400 `La sala elegida no existe.`; portero con otra seccion que no sea
  *   `admission-register` -> 400 `El portero por ahora solo puede registrar personas.`
  *
- * Ventanillas de admisiones (seccion `screens`; pantalla Admisiones, SPEC-50):
+ * Ventanillas de admisiones (seccion `screens`; pantalla Ventanillas, SPEC-50):
  *   GET    /api/rooms                 cada sala trae `desks[]` y `admissionsWaiting`
  *   POST   /api/rooms/:id/desks       { number, name?, userId? } -> 201 { room }
  *   PATCH  /api/desks/:id             { name?, number?, isActive?, roomId?, userId?: uuid | null } -> { room }
@@ -32,7 +32,7 @@
  *        anterior no manda ese campo y rechaza `userId`.
  *   DELETE /api/desks/:id             -> { room } (con historial se desactiva; 409 si atiende a alguien)
  *
- * Registrar persona (seccion `admission-register`):
+ * Admisión, antes «Registrar persona» (seccion `admission-register`):
  *   GET  /api/admissions/rooms               -> SalaDeRegistroDelBackend[]
  *   POST /api/admissions/tickets             { firstName, lastName, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
  *        sin `roomId`: 400 `Elige a qué admisión va.` si la cuenta puede mandar a varias;
@@ -61,7 +61,8 @@
  *        fila del medico: no se llama ademas a `/attended`). La misma ruta cambia el destino
  *        mientras el envio siga en `WAITING`.
  *   POST /api/admissions/direct              { deskId, firstName, lastName, officeId, professionalId?, ...lo mismo }
- *        -> 201 { ticket, referral }  (sin pasar por la fila de admisiones)
+ *        -> 201 { ticket, referral }  (sin pasar por la fila de admisiones). El Frontend ya no
+ *        la usa (SPEC-55): se registra en Admisión y se envía desde Atención.
  *        409 `doctor_not_here` -> `confirmNotHere`; `already_waiting` y `has_appointment`
  *        (con `appointment: { id, time }`) -> `confirmDuplicate`. Otro 409: mostrar y releer.
  *   `GET /admissions/desk` se relee cada 60 s: asi la API sabe que la ventanilla atiende.
@@ -198,4 +199,3 @@ export const rutaDeAccionEnAdmision = (id: string, accion: AccionSobreLaPersona)
 
 export const RUTA_DESTINOS_DE_ADMISION = '/api/admissions/destinations'
 export const rutaParaEnviar = (id: string) => `${rutaDeLaPersona(id)}/refer`
-export const RUTA_REGISTRAR_Y_ENVIAR = '/api/admissions/direct'

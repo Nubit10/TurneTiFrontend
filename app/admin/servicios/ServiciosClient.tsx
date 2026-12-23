@@ -223,7 +223,7 @@ function FilaDelServicio({ servicio, actividadDelDia, puedeEditar, onAbrir, onCa
           <CaretRight size={14} weight="bold" aria-hidden="true" className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-600 motion-reduce:transition-none" />
         </button>
       </td>
-      <td className="px-4 py-3 text-slate-600">{servicio.esAdmisiones ? 'Ventanillas de admisiones' : ETIQUETA_MODO[servicio.modoFila]}</td>
+      <td className="px-4 py-3 text-slate-600">{servicio.esAdmisiones ? 'Ventanillas' : ETIQUETA_MODO[servicio.modoFila]}</td>
       <td className="px-4 py-3">
         <CeldaActividad
           actividad={actividadDelDia.actividad[servicio.id]}
@@ -234,7 +234,7 @@ function FilaDelServicio({ servicio, actividadDelDia, puedeEditar, onAbrir, onCa
       </td>
       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3">
-          {/* Admisiones se enciende y se apaga con sus ventanillas, en Admisiones (SPEC-52). */}
+          {/* Admisiones se enciende y se apaga con sus ventanillas, en Ventanillas (SPEC-52). */}
           {puedeEditar && !servicio.esAdmisiones ? (
             <Interruptor activo={servicio.activo} onChange={onCambiarEstado} etiqueta={`Activar ${servicio.nombre}`} />
           ) : null}

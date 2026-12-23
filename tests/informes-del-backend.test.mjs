@@ -15,6 +15,12 @@ test('las consultas van en ingles y sin lo vacio', () => {
   )
 })
 
+test('una cita sin documento no deja el tipo suelto (SPEC-58)', () => {
+  const fila = { appointmentId: 'a1', date: '2026-12-08', startsAt: '2026-12-08T13:00:00Z', patientName: 'ANA', patientDocument: null, documentType: 'CC', professionalId: 'p1', serviceId: 's1', officeId: null, status: 'ATTENDED' }
+  const { citas } = historialDesdeElBackend({ from: '2026-12-08', to: '2026-12-08', truncated: false, appointments: [fila], doctorsByDay: [] })
+  assert.equal(citas[0].documentoPaciente, '')
+})
+
 test('el historial se traduce: estados, cierre sin confirmar, movida, jornada', () => {
   const h = historialDesdeElBackend({
     from: '2026-12-08',

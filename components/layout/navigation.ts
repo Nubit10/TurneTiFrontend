@@ -28,7 +28,7 @@ import {
   Microphone,
   Users,
 } from '@phosphor-icons/react'
-import { agruparSecciones, seccionesDelMenu, type GrupoDeSeccion, type SeccionSistema } from '@/lib/permissions/rutas'
+import { agruparSecciones, seccionesDeLaBarra, seccionesDelMenu, type GrupoDeSeccion, type SeccionSistema } from '@/lib/permissions/rutas'
 import { conNombresPersonalizados, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { RolUsuario } from '@/lib/usuarios/types'
@@ -122,6 +122,12 @@ export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
     icon: iconosDeGrupo[grupo],
     items: items.map(conIcono),
   }))
+}
+
+/** Las mismas secciones, en fila, para quien no tiene menu lateral (SPEC-57). */
+export function navDeLaBarra(usuario: UsuarioDelMenu): NavItem[] {
+  const { rol, secciones, demostracion = false, modoAcceso, nombresSecciones } = usuario
+  return conNombresPersonalizados(seccionesDeLaBarra(rol, secciones, demostracion, modoAcceso), nombresSecciones).map(conIcono)
 }
 
 function conIcono(seccion: SeccionSistema): NavItem {

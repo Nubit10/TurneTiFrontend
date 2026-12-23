@@ -26,6 +26,15 @@ test('lo que distingue al consultorio, ademas del servicio, se conserva en el lu
   assert.deepEqual(partes('CONS 03- PYM', 'Consulta externa'), { lugar: 'CONSULTA EXTERNA PYM', numero: '3' })
 })
 
+// El Backend manda el servicio abreviado: la franja decia "C. EXT. CONSULTA EXTERNA 1" (SPEC-24, T-24.11).
+test('un servicio abreviado no va en el lugar: queda lo que dice el nombre, o CONSULTORIO', () => {
+  assert.deepEqual(partes('CONS 01- CONSULTA EXTERNA', 'C. EXT.'), { lugar: 'CONSULTA EXTERNA', numero: '1' })
+  assert.deepEqual(partes('CONS 01- ODONTOLOGIA', 'ODONT.'), { lugar: 'ODONTOLOGIA', numero: '1' })
+  assert.deepEqual(partes('CONS 01', 'C. EXT.'), { lugar: 'CONSULTORIO', numero: '1' })
+  assert.deepEqual(partes('CONSL 01 _CRONICOS', 'C. EXT.'), { lugar: 'CONSULTORIO', numero: '1' })
+  assert.deepEqual(partes('CONS 04', 'Dr. en casa'), { lugar: 'DR. EN CASA', numero: '4' }, 'un punto suelto no es una abreviatura')
+})
+
 test('un nombre que no sigue el patron es el lugar, sin numero', () => {
   assert.deepEqual(partes('FISIOTERAPIA', 'Consulta externa'), { lugar: 'FISIOTERAPIA', numero: null })
 })

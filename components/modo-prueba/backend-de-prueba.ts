@@ -416,6 +416,37 @@ function pantallaDelTelevisor(t: Objeto): Objeto {
   }
 }
 
+/** Lo que se diria con esos ajustes, armado como lo hace el Backend (SPEC-26). */
+function vistasDeLaVoz(voz: Objeto) {
+  const general = String(voz.officePhrase || 'consultorio número {number}')
+  const porServicio = (voz.officePhraseByService ?? {}) as Record<string, string>
+  const dichos = (voz.officeSaidAs ?? {}) as Record<string, string>
+  const decir = (oficina: Objeto | null, servicioId: string | null, numero: string) => {
+    const dicho = oficina ? dichos[String(oficina.id)] : undefined
+    const frase = (servicioId && porServicio[servicioId]) || general
+    const lugar = dicho && !/^\d+$/.test(dicho) ? dicho : frase.replaceAll('{number}', dicho ?? numero)
+    const piezas: Record<string, string> = {
+      patient: voz.nameFormat === 'full' ? 'Ana María Pérez Gómez' : 'Ana Pérez',
+      office: lugar,
+      service: String(datos.coleccion.services.find((s) => s.id === (servicioId ?? 'srv-1'))?.name ?? 'Consulta externa').toLowerCase(),
+      professional: 'doctora Ana Ruiz',
+      program: 'crónicos',
+      specialty: 'medicina general',
+    }
+    return `${((voz.pieces ?? []) as string[]).map((p) => piezas[p]).filter(Boolean).join(', ')}.`
+  }
+  return {
+    example: decir(null, null, '3'),
+    byService: Object.fromEntries(Object.keys(porServicio).map((id) => [id, decir(null, id, '3')])),
+    byOffice: Object.fromEntries(
+      Object.keys(dichos).map((id) => {
+        const oficina = datos.coleccion.offices.find((o) => o.id === id) ?? null
+        return [id, decir(oficina, (oficina?.serviceId as string | undefined) ?? null, id.replace(/\D/g, ''))]
+      }),
+    ),
+  }
+}
+
 const COLECCIONES: Record<string, string> = {
   '/api/services': 'services',
   '/api/offices': 'offices',
@@ -466,7 +497,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     }
     return responder(datos.cartelera)
   }
-  if (ruta === '/api/settings/voice/preview') return responder({ example: 'Ana Pérez, consultorio número 3.', byService: {}, byOffice: {} })
+  if (ruta === '/api/settings/voice/preview') return responder({ previews: vistasDeLaVoz(cuerpo) })
   if (ruta === '/api/settings/voice/test') return responder(null, 204)
   if (ruta === '/api/settings/voice/listen') return error(503, 'La voz del servidor no está en el modo de prueba: se usa la del navegador.')
   if (ruta === '/api/settings/voice') {
@@ -475,7 +506,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
       Object.assign(datos.voz, resto, { version: datos.voz.version + 1 })
       guardar()
     }
-    return responder({ ...datos.voz, pieceOptions: ['patient', 'office', 'service', 'professional', 'program', 'specialty'], previews: { example: 'Ana Pérez, consultorio número 3.', byService: {}, byOffice: {} } })
+    return responder({ ...datos.voz, pieceOptions: ['patient', 'office', 'service', 'professional', 'program', 'specialty'], previews: vistasDeLaVoz(datos.voz as unknown as Objeto) })
   }
 
   // Logo del negocio.

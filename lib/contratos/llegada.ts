@@ -4,7 +4,7 @@
  *
  *   POST /api/appointments/:id/arrival     (sin cuerpo) -> 201 RespuestaDeLlegadaDelBackend
  *   GET  /api/tickets/:ticketId/receipt    -> 200 ComprobanteDelBackend (o { receipt })
- *   POST /api/appointments/search          { document } -> 200 citas con ticket, cannotAdmitReason
+ *   POST /api/appointments/search          { document } o { name } -> 200 citas con ticket, cannotAdmitReason
  *
  * Lo pueden usar las cuentas con la seccion arrivals, appointments o agenda.
  * Errores `{ statusCode, message }` en español: 400 (cancelada, otro dia, ya
@@ -48,9 +48,12 @@ export interface RespuestaDeLlegadaDelBackend {
   alreadyRegistered: boolean
 }
 
-export interface CuerpoDeBusquedaDelBackend {
-  document: string
-}
+/**
+ * Uno de los dos (SPEC-58). `name`: 3 letras o mas, todas las palabras en
+ * cualquier orden y sin importar tildes. Hasta 20 citas de hoy y 20 de otros
+ * dias. `patientDocument` puede venir `null` en la respuesta.
+ */
+export type CuerpoDeBusquedaDelBackend = { document: string } | { name: string }
 
 export const rutaDeLaLlegada = (citaId: string) => `/api/appointments/${encodeURIComponent(citaId)}/arrival`
 export const rutaDelComprobante = (turnoId: string) => `/api/tickets/${encodeURIComponent(turnoId)}/receipt`

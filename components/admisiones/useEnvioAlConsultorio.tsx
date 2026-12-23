@@ -2,9 +2,8 @@
 
 /**
  * Enviar a una persona a la fila de un médico (SPEC-47). El mismo camino para
- * las tres formas: la persona abierta o ya atendida (`refer`, que además la
- * cierra o le cambia el destino) y la que se registra y se envía de una vez
- * (`direct`).
+ * la que está abierta y para la ya atendida (`refer`, que además la cierra o le
+ * cambia el destino).
  *
  * Un toque envía. Solo se pregunta si la API lo pide: el médico no ha entrado,
  * ya lo espera, o tiene cita hoy. Lo confirmado se acumula, así que el último
@@ -20,11 +19,10 @@ import Modal from '@/components/ui/Modal'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { horaEn12 } from '@/lib/turnos/tiempo'
-import { RUTA_REGISTRAR_Y_ENVIAR, rutaParaEnviar } from '@/lib/contratos/admisiones'
+import { rutaParaEnviar } from '@/lib/contratos/admisiones'
 import {
   clasificarErrorDeEnvio,
   cuerpoDeEnvio,
-  cuerpoDeRegistrarYEnviar,
   envioRespondido,
   permisoQueFalta,
   type DestinoParaEnviar,
@@ -33,10 +31,8 @@ import {
   type PersonaEnAdmision,
 } from '@/lib/admisiones/backend'
 
-export type QuienVa = { tipo: 'registrada'; persona: PersonaEnAdmision } | { tipo: 'nueva'; puestoId: string; nombre: string; apellido: string }
-
 interface Intento {
-  quien: QuienVa
+  persona: PersonaEnAdmision
   destino: DestinoParaEnviar
   permisos: PermisosDeEnvio
 }
@@ -46,7 +42,7 @@ export default function useEnvioAlConsultorio({
   alFallar,
 }: {
   /** `conCita`: además quedó registrada la llegada de su cita. */
-  alEnviar: (persona: PersonaEnAdmision, quien: QuienVa, conCita: boolean) => void
+  alEnviar: (persona: PersonaEnAdmision, conCita: boolean) => void
   /** La pantalla o los destinos quedaron viejos: se releen. */
   alFallar: () => void
 }) {
@@ -58,23 +54,19 @@ export default function useEnvioAlConsultorio({
   async function intentar(intento: Intento) {
     if (enVuelo.current) return
     enVuelo.current = true
-    const { quien, destino, permisos } = intento
+    const { persona, destino, permisos } = intento
     setEnviandoA(destino.clave)
     try {
-      const [ruta, cuerpo] =
-        quien.tipo === 'registrada'
-          ? [rutaParaEnviar(quien.persona.id), cuerpoDeEnvio(destino, permisos)]
-          : [RUTA_REGISTRAR_Y_ENVIAR, cuerpoDeRegistrarYEnviar(quien.puestoId, quien.nombre, quien.apellido, destino, permisos)]
-      const r = envioRespondido(await pedir<unknown>(ruta, { method: 'POST', body: JSON.stringify(cuerpo) }))
+      const r = envioRespondido(await pedir<unknown>(rutaParaEnviar(persona.id), { method: 'POST', body: JSON.stringify(cuerpoDeEnvio(destino, permisos)) }))
       setPregunta(null)
-      if (r) alEnviar(r.persona, quien, permisos.conCita === true)
+      if (r) alEnviar(r.persona, permisos.conCita === true)
       else alFallar()
     } catch (e) {
       const error: ErrorDeEnvio = e instanceof ErrorApi ? clasificarErrorDeEnvio(e.status, e.cuerpo) : { tipo: 'otro' }
       const mensaje = mensajeDeError(e) ?? 'No hubo respuesta del servidor.'
       const falta = permisoQueFalta(error)
       if (falta && !permisos[falta]) {
-        const con = (extra: PermisosDeEnvio): Intento => ({ quien, destino, permisos: { ...permisos, ...extra } })
+        const con = (extra: PermisosDeEnvio): Intento => ({ persona, destino, permisos: { ...permisos, ...extra } })
         setPregunta({ intento: con({ [falta]: true }), sinCita: error.tipo === 'tiene-cita' ? con({ repetida: true }) : null, error, mensaje })
         return
       }
@@ -127,7 +119,7 @@ export default function useEnvioAlConsultorio({
     enviandoA,
     /** Hay una pregunta abierta: otra ventana se aparta. */
     preguntando: pregunta !== null,
-    enviar: (quien: QuienVa, destino: DestinoParaEnviar) => void intentar({ quien, destino, permisos: {} }),
+    enviar: (persona: PersonaEnAdmision, destino: DestinoParaEnviar) => void intentar({ persona, destino, permisos: {} }),
     ventana,
   }
 }

@@ -46,7 +46,11 @@ export interface SlotDeLaCartelera {
   /** `<officeId>:<professionalId>` o `<officeId>`. Clave de la fila. */
   seat: string
   serviceId: string
-  /** Ya abreviado y, si la columna lo pide, cambiado por programa o especialidad. */
+  /**
+   * El servicio, ya abreviado si tiene abreviatura. Se pidio que venga siempre
+   * completo (`docs/backend/prompt-cartelera-sin-servicio.md`): con el se arma
+   * la franja, y la columna `service` ya no se muestra.
+   */
   serviceName: string
   professionalId: string | null
   professionalName: string | null

@@ -741,6 +741,7 @@ export default function AgendaCitasClient({
           <div ref={accionesRef} className="ml-auto flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
             <CargarReporteCitas
               alTerminar={() => recargarAgenda()}
+              veProfesionales={veProfesionales}
               boton={{ variant: 'secondary', className: 'w-full sm:w-auto' }}
             />
             {puedePurgar ? (
@@ -1151,10 +1152,12 @@ export default function AgendaCitasClient({
         {detalle ? (
           <div className="space-y-4">
             <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <dt className="text-sm font-medium text-slate-500">Documento</dt>
-                <dd className="tabular-nums font-semibold text-slate-900">{detalle.documentoPaciente}</dd>
-              </div>
+              {detalle.documentoPaciente ? (
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="text-sm font-medium text-slate-500">Documento</dt>
+                  <dd className="tabular-nums font-semibold text-slate-900">{detalle.documentoPaciente}</dd>
+                </div>
+              ) : null}
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <dt className="text-sm font-medium text-slate-500">Hora</dt>
                 <dd className="tabular-nums font-semibold text-slate-900">{horaEn12(detalle.hora)}</dd>
@@ -1560,9 +1563,9 @@ function TarjetaDePaciente({
             <span className="block truncate text-sm font-semibold leading-tight tracking-[-0.01em] text-slate-900">
               {cita.nombrePaciente}
             </span>
-            <span className="mt-0.5 block text-xs font-medium tabular-nums text-slate-500">
-              Doc. {cita.documentoPaciente}
-            </span>
+            {cita.documentoPaciente ? (
+              <span className="mt-0.5 block text-xs font-medium tabular-nums text-slate-500">Doc. {cita.documentoPaciente}</span>
+            ) : null}
           </span>
           <Badge tone={estilo.tono} className="shrink-0">
             {estilo.etiqueta}

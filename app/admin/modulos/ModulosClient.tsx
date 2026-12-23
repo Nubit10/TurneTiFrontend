@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Los consultorios (seccion 15). Las ventanillas de admisiones, en Admisiones.
+ * Los consultorios (seccion 15). Las de admisiones, en Ventanillas.
  *
  * Todo consultorio nuevo es de un servicio (SPEC-54). Uno viejo sin servicio
  * sirve para cualquier fila por orden de llegada.
@@ -55,7 +55,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   const [servicios, setServicios] = useState<Servicio[]>([])
   // Las salas (SPEC-43): se elige al crear; despues se cambia en Televisores (SPEC-52).
   const [salas, setSalas] = useState<Sala[]>([])
-  // Las ventanillas de admisiones se manejan solo en Admisiones (SPEC-50).
+  // Las ventanillas de admisiones se manejan solo en Ventanillas (SPEC-50).
   const modulos = useMemo(() => todos.filter((m) => !m.esVentanilla), [todos])
   const [cargando, setCargando] = useState(true)
   const [abierto, setAbierto] = useState(false)
@@ -331,7 +331,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                 <EmptyState
                   icon={Gear}
                   title="Sin consultorios"
-                  description="Crea los consultorios donde se atiende a los pacientes. Las ventanillas de admisiones se crean en Admisiones."
+                  description="Crea los consultorios donde se atiende a los pacientes. Las ventanillas se crean aparte, en el menú Ventanillas."
                 />
               </div>
             ) : filtrados.length === 0 ? (

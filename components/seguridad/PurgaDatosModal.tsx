@@ -177,7 +177,7 @@ export default function PurgaDatosModal({
                 documento, procedimiento y CUPS.
                 <br />
                 <strong className="font-semibold">Se conservan:</strong> fecha, hora, médico, servicio
-                y estado de cada cita.
+                y estado de cada cita y cada turno.
               </p>
             </>
           )}

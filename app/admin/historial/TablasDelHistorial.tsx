@@ -36,7 +36,7 @@ export function TablaDeCitas({ citas, cargando, reinicio, medico, consultorio }:
             <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-slate-900">{horaCorta(cita.horaCita)}</td>
             <td className="px-4 py-3">
               <p className="font-semibold text-slate-900">{cita.nombrePaciente}</p>
-              <p className="text-xs tabular-nums text-slate-500">{cita.documentoPaciente}</p>
+              {cita.documentoPaciente ? <p className="text-xs tabular-nums text-slate-500">{cita.documentoPaciente}</p> : null}
             </td>
             <td className="px-4 py-3 text-slate-700">
               {medico(cita.profesionalId)}

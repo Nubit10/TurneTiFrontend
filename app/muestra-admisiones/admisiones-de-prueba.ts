@@ -85,7 +85,7 @@ personas.push(
 /**
  * Los consultorios de la admisionista (SPEC-47). Para ver cada caso: la Dra. Ríos
  * no ha entrado; CONS 05 esta fuera de uso; quien se llame "José" tiene cita y
- * quien se llame "Luisa" ya espera. `?destinos=0` ninguno, `?destinos=12` con buscador.
+ * quien se llame "Luisa" ya espera. `?destinos=0` ninguno, `?destinos=22` con buscador y scroll.
  */
 const CONSULTORIOS = [
   { id: 'of-1', name: 'CONS 01', available: true, reason: null, doctors: [{ id: 'd-1', name: 'Dr. Mora', serviceName: 'Consulta externa', waiting: 3, here: true, hours: { from: '07:00', to: '12:00' } }] },
@@ -123,6 +123,15 @@ let usuarios: UsuarioDePrueba[] = [
   { id: 'u-ana', fullName: 'Ana Ruiz', username: 'aruiz', role: 'ADMISSIONS', area: 'Admisiones', isActive: true, createdAt: minutos(60 * 24 * 10), sections: ['admissions', 'agenda'], roomId: 'sala-lab', room: SALAS[0] },
   { id: 'u-pedro', fullName: 'Pedro Gómez', username: 'pgomez', role: 'PORTER', area: null, isActive: true, createdAt: minutos(60 * 24 * 3), sections: ['admission-register'], roomId: null, room: null },
 ]
+
+/** La cuenta con lo que mando el formulario: su ventanilla, su sala y sus consultorios resueltos, como los devuelve el Backend. */
+function conLoGuardado(u: UsuarioDePrueba, cuerpo: Record<string, unknown>): UsuarioDePrueba {
+  const junto: UsuarioDePrueba = { ...u, ...cuerpo }
+  if ('deskId' in cuerpo) junto.desk = puestos.find((d) => d.id === cuerpo.deskId) ?? null
+  if (Array.isArray(cuerpo.referralOfficeIds)) junto.referralOffices = cuerpo.referralOfficeIds.map((id) => ({ id, name: String(id), number: null }))
+  junto.room = SALAS.find((s) => s.id === junto.roomId) ?? null
+  return junto
+}
 
 const nombre = (p: Persona) => `${p.firstName} ${p.lastName}`
 const salaDe = (id: string) => SALAS.find((s) => s.id === id) ?? null
@@ -272,19 +281,18 @@ export function instalarAdmisionesDePrueba() {
       return json([
         { role: 'ADMIN', label: 'Administrador', description: 'Configura el negocio y ve todo el sistema.', usesRoom: false, usesReferralOffices: false, defaultSections: [] },
         { role: 'ADMISSIONS', label: 'Admisionista', description: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.', usesRoom: true, usesReferralOffices: true, defaultSections: ['admissions', 'agenda'] },
-        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y elige a qué admisión va.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
+        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y elige a qué sala va.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
       ])
     }
     if (ruta === '/api/users' && metodo === 'GET') return json(usuarios)
     if (ruta === '/api/users' && metodo === 'POST') {
-      const nuevo: UsuarioDePrueba = { id: `u-${Date.now()}`, isActive: true, createdAt: new Date().toISOString(), roomId: null, ...cuerpo }
-      nuevo.room = SALAS.find((s) => s.id === nuevo.roomId) ?? null
+      const nuevo = conLoGuardado({ id: `u-${Date.now()}`, isActive: true, createdAt: new Date().toISOString(), roomId: null }, cuerpo)
       usuarios = [...usuarios, nuevo]
       return json(nuevo, 201)
     }
     const usuarioId = ruta.match(/^\/api\/users\/([^/]+)$/)?.[1]
     if (usuarioId) {
-      usuarios = usuarios.map((u) => (u.id === usuarioId ? { ...u, ...cuerpo, ...(Array.isArray(cuerpo.referralOfficeIds) ? { referralOffices: cuerpo.referralOfficeIds.map((id) => ({ id, name: String(id), number: null })) } : {}), room: SALAS.find((s) => s.id === (cuerpo.roomId ?? u.roomId)) ?? null } : u))
+      usuarios = usuarios.map((u) => (u.id === usuarioId ? conLoGuardado(u, cuerpo) : u))
       return json(usuarios.find((u) => u.id === usuarioId))
     }
 
@@ -306,26 +314,13 @@ export function instalarAdmisionesDePrueba() {
       )
     }
     if (ruta === '/api/admissions/destinations') return json(destinos())
-    if (ruta === '/api/admissions/direct') {
-      const firstName = capitalizar(String(cuerpo.firstName ?? ''))
-      const lastName = capitalizar(String(cuerpo.lastName ?? ''))
-      const referral = enviarA(cuerpo, `${firstName} ${lastName}`)
-      if (referral instanceof Response) return referral
-      const ahora = new Date().toISOString()
-      const p: Persona = {
-        id: `a-${consecutivo++}`, firstName, lastName, status: 'ATTENDED', roomId: 'sala-lab', deskId: String(cuerpo.deskId),
-        arrivedAt: ahora, calledAt: ahora, timesCalled: 0, registeredBy: PORTERO, referral, closedAt: ahora,
-      }
-      personas.push(p)
-      return json({ ticket: ticket(p), referral }, 201)
-    }
     if (ruta === '/api/admissions/desk') return json(escritorio(url.searchParams.get('officeId') ?? 'p-1', new URL(window.location.href)))
     if (ruta === '/api/admissions/tickets/mine') return json([...personas].reverse().slice(0, 30).map(ticket))
     if (ruta === '/api/admissions/tickets' && metodo === 'POST') {
       const firstName = capitalizar(String(cuerpo.firstName ?? ''))
       const lastName = capitalizar(String(cuerpo.lastName ?? ''))
       if (!firstName) return error(400, 'Escribe el nombre.')
-      if (typeof cuerpo.roomId !== 'string') return error(400, 'Elige a qué admisión va.')
+      if (typeof cuerpo.roomId !== 'string') return error(400, 'Elige a qué sala va.')
       const roomId = cuerpo.roomId
       const ya = personas.find((p) => p.roomId === roomId && ['WAITING', 'CALLED'].includes(p.status) && nombre(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase())
       if (ya && !cuerpo.confirmDuplicate) return error(409, `${nombre(ya)} ya está esperando.`, { code: 'already_waiting', ticket: ticket(ya) })

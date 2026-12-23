@@ -5,13 +5,12 @@
  *
  * A la izquierda, fijo: el televisor en pequeño con su vista previa clara y su
  * estado, y el menú por grupos (Pantalla: Diseño, Videos e imágenes; Turnos:
- * Qué muestra, Columna Servicio; Televisor: Nombre y sala, Aparatos), cada
- * parte con su resumen. A la derecha, la parte elegida con su título; la
+ * Qué muestra; Televisor: Nombre y sala, Aparatos), cada parte con su resumen. A la derecha, la parte elegida con su título; la
  * ventana no cambia de alto al pasar de una a otra. En el celular el menú va
  * arriba en fila.
  *
  * UN SOLO "Guardar cambios" en el pie para todas las pestañas: un
- * `PATCH /screens/:id` con lo cambiado de General, Qué muestra y Columna, y un
+ * `PATCH /screens/:id` con lo cambiado de General y Qué muestra, y un
  * `PUT /screens/:id/display` con diseño y contenido. Las pestañas con cambios
  * llevan •. Lo poco usado ("Aplicar diseño y contenido a toda la sala") va en
  * el menu "Más" del pie, no apilado.
@@ -21,7 +20,7 @@
  * cambios sin guardar, se pregunta.
  */
 import { useCallback, useState } from 'react'
-import { ArrowsOut, Columns, DotsThree, Gear, Layout, LinkBreak, LinkSimple, Megaphone, Monitor, PlayCircle, Stack, Television, WarningCircle } from '@phosphor-icons/react'
+import { ArrowsOut, DotsThree, Gear, Layout, LinkBreak, LinkSimple, Megaphone, Monitor, PlayCircle, Stack, Television, WarningCircle } from '@phosphor-icons/react'
 import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { Button } from '@/components/ui/Button'
@@ -53,10 +52,8 @@ import {
   copiarLoQueMuestra,
   cuerpoDeLoQueMuestra,
   disenoHaciaElBackend,
-  consultoriosQueMuestra,
   loQueMuestraEnPalabras,
   loQueTiene,
-  presentacionHaciaElBackend,
   textoDeAparatos,
   televisorRespondido,
   type Sala,
@@ -64,7 +61,6 @@ import {
 } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 import AparatosDelTelevisor from './AparatosDelTelevisor'
-import ColumnaServicioDelTelevisor, { borradorDe, presentacionDe, resumenDeColumna, type BorradorDeColumna } from './ColumnaServicioDelTelevisor'
 import EditorDelDiseno from './EditorDelDiseno'
 import QueMuestra, { problemaDe, type LoQueMuestra } from './QueMuestra'
 import type { ConsultorioElegible } from './SelectorDeConsultorios'
@@ -73,7 +69,7 @@ import { EstadoDelTelevisor, EtiquetaDePublicidad, MarcoDeTelevisor, PantallaEnM
 import VistaPreviaEnElTelevisor from './VistaPreviaEnElTelevisor'
 import { pantallaDeVistaPrevia } from '@/lib/pantallas/vista-previa'
 
-type IdDePestana = 'general' | 'muestra' | 'columna' | 'diseno' | 'contenido' | 'aparatos'
+type IdDePestana = 'general' | 'muestra' | 'diseno' | 'contenido' | 'aparatos'
 
 interface InfoDePestana extends Pestana<IdDePestana> {
   titulo: string
@@ -93,7 +89,6 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
     nombre: 'Turnos',
     pestanas: [
       { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Se eligió al crear el televisor. Lo que no tiene no se le puede agregar.' },
-      { id: 'columna', etiqueta: 'Columna Servicio', icono: Columns, titulo: 'Columna Servicio', descripcion: 'Qué se lee junto a cada turno. Solo cambia lo que se ve; la voz no cambia.' },
     ],
   },
   {
@@ -112,7 +107,6 @@ interface Borradores {
   nombre: string
   salaId: string
   muestra: LoQueMuestra
-  columna: BorradorDeColumna
   diseno: DisenoDelTelevisor
   contenido: ContenidoDelTelevisor
 }
@@ -121,13 +115,11 @@ const borradoresDe = (t: TelevisorDeLaSala): Borradores => ({
   nombre: t.nombre,
   salaId: t.salaId,
   muestra: { muestra: t.muestra, consultorioIds: [...t.consultorioIds], admisiones: t.admisiones },
-  columna: borradorDe(t.presentacion),
   diseno: copiarDiseno(t.diseno),
   contenido: { ...t.contenido },
 })
 
 const firmaDeMuestra = (m: LoQueMuestra) => JSON.stringify([m.admisiones, m.muestra === 'consultorios' ? [...m.consultorioIds].sort() : m.muestra])
-const firmaDeColumna = (c: BorradorDeColumna) => JSON.stringify(presentacionDe(c))
 
 /** Que pestañas tienen cambios sin guardar. */
 function pestanasSucias(b: Borradores, t: TelevisorDeLaSala): Set<IdDePestana> {
@@ -135,7 +127,6 @@ function pestanasSucias(b: Borradores, t: TelevisorDeLaSala): Set<IdDePestana> {
   const sucias = new Set<IdDePestana>()
   if (b.nombre.trim() !== base.nombre || b.salaId !== base.salaId) sucias.add('general')
   if (firmaDeMuestra(b.muestra) !== firmaDeMuestra(base.muestra)) sucias.add('muestra')
-  if (firmaDeColumna(b.columna) !== firmaDeColumna(base.columna)) sucias.add('columna')
   if (!mismosDisenos(b.diseno, base.diseno)) sucias.add('diseno')
   if (!mismosContenidos(b.contenido, base.contenido)) sucias.add('contenido')
   return sucias
@@ -163,7 +154,6 @@ function conBorradores(t: TelevisorDeLaSala, b: Borradores, pestanas: Set<IdDePe
     ...(pestanas.has('muestra') 
       ? { muestra: b.muestra.muestra, consultorioIds: b.muestra.muestra === 'consultorios' ? [...b.muestra.consultorioIds] : [], admisiones: b.muestra.admisiones }
       : {}),
-    ...(pestanas.has('columna') ? { presentacion: presentacionDe(b.columna) } : {}),
     ...(pestanas.has('diseno') ? { diseno: copiarDiseno(b.diseno), publicidad: esDePublicidad(b.diseno) } : {}),
     ...(pestanas.has('contenido') ? { contenido: { ...b.contenido } } : {}),
   }
@@ -256,7 +246,6 @@ export default function EditorDelTelevisor({
       nombre: guardadas.has('general') ? nuevos.nombre : actuales.nombre,
       salaId: guardadas.has('general') ? nuevos.salaId : actuales.salaId,
       muestra: guardadas.has('muestra') ? nuevos.muestra : actuales.muestra,
-      columna: guardadas.has('columna') ? nuevos.columna : actuales.columna,
       diseno: guardadas.has('diseno') ? nuevos.diseno : actuales.diseno,
       contenido: guardadas.has('contenido') ? nuevos.contenido : actuales.contenido,
     }))
@@ -267,7 +256,7 @@ export default function EditorDelTelevisor({
     setGuardando(true)
     let actual = base
     try {
-      const datos = new Set([...sucias].filter((p) => p === 'general' || p === 'muestra' || p === 'columna'))
+      const datos = new Set([...sucias].filter((p) => p === 'general' || p === 'muestra'))
       if (datos.size) {
         const cuerpo: Record<string, unknown> = {}
         if (datos.has('general')) {
@@ -275,7 +264,6 @@ export default function EditorDelTelevisor({
           if (borradores.salaId !== base.salaId) cuerpo.roomId = borradores.salaId
         }
         if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds, borradores.muestra.admisiones))
-        if (datos.has('columna')) cuerpo.presentation = presentacionHaciaElBackend(presentacionDe(borradores.columna))
         const respuesta = await pedir<unknown>(rutaDelTelevisor(base.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         actual = televisorRespondido(respuesta).televisor ?? conBorradores(actual, borradores, datos)
         adoptar(actual, datos)
@@ -337,8 +325,6 @@ export default function EditorDelTelevisor({
   }
 
   const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, salaElegida, borradores.muestra.admisiones)
-  const soloAdmisiones = borradores.muestra.muestra === 'ninguno'
-  const mostrados = consultoriosQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds, salaElegida, consultorios)
   const muestras = muestrasDe(borradores.contenido, elementos)
   const enSala = sala?.televisores.length ?? 1
   const encontrada = PESTANAS.find((p) => p.id === pestana) ?? PESTANAS[0]
@@ -349,7 +335,6 @@ export default function EditorDelTelevisor({
     general: borradores.nombre.trim() ? (salas.find((s) => s.id === borradores.salaId)?.nombre ?? '') : 'Falta el nombre',
     aparatos: vivo.aparatos.length ? textoDeAparatos(vivo) : 'Falta vincular',
     muestra: publicidad ? 'Sin turnos (publicidad)' : queMuestra,
-    columna: publicidad ? 'Sin turnos (publicidad)' : soloAdmisiones ? 'No aplica: solo admisiones' : resumenDeColumna(borradores.columna),
     diseno: resumenDelDiseno(borradores.diseno),
     contenido: resumenDelContenido(borradores.contenido, borradores.diseno),
   }
@@ -433,7 +418,7 @@ export default function EditorDelTelevisor({
                   if (pestana === 'muestra') {
                     const copia = copiarLoQueMuestra(elegido, loQueTiene(base))
                     if (!copia) {
-                      toast.error('No se puede copiar', `${elegido.nombre} muestra ${base.muestra === 'ninguno' ? 'solo consultorios' : 'solo admisiones'} y este televisor no.`)
+                      toast.error('No se puede copiar', `${elegido.nombre} muestra ${base.muestra === 'ninguno' ? 'solo consultorios' : 'solo ventanillas'} y este televisor no.`)
                       return
                     }
                     setBorradores((b) => ({ ...b, muestra: copia }))
@@ -475,7 +460,7 @@ export default function EditorDelTelevisor({
 
             {pestana === 'general' ? <PestanaGeneral borradores={borradores} setBorradores={setBorradores} salas={salas} problema={problemas.general ?? null} /> : null}
 
-            {publicidad && (pestana === 'muestra' || pestana === 'columna') ? (
+            {publicidad && pestana === 'muestra' ? (
               <AvisoSinTurnos alIrAlDiseno={() => setPestana('diseno')} />
             ) : null}
 
@@ -489,16 +474,6 @@ export default function EditorDelTelevisor({
                   consultorios={consultorios}
                   alCambiarLosDeLaSala={salaElegida ? () => alCambiarLosDeLaSala(salaElegida.id) : undefined}
                 />
-              </fieldset>
-            ) : null}
-
-            {pestana === 'columna' && soloAdmisiones && !publicidad ? (
-              <p role="note" className="rounded-xl border border-borde bg-canvas px-4 py-3 text-sm leading-6 text-slate-700">
-                Este televisor es solo de admisiones: sus llamados son de las ventanillas, no de un médico, así que no hay programa ni especialidad que mostrar.
-              </p>
-            ) : pestana === 'columna' ? (
-              <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
-                <ColumnaServicioDelTelevisor valor={borradores.columna} onChange={(columna) => setBorradores((b) => ({ ...b, columna }))} consultorios={consultorios} mostrados={mostrados} />
               </fieldset>
             ) : null}
 
@@ -780,7 +755,7 @@ function CopiarDeOtroTelevisor({ otros, alElegir }: { otros: { t: TelevisorDeLaS
   )
 }
 
-/** "Qué muestra" y "Columna Servicio" de un televisor de publicidad: se guarda lo elegido, pero no se usa. */
+/** "Qué muestra" de un televisor de publicidad: se guarda lo elegido, pero no se usa. */
 function AvisoSinTurnos({ alIrAlDiseno }: { alIrAlDiseno: () => void }) {
   return (
     <div role="note" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950">

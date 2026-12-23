@@ -82,13 +82,13 @@ test('los datos del paciente que no vienen no aparecen en la casilla', () => {
   assert.equal('documentoParcial' in libre, false)
 })
 
-test('la configuracion de la foto: columnas activas, fondo liso, sonido, pie y sin abreviaturas', () => {
+test('la configuracion de la foto: columnas activas sin la retirada, fondo liso, sonido, pie y sin abreviaturas', () => {
   const { configuracion } = fotoDesdeElBackend(FOTO, CONFIGURACION_INICIAL)
   assert.deepEqual(
     configuracion.columnasCartelera.map((c) => c.campo),
-    ['paciente', 'especialidad', 'consultorio'],
+    ['paciente', 'consultorio'],
   )
-  assert.equal(configuracion.columnasCartelera[2].iconoDelServicio, true)
+  assert.equal(configuracion.columnasCartelera[1].iconoDelServicio, true)
   assert.equal(configuracion.fondoPantalla, 'ninguno')
   assert.equal(configuracion.audioActivo, false)
   assert.equal(configuracion.volumen, 0.4)
@@ -96,7 +96,7 @@ test('la configuracion de la foto: columnas activas, fondo liso, sonido, pie y s
   assert.deepEqual(configuracion.abreviaturas, [])
 })
 
-test('la columna Servicio y el N.º muestran lo que resolvio el Backend, sin recalcular', () => {
+test('el servicio y el N.º son lo que resolvio el Backend, sin recalcular', () => {
   const [llamada, libre] = fotoDesdeElBackend(FOTO, CONFIGURACION_INICIAL).casillas
   const abreviaturas = [{ nombre: 'C. EXT.', abreviatura: 'OTRA' }]
   assert.equal(textoDeCelda('especialidad', llamada, abreviaturas, { muestra: 'programa' }), 'C. EXT.')
@@ -134,26 +134,33 @@ const AJUSTES = {
   fields: [],
 }
 
-test('los ajustes traen todas las columnas, con muestra, excepciones e icono', () => {
+test('los ajustes traen las columnas en su orden, sin la del servicio, que se retiro', () => {
   const ajustes = ajustesDeCarteleraDesdeElBackend(AJUSTES)
   assert.equal(ajustes.version, 7)
   assert.equal(ajustes.fondo, '')
   assert.deepEqual(ajustes.abreviaturas, [{ nombre: 'CONSULTA EXTERNA', abreviatura: 'C. EXT.' }])
   assert.deepEqual(ajustes.columnas, [
     { campo: 'paciente', titulo: 'Paciente', activa: false },
-    { campo: 'especialidad', titulo: 'Servicio', activa: true, muestra: 'programa', muestraPorConsultorio: { 'of-1': 'servicio', 'of-2': 'programaOEspecialidad' } },
     { campo: 'consultorio', titulo: 'N.º', activa: true, iconoDelServicio: true },
     { campo: 'documento', titulo: 'Documento', activa: true },
   ])
 })
 
-test('el PUT manda todo junto, ida y vuelta sin perder nada', () => {
+test('el PUT manda todo junto, ida y vuelta: solo sale la columna del servicio', () => {
   const ajustes = ajustesDeCarteleraDesdeElBackend(AJUSTES)
   const cuerpo = cuerpoDeAjustesDeCartelera({ ...ajustes, fondo: 'ninguno' })
-  assert.deepEqual(cuerpo.columns, AJUSTES.columns)
+  assert.deepEqual(cuerpo.columns, AJUSTES.columns.filter((c) => c.field !== 'service'))
   assert.deepEqual(cuerpo.abbreviations, AJUSTES.abbreviations)
   assert.equal(cuerpo.background, 'none')
   assert.equal(cuerpo.version, 7)
+})
+
+test('si solo estaba encendida la del servicio, queda encendida Paciente: siempre se puede guardar', () => {
+  const servicio = { field: 'service', title: 'Servicio', active: true }
+  const soloPaciente = [{ campo: 'paciente', titulo: 'Paciente', activa: true }]
+  assert.deepEqual(ajustesDeCarteleraDesdeElBackend({ ...AJUSTES, columns: [servicio] }).columnas, soloPaciente)
+  const apagada = { field: 'patient', title: 'Nombre', active: false }
+  assert.deepEqual(ajustesDeCarteleraDesdeElBackend({ ...AJUSTES, columns: [servicio, apagada] }).columnas, [{ ...soloPaciente[0], titulo: 'Nombre' }])
 })
 
 test('las columnas desconocidas o repetidas se descartan; el titulo vacio toma el de fabrica', () => {

@@ -28,6 +28,7 @@ test('las direcciones viejas de la ventana de pantallas siguen sirviendo', () =>
 test('la direccion de cada seccion se vuelve a leer igual', () => {
   assert.equal(direccionDeSeccion(), '/admin/ajustes')
   assert.equal(direccionDeSeccion('nombres'), '/admin/ajustes?seccion=nombres')
+  assert.deepEqual(leer('seccion=formatos'), { seccion: 'formatos', parte: null })
   assert.equal(direccionDeSeccion('sala'), '/admin/ajustes?seccion=sala&parte=cartelera')
   const direccion = direccionDeSeccion('sala', 'sonido')
   assert.deepEqual(leer(direccion.split('?')[1]), { seccion: 'sala', parte: 'sonido' })

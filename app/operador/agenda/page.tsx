@@ -1,7 +1,7 @@
 import RoleShell from '@/components/layout/RoleShell'
 import AgendaCitasClient from '@/components/citas/AgendaCitasClient'
 import { auth } from '@/lib/auth'
-import { ACCION_CAMBIAR_PROFESIONAL, puedeCambiarConsultorioHabitual, puedeHacerAccion } from '@/lib/permissions/rutas'
+import { ACCION_CAMBIAR_PROFESIONAL, puedeCambiarConsultorioHabitual, puedeHacerAccion, puedeVerSeccion } from '@/lib/permissions/rutas'
 
 export const metadata = { title: 'Agenda de citas' }
 
@@ -10,6 +10,8 @@ export default async function AgendaPage() {
   const session = await auth()
   const puedeCambiarProfesional = session?.user ? puedeHacerAccion(session.user, ACCION_CAMBIAR_PROFESIONAL) : false
   const puedeCambiarHabitual = session?.user ? puedeCambiarConsultorioHabitual(session.user) : false
+  const usuario = session?.user
+  const veProfesionales = Boolean(usuario && puedeVerSeccion(usuario.rol, usuario.secciones, '/admin/profesionales', usuario.demostracion))
   // La purga es solo del rol ADMIN (SPEC-15); el Backend vuelve a exigirlo.
   const puedePurgar = session?.user?.rol === 'ADMINISTRADOR'
   return (
@@ -23,6 +25,7 @@ export default async function AgendaPage() {
         puedeCambiarProfesional={puedeCambiarProfesional}
         puedeCambiarConsultorioHabitual={puedeCambiarHabitual}
         puedePurgar={puedePurgar}
+        veProfesionales={veProfesionales}
       />
     </RoleShell>
   )

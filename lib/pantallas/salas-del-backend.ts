@@ -9,14 +9,7 @@
  * Pruebas en `tests/salas-del-backend.test.mjs`.
  */
 import { puestosDeLaSalaDesdeBackend, type PuestoDeLaSala } from '@/lib/admisiones/backend'
-import type {
-  MuestraDelTelevisorDelBackend,
-  MuestraEnConsultorioDelBackend,
-  PresentacionDelBackend,
-} from '@/lib/contratos/cobertura-de-televisor'
 import type { ContenidoDelBackend, DisenoDelBackend, LoQueMuestraElTelevisorDelBackend, RegionDelBackend } from '@/lib/contratos/salas'
-import type { LoQueMuestraElServicio, LoQueMuestraEnConsultorio } from '@/lib/turnos/columnas-cartelera'
-import type { PresentacionDeGrupo } from './grupos/presentacion'
 import { CONTENIDO_DE_FABRICA, DISENO_DE_FABRICA, SECCIONES, esDePublicidad, type ContenidoDelTelevisor, type DisenoDelTelevisor, type Region } from './diseno-del-televisor'
 
 type Objeto = Record<string, unknown>
@@ -29,8 +22,6 @@ const fecha = (valor: unknown): string | null => {
   return t && !Number.isNaN(Date.parse(t)) ? t : null
 }
 const numero = (valor: unknown): number | null => (typeof valor === 'number' && Number.isFinite(valor) ? valor : null)
-
-export type PresentacionDelTelevisor = PresentacionDeGrupo
 
 // --- Tipos del panel ----------------------------------------------------------------
 
@@ -74,7 +65,6 @@ export interface TelevisorDeLaSala {
   enLinea: boolean
   /** La ultima conexion de cualquiera de sus aparatos. */
   ultimaConexion: string | null
-  presentacion: PresentacionDelTelevisor | null
   diseno: DisenoDelTelevisor
   contenido: ContenidoDelTelevisor
   /** Solo de publicidad (`adsOnly`, SPEC-38): Turnos escondido. */
@@ -138,7 +128,7 @@ export function cuerpoDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultor
   return muestra === 'consultorios' ? { ...comun, officeIds: [...new Set(consultorioIds)] } : comun
 }
 
-export const NI_CONSULTORIOS_NI_ADMISIONES = 'El televisor tiene que mostrar consultorios, admisiones o las dos cosas.'
+export const NI_CONSULTORIOS_NI_ADMISIONES = 'El televisor tiene que mostrar consultorios, ventanillas o las dos cosas.'
 
 /** Lo que impide guardar; null = se puede. */
 export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[], admisiones = true): string | null {
@@ -169,8 +159,8 @@ export function copiarLoQueMuestra(
 }
 
 /**
- * "Consultorios de la sala", "Admisiones", "Consultorios y admisiones",
- * "2 consultorios elegidos y admisiones"... Dice siempre lo que el televisor
+ * "Consultorios de la sala", "Ventanillas", "Consultorios y ventanillas",
+ * "2 consultorios elegidos y ventanillas"... Dice siempre lo que el televisor
  * TIENE, aunque la sala aun no tenga consultorios o ventanillas: eso va entre
  * parentesis (SPEC-50).
  */
@@ -185,25 +175,10 @@ export function loQueMuestraEnPalabras(
     ...(admisiones && !sala?.puestos.some((p) => p.activo) ? ['ventanillas'] : []),
   ]
   const nota = falta.length ? ` (la sala no tiene ${falta.join(' ni ')})` : ''
-  if (muestra === 'ninguno') return `Admisiones${nota}`
+  if (muestra === 'ninguno') return `Ventanillas${nota}`
   const elegidos = consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`
   const cuales = { todo: 'Todos los consultorios', consultorios: elegidos, sala: admisiones ? 'Consultorios' : 'Consultorios de la sala' }[muestra]
-  return `${cuales}${admisiones ? ' y admisiones' : ''}${nota}`
-}
-
-/**
- * Los consultorios que salen en un televisor con esa eleccion (SPEC-52): a esos,
- * y solo a esos, se les puede poner una excepcion en «Columna Servicio».
- */
-export function consultoriosQueMuestra(
-  muestra: LoQueMuestraElTelevisor,
-  elegidos: readonly string[],
-  sala: { consultorios: readonly { id: string }[] } | null | undefined,
-  todos: readonly { id: string }[],
-): Set<string> {
-  if (muestra === 'ninguno') return new Set()
-  if (muestra === 'consultorios') return new Set(elegidos)
-  return new Set((muestra === 'todo' ? todos : (sala?.consultorios ?? [])).map((c) => c.id))
+  return `${cuales}${admisiones ? ' y ventanillas' : ''}${nota}`
 }
 
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */
@@ -287,54 +262,6 @@ export function agruparPorServicio<T extends { servicio: string | null; numero: 
   return [...grupos.entries()]
     .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, 'es')))
     .map(([servicio, consultorios]) => ({ servicio: servicio || 'Sin servicio', consultorios: [...consultorios].sort(porNumero) }))
-}
-
-// --- Columna "Servicio" ----------------------------------------------------------------
-
-const MUESTRA_DESDE: Record<MuestraEnConsultorioDelBackend, LoQueMuestraEnConsultorio> = {
-  service: 'servicio',
-  program: 'programa',
-  specialty: 'especialidad',
-  programOrSpecialty: 'programaOEspecialidad',
-}
-
-const MUESTRA_HACIA: Record<LoQueMuestraEnConsultorio, MuestraEnConsultorioDelBackend> = {
-  servicio: 'service',
-  programa: 'program',
-  especialidad: 'specialty',
-  programaOEspecialidad: 'programOrSpecialty',
-}
-
-const muestraEnConsultorio = (valor: unknown): LoQueMuestraEnConsultorio | null =>
-  typeof valor === 'string' && valor in MUESTRA_DESDE ? MUESTRA_DESDE[valor as MuestraEnConsultorioDelBackend] : null
-
-/** `null`, `{}` o lo que no sirve = como la general de Ajustes. */
-export function presentacionDesdeElBackend(valor: unknown): PresentacionDelTelevisor | null {
-  if (!esObjeto(valor)) return null
-  const general = muestraEnConsultorio(valor.show)
-  const muestra = general && general !== 'servicio' ? (general as LoQueMuestraElServicio) : undefined
-  const excepciones: Record<string, LoQueMuestraEnConsultorio> = {}
-  if (esObjeto(valor.showByOffice)) {
-    for (const [consultorio, crudo] of Object.entries(valor.showByOffice)) {
-      const una = muestraEnConsultorio(crudo)
-      if (consultorio && una) excepciones[consultorio] = una
-    }
-  }
-  const hayExcepciones = Object.keys(excepciones).length > 0
-  if (!muestra && !hayExcepciones) return null
-  return { ...(muestra ? { muestra } : {}), ...(hayExcepciones ? { muestraPorConsultorio: excepciones } : {}) }
-}
-
-/** Lo que se manda: `null` vuelve a la general. */
-export function presentacionHaciaElBackend(presentacion: PresentacionDelTelevisor | null): PresentacionDelBackend | null {
-  if (!presentacion) return null
-  const show = presentacion.muestra ? (MUESTRA_HACIA[presentacion.muestra] as MuestraDelTelevisorDelBackend) : undefined
-  const excepciones = Object.entries(presentacion.muestraPorConsultorio ?? {})
-  if (!show && excepciones.length === 0) return null
-  return {
-    ...(show ? { show } : {}),
-    ...(excepciones.length ? { showByOffice: Object.fromEntries(excepciones.map(([id, m]) => [id, MUESTRA_HACIA[m]])) } : {}),
-  }
 }
 
 // --- Diseño y contenido -----------------------------------------------------------------
@@ -429,7 +356,6 @@ export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): Te
     vinculado: aparatos.length > 0,
     enLinea: conectados > 0,
     ultimaConexion: laMasReciente(aparatos.map((a) => a.ultimaConexion)),
-    presentacion: presentacionDesdeElBackend(valor.presentation),
     diseno,
     contenido: contenidoDesdeElBackend(valor.media),
     publicidad: esDePublicidadSegun(valor, diseno),

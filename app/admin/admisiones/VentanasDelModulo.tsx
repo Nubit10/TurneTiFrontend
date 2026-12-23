@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Las ventanas de Admisiones (SPEC-50): crear un modulo (la sala, sus
+ * Las ventanas de Ventanillas (SPEC-50): crear un modulo (la sala, sus
  * ventanillas y quien atiende cada una) y agregar o editar una ventanilla.
  *
  * Crear un modulo son varias peticiones: la sala y despues cada ventanilla. Si
@@ -79,7 +79,7 @@ export function VentanaNuevoModulo({
       if (!sala) {
         const respuesta = await pedir<unknown>(RUTA_SALAS, { method: 'POST', body: JSON.stringify({ name: nombre.trim(), ...(piso.trim() ? { floor: piso.trim() } : {}) }) })
         const nueva = salaRespondida(respuesta)
-        if (!nueva) throw new Error('El servidor respondió algo que no se entiende. Revisa si la admisión quedó creada.')
+        if (!nueva) throw new Error('El servidor respondió algo que no se entiende. Revisa si la sala quedó creada.')
         sala = { id: nueva.id, nombre: nueva.nombre }
         setCreada(sala)
       }
@@ -90,7 +90,7 @@ export function VentanaNuevoModulo({
         // La ultima se queda a la vista hasta que se cierre la ventana.
         if (fila !== filas[filas.length - 1]) setFilas((actuales) => actuales.filter((f) => f.clave !== fila.clave))
       }
-      toast.success('Admisión creada', sala.nombre)
+      toast.success('Ventanillas creadas', sala.nombre)
       onClose()
     } catch (falla) {
       setError({ texto: mensajeDeError(falla) ?? SIN_RESPUESTA, clave: enCurso })
@@ -105,15 +105,15 @@ export function VentanaNuevoModulo({
       open
       onClose={onClose}
       size="2xl"
-      title="Nueva admisión"
-      description="Una admisión es el lugar donde esperan y se atienden quienes llegan sin cita."
+      title="Nueva sala con ventanillas"
+      description="La sala es donde esperan quienes llegan sin cita. Desde sus ventanillas los llaman."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           <Button variant="secondary" onClick={onClose} disabled={guardando}>
             {creada ? 'Cerrar' : 'Cancelar'}
           </Button>
           <Button type="submit" form={id} loading={guardando} disabled={!listo}>
-            {creada && !guardando ? 'Crear lo que falta' : 'Crear admisión'}
+            {creada && !guardando ? 'Crear lo que falta' : existente ? 'Crear ventanillas' : 'Crear sala'}
           </Button>
         </div>
       }
@@ -132,9 +132,9 @@ export function VentanaNuevoModulo({
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {sinVentanillas.length > 0 ? (
-              <Campo etiqueta="¿Dónde?" className="sm:col-span-2" ayuda="Si el lugar ya existe como sala, elígelo para no tenerlo dos veces.">
+              <Campo etiqueta="¿En qué sala?" className="sm:col-span-2" ayuda="Si la sala ya existe en Televisores, elígela para no tenerla dos veces.">
                 <Seleccion value={salaId} onChange={(e) => setSalaId(e.target.value)}>
-                  <option value={SALA_NUEVA}>Un lugar nuevo</option>
+                  <option value={SALA_NUEVA}>Una sala nueva</option>
                   {sinVentanillas.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.piso ? `${s.nombre} (${s.piso})` : s.nombre}
@@ -145,8 +145,8 @@ export function VentanaNuevoModulo({
             ) : null}
             {existente ? null : (
               <>
-                <Campo etiqueta="Nombre de la admisión">
-                  <Entrada autoFocus value={nombre} maxLength={MAXIMO_NOMBRE_DE_SALA} onChange={(e) => setNombre(e.target.value)} placeholder="Admisiones Laboratorio" />
+                <Campo etiqueta="Nombre de la sala">
+                  <Entrada autoFocus value={nombre} maxLength={MAXIMO_NOMBRE_DE_SALA} onChange={(e) => setNombre(e.target.value)} placeholder="Laboratorio" />
                 </Campo>
                 <Campo etiqueta="Piso (opcional)">
                   <Entrada value={piso} maxLength={MAXIMO_PISO} list={`${id}-pisos`} onChange={(e) => setPiso(e.target.value)} placeholder="Piso 1" />
@@ -296,7 +296,7 @@ export function VentanaDeVentanilla({
           void guardar()
         }}
       >
-        <Campo etiqueta="Número" ayuda="No se repite en ninguna admisión.">
+        <Campo etiqueta="Número" ayuda="No se repite en ninguna sala.">
           <Entrada type="number" min={1} value={numero} onChange={(e) => setNumero(e.target.value)} />
         </Campo>
         <Campo etiqueta={ventanilla ? 'Nombre' : 'Nombre (opcional)'} ayuda="Es el que se ve en el televisor.">

@@ -24,6 +24,13 @@
   }
 }
 
+/* Admisión: el formulario pide menos ancho y los nombres de la lista, mas. */
+@media (min-width: 1024px) {
+  .escritorio.parejo {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 10fr);
+  }
+}
+
 .celda {
   min-width: 0;
   display: flex;

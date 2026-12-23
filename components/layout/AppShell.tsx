@@ -3,22 +3,23 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { CalendarBlank, CaretLeft, CaretRight, Clock, List, SignOut, UserCircle } from '@phosphor-icons/react'
-import { logoutAction } from '@/app/actions/auth'
+import { CaretLeft, CaretRight, List, SignOut, UserCircle } from '@phosphor-icons/react'
 import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import { tieneMiCuenta } from '@/lib/permissions/rutas'
+import { sinMenuLateral, tieneMiCuenta } from '@/lib/permissions/rutas'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
 import { navDelUsuario, rolLabels, type NavSection } from './navigation'
+import MarcoOperativo from './MarcoOperativo'
+import { FechaYHora, esActiva, rutaActivaDe, useCerrarSesion, useRedDeSeguridadDelDesplazamiento } from './piezas-del-marco'
 import { cn } from '@/lib/ui'
 import VigiaDeInactividad from './VigiaDeInactividad'
 import AvisoBloqueosDePin, { veBloqueosDePin } from './AvisoBloqueosDePin'
 import AvisoDelConector from './AvisoDelConector'
 
-type AppShellProps = {
+export type AppShellProps = {
   rol: RolUsuario
   nombreUsuario?: string | null
   area?: string | null
@@ -34,57 +35,13 @@ type AppShellProps = {
   nombresSecciones?: NombresSecciones
   /** El negocio de la cuenta; `null` (super administrador) no saca la tarjeta y sin dato (cargando) guarda su sitio. */
   negocio?: string | null
+  /** La seccion que se marca como abierta. Por defecto, la de la ruta (las muestras viven en otra). */
+  rutaActiva?: string
   children: React.ReactNode
 }
 
 const CLAVE_SIDEBAR = 'turnos-sidebar-colapsado'
 
-
-function esActiva(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`)
-}
-
-/**
- * Fecha y hora de la jornada, en la hora de Colombia. Solo se pinta en el
- * navegador: la del servidor no coincidiria con la del cliente al hidratar.
- */
-function FechaYHora() {
-  const [ahora, setAhora] = useState<Date | null>(null)
-  useEffect(() => {
-    setAhora(new Date())
-    const id = setInterval(() => setAhora(new Date()), 30_000)
-    return () => clearInterval(id)
-  }, [])
-  if (!ahora) return null
-
-  const fecha = new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'America/Bogota',
-  }).format(ahora)
-  const hora = new Intl.DateTimeFormat('es-CO', {
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'America/Bogota',
-  }).format(ahora)
-
-  // Texto gris y sin iconos de color: es contexto, no una accion.
-  return (
-    <div className="flex items-center gap-4 text-[13px] text-slate-500">
-      <span className="flex items-center gap-1.5">
-        <CalendarBlank size={15} className="text-slate-400" aria-hidden="true" />
-        <span className="sr-only">Hoy,</span>
-        <span className="font-medium first-letter:uppercase">{fecha}</span>
-      </span>
-      <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
-      <span className="flex items-center gap-1.5">
-        <Clock size={15} className="text-slate-400" aria-hidden="true" />
-        <span className="font-medium tabular-nums text-slate-700">{hora}</span>
-      </span>
-    </div>
-  )
-}
 
 /** Rotulo de un grupo del menu con su icono; con la barra plegada solo lo oye el lector de pantalla. */
 function RotuloDeGrupo({ id, seccionNav, oculto }: { id: string; seccionNav: NavSection; oculto: boolean }) {
@@ -107,28 +64,12 @@ function RotuloDeGrupo({ id, seccionNav, oculto }: { id: string; seccionNav: Nav
   )
 }
 
-/**
- * Red de seguridad del desplazamiento: al cambiar de pantalla o al volver a la
- * app (PWA traida del segundo plano, boton atras del navegador) la pagina no
- * puede quedar trabada por un bloqueo que ninguna ventana abierta reclama.
- */
-function useRedDeSeguridadDelDesplazamiento(pathname: string) {
-  useEffect(() => {
-    bloqueoDeDesplazamiento.limpiarSiQuedoTrabado()
-  }, [pathname])
-
-  useEffect(() => {
-    const limpiar = () => bloqueoDeDesplazamiento.limpiarSiQuedoTrabado()
-    window.addEventListener('pageshow', limpiar)
-    document.addEventListener('visibilitychange', limpiar)
-    return () => {
-      window.removeEventListener('pageshow', limpiar)
-      document.removeEventListener('visibilitychange', limpiar)
-    }
-  }, [])
+/** El marco de las pantallas internas: con menu lateral para quien administra, sin el para quien opera (SPEC-57). */
+export default function AppShell(props: AppShellProps) {
+  return sinMenuLateral(props.rol) ? <MarcoOperativo {...props} /> : <MarcoConMenu {...props} />
 }
 
-export default function AppShell({
+function MarcoConMenu({
   rol,
   nombreUsuario,
   area,
@@ -139,12 +80,13 @@ export default function AppShell({
   modoAcceso,
   nombresSecciones,
   negocio,
+  rutaActiva,
   children,
 }: AppShellProps) {
   const pathname = usePathname()
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
-  const [cerrandoSesion, setCerrandoSesion] = useState(false)
+  const { cerrandoSesion, cerrarSesion } = useCerrarSesion()
 
   useEffect(() => {
     setSidebarColapsado(localStorage.getItem(CLAVE_SIDEBAR) === 'true')
@@ -169,25 +111,13 @@ export default function AppShell({
     })
   }
 
-  async function cerrarSesion() {
-    if (cerrandoSesion) return
-
-    setCerrandoSesion(true)
-    try {
-      await logoutAction()
-    } catch (error) {
-      console.error('No se pudo cerrar la sesión.', error)
-      setCerrandoSesion(false)
-    }
-  }
-
   const iniciales = (nombreUsuario || rolLabels[rol]).slice(0, 2).toUpperCase()
 
   const seccionesNav = navDelUsuario({ rol, secciones, demostracion, modoAcceso, nombresSecciones })
-  const hrefActivo = seccionesNav
-    .flatMap((seccionNav) => seccionNav.items.map((item) => item.href))
-    .filter((href) => esActiva(pathname, href))
-    .sort((a, b) => b.length - a.length)[0]
+  const hrefActivo = rutaActivaDe(
+    rutaActiva ?? pathname,
+    seccionesNav.flatMap((seccionNav) => seccionNav.items),
+  )
 
   // Se pinta dos veces (barra de movil y de escritorio): el prefijo evita ids repetidos.
   const navegacion = (prefijo: string) => (

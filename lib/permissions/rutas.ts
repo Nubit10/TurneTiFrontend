@@ -92,10 +92,10 @@ export const ACCION_GESTIONAR_PINES = '/acciones/gestionar-pines'
 /** Llave de accion: llamar a cualquier persona de la fila de admisiones, no solo a la primera (SPEC-39). */
 export const ACCION_ADMISIONES_EN_CUALQUIER_ORDEN = '/acciones/admisiones-en-cualquier-orden'
 
-/** Registrar a alguien que llega sin cita (portero, o admisionista que tambien registra). */
+/** «Admisión»: registrar a alguien que llega sin cita (portero, o admisionista que tambien registra). */
 export const SECCION_REGISTRAR_PERSONA = '/operador/registrar'
 
-/** Llamar desde un puesto de admision (admisionista). */
+/** «Atención»: llamar desde una ventanilla de admisiones (admisionista). */
 export const SECCION_ADMISIONES = '/operador/llamar'
 
 /** Crear los modulos de admisiones, sus ventanillas y quien atiende cada una (SPEC-50). */
@@ -119,7 +119,7 @@ export const secciones: SeccionSistema[] = [
   { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   // Los modulos de admisiones con sus ventanillas y quien atiende cada una
   // (SPEC-50). Usa `/rooms` y `/desks` del Backend, que son del administrador.
-  { href: SECCION_MODULOS_DE_ADMISIONES, label: 'Admisiones', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
+  { href: SECCION_MODULOS_DE_ADMISIONES, label: 'Ventanillas', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
   { href: '/admin/profesionales', label: 'Profesionales', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   { href: '/admin/usuarios', label: 'Usuarios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
   // Los medicos entran SOLO con su PIN (decision del hospital, oct. 2026). Los
@@ -176,22 +176,23 @@ export const secciones: SeccionSistema[] = [
   { href: '/admin/pruebas', label: 'Simulación de carga', grupo: 'Pruebas', rol: 'ADMINISTRADOR', soloDemostracion: true },
 
   // --- Operador ---
-  // Admisiones sin cita (SPEC-39, SPEC-36 del Backend). Llamar es de la
-  // admisionista; registrar es del portero, y a la admisionista se le da con
-  // "Tambien registra personas" en Usuarios.
+  // Admisiones sin cita (SPEC-39, SPEC-36 del Backend), en el orden en que pasa:
+  // primero se registra (Admisión), despues se llama (Atención). Registrar es
+  // del portero, y a la admisionista se le da con "Tambien registra personas" en
+  // Usuarios. Las ven como pestañas en la barra de arriba (SPEC-57).
+  {
+    href: SECCION_REGISTRAR_PERSONA,
+    label: 'Admisión',
+    grupo: 'Atención',
+    rol: 'PORTERO',
+    descripcion: 'Registra con nombre y apellido a quien llega sin cita y elige a qué sala va.',
+  },
   {
     href: SECCION_ADMISIONES,
-    label: 'Admisiones',
+    label: 'Atención',
     grupo: 'Atención',
     rol: 'ADMISIONISTA',
     descripcion: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.',
-  },
-  {
-    href: SECCION_REGISTRAR_PERSONA,
-    label: 'Registrar persona',
-    grupo: 'Atención',
-    rol: 'PORTERO',
-    descripcion: 'Registra con nombre y apellido a quien llega sin cita y elige a qué admisión va.',
   },
   { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA' },
   { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA' },
@@ -230,7 +231,7 @@ export const secciones: SeccionSistema[] = [
   {
     href: ACCION_ADMISIONES_EN_CUALQUIER_ORDEN,
     label: 'Llamar en cualquier orden',
-    descripcion: 'En Admisiones puede llamar a cualquier persona de la fila, no solo a la primera.',
+    descripcion: 'En Atención puede llamar a cualquier persona de la fila, no solo a la primera.',
     grupo: 'Permisos especiales',
     rol: 'ADMINISTRADOR',
     esAccion: true,
@@ -394,6 +395,21 @@ export function seccionesDelMenu(
   )
 }
 
+/**
+ * Quien opera (admisionista y portero) trabaja sin menu lateral (SPEC-57,
+ * pedido del dueño): tiene una o pocas pantallas y van en la barra de arriba.
+ * El medico tampoco lo tiene; su vista no pasa por aqui.
+ */
+export function sinMenuLateral(rol: RolUsuario): boolean {
+  return rol === 'ADMISIONISTA' || rol === 'PORTERO'
+}
+
+/** Las pantallas de la barra de arriba: primero las de Atención, que son su trabajo, y despues las que le hayan dado de administracion. */
+export function seccionesDeLaBarra(...usuario: Parameters<typeof seccionesDelMenu>): SeccionSistema[] {
+  const suyas = seccionesDelMenu(...usuario)
+  return [...suyas.filter((s) => s.grupo === 'Atención'), ...suyas.filter((s) => s.grupo !== 'Atención')]
+}
+
 /** Primera seccion a la que el usuario si tiene acceso; su pantalla de entrada. */
 export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: string[] | null) {
   // Se recorre el catalogo (no la lista del usuario) para respetar el orden del
@@ -402,6 +418,8 @@ export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: stri
   const permitida = secciones.find(
     (seccion) => !seccion.esAccion && puedeVerSeccion(rol, seccionesDelUsuario, seccion.href),
   )
+  // La admisionista que tambien registra entra a su ventanilla, no al registro (SPEC-55).
+  if (permitida?.href === SECCION_REGISTRAR_PERSONA && puedeVerSeccion(rol, seccionesDelUsuario, SECCION_ADMISIONES)) return SECCION_ADMISIONES
   return permitida?.href ?? '/auth/login'
 }
 

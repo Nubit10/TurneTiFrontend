@@ -41,7 +41,7 @@
  */
 
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { z } from 'zod'
 import {
   Broom,
@@ -116,6 +116,7 @@ import FichaDelProfesional, {
   formularioDe,
   PASO_DE_LOS_DATOS,
   PASO_DEL_CATALOGO,
+  PASO_DEL_CONSULTORIO,
   pasosDeLaFicha,
   type FormularioDoctor,
 } from './FichaDelProfesional'
@@ -230,8 +231,14 @@ function enDoceHoras(hhmm: string) {
 
 const MEDICOS_CONTADOS = { singular: 'médico', plural: 'médicos' }
 
-/** Titulo y horario de cada pestaña de jornada, leidos de la configuracion por la pagina. */
-export default function ProfesionalesClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
+type ProfesionalesProps = {
+  /** Titulo y horario de cada pestaña de jornada, leidos de la configuracion por la pagina. */
+  jornadas: readonly RangoDePestana[]
+  /** El medico cuya ficha se abre al entrar (`?ficha=<id>`). */
+  fichaPedida?: string | null
+}
+
+export default function ProfesionalesClient({ jornadas, fichaPedida = null }: ProfesionalesProps) {
   const [profesionales, setProfesionales] = useState<Profesional[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
   const [modulos, setModulos] = useState<Modulo[]>([])
@@ -545,15 +552,29 @@ export default function ProfesionalesClient({ jornadas }: { jornadas: readonly R
     }
   }
 
-  function abrirEdicion(profesional: Profesional) {
+  function abrirEdicion(profesional: Profesional, pasoInicial: number = PASO_DE_LOS_DATOS) {
     setEditando(profesional)
     setChoques(null)
     setLecturaDeProgramas(null)
     especialidades.olvidarLectura()
-    setPaso(PASO_DE_LOS_DATOS)
+    setPaso(pasoInicial)
     setFormulario(formularioDe(profesional))
     setAbierto(true)
   }
+
+  // Llego por el enlace de un medico sin consultorio (el resultado de la carga):
+  // su ficha se abre una vez, en ese paso, con la lista ya leida. Sale de la
+  // direccion para que recargar no la vuelva a abrir.
+  const fichaPendiente = useRef(fichaPedida)
+  useEffect(() => {
+    // Lista vacia: aun no llega, o fallo y ya se aviso.
+    if (cargando || profesionales.length === 0 || !fichaPendiente.current) return
+    const pedido = profesionales.find((p) => p.id === fichaPendiente.current)
+    fichaPendiente.current = null
+    window.history.replaceState(null, '', window.location.pathname)
+    if (pedido) abrirEdicion(pedido, PASO_DEL_CONSULTORIO)
+    else toast.info('No se encontró ese profesional', 'Búscalo en la lista.')
+  }, [cargando, profesionales])
 
   /**
    * La misma ficha, vacia, para un doctor que no viene en el reporte de Salud

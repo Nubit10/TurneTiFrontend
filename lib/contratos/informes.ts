@@ -21,7 +21,8 @@ export interface HistoryRow {
   time: string
   startsAt: string
   patientName: string
-  patientDocument: string
+  /** `null` si el archivo de citas no lo trae (SPEC-58). */
+  patientDocument: string | null
   documentType: string | null
   professionalId: string
   serviceId: string

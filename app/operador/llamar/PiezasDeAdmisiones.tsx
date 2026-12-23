@@ -58,17 +58,14 @@ export function TarjetaDeLaPersona({
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-white" />
               Atendiendo ahora
             </span>
+            <p className="text-sm font-medium text-brand-900">
+              Esperó {minutosLegibles(abierta.minutosEsperando)} · {abierta.vecesLlamada <= 1 ? 'Llamada 1 vez' : `Llamada ${abierta.vecesLlamada} veces`}
+              {llamadaHace !== null ? ` · Hace ${minutosLegibles(llamadaHace)}` : ''}
+            </p>
           </div>
           <p className={estilos.nombre} aria-live="polite">
             {abierta.nombreCompleto}
           </p>
-          <div className="flex flex-wrap justify-center gap-2 text-sm font-medium text-brand-900">
-            <span className="rounded-full bg-white/70 px-3 py-1">Esperó {minutosLegibles(abierta.minutosEsperando)}</span>
-            <span className="rounded-full bg-white/70 px-3 py-1">
-              {abierta.vecesLlamada <= 1 ? 'Llamada 1 vez' : `Llamada ${abierta.vecesLlamada} veces`}
-            </span>
-            {llamadaHace !== null ? <span className="rounded-full bg-white/70 px-3 py-1">Hace {minutosLegibles(llamadaHace)}</span> : null}
-          </div>
           <div className={estilos.acciones}>
             <Button variant="secondary" size="lg" className="min-h-14 border-brand-200 bg-white" loading={enVuelo === 'repeat'} disabled={ocupado} onClick={() => onAccion('repeat')}>
               <Megaphone size={18} weight="bold" aria-hidden="true" />

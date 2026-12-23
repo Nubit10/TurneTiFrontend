@@ -17,11 +17,11 @@ type MuestraProps = {
   puestosDeAdmision?: number
 }
 
-const NOMBRES_DE_ADMISION = ['Juan Pérez', 'María Gómez', 'Luis Fernando Arrieta', 'Ana Ruiz', 'Carlos Díaz', 'Sofía Martínez']
+const NOMBRES_DE_ADMISION = ['Jesús Álvarez', 'María Gómez', 'Luis Fernando Arrieta', 'Ana Ruiz', 'Carlos Díaz', 'Sofía Martínez', 'Pedro Pablo León', 'Luz Marina Arrieta', 'José Mendoza', 'Rosa Elena Montes', 'Iván Petro', 'Daniela Patiño']
 
 export default function MuestraCliente({ cantidad, nombresLargos, resaltar, columnas, puestosDeAdmision = 0 }: MuestraProps) {
   const casillas = [
-    ...casillasDeEjemplo(cantidad, nombresLargos),
+    ...casillasDeEjemplo(cantidad, nombresLargos, false),
     ...NOMBRES_DE_ADMISION.slice(0, puestosDeAdmision).map((nombre, i) => ({
       moduloId: `puesto-${i + 1}`,
       moduloNombre: `Ventanilla ${i + 1}`,

@@ -3,6 +3,7 @@
  * que trae cada cita y la busqueda de Admisiones. TypeScript puro.
  */
 import { diaColombia } from '@/lib/turnos/tiempo'
+import type { CuerpoDeBusquedaDelBackend } from '@/lib/contratos/llegada'
 import type { Cita, EstadoCita, EstadoTurno, TurnoDeLaCita } from '@/lib/turnos/types'
 
 export type { TurnoDeLaCita }
@@ -137,6 +138,33 @@ export function pacientesAntes(antes: number): string {
 // ---------------------------------------------------------------------------
 // Busqueda de Admisiones
 // ---------------------------------------------------------------------------
+
+/** Menos que esto trae a media institucion. */
+const MINIMO_DEL_DOCUMENTO = 4
+const MINIMO_DEL_NOMBRE = 3
+
+/** Cuantas citas devuelve el Backend, como mucho, en cada lista. */
+export const MAXIMO_DE_LA_BUSQUEDA = 20
+
+/**
+ * Lo escrito en el buscador de la llegada, listo para el Backend (SPEC-58): con
+ * algun numero es un documento; sin numeros, un nombre. `falta` dice que mas
+ * hay que escribir. Los pacientes de Kubapp no traen documento: solo salen por
+ * el nombre.
+ */
+export type BusquedaEscrita = { cuerpo: CuerpoDeBusquedaDelBackend; falta: null } | { cuerpo: null; falta: string }
+
+export function busquedaEscrita(texto: string): BusquedaEscrita {
+  const limpio = texto.trim().replace(/\s+/g, ' ')
+  if (/\d/.test(limpio)) {
+    return limpio.replace(/[^\p{L}\d]/gu, '').length < MINIMO_DEL_DOCUMENTO
+      ? { cuerpo: null, falta: `Del documento, escribe al menos ${MINIMO_DEL_DOCUMENTO} números.` }
+      : { cuerpo: { document: limpio }, falta: null }
+  }
+  return limpio.replace(/[^\p{L}]/gu, '').length < MINIMO_DEL_NOMBRE
+    ? { cuerpo: null, falta: `Del nombre, escribe al menos ${MINIMO_DEL_NOMBRE} letras.` }
+    : { cuerpo: { name: limpio }, falta: null }
+}
 
 const ESTADO_DE_LA_CITA: Record<string, EstadoCita> = {
   SCHEDULED: 'PROGRAMADA',

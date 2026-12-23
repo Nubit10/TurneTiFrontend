@@ -56,6 +56,7 @@ const JORNADAS: { jornada: Jornada; icono: Icon }[] = [
 ]
 
 export const PASO_DE_LOS_DATOS = 1
+export const PASO_DEL_CONSULTORIO = 2
 export const PASO_DEL_CATALOGO = 3
 
 /** Los pasos de la ficha: el del catalogo, solo si su servicio tiene algo que ofrecer. */
@@ -154,7 +155,7 @@ export default function FichaDelProfesional({
           </GrupoDeLaFicha>
         </div>
 
-        <div hidden={paso !== 2}>
+        <div hidden={paso !== PASO_DEL_CONSULTORIO}>
           <GrupoDeLaFicha titulo="Consultorio y jornada" descripcion="Dónde atiende y en qué parte del día.">
             <Campo etiqueta="Consultorio (opcional)">
               <Seleccion

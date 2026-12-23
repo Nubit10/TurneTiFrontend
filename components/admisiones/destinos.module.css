@@ -2,9 +2,19 @@
  * Tarjetas de destino (SPEC-47). En un módulo CSS y no en Tailwind por lo mismo
  * que `admisiones.module.css`: una hoja vieja no puede desarmar la pantalla.
  */
+/*
+ * El alto (dos filas) lo pone el componente. El relleno deja sitio al borde de
+ * foco, que si no queda cortado por el scroll; el margen lo compensa.
+ */
 .tarjetas {
+  position: relative;
   display: grid;
   gap: 0.625rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #93c5fd transparent;
+  padding: 4px;
+  margin-inline: -4px;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
 }
 

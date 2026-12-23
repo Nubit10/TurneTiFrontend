@@ -10,6 +10,7 @@
  * Contrato: `lib/contratos/carga-de-agenda.ts`.
  */
 import { jornadaDesdeBackend } from '@/lib/citas/backend'
+import type { FormatoDelArchivo } from '@/lib/contratos/carga-de-agenda'
 import { ETIQUETA_CORTA_JORNADA } from '@/lib/turnos/tiempo'
 
 type Objeto = Record<string, unknown>
@@ -84,6 +85,8 @@ export interface DesenlaceDeCarga {
   /** Avisos neutros del Backend. */
   avisos: string[]
   rechazos: RechazoDeFila[]
+  /** Medicos sin consultorio, para abrir su ficha: el aviso ya viene en `avisos`. */
+  porConfigurar: { id: string; nombre: string }[]
 }
 
 /** Lee el 201 de la carga. Sin `result` legible devuelve `null`. */
@@ -105,10 +108,15 @@ export function desenlaceDeCarga(cuerpo: unknown): DesenlaceDeCarga | null {
     avisoOculto: texto(resultado, ['hiddenNotice']),
     avisos: textos(resultado.notices),
     rechazos: rechazosDeFila(errores),
+    porConfigurar: (Array.isArray(cuerpo.toConfigure) ? cuerpo.toConfigure : []).flatMap((medico) => {
+      const id = esObjeto(medico) ? texto(medico, ['id']) : null
+      const nombre = esObjeto(medico) ? texto(medico, ['name']) : null
+      return id && nombre ? [{ id, nombre }] : []
+    }),
   }
 }
 
-function rechazosDeFila(valor: unknown): RechazoDeFila[] {
+export function rechazosDeFila(valor: unknown): RechazoDeFila[] {
   if (!Array.isArray(valor)) return []
   return valor.flatMap((error): RechazoDeFila[] => {
     if (typeof error === 'string' && error.trim()) return [{ fila: null, paciente: null, motivo: error.trim() }]
@@ -127,11 +135,15 @@ export function lineaDeRechazo(rechazo: RechazoDeFila): string {
   return rechazo.motivo
 }
 
-/** El cuerpo de la subida. `confirmPastDays` solo cuando el usuario ya dijo que si. */
-export function cuerpoDeCarga(archivo: Blob, nombre: string, confirmarDiaPasado: boolean): FormData {
+/**
+ * El cuerpo de la subida. `confirmPastDays` solo cuando el usuario ya dijo que
+ * si; `format`, con un archivo que el Backend no conoce (SPEC-58).
+ */
+export function cuerpoDeCarga(archivo: Blob, nombre: string, confirmarDiaPasado: boolean, formato?: FormatoDelArchivo): FormData {
   const cuerpo = new FormData()
   cuerpo.append('file', archivo, nombre)
   if (confirmarDiaPasado) cuerpo.append('confirmPastDays', 'true')
+  if (formato) cuerpo.append('format', JSON.stringify(formato))
   return cuerpo
 }
 

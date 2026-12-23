@@ -83,3 +83,21 @@ test('la busqueda separa las de hoy y trae el turno y el motivo', () => {
   assert.deepEqual(otras.map((c) => c.id), ['a3'])
   assert.deepEqual(busquedaDesdeBackend({ appointments: cuerpo }, '2026-12-09').citas.length, 2)
 })
+
+test('con numeros se busca por documento; sin numeros, por nombre (SPEC-58)', async () => {
+  const { busquedaEscrita } = await import('@/lib/citas/llegada')
+  assert.deepEqual(busquedaEscrita(' 1.067.890 ').cuerpo, { document: '1.067.890' })
+  assert.deepEqual(busquedaEscrita('AB12345').cuerpo, { document: 'AB12345' })
+  assert.deepEqual(busquedaEscrita('  perez   ana ').cuerpo, { name: 'perez ana' })
+  assert.deepEqual(busquedaEscrita('Ñañ').cuerpo, { name: 'Ñañ' })
+  assert.equal(busquedaEscrita('1.0.6').cuerpo, null)
+  assert.match(busquedaEscrita('106').falta, /4 números/)
+  assert.match(busquedaEscrita('a n').falta, /3 letras/)
+  assert.equal(busquedaEscrita('').cuerpo, null)
+})
+
+test('una cita sin documento no inventa uno', async () => {
+  const { citaDeAdmisionDesdeBackend } = await import('@/lib/citas/llegada')
+  const cita = citaDeAdmisionDesdeBackend({ id: 'c1', scheduledAt: '2027-01-13T19:30:00Z', status: 'SCHEDULED', patientName: 'LAZARO PEREZ', patientDocument: null })
+  assert.equal(cita.documentoPaciente, '')
+})

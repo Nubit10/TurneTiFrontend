@@ -27,6 +27,11 @@
  * servidor se detiene antes de guardar nada y esta pantalla pregunta; si el
  * operador dice que si, se reenvia el mismo archivo con la confirmacion.
  *
+ * UN ARCHIVO DE OTRO SISTEMA (SPEC-58). El servidor reconoce Salud Plus y
+ * Kubapp. Con cualquier otro tampoco guarda nada: al administrador le devuelve
+ * las columnas y `FormatoDeLaCarga` le pregunta que es cada una; a los demas,
+ * solo el mensaje, que se queda a la vista en la ventana de carga.
+ *
  * POR QUE SE ABRE UNA VENTANA ANTES DE ELEGIR EL ARCHIVO. El boton llevaba
  * directo al explorador de archivos, y ahi el funcionario ya no tiene delante
  * ninguna instruccion: elige el primer reporte que ve, sube el que no es y se
@@ -35,7 +40,9 @@
  */
 
 import { useRef, useState, type ComponentProps } from 'react'
+import Link from 'next/link'
 import {
+  ArrowSquareOut,
   CaretLeft,
   CaretRight,
   UploadSimple,
@@ -64,6 +71,9 @@ import {
   type RechazoDeFila,
   type TonoDeCarga,
 } from '@/lib/citas/carga-del-backend'
+import { formatoDesconocido, type FormatoDesconocido } from '@/lib/citas/formato-de-carga'
+import { RUTA_CARGA_DE_AGENDA, type FormatoDelArchivo } from '@/lib/contratos/carga-de-agenda'
+import FormatoDeLaCarga from './FormatoDeLaCarga'
 
 /** Lo que muestra la ventana final: lo que dijo el Backend y el archivo. */
 interface Desenlace {
@@ -76,6 +86,14 @@ interface DiaPasadoPendiente {
   archivo: File
   mensaje: string
   fechas: string[]
+  /** El formato recien configurado: se reenvia junto con la confirmacion. */
+  formato?: FormatoDelArchivo
+}
+
+/** Archivo que el servidor no reconoce, esperando que digan que es cada columna. */
+interface FormatoPendiente {
+  archivo: File
+  desconocido: FormatoDesconocido
 }
 
 /** Cuantos rechazos se listan antes de resumir el resto. */
@@ -84,19 +102,11 @@ const ERRORES_VISIBLES = 20
 /**
  * Extensiones que el explorador ofrece y que la ventana acepta.
  *
- * EL FORMATO QUE SE PIDE ES EL XML del servidor de informes, y es lo que dice
- * la ventana. Pero se aceptan tres:
- *
- *   - `.xml`, el que conviene pedir.
+ *   - `.xml`, el del servidor de informes de Salud Plus.
  *   - `.xls`, porque ESE MISMO XML se descarga a veces con ese nombre —el
  *     informe lo bautiza asi, no es un Excel— y rechazarlo por el nombre
  *     dejaria fuera el archivo que el hospital de verdad usa.
- *   - `.xlsx`, el mismo informe exportado a Excel. El servidor lo lee desde
- *     siempre y ese camino tiene sus propias pruebas; prohibirlo aqui dejaba
- *     codigo vivo y mantenido que ninguna pantalla podia alcanzar, y le decia
- *     "ese archivo no sirve" a un funcionario cuyo archivo si servia. El dia
- *     que el servidor de informes falle y alguien tenga que sacar la agenda
- *     por Excel, esa puerta tiene que estar abierta.
+ *   - `.xlsx`, el Excel de Kubapp o de cualquier otro sistema.
  *
  * Lo que hay DENTRO lo comprueba el servidor mirando los bytes, no la
  * extension: esta lista solo evita gastarle al funcionario una subida entera
@@ -116,24 +126,21 @@ function extensionNoValida(nombre: string) {
 }
 
 /** Los datos que cada cita tiene que traer para poder entrar. */
-const DATOS_OBLIGATORIOS = [
-  'Fecha y hora de la cita',
-  'Documento del paciente',
-  'Nombre del paciente',
-  'Nombre del profesional',
-  'Consultorio y procedimiento',
-]
+const DATOS_OBLIGATORIOS = ['Fecha y hora de la cita', 'Nombre del paciente', 'Nombre del médico']
 
 /** Como se ve el boton de entrada; quien lo coloca decide si es la accion principal. */
 type AspectoDelBoton = Pick<ComponentProps<typeof Button>, 'variant' | 'className'>
 
-const PASOS_DE_CARGA = ['Formato del reporte', 'Subir archivo', 'Resultado'] as const
+const PASOS_DE_CARGA = ['Formato', 'Archivo', 'Resultado'] as const
 
 export default function CargarReporteCitas({
   alTerminar,
+  veProfesionales = false,
   boton = {},
 }: {
   alTerminar: () => void
+  /** Ve Profesionales: el resultado le da la ficha de cada medico sin consultorio. */
+  veProfesionales?: boolean
   boton?: AspectoDelBoton
 }) {
   const entrada = useRef<HTMLInputElement>(null)
@@ -141,6 +148,10 @@ export default function CargarReporteCitas({
   const [desenlace, setDesenlace] = useState<Desenlace | null>(null)
   const cerrarDesenlace = () => setDesenlace(null)
   const [diaPasado, setDiaPasado] = useState<DiaPasadoPendiente | null>(null)
+  const [formatoNuevo, setFormatoNuevo] = useState<FormatoPendiente | null>(null)
+  const [errorDelFormato, setErrorDelFormato] = useState<string | null>(null)
+  /** El mensaje de "formato nuevo" para quien no puede configurarlo. */
+  const [avisoDeFormato, setAvisoDeFormato] = useState<string | null>(null)
 
   /** La ventana de instrucciones, que es por donde se entra a la carga. */
   const [abierto, setAbierto] = useState(false)
@@ -153,7 +164,7 @@ export default function CargarReporteCitas({
     if (extensionNoValida(archivo.name)) {
       toast.error(
         'Ese archivo no sirve',
-        `"${archivo.name}" no es el reporte de citas. Se acepta ${EXTENSIONES.join(', ')}: vuelve al servidor de informes y exportalo como XML.`,
+        `"${archivo.name}" no es un archivo de citas. Descárgalo otra vez en XML o en Excel (${EXTENSIONES.join(', ')}).`,
       )
       return
     }
@@ -166,16 +177,18 @@ export default function CargarReporteCitas({
     subir(archivo)
   }
 
-  async function subir(archivo: File, confirmarDiaPasado = false) {
+  async function subir(archivo: File, { confirmarDiaPasado = false, formato }: { confirmarDiaPasado?: boolean; formato?: FormatoDelArchivo } = {}) {
     setSubiendo(true)
+    setAvisoDeFormato(null)
+    setErrorDelFormato(null)
     try {
-      const cuerpo = cuerpoDeCarga(archivo, archivo.name, confirmarDiaPasado)
+      const cuerpo = cuerpoDeCarga(archivo, archivo.name, confirmarDiaPasado, formato)
 
       // El cliente comun, no `fetch` directo: asi un corte de red dice "sin
       // conexion" y no "Failed to fetch", un 413 de nginx explica que el
       // archivo es grande, y una sesion caida lleva al login. Con limite largo:
       // leer y cargar el reporte tarda (nginx le da hasta 180 s).
-      const datos = await pedir<unknown>('/api/appointments/import', {
+      const datos = await pedir<unknown>(RUTA_CARGA_DE_AGENDA, {
         method: 'POST',
         body: cuerpo,
         msLimite: MS_LIMITE_IMPORTACION,
@@ -192,9 +205,10 @@ export default function CargarReporteCitas({
       // La ventana de instrucciones ya cumplio: se cierra para dejar sitio al
       // resumen, que es lo que de verdad hay que leer.
       setAbierto(false)
+      setFormatoNuevo(null)
       alTerminar()
     } catch (error) {
-      avisarFallo(archivo, error)
+      avisarFallo(archivo, error, formato)
     } finally {
       setSubiendo(false)
       // Se limpia para que se pueda volver a elegir EL MISMO archivo: si no, el
@@ -204,22 +218,37 @@ export default function CargarReporteCitas({
     }
   }
 
-  /** El 409 de dia pasado no es un fallo: es la pregunta. Lo demas, un aviso. */
-  function avisarFallo(archivo: File, error: unknown) {
-    const pregunta = error instanceof ErrorApi && error.status === 409 ? preguntaDeDiaPasado(error.cuerpo) : null
-    if (!pregunta) {
-      toast.error('No se pudo cargar la agenda', mensajeDeError(error))
+  /** Los dos 409 del servidor no son fallos: son preguntas. Lo demas, un aviso. */
+  function avisarFallo(archivo: File, error: unknown, formato?: FormatoDelArchivo) {
+    const cuerpo = error instanceof ErrorApi && error.status === 409 ? error.cuerpo : null
+    const pregunta = preguntaDeDiaPasado(cuerpo)
+    if (pregunta) {
+      // Se cierra la de instrucciones para no apilar dos ventanas. La del
+      // formato si se queda debajo: con "Cancelar" se vuelve a lo configurado.
+      setAbierto(false)
+      setDiaPasado({ archivo, mensaje: pregunta.mensaje, fechas: pregunta.fechas, formato })
       return
     }
-    // Se cierra la de instrucciones para no apilar dos ventanas.
-    setAbierto(false)
-    setDiaPasado({ archivo, mensaje: pregunta.mensaje, fechas: pregunta.fechas })
+    // Con la ventana del formato abierta, el motivo sale en ella.
+    if (formato) {
+      setErrorDelFormato(mensajeDeError(error) ?? 'No se pudo cargar la agenda.')
+      return
+    }
+    const desconocido = formatoDesconocido(cuerpo)
+    if (!desconocido) {
+      toast.error('No se pudo cargar la agenda', mensajeDeError(error))
+    } else if (desconocido.columnas.length > 0) {
+      setAbierto(false)
+      setFormatoNuevo({ archivo, desconocido })
+    } else {
+      setAvisoDeFormato(desconocido.mensaje)
+    }
   }
 
   function confirmarDiaPasado() {
     if (!diaPasado) return
     setDiaPasado(null)
-    subir(diaPasado.archivo, true)
+    subir(diaPasado.archivo, { confirmarDiaPasado: true, formato: diaPasado.formato })
   }
 
   return (
@@ -236,6 +265,7 @@ export default function CargarReporteCitas({
         loading={subiendo}
         onClick={() => {
           setPaso(1)
+          setAvisoDeFormato(null)
           setAbierto(true)
         }}
         variant={boton.variant}
@@ -256,7 +286,7 @@ export default function CargarReporteCitas({
         }}
         size="lg"
         title="Cargar agenda"
-        description="El Reporte de citas asignadas que se exporta desde el servidor de informes."
+        description="El archivo de citas que descarga el sistema de tu institución."
         headerIcon={
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-500">
             <UploadSimple size={18} />
@@ -296,19 +326,24 @@ export default function CargarReporteCitas({
           <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-brand-900">
               <FileCode size={18} weight="fill" />
-              Exportalo en XML
+              Sirve en XML o en Excel
             </p>
-            <p className="mt-1.5 text-sm leading-6 text-brand-900/80">
-              En el servidor de informes, exporta el <strong className="font-semibold">Reporte de citas
-              asignadas</strong> con la opción <strong className="font-semibold">XML</strong>. Si el informe lo
-              descarga con nombre <strong className="font-semibold">.xls</strong>, sirve igual: por dentro es
-              ese mismo XML. El mismo reporte exportado a{' '}
-              <strong className="font-semibold">Excel (.xlsx)</strong> también se puede subir, aunque el XML
-              es más limpio y da menos problemas.
-            </p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm leading-6 text-brand-900/80">
+              <li>
+                <strong className="font-semibold">Salud Plus:</strong> el Reporte de citas asignadas, en XML. Si se
+                descarga como .xls, sirve igual.
+              </li>
+              <li>
+                <strong className="font-semibold">Kubapp:</strong> el Excel (.xlsx) de citas.
+              </li>
+              <li>
+                <strong className="font-semibold">Otro sistema:</strong> su Excel (.xlsx). La primera vez, el
+                administrador dice qué es cada columna.
+              </li>
+            </ul>
             <p className="mt-2 flex items-start gap-2 text-sm font-medium leading-6 text-brand-900/80">
               <Prohibit size={17} weight="bold" className="mt-0.5 shrink-0" />
-              No sirve ningún otro informe, ni PDF ni CSV: tiene que ser el Reporte de citas asignadas.
+              No sirven PDF ni CSV.
             </p>
           </div>
 
@@ -323,19 +358,26 @@ export default function CargarReporteCitas({
               ))}
             </ul>
             <p className="mt-3 text-xs leading-5 text-slate-500">
-              Del reporte solo se guarda eso. La edad, el sexo, el teléfono, la EPS y las observaciones no
-              entran al sistema. Subir dos veces el mismo archivo no duplica pacientes, y las citas de quien
-              ya registró su llegada se dejan como están.
+              El reporte de Salud Plus trae además el documento, el consultorio y el procedimiento. La edad, el
+              sexo, el teléfono, la EPS y las observaciones no entran al sistema. Subir dos veces el mismo
+              archivo no duplica pacientes, y las citas de quien ya registró su llegada se dejan como están.
             </p>
           </div>
 
           </>
           ) : (
-          /*
+          <>
+          {avisoDeFormato ? (
+            <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+              <Warning size={18} weight="fill" className="mt-px shrink-0 text-amber-600" />
+              {avisoDeFormato}
+            </p>
+          ) : null}
+          {/*
             Zona de soltar ademas del boton: el reporte se acaba de descargar y
             suele estar a la vista en la barra del navegador, asi que arrastrarlo
             ahorra recorrer el explorador de archivos.
-          */
+          */}
           <div
             onDragOver={(evento) => {
               evento.preventDefault()
@@ -365,9 +407,22 @@ export default function CargarReporteCitas({
               {subiendo ? 'Cargando agenda...' : 'Elegir archivo'}
             </Button>
           </div>
+          </>
           )}
         </div>
       </Modal>
+
+      {formatoNuevo ? (
+        <FormatoDeLaCarga
+          archivo={formatoNuevo.archivo}
+          desconocido={formatoNuevo.desconocido}
+          msLimite={MS_LIMITE_IMPORTACION}
+          cargando={subiendo}
+          error={errorDelFormato}
+          alCargar={(formato) => void subir(formatoNuevo.archivo, { formato })}
+          alCerrar={() => setFormatoNuevo(null)}
+        />
+      ) : null}
 
       <ConfirmModal
         open={diaPasado !== null}
@@ -396,7 +451,7 @@ export default function CargarReporteCitas({
         {desenlace ? (
           <>
             <PasosDeVentana pasos={PASOS_DE_CARGA} actual={4} className="mb-5" />
-            <Resultado desenlace={desenlace} />
+            <Resultado desenlace={desenlace} veProfesionales={veProfesionales} />
           </>
         ) : null}
       </Modal>
@@ -411,7 +466,7 @@ function IconoDeTono({ tono, tamano = 22 }: { tono: TonoDeCarga; tamano?: number
   return <XCircle size={tamano} weight="fill" className="text-red-600" />
 }
 
-function Resultado({ desenlace }: { desenlace: Desenlace }) {
+function Resultado({ desenlace, veProfesionales }: { desenlace: Desenlace; veProfesionales: boolean }) {
   const { resultado } = desenlace
   return (
     <div className="space-y-4 text-sm">
@@ -432,7 +487,33 @@ function Resultado({ desenlace }: { desenlace: Desenlace }) {
           ))}
         </ul>
       ) : null}
+      {veProfesionales && resultado.porConfigurar.length > 0 ? <MedicosSinConsultorio medicos={resultado.porConfigurar} /> : null}
       {resultado.rechazos.length > 0 ? <Rechazos rechazos={resultado.rechazos} /> : null}
+    </div>
+  )
+}
+
+/** Sin consultorio no pueden llamar a nadie. En otra pestaña: suelen ser varios y este resultado no se vuelve a ver. */
+function MedicosSinConsultorio({ medicos }: { medicos: readonly { id: string; nombre: string }[] }) {
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <p className="font-semibold text-amber-900">Asígnales consultorio para que puedan llamar</p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {medicos.map((medico) => (
+          <li key={medico.id}>
+            <Link
+              href={`/admin/profesionales?ficha=${encodeURIComponent(medico.id)}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-medium text-slate-900 transition-colors hover:bg-amber-100"
+            >
+              {medico.nombre}
+              <ArrowSquareOut size={15} weight="bold" className="shrink-0 text-slate-500" aria-hidden="true" />
+              <span className="sr-only">(abre su ficha en otra pestaña)</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

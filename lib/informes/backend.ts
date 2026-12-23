@@ -113,7 +113,8 @@ function filaDelHistorial(fila: Objeto): FilaHistorialCita | null {
     // `horaCorta` lee una hora ISO: la de la cita completa.
     horaCita: texto(fila.startsAt),
     nombrePaciente: texto(fila.patientName),
-    documentoPaciente: [textoONulo(fila.documentType), documento].filter(Boolean).join(' '),
+    // Sin documento (SPEC-58) tampoco se pinta el tipo suelto.
+    documentoPaciente: documento ? [textoONulo(fila.documentType), documento].filter(Boolean).join(' ') : '',
     profesionalId: texto(fila.professionalId),
     servicioId: texto(fila.serviceId),
     moduloId: textoONulo(fila.officeId),

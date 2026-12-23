@@ -6,13 +6,13 @@
  * escribir nada en la base: los datos se inventan en el navegador. En
  * produccion no existe (404).
  *
- * Uso: /pantalla/muestra?n=12&nombre=largo&resaltar=1&columnas=paciente,especialidad,consultorio,medico
+ * Uso: /pantalla/muestra?n=12&nombre=largo&resaltar=1&columnas=paciente,consultorio,medico
  * (`columnas`: campos de `lib/turnos/columnas-cartelera.ts`, en orden; sin
  * el parametro, las de partida. `titulos`: los de esas columnas, en el mismo
  * orden, como los cambiaria el administrador: "Paciente,Consultorio,Medico".
- * `icono=1`: el icono del servicio junto al N.º, como la opcion de Ajustes).
- * `admision=2`: agrega esa cantidad de puestos de admision (SPEC-39), con el
- * nombre en grande y "Admisiones · Puesto N" debajo.
+ * `icono=1`: el icono del servicio junto al N.º, si quedo guardado).
+ * `n` son los turnos A LA VISTA. `admision=2`: agrega esa cantidad de
+ * ventanillas de admisiones (SPEC-39), hasta 12; con `n=0`, solo ellas.
  */
 import { notFound } from 'next/navigation'
 import { CAMPOS, COLUMNAS_INICIALES, esCampoCartelera, ponerIconoDelServicio } from '@/lib/turnos/columnas-cartelera'
@@ -34,7 +34,7 @@ export default async function MuestraDePantalla({
       cantidad={cantidad}
       nombresLargos={nombre === 'largo'}
       resaltar={resaltar === '1'}
-      puestosDeAdmision={Math.min(6, Math.max(0, Number.parseInt(admision ?? '0', 10) || 0))}
+      puestosDeAdmision={Math.min(12, Math.max(0, Number.parseInt(admision ?? '0', 10) || 0))}
       columnas={ponerIconoDelServicio(elegidas, icono === '1')}
     />
   )

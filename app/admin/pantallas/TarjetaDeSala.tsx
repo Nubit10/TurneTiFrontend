@@ -158,9 +158,9 @@ export default function TarjetaDeSala(props: Props) {
       <ConsultoriosDeLaSala sala={sala} alAgregar={props.alAgregarConsultorios} alCambiar={props.alCambiarConsultorios} />
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-sm text-tinta-suave">
         <Headset size={18} className="text-slate-500" aria-hidden />
-        {ventanillas.length ? `Admisiones: ${ventanillas.map((v) => v.nombre).join(', ')}.` : 'Sin ventanillas de admisiones.'}
+        {ventanillas.length ? `Ventanillas: ${ventanillas.map((v) => v.nombre).join(', ')}.` : 'Sin ventanillas.'}
         <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
-          {ventanillas.length ? 'Ver en Admisiones' : 'Crearlas en Admisiones'}
+          {ventanillas.length ? 'Ver en Ventanillas' : 'Crearlas en Ventanillas'}
         </Link>
       </p>
     </section>

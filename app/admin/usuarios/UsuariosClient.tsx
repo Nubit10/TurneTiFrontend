@@ -4,12 +4,11 @@
  * Administracion de usuarios internos (requerimiento seccion 16), contra
  * `/api/users` del Backend (SPEC-39).
  *
- * Roles: Administrador, Admisionista (antes Operador) y Portero. El rol se
- * elige con tarjetas grandes. Al portero se le dice a que admisiones puede mandar
- * y a la admisionista su ventanilla, o que la elija al entrar (SPEC-53). Ella tiene dos interruptores claros
- * ("Tambien registra personas" y "Puede llamar en cualquier orden") y el
- * resto de sus secciones plegado en "Opciones avanzadas". El portero no tiene
- * secciones: solo registra personas.
+ * Roles: Administrador, Admisionista (antes Operador) y Portero. La ficha va en
+ * dos pasos (SPEC-56): la cuenta y donde trabaja. Al portero se le dice a que
+ * salas puede mandar; a la admisionista, su ventanilla o que la elija al entrar
+ * (SPEC-53) y a que consultorios envia (SPEC-47), con sus permisos plegados
+ * debajo. El portero no tiene secciones: solo registra personas.
  *
  * No se borran usuarios, se desactivan: el historico de turnos guarda quien
  * llamo cada uno y ese rastro no puede quedar huerfano.
@@ -51,7 +50,8 @@ import type { RolDelNegocioLocal, RolUsuario, Usuario } from '@/lib/usuarios/typ
 import { consultoriosParaEnviar, type CatalogoDeTelevisores } from '@/app/admin/pantallas/useSalas'
 import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
-import { ConsultoriosParaEnviar, AdmisionesDelPortero, QueHaceLaAdmisionista, TarjetasDeRol, VentanillaDeLaAdmisionista } from './PiezasDeLaFicha'
+import { ConsultoriosParaEnviar, SalasDelPortero, VentanillaDeLaAdmisionista } from './DondeTrabaja'
+import { PermisosDeLaAdmisionista, TarjetasDeRol } from './PiezasDeLaFicha'
 import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
 import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
 import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
@@ -67,8 +67,7 @@ type Formulario = {
   secciones: string[] | null
   /** Portero: a que admisiones manda; null = a todas. */
   admisionIds: string[] | null
-  /** Admisionista: su ventanilla fija, o que la elija al entrar. */
-  ventanillaFija: boolean
+  /** Admisionista: su ventanilla; null = la elige al entrar. */
   ventanillaId: string | null
   /** Si la elige al entrar, de que admision; null = de cualquiera. */
   salaId: string | null
@@ -88,7 +87,6 @@ const FORMULARIO_VACIO: Formulario = {
   password: '',
   secciones: null,
   admisionIds: null,
-  ventanillaFija: true,
   ventanillaId: null,
   salaId: null,
   consultorioIds: [],
@@ -101,7 +99,7 @@ const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Dónde', 'Acceso', 'Creado', 'Est
 /** Las que se pueden repartir; el nombre a mostrar sale de `nombreDeSeccion`. */
 const hrefsRepartibles = new Set(catalogoSecciones.map((seccion) => seccion.href))
 
-/** Las que van en interruptores propios y no en "Opciones avanzadas". */
+/** Las que van en interruptores propios y no con las demas secciones. */
 const CON_INTERRUPTOR = new Set([SECCION_REGISTRAR_PERSONA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
 
 /** Cuantas secciones se nombran en la tabla antes de resumir el resto. */
@@ -150,7 +148,7 @@ function Acceso({ usuario, nombresSecciones }: { usuario: Usuario; nombresSeccio
 
 /** Donde trabaja, en la tabla: la ventanilla de la admisionista o las admisiones del portero. */
 function dondeTrabaja(usuario: Usuario): string {
-  if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => s.nombre).join(', ') : 'Todas las admisiones'
+  if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => s.nombre).join(', ') : 'Todas las salas'
   if (usuario.ventanilla) return [usuario.ventanilla.nombre, usuario.sala?.nombre].filter(Boolean).join(' · ')
   return usuario.sala ? `Elige ventanilla en ${usuario.sala.nombre}` : 'Elige ventanilla al entrar'
 }
@@ -207,7 +205,7 @@ export default function UsuariosClient({
   const [salas, setSalas] = useState<Sala[] | null>(null)
   const [errorSalas, setErrorSalas] = useState<string | null>(null)
   const [abierto, setAbierto] = useState(false)
-  /** Paso visible: 1 rol y cuenta, 2 sala y permisos, 3 consultorios a los que envia. */
+  /** Paso visible: 1 la cuenta, 2 donde trabaja. */
   const [paso, setPaso] = useState(1)
   if (!abierto && paso !== 1) setPaso(1)
   const [editando, setEditando] = useState<Usuario | null>(null)
@@ -218,8 +216,6 @@ export default function UsuariosClient({
   // SPEC-44: `null` = el negocio no configuró el inicio de sesión con su sistema;
   // `false` = no se pudo leer (quien mira no tiene Integraciones): se deja elegir.
   const proveedor = useProveedorDeIngreso()
-  /** Se intento guardar sin elegirla: se dice tambien junto a las ventanillas. */
-  const [faltaVentanilla, setFaltaVentanilla] = useState(false)
   const sistema = nombreDelSistema(proveedor || null)
 
   const porteros = porterosActivos(usuarios)
@@ -228,11 +224,9 @@ export default function UsuariosClient({
   const salasListas = salas !== null && !errorSalas
   /** Solo si el Backend lo dice (`usesReferralOffices`, SPEC-47). */
   const enviaAConsultorios = formulario.rol === 'ADMISIONISTA' && rolActual?.enviaAConsultorios === true
-  const pasos = [
-    'Rol y cuenta',
-    formulario.rol === 'PORTERO' ? 'Admisiones' : 'Ventanilla y permisos',
-    ...(enviaAConsultorios ? ['Consultorios'] : []),
-  ]
+  const pasos = ['Rol y cuenta', formulario.rol === 'PORTERO' ? 'Salas' : enviaAConsultorios ? 'Ventanilla y consultorios' : 'Ventanilla']
+  /** Una cuenta nueva pasa por los dos pasos antes de crearse; una que se edita se guarda desde cualquiera. */
+  const faltaUnPaso = !editando && formulario.rol !== 'ADMINISTRADOR' && paso < pasos.length
   const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
 
   const cargar = useCallback(async () => {
@@ -251,7 +245,7 @@ export default function UsuariosClient({
       setErrorSalas(null)
     } catch (e) {
       setSalas([])
-      setErrorSalas(`No se pudieron cargar las admisiones: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`)
+      setErrorSalas(`No se pudieron cargar las salas: ${mensajeDeError(e) ?? 'sin respuesta del servidor'}.`)
     }
   }, [])
 
@@ -273,16 +267,14 @@ export default function UsuariosClient({
 
   function abrirNuevo() {
     setEditando(null)
-    setFaltaVentanilla(false)
-    // Con una ventanilla libre, lo de siempre es darsela; si no hay, la elige al entrar.
-    const hayLibre = (salas ?? []).some((s) => s.puestos.some((p) => p.activo && !p.asignadaA))
-    setFormulario({ ...FORMULARIO_VACIO, ventanillaFija: hayLibre, secciones: seccionesIniciales(roles, porteros === 0) })
+    setFormulario({ ...FORMULARIO_VACIO, secciones: seccionesIniciales(roles, porteros === 0) })
     setAbierto(true)
   }
 
-  function abrirEdicion(usuario: Usuario) {
+  /** `enPaso` 2 abre de una vez donde trabaja (se toca esa celda en la tabla). */
+  function abrirEdicion(usuario: Usuario, enPaso = 1) {
     setEditando(usuario)
-    setFaltaVentanilla(false)
+    setPaso(enPaso)
     setFormulario({
       nombre: usuario.nombre,
       usuario: usuario.usuario,
@@ -291,7 +283,6 @@ export default function UsuariosClient({
       password: '',
       secciones: usuario.secciones?.filter((href) => hrefsRepartibles.has(href)) ?? null,
       admisionIds: usuario.admisiones?.length ? usuario.admisiones.map((s) => s.id) : null,
-      ventanillaFija: Boolean(usuario.ventanilla),
       ventanillaId: usuario.ventanilla?.id ?? null,
       salaId: usuario.rol === 'ADMISIONISTA' ? (usuario.sala?.id ?? null) : null,
       consultorioIds: usuario.consultoriosQueEnvia?.map((c) => c.id) ?? [],
@@ -329,20 +320,13 @@ export default function UsuariosClient({
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
+    if (faltaUnPaso) {
+      setPaso(paso + 1)
+      return
+    }
     if (formulario.rol === 'ADMISIONISTA' && marcadas.filter((h) => h !== ACCION_ADMISIONES_EN_CUALQUIER_ORDEN).length === 0) {
       setPaso(2)
       toast.error('Marca al menos una sección', 'Sin ninguna, la admisionista entra y no tiene a dónde ir.')
-      return
-    }
-    if (salasListas && formulario.rol === 'ADMISIONISTA' && formulario.ventanillaFija && !formulario.ventanillaId) {
-      setPaso(2)
-      setFaltaVentanilla(true)
-      toast.error('Elige su ventanilla', 'O marca «La elige cada vez que entra».')
-      return
-    }
-    if (salasListas && formulario.rol === 'PORTERO' && formulario.admisionIds?.length === 0) {
-      setPaso(2)
-      toast.error('Marca al menos una admisión', 'O elige «A todas».')
       return
     }
     setGuardando(true)
@@ -354,7 +338,7 @@ export default function UsuariosClient({
           consultorioIds: consultoriosPorGuardar(),
           // Sin las salas a la vista no se manda nada: queda como estaba.
           admisionIds: salasListas ? (formulario.admisionIds ?? []) : undefined,
-          ventanillaId: !salasListas ? undefined : formulario.ventanillaFija ? formulario.ventanillaId : null,
+          ventanillaId: salasListas ? formulario.ventanillaId : undefined,
         },
         !editando,
       )
@@ -436,13 +420,19 @@ export default function UsuariosClient({
                       <td className="px-4 py-3">
                         {usuario.rol === 'ADMINISTRADOR' ? (
                           <span className="text-slate-400">—</span>
-                        ) : usuario.ventanilla || usuario.admisiones?.length ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        ) : (
+                          <button
+                            type="button"
+                            title="Cambiar dónde trabaja"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              abrirEdicion(usuario, 2)
+                            }}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-left text-xs font-semibold text-slate-700 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          >
                             <MapPin size={13} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
                             {dondeTrabaja(usuario)}
-                          </span>
-                        ) : (
-                          <span className="text-xs text-slate-500">{dondeTrabaja(usuario)}</span>
+                          </button>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -484,14 +474,15 @@ export default function UsuariosClient({
               </Button>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {paso < pasos.length && formulario.rol !== 'ADMINISTRADOR' ? (
+              {editando && paso < pasos.length && formulario.rol !== 'ADMINISTRADOR' ? (
                 <Button type="button" variant="ghost" onClick={() => setPaso(paso + 1)}>
                   Siguiente
                   <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </Button>
               ) : null}
               <Button type="submit" form="formulario-usuario" loading={guardando}>
-                {editando ? 'Guardar cambios' : 'Crear usuario'}
+                {editando ? 'Guardar cambios' : faltaUnPaso ? 'Siguiente' : 'Crear usuario'}
+                {faltaUnPaso ? <CaretRight size={16} weight="bold" aria-hidden="true" /> : null}
               </Button>
             </div>
           </div>
@@ -586,47 +577,38 @@ export default function UsuariosClient({
           </div>
 
           {formulario.rol !== 'ADMINISTRADOR' ? (
-            <div hidden={paso !== 2} className="space-y-5">
+            <div hidden={paso !== 2} className="space-y-6">
               {formulario.rol === 'PORTERO' ? (
-                <AdmisionesDelPortero salas={salas} error={errorSalas} elegidas={formulario.admisionIds} onChange={(admisionIds) => setFormulario((f) => ({ ...f, admisionIds }))} />
+                <SalasDelPortero salas={salas} error={errorSalas} elegidas={formulario.admisionIds} onChange={(admisionIds) => setFormulario((f) => ({ ...f, admisionIds }))} />
               ) : (
-                <VentanillaDeLaAdmisionista
-                  salas={salas}
-                  error={errorSalas}
-                  usuarioId={editando?.id ?? null}
-                  falta={faltaVentanilla && formulario.ventanillaFija && !formulario.ventanillaId}
-                  valor={{ fija: formulario.ventanillaFija, ventanillaId: formulario.ventanillaId, salaId: formulario.salaId }}
-                  onChange={(v) => setFormulario((f) => ({ ...f, ventanillaFija: v.fija, ventanillaId: v.ventanillaId, salaId: v.salaId }))}
-                />
+                <>
+                  <VentanillaDeLaAdmisionista
+                    salas={salas}
+                    error={errorSalas}
+                    usuarioId={editando?.id ?? null}
+                    valor={{ ventanillaId: formulario.ventanillaId, salaId: formulario.salaId }}
+                    onChange={(v) => setFormulario((f) => ({ ...f, ...v }))}
+                  />
+                  {enviaAConsultorios ? (
+                    <ConsultoriosParaEnviar
+                      consultorios={destinos}
+                      error={errorCatalogo}
+                      elegidos={formulario.consultorioIds}
+                      onChange={(consultorioIds) => setFormulario((f) => ({ ...f, consultorioIds }))}
+                    />
+                  ) : null}
+                  <PermisosDeLaAdmisionista
+                    registra={marcadas.includes(SECCION_REGISTRAR_PERSONA)}
+                    onRegistra={(v) => marcar(SECCION_REGISTRAR_PERSONA, v)}
+                    motivoDeRegistrar={motivoDeRegistrar(porteros)}
+                    cualquierOrden={marcadas.includes(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN)}
+                    onCualquierOrden={(v) => marcar(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, v)}
+                    avanzadas={avanzadas}
+                    marcadas={marcadas}
+                    onMarcar={marcar}
+                  />
+                </>
               )}
-
-              {formulario.rol === 'ADMISIONISTA' ? (
-                <QueHaceLaAdmisionista
-                  registra={marcadas.includes(SECCION_REGISTRAR_PERSONA)}
-                  onRegistra={(v) => marcar(SECCION_REGISTRAR_PERSONA, v)}
-                  motivoDeRegistrar={motivoDeRegistrar(porteros)}
-                  cualquierOrden={marcadas.includes(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN)}
-                  onCualquierOrden={(v) => marcar(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, v)}
-                  avanzadas={avanzadas}
-                  marcadas={marcadas}
-                  onMarcar={marcar}
-                />
-              ) : (
-                <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">
-                  El portero solo registra a quien llega y elige a qué admisión va. No necesita más permisos.
-                </p>
-              )}
-            </div>
-          ) : null}
-
-          {enviaAConsultorios ? (
-            <div hidden={paso !== 3}>
-              <ConsultoriosParaEnviar
-                consultorios={destinos}
-                error={errorCatalogo}
-                elegidos={formulario.consultorioIds}
-                onChange={(consultorioIds) => setFormulario((f) => ({ ...f, consultorioIds }))}
-              />
             </div>
           ) : null}
         </form>

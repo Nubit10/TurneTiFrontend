@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Admisiones (SPEC-39, SPEC-47): la admisionista, en una ventanilla de una
+ * Atención (SPEC-39, SPEC-47, SPEC-55): la admisionista, en una ventanilla de una
  * sala, llama a quien llego sin cita y lo manda a la fila de un medico.
  *
  * 1. Si el administrador le asigno una ventanilla (SPEC-50) entra directo a
@@ -15,7 +15,7 @@
  * 4. Con consultorios asignados, un toque en una tarjeta la cierra como atendida
  *    y la pone en la fila del medico. "Atendidos hace poco" deja enviarla
  *    despues o cambiarle el destino mientras espera.
- * 5. "Registrar a alguien aqui": anotar y enviar sin pasar por la fila.
+ * 5. Aqui no se registra a nadie: eso es la pestaña Admisión (SPEC-55).
  *
  * En vivo por el canal del personal (`admissions.changed` de su sala). Ademas
  * relee cada 60 s: mantiene la ventanilla como atendida (de ahi sale el modulo
@@ -24,7 +24,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowsClockwise, CaretDown, MapPin, Microphone, WarningCircle, WifiSlash } from '@phosphor-icons/react/dist/ssr'
+import { ArrowsClockwise, MapPin, Microphone, WarningCircle, WifiSlash } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Loader'
@@ -34,7 +34,6 @@ import AtendidosHacePoco from '@/components/admisiones/AtendidosHacePoco'
 import DestinosParaEnviar, { useDestinosParaEnviar } from '@/components/admisiones/DestinosParaEnviar'
 import useEnvioAlConsultorio from '@/components/admisiones/useEnvioAlConsultorio'
 import Modal from '@/components/ui/Modal'
-import FormularioDeRegistro from '@/components/admisiones/FormularioDeRegistro'
 import { useCargaConReintento, useRecargaEnVivo, useUltimaPeticion } from '@/lib/hooks'
 import { esReintentable, type ResultadoDeCarga } from '@/lib/api/reintento'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
@@ -197,7 +196,7 @@ function SelectorDePuesto({
       <EmptyState
         icon={MapPin}
         title="No hay ventanillas para ti"
-        description="Pide al administrador que te asigne una en Admisiones."
+        description="Pide al administrador que te asigne una en Ventanillas."
       />
     )
   }
@@ -212,7 +211,7 @@ function SelectorDePuesto({
     <div className="mx-auto max-w-4xl space-y-6 rounded-2xl border border-borde bg-superficie p-5 sm:p-7">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-tinta">{sala ? '¿En qué ventanilla atiendes hoy?' : '¿En qué admisión atiendes hoy?'}</h2>
+          <h2 className="text-xl font-semibold text-tinta">{sala ? '¿En qué ventanilla atiendes hoy?' : '¿En qué sala atiendes hoy?'}</h2>
           <p className="text-sm text-slate-500">{actual ? 'La fila es la misma en todas: llamas a quien siga.' : 'Te lo preguntamos cada vez que inicias sesión.'}</p>
         </div>
         {onCancelar ? (
@@ -228,11 +227,11 @@ function SelectorDePuesto({
             <button type="button" onClick={() => setSalaId(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">
               <MapPin size={15} weight="fill" className="text-brand-600" aria-hidden="true" />
               {sala.nombre}
-              <span className="font-normal text-slate-500">· cambiar admisión</span>
+              <span className="font-normal text-slate-500">· cambiar sala</span>
             </button>
           ) : null}
           {sala.puestos.length === 0 ? (
-            <p className="text-sm text-slate-500">Esta admisión no tiene ventanillas.</p>
+            <p className="text-sm text-slate-500">Esta sala no tiene ventanillas.</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {sala.puestos.map((p) => {
@@ -309,13 +308,8 @@ function EscritorioDelPuesto({
   const [enVuelo, setEnVuelo] = useState<AccionDeAdmision | null>(null)
   const enVueloRef = useRef(false)
   const [ocupado, setOcupado] = useState<string | null>(null)
+  /** A que admisiones se puede pasar a alguien de la fila al corregirlo. */
   const [salasParaRegistrar, setSalasParaRegistrar] = useState<SalaParaRegistrar[]>([])
-  /** Lo que se toco en "Registrar a alguien aquí"; null = abierto solo si no hay nadie que atender. */
-  const [registroTocado, setRegistroTocado] = useState<boolean | null>(null)
-  /** Se abrio con un clic: el foco va a Nombre. Si se abrio sola, no se roba la barra espaciadora. */
-  const [enfocarRegistro, setEnfocarRegistro] = useState(false)
-  /** Cambia tras cada envio directo: el formulario vuelve vacio. */
-  const [envios, setEnvios] = useState(0)
   const [ultimoEnvio, setUltimoEnvio] = useState<PersonaEnAdmision | null>(null)
   /** A quien se le elige consultorio en la ventana. */
   const [moviendo, setMoviendo] = useState<PersonaEnAdmision | null>(null)
@@ -371,14 +365,10 @@ function EscritorioDelPuesto({
   }, [recargar])
 
   const envio = useEnvioAlConsultorio({
-    alEnviar: (persona, quien, conCita) => {
+    alEnviar: (persona, conCita) => {
       if (conCita) toast.success('Llegada registrada', `${persona.nombreCompleto} espera al médico con la hora de su cita.`)
       setUltimoEnvio(persona)
       setMoviendo(null)
-      if (quien.tipo === 'nueva') {
-        setEnvios((n) => n + 1)
-        setRegistroTocado(null)
-      }
       setEscritorio((actual) => (actual && actual.abierta?.id === persona.id ? { ...actual, abierta: null, atendidasHoy: actual.atendidasHoy + 1 } : actual))
       destinos.recargarPronto()
       void recargar()
@@ -443,7 +433,6 @@ function EscritorioDelPuesto({
           actual ? { ...actual, abierta: r.persona, fila: actual.fila.filter((p) => p.id !== r.persona?.id), atendidasHoy: actual.atendidasHoy + (persona ? 1 : 0) } : actual,
         )
         setUltimoEnvio(null)
-        setRegistroTocado(null)
         if (r.cerrada || persona) toast.success(`${r.cerrada ?? persona?.nombreCompleto} quedó como atendida`, r.persona ? `Llamando a ${r.persona.nombreCompleto}.` : undefined)
       } else {
         const cuerpo = accion === 'repeat' ? JSON.stringify({ timesCalledSeen: persona!.vecesLlamada }) : undefined
@@ -513,8 +502,6 @@ function EscritorioDelPuesto({
     return error ? <SinConexionAlPuesto mensaje={error} onReintentar={() => void recargar()} onCambiar={onCambiar} /> : <Skeleton className="h-80 rounded-2xl" />
   }
 
-  const sinNadie = !abierta && escritorio.fila.length === 0
-  const registroAbierto = registroTocado ?? sinNadie
   // El estado al dia de quien se acaba de enviar: si el medico ya la llamo, no se cambia.
   const enviada = ultimoEnvio ? (escritorio.recientes.find((p) => p.id === ultimoEnvio.id && p.envio) ?? ultimoEnvio) : null
 
@@ -524,15 +511,17 @@ function EscritorioDelPuesto({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-[0_8px_20px_-8px_rgb(37_99_235/0.8)]">
-            <Microphone size={24} weight="fill" />
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
+            <Microphone size={22} weight="fill" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium text-slate-500">Admisiones{escritorio.sala.piso ? ` · ${escritorio.sala.piso}` : ''}</p>
-            <h1 className="text-xl font-semibold tracking-[-0.02em] text-tinta sm:truncate sm:text-2xl">{rotuloDelPuesto(escritorio.sala, escritorio.puesto)}</h1>
+            <h2 className="text-xl font-semibold tracking-[-0.02em] text-tinta">{rotuloDelPuesto(escritorio.sala, escritorio.puesto)}</h2>
+            <p className="text-sm text-slate-500">
+              {escritorio.sala.piso ? `${escritorio.sala.piso} · ` : ''}Atendidas hoy: <strong className="font-semibold text-tinta">{escritorio.atendidasHoy}</strong>
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -571,56 +560,11 @@ function EscritorioDelPuesto({
             onAccion={(a) => void hacer(a)}
             destinos={
               abierta && enviaAConsultorios ? (
-                <DestinosParaEnviar destinos={destinos} enviandoA={envio.enviandoA} deshabilitado={enVuelo !== null} onElegir={(d) => envio.enviar({ tipo: 'registrada', persona: abierta }, d)} />
+                <DestinosParaEnviar destinos={destinos} enviandoA={envio.enviandoA} deshabilitado={enVuelo !== null} onElegir={(d) => envio.enviar(abierta, d)} />
               ) : null
             }
           />
           {abierta && !enviaAConsultorios ? <p className="text-sm text-slate-500">No tienes consultorios asignados. Pídeselo al administrador.</p> : null}
-          {puedeRegistrar ? (
-            <section className="rounded-2xl border border-borde bg-superficie">
-              <button
-                type="button"
-                aria-expanded={registroAbierto}
-                onClick={() => {
-                  setRegistroTocado(!registroAbierto)
-                  setEnfocarRegistro(true)
-                }}
-                className="flex min-h-14 w-full items-center justify-between gap-3 px-5 text-left"
-              >
-                <span className="text-base font-semibold text-tinta">Registrar a alguien aquí</span>
-                <CaretDown size={18} weight="bold" className={cn('text-slate-500 transition-transform', registroAbierto && 'rotate-180')} aria-hidden="true" />
-              </button>
-              {registroAbierto ? (
-                // Al escribir queda fijo: si llega alguien a la fila no se cierra con el nombre a medias.
-                <div className="border-t border-borde p-5" onChangeCapture={() => setRegistroTocado(true)}>
-                  <FormularioDeRegistro
-                    key={envios}
-                    compacto
-                    enfocar={enfocarRegistro}
-                    deLaVentanilla={eleccion.salaId}
-                    salas={salasParaRegistrar}
-                    alCambiar={() => {
-                      void recargar()
-                      void cargarSalasParaRegistrar()
-                    }}
-                    directo={
-                      !abierta && enviaAConsultorios
-                        ? {
-                            destinos,
-                            enviandoA: envio.enviandoA,
-                            deshabilitado: enVuelo !== null,
-                            onElegir: (datos, d) => envio.enviar({ tipo: 'nueva', puestoId: eleccion.puestoId, ...datos }, d),
-                          }
-                        : undefined
-                    }
-                  />
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-          <p className="text-sm text-slate-500">
-            Atendidas hoy: <strong className="font-semibold text-tinta">{escritorio.atendidasHoy}</strong>
-          </p>
         </div>
         <div className={estilos.celda}>
           <FilaDeLaSala
@@ -649,7 +593,7 @@ function EscritorioDelPuesto({
             destinos={destinos}
             enviandoA={envio.enviandoA}
             actual={moviendo.envio?.consultorio ? [moviendo.envio.consultorio.id, moviendo.envio.medico?.id].filter(Boolean).join(':') : null}
-            onElegir={(d) => envio.enviar({ tipo: 'registrada', persona: moviendo }, d)}
+            onElegir={(d) => envio.enviar(moviendo, d)}
           />
         ) : null}
       </Modal>

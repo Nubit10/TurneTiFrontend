@@ -9,11 +9,11 @@ import { rangosDeLasJornadas } from '@/lib/turnos/pestanas-de-jornada'
 if (typeof window !== 'undefined') instalarBackendDePrueba()
 
 /** Profesionales con el Backend simulado (se instala antes de montarla). */
-export default function MuestraProfesionales() {
+export default function MuestraProfesionales({ ficha }: { ficha: string | null }) {
   const [listo, setListo] = useState(false)
   useEffect(() => {
     instalarBackendDePrueba()
     setListo(true)
   }, [])
-  return listo ? <ProfesionalesClient jornadas={rangosDeLasJornadas(null)} /> : null
+  return listo ? <ProfesionalesClient jornadas={rangosDeLasJornadas(null)} fichaPedida={ficha} /> : null
 }

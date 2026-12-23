@@ -79,6 +79,9 @@ Geist Sans (ya instalada, `geist/font/sans`), igual que Terram. Títulos con
 
 ## Sidebar y layout
 
+Solo el administrador y el super administrador tienen menú lateral. Admisionista, portero y
+médico usan la barra de arriba (`BarraSuperior`, SPEC-57).
+
 Terram `PanelShell`:
 
 - **Escritorio (`lg`)**: menú lateral fijo `w-64`, `sticky top-0 h-dvh`,

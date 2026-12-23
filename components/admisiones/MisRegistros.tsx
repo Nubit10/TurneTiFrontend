@@ -78,10 +78,11 @@ export default function MisRegistros({
                 />
               ) : (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="min-w-0 flex-1">
-                    <p className={cn('truncate text-base font-semibold text-tinta', p.estado === 'anulada' && 'text-slate-400')}>{p.nombreCompleto}</p>
+                  {/* El nombre nunca se corta: si no cabe, lo demas baja a otra linea. */}
+                  <div className="flex-1" style={{ minWidth: '11rem' }}>
+                    <p className={cn('break-words text-base font-semibold text-tinta', p.estado === 'anulada' && 'text-slate-400')}>{p.nombreCompleto}</p>
                     <p className="text-xs text-slate-500">
-                      {p.sala?.nombre ?? 'Sin admisión'} · llegó {horaCorta(p.llegoEn)}
+                      {p.sala?.nombre ?? 'Sin sala'} · {horaCorta(p.llegoEn)}
                     </p>
                   </div>
                   <EstadoDePersona persona={p} />
@@ -157,7 +158,7 @@ export function EditarPersona({
     setError(null)
     try {
       await pedir(rutaDeLaPersona(persona.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
-      toast.success('Cambios guardados', cuerpo.roomId ? 'Conserva su hora de llegada en la admisión nueva.' : undefined)
+      toast.success('Cambios guardados', cuerpo.roomId ? 'Conserva su hora de llegada en la sala nueva.' : undefined)
       onListo()
     } catch (err) {
       setError(mensajeDeError(err) ?? 'No se pudo guardar.')
@@ -184,7 +185,7 @@ export function EditarPersona({
         <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} className={clase} autoFocus />
         <input aria-label="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} className={clase} />
         {salas.length > 1 ? (
-          <select aria-label="Admisión" value={salaId} onChange={(e) => setSalaId(e.target.value)} className={clase}>
+          <select aria-label="Sala" value={salaId} onChange={(e) => setSalaId(e.target.value)} className={clase}>
             {salas.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.nombre}

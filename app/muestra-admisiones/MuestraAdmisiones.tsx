@@ -4,19 +4,21 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import LlamarClient from '@/app/operador/llamar/LlamarClient'
 import RegistrarClient from '@/app/operador/registrar/RegistrarClient'
+import ModulosDeAdmisionesClient from '@/app/admin/admisiones/ModulosDeAdmisionesClient'
 import UsuariosClient from '@/app/admin/usuarios/UsuariosClient'
 import PantallasClient from '@/app/admin/pantallas/PantallasClient'
 import { instalarBackendDePrueba } from '@/components/modo-prueba/backend-de-prueba'
 import { cn } from '@/lib/ui'
 import { instalarAdmisionesDePrueba } from './admisiones-de-prueba'
 
-export type VistaDeLaMuestra = 'llamar' | 'registrar' | 'usuarios' | 'salas'
+export type VistaDeLaMuestra = 'llamar' | 'registrar' | 'ventanillas' | 'usuarios' | 'salas'
 
 const ETIQUETAS: Record<VistaDeLaMuestra, string> = {
-  llamar: 'Admisiones (llamar)',
-  registrar: 'Registrar persona',
+  llamar: 'Atención',
+  registrar: 'Admisión',
+  ventanillas: 'Ventanillas',
   usuarios: 'Usuarios',
-  salas: 'Salas y ventanillas',
+  salas: 'Salas y televisores',
 }
 
 function instalar() {
@@ -27,7 +29,7 @@ function instalar() {
 // Antes que nada: el cascaron tambien pide `/api/*` al montarse.
 if (typeof window !== 'undefined') instalar()
 
-export default function MuestraAdmisiones({ vista }: { vista: VistaDeLaMuestra }) {
+export default function MuestraAdmisiones({ vista, limpia = false }: { vista: VistaDeLaMuestra; limpia?: boolean }) {
   const [listo, setListo] = useState(false)
   useEffect(() => {
     instalar()
@@ -36,7 +38,7 @@ export default function MuestraAdmisiones({ vista }: { vista: VistaDeLaMuestra }
 
   return (
     <div className="space-y-5">
-      <nav className="flex flex-wrap gap-2" aria-label="Vistas de la muestra">
+      {limpia ? null : <nav className="flex flex-wrap gap-2" aria-label="Vistas de la muestra">
         {(Object.keys(ETIQUETAS) as VistaDeLaMuestra[]).map((v) => (
           <Link
             key={v}
@@ -46,11 +48,13 @@ export default function MuestraAdmisiones({ vista }: { vista: VistaDeLaMuestra }
             {ETIQUETAS[v]}
           </Link>
         ))}
-      </nav>
+      </nav>}
       {!listo ? null : vista === 'llamar' ? (
         <LlamarClient />
       ) : vista === 'registrar' ? (
         <RegistrarClient />
+      ) : vista === 'ventanillas' ? (
+        <ModulosDeAdmisionesClient />
       ) : vista === 'usuarios' ? (
         <UsuariosClient usuarioActualId="u-admin" esAdministrador seccionesPropias={[]} nombresSecciones={{}} />
       ) : (

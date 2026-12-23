@@ -168,6 +168,11 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-59 Ajustes: Cartelera y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
+| SPEC-58 Formatos de carga y citas sin documento | hecha; probada con el Backend simulado; falta la prueba con el real (SPEC-49 del Backend) |
+| SPEC-57 Barra de arriba, sin menú lateral, para admisionista, portero y médico | hecha y probada en local; falta que el dueño la revise en su base |
+| SPEC-56 Ficha del usuario en dos pasos | hecha y probada en local; falta que el dueño la revise en su base |
+| SPEC-55 Admisión y Atención en pestañas, «Ventanillas», y copia vieja en el televisor | hecha y probada en local; al Backend solo se le piden textos; falta que el dueño la revise con una admisionista |
 | SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; el 3010 ya está en la fase 2; falta que el dueño la pruebe en su base |
 | SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
@@ -336,6 +341,14 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-58 T-58.7: prueba final contra el Backend real, con sesión (sus 5 pasos: Kubapp entra
+  solo; repetirlo no crea ni mueve; un Excel con otros títulos se configura y luego entra solo;
+  la admisionista ve solo el mensaje; llegada por nombre y citas sin documento). El 22-dic-2026
+  el 3010 estaba apagado.
+- SPEC-24 T-24.11: entregar al Backend `docs/backend/prompt-cartelera-sin-servicio.md`
+  (`serviceName` completo en la cartelera, sin la columna `service`). No es urgente.
+- SPEC-55: entregar al Backend `docs/backend/prompt-ventanillas-y-salas.md` (solo textos: la
+  descripción del Portero y los errores que dicen «admisión» por la sala).
 - El túnel ya no es requisito para probar (el dueño, 22-dic-2026): el Backend está en
   este equipo. Las pruebas pendientes "por el túnel" se hacen en local contra el 3010.
 - El 3010 ya tiene la versión nueva del Backend (22-dic-2026: su fase 2, SPEC-44 y
@@ -435,6 +448,66 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 22-dic-2026 — SPEC-59 T-59.8 (pedido del dueño): Sonido y voz → Consultorios rediseñado: frases
+  hechas de un toque o una propia con la ficha «su número»; por servicio y por consultorio, una
+  lista que dice y reproduce lo que se anuncia, y el editor en el mismo sitio, con el anuncio de
+  ese lugar al lado. «Mensaje» pasa a «Texto del anuncio», con términos claros. Lógica en
+  `lib/voz/frase-del-consultorio.ts`. No pide nada al Backend. 1413 pruebas, build y navegador
+  (voz simulada). En GitHub.
+
+- 22-dic-2026 — SPEC-59 T-59.7 (pedido del dueño): Cartelera y Sonido y voz, interactivas. La
+  vista previa muestra «Un turno» de cerca y resalta el dato que se agrega, se mueve o se
+  señala; «Abreviaturas» solo sale si se muestran programas o especialidades. Cada cambio de
+  sonido se reproduce solo en este equipo (`useReproductor`), con la campana y las palabras
+  marcándose. Guía «¿Para qué sirve cada opción?» y términos nuevos. No pide nada al Backend.
+  1408 pruebas, build y navegador (voz simulada). En GitHub.
+
+- 22-dic-2026 — SPEC-59 (pedido del dueño): Ajustes → Sala de espera, pestañas Cartelera y
+  Sonido y voz rediseñadas tras una prueba de usabilidad: cuatro apartados en fila, uno a la
+  vez, y el resultado al lado (la cartelera real en pequeño, o la frase que se oye). De más de
+  3 pantallas de alto a una. Se quitó lo que ya no cambiaba nada (apagar «Paciente» o «N.º»,
+  títulos de columna); «Qué suena» es una sola pregunta en vez de tres interruptores; un solo
+  guardado por pestaña. `Cartelera` acepta `enMiniatura`. No pide nada al Backend. 1404 pruebas,
+  build y navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-58 (SPEC-49 del Backend): cargar el Excel de citas de cualquier sistema.
+  Con un formato desconocido, el administrador dice qué es cada columna, ve cómo quedarían las
+  citas y lo guarda; los guardados se eliminan en Ajustes → Agenda → Formatos de archivo. El
+  resultado enlaza a la ficha de los médicos sin consultorio. Registro de llegada busca por
+  documento o nombre, y una cita sin documento no deja la etiqueta vacía. Muestra en
+  `/muestra-citas`. No pide nada al Backend. SPEC-57, corrección del dueño: la barra ocupa todo
+  el ancho, y las pestañas, el consultorio y «En vivo» van en la página. 1391 pruebas y
+  navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-57 (captura del dueño): la admisionista y el portero ya no tienen menú
+  lateral. Una sola barra arriba, la misma del médico: marca, institución y, al final,
+  el usuario y «Cerrar sesión»; las pantallas, como pestañas en la página («Más» si son muchas). Admisión en dos
+  columnas y Atención más baja. `AppShell` elige el marco por rol (`sinMenuLateral`). No pide
+  nada al Backend. 1378 pruebas y navegador. En GitHub.
+
+- 22-dic-2026 — SPEC-56 y SPEC-24 T-24.11 (capturas del dueño): la ficha del usuario va en dos
+  pasos, con la ventanilla y los consultorios en la misma vista (`DondeTrabaja.tsx`), y la
+  ayuda de los roles se abre dentro de cada tarjeta sin tapar nada. En el televisor se retiró
+  la columna «Servicio» («C. EXT.», «ODONT.»): la franja ya dice el lugar. Con ella salieron
+  «Columna Servicio» de cada televisor y el ícono del servicio. 1377 pruebas y navegador. En
+  GitHub.
+
+- 22-dic-2026 — SPEC-24 T-24.10 (foto del dueño): cartelera compacta y nombres que siempre
+  se leen. Misma letra en todas las tarjetas, nombre largo en dos líneas, dos columnas
+  desde 6 turnos, uno o dos turnos al medio, y la franja con el lugar completo
+  («Admisiones · Ventanilla 1»). Cálculo nuevo en `lib/turnos/distribucion-tarjetas.ts`;
+  `planDeCartelera` queda sin uso. Visto de 1 a 12 en `/pantalla/muestra` (`n` = turnos a
+  la vista). No pide nada al Backend. 1372 pruebas. En GitHub.
+
+- 22-dic-2026 — SPEC-55: «Registrar persona» pasa a «Admisión» y la pantalla de llamar a
+  «Atención», en dos pestañas y sin repetirlas en el menú lateral; fuera «Registrar a
+  alguien aquí»; «¿A dónde va?» con dos filas, desplazamiento y un solo buscador por número
+  de consultorio o médico. `public/sw.js` ya no entrega copias viejas de `/_next/static` con
+  `next dev` («useNombreDelNegocio is not a function»). La pantalla del administrador «Admisiones»
+  pasa a «Ventanillas» y el lugar se llama «sala»: admisión es registrar a la persona. En Usuarios, los
+  roles van en tarjetas de una línea, con un ícono de ayuda que dice qué hace cada uno.
+  1356 pruebas. En GitHub.
 
 - 22-dic-2026 — SPEC-54: recorrido de cada flujo por rol y corrección de lo que no dejaba
   terminar, se contradecía o confundía: la admisionista registra la llegada de la cita al

@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { EscritorioDelBackend } from '@/lib/contratos/consultorio-del-medico'
 import type { NegocioDelMedico } from '@/lib/consultorio/pin-nuevo'
-import { CabeceraDelMedico, type ConexionDelMedico } from './CabeceraDelMedico'
+import { CabeceraDelMedico, LugarDelMedico, type ConexionDelMedico } from './CabeceraDelMedico'
 import { PacienteEnConsulta, type AccionesEnConsulta } from './PacienteEnConsulta'
 import { EnviadasPorAdmisiones, PacientesDeHoy, type AccionesDeLaFila } from './PacientesDeHoy'
 
@@ -82,8 +82,9 @@ export function VistaDelMedico({
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#F6F6F4' }}>
-      <CabeceraDelMedico escritorio={escritorio} negocio={negocio} conexion={conexion} alSalir={acciones.salir} />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <CabeceraDelMedico escritorio={escritorio} negocio={negocio} alSalir={acciones.salir} />
+      <main className="mx-auto max-w-[1520px] space-y-4 px-4 py-4 md:px-7 md:py-5">
+        <LugarDelMedico escritorio={escritorio} conexion={conexion} />
         {avisos}
         <PacienteEnConsulta escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />
         <EnviadasPorAdmisiones escritorio={escritorio} ahora={ahora} ocupado={ocupado} acciones={acciones} />

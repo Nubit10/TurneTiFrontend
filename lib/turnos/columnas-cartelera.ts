@@ -38,6 +38,17 @@ export const CAMPOS_CARTELERA = [
 export type CampoCartelera = (typeof CAMPOS_CARTELERA)[number]
 
 /**
+ * La columna "Servicio" se RETIRO de la cartelera (SPEC-24, T-24.11): la franja
+ * ya dice el lugar ("ODONTOLOGIA 2") y debajo repetia "ODONT.". No se ofrece ni
+ * se pinta, aunque un televisor la tenga guardada. La clave sigue para poder
+ * leer lo guardado.
+ */
+const CAMPO_RETIRADO: CampoCartelera = 'especialidad'
+
+/** Los campos que se pueden poner en la cartelera, en el orden en que se ofrecen. */
+export const CAMPOS_OFRECIDOS: readonly CampoCartelera[] = CAMPOS_CARTELERA.filter((campo) => campo !== CAMPO_RETIRADO)
+
+/**
  * Como se pinta y se mide cada campo en la tabla:
  * - `nombre`: un nombre de persona, hasta DOS lineas, con un hueco reservado
  *   fijo (cambia con cada llamado y la tabla no puede saltar por eso).
@@ -216,10 +227,9 @@ export function comoPide(como: ComoSeMuestraElServicio | null | undefined, dato:
 export const MAXIMO_COLUMNAS_ACTIVAS = 5
 export const MAXIMO_TITULO = 24
 
-/** Las columnas con que arranca la cartelera: Paciente, Servicio y N.º de consultorio. */
+/** Las columnas con que arranca la cartelera: Paciente y N.º de consultorio. */
 export const COLUMNAS_INICIALES: readonly ColumnaCartelera[] = [
   { campo: 'paciente', titulo: CAMPOS.paciente.titulo, activa: true },
-  { campo: 'especialidad', titulo: CAMPOS.especialidad.titulo, activa: true },
   { campo: 'consultorio', titulo: CAMPOS.consultorio.titulo, activa: true },
 ]
 
@@ -280,24 +290,14 @@ export function normalizarColumnas(valor: unknown): ColumnaCartelera[] {
   return problemaDeColumnas(columnas) ? COLUMNAS_INICIALES.map((columna) => ({ ...columna })) : columnas
 }
 
-/** Las columnas que se pintan, en su orden. */
+/** Las columnas que se pintan, en su orden. La retirada, nunca. */
 export function columnasActivas(columnas: readonly ColumnaCartelera[]): ColumnaCartelera[] {
-  return columnas.filter((columna) => columna.activa)
+  return columnas.filter((columna) => columna.activa && columna.campo !== CAMPO_RETIRADO)
 }
 
 /** Si alguna columna activa muestra este campo. */
 export function muestraCampo(columnas: readonly ColumnaCartelera[] | undefined, campo: CampoCartelera): boolean {
   return normalizarColumnas(columnas).some((columna) => columna.activa && columna.campo === campo)
-}
-
-/** Que se ve en la columna "Servicio": null es el servicio de siempre. */
-export function loQueMuestraElServicio(columnas: readonly ColumnaCartelera[]): LoQueMuestraElServicio | null {
-  return columnas.find((columna) => columna.campo === 'especialidad')?.muestra ?? null
-}
-
-/** Las columnas con la eleccion de la columna "Servicio" (null = el servicio). */
-export function ponerLoQueMuestraElServicio(columnas: readonly ColumnaCartelera[], muestra: LoQueMuestraElServicio | null): ColumnaCartelera[] {
-  return columnas.map(({ muestra: _anterior, ...columna }) => (columna.campo === 'especialidad' && muestra ? { ...columna, muestra } : columna))
 }
 
 /** Si la columna "Servicio" esta a la vista y muestra ese dato del medico: entonces ese dato tiene que viajar. */

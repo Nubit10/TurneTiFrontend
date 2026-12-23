@@ -86,6 +86,16 @@ export interface PartesDeConsultorio {
 }
 
 /**
+ * "C. EXT." u "ODONT.": el Backend manda el servicio con su abreviatura
+ * (SPEC-22). En la franja no va: el nombre ya dice "CONSULTA EXTERNA" y salia
+ * "C. EXT. CONSULTA EXTERNA 1".
+ */
+function esAbreviado(servicio: string): boolean {
+  const palabras = servicio.trim().split(/\s+/)
+  return palabras.every((palabra) => palabra.length > 1 && palabra.endsWith('.'))
+}
+
+/**
  * `numeroResuelto` es el que manda el servidor (ver `numeroEfectivo`); sin el,
  * se lee del nombre con la misma regla.
  */
@@ -94,12 +104,12 @@ export function partesDeConsultorio(nombre: string, servicio: string, numeroResu
   if (numeroDelModulo === null) return { lugar: nombre, numero: null }
   const numero = String(numeroDelModulo)
   const partes = PATRON.exec(nombre)
+  const delServicio = esAbreviado(servicio) ? '' : normalizar(servicio).trim()
   // Un nombre con otra forma ("CONSL 01 _CRONICOS"): en la sala va el servicio
   // y el numero, que es lo que el paciente busca en la puerta.
-  if (!partes) return { lugar: normalizar(servicio).trim() || 'CONSULTORIO', numero }
+  if (!partes) return { lugar: delServicio || 'CONSULTORIO', numero }
 
   const [, , resto] = partes
-  const delServicio = normalizar(servicio).trim()
   const palabrasDelServicio = new Set(delServicio.split(/\s+/).filter(Boolean))
   const extra = normalizar(resto)
     .split(/\s+/)

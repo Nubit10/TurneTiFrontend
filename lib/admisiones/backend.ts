@@ -170,7 +170,7 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
 }
 
 /** "Módulo 1 · Piso 1": a donde quedo, para decirlo en grande. */
-export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin admisión')
+export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin sala')
 
 /** Cuantas personas tiene delante quien se acaba de registrar. */
 export function colaEnPalabras(antes: number): string {
@@ -256,11 +256,11 @@ export function salasParaRegistrarDesdeBackend(v: unknown): SalaParaRegistrar[] 
 }
 
 /**
- * La admision que se usa sin preguntar (SPEC-53): la de la ventanilla donde se
- * registra, la fija de la cuenta o la unica. `null` = hay varias y se elige.
+ * La admision que se usa sin preguntar (SPEC-53): la fija de la cuenta o la
+ * unica. `null` = hay varias y se elige.
  */
-export function salaSinPreguntar(salas: readonly Pick<SalaParaRegistrar, 'id' | 'mia'>[], deLaVentanilla: string | null = null): string | null {
-  const elegida = salas.find((s) => s.id === deLaVentanilla) ?? salas.find((s) => s.mia) ?? (salas.length === 1 ? salas[0] : undefined)
+export function salaSinPreguntar(salas: readonly Pick<SalaParaRegistrar, 'id' | 'mia'>[]): string | null {
+  const elegida = salas.find((s) => s.mia) ?? (salas.length === 1 ? salas[0] : undefined)
   return elegida?.id ?? null
 }
 
@@ -482,6 +482,8 @@ export interface DestinoParaEnviar {
   clave: string
   consultorioId: string
   consultorio: string
+  /** El que tiene en Consultorios; null si no tiene. */
+  numero: number | null
   /** "Sala de espera · Piso 1", o null. */
   lugar: string | null
   medicoId: string | null
@@ -505,7 +507,7 @@ export function destinosDesdeBackend(v: unknown): DestinoParaEnviar[] {
     if (!oficina) return null
     const lugar = [texto(x.office.roomName), texto(x.office.floor)].filter(Boolean).join(' · ') || null
     const disponible = x.available === true
-    const comun = { consultorioId: oficina.id, consultorio: oficina.nombre, lugar, disponible, motivo: disponible ? null : (texto(x.reason) ?? 'No disponible ahora') }
+    const comun = { consultorioId: oficina.id, consultorio: oficina.nombre, numero: entero(x.office.number), lugar, disponible, motivo: disponible ? null : (texto(x.reason) ?? 'No disponible ahora') }
     const medicos = lista(x.doctors, (d): DestinoParaEnviar | null => {
       const medico = conNombre(d)
       if (!medico || !esObjeto(d)) return null
@@ -528,17 +530,26 @@ export function destinosDesdeBackend(v: unknown): DestinoParaEnviar[] {
   return [...todos.filter((d) => d.disponible), ...todos.filter((d) => !d.disponible)]
 }
 
-/** Desde cuantos destinos sale el buscador. */
-export const DESTINOS_SIN_BUSCADOR = 8
+/** Hasta cuantos destinos se ven sin buscador. */
+export const DESTINOS_SIN_BUSCADOR = 4
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** Cada palabra buscada tiene que estar en el consultorio, el medico, el servicio o el lugar. */
+/**
+ * Un solo buscador para el numero del consultorio y el medico (SPEC-55). Cada
+ * palabra tiene que estar: las letras, en el consultorio, el medico, el servicio
+ * o el lugar; un numero, SOLO en el consultorio ("1" no trae a todo el "Piso 1").
+ *
+ * El numero es el del consultorio o el que lleve en el nombre ("CONS 05") y se
+ * compara desde el principio, tambien con cero: "1" trae el 1 y el 10, "01"
+ * solo el 1.
+ */
 export function filtrarDestinos(destinos: readonly DestinoParaEnviar[], buscado: string): DestinoParaEnviar[] {
   const palabras = sinTildes(buscado).split(/\s+/).filter(Boolean)
   return destinos.filter((d) => {
     const donde = sinTildes([d.consultorio, d.medico, d.servicio, d.lugar].filter(Boolean).join(' '))
-    return palabras.every((p) => donde.includes(p))
+    const numeros = [d.numero, ...(d.consultorio.match(/\d+/g) ?? [])].filter((n) => n !== null).map((n) => String(Number(n)))
+    return palabras.every((p) => (/^\d+$/.test(p) ? numeros.some((n) => n.startsWith(p) || n.padStart(2, '0').startsWith(p)) : donde.includes(p)))
   })
 }
 
@@ -592,18 +603,7 @@ export function cuerpoDeEnvio(destino: Pick<DestinoParaEnviar, 'consultorioId' |
   }
 }
 
-/** `POST /admissions/direct`: registrar y enviar sin pasar por la fila. */
-export function cuerpoDeRegistrarYEnviar(
-  puestoId: string,
-  nombre: string,
-  apellido: string,
-  destino: Pick<DestinoParaEnviar, 'consultorioId' | 'medicoId'>,
-  permisos: PermisosDeEnvio = {},
-): Record<string, unknown> {
-  return { deskId: puestoId, firstName: nombre.trim(), lastName: apellido.trim(), ...cuerpoDeEnvio(destino, permisos) }
-}
-
-/** `{ ticket, referral }` de enviar y de registrar y enviar. */
+/** `{ ticket, referral }` de enviar. */
 export function envioRespondido(v: unknown): { persona: PersonaEnAdmision; envio: EnvioAlConsultorio | null } | null {
   if (!esObjeto(v)) return null
   const persona = personaDesdeBackend(v.ticket)

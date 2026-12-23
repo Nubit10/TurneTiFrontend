@@ -79,10 +79,8 @@ test('SPEC-53: a que admision va sin preguntar, y cuando se pregunta', () => {
     { id: 'r2', name: 'Rayos', floor: 'Piso 1', waiting: 0, desksActive: 2, mine: true },
   ])
   assert.equal(a.salaSinPreguntar(salas), 'r2', 'la fija de la cuenta')
-  assert.equal(a.salaSinPreguntar(salas, 'r1'), 'r1', 'la de la ventanilla donde se registra')
   const portero = salas.map((s) => ({ ...s, mia: false }))
   assert.equal(a.salaSinPreguntar(portero), null, 'la de menos espera no se elige sola')
-  assert.equal(a.salaSinPreguntar(portero, 'otra'), null)
   assert.equal(a.salaSinPreguntar([portero[0]]), 'r1')
   assert.equal(a.marcaRecomendada(salas[0], salas), true)
   assert.equal(a.marcaRecomendada(salas[1], salas), false)
@@ -275,11 +273,31 @@ test('los destinos: una tarjeta por medico y los que no se pueden usar al final'
   assert.deepEqual(a.destinosDesdeBackend(null), [])
 })
 
+test('SPEC-55: un solo buscador por el numero del consultorio o por el medico', () => {
+  const uno = (id, name, number, medico) => ({ office: { id, name, number, roomName: 'Sala 1', floor: 'Piso 1' }, available: true, reason: null, doctors: [{ id: `m-${id}`, name: medico, serviceName: 'Consulta externa', waiting: 0, here: true, hours: null }] })
+  const destinos = a.destinosDesdeBackend([
+    uno('a', 'CONS 01- CONSULTA EXTERNA', null, 'CARLOS RAMÓN DE LEÓN'),
+    uno('b', 'CONS 01- ODONTOLOGIA', null, 'LINA MORALES'),
+    uno('c', 'CONS 10', null, 'CARLOS PÉREZ'),
+    uno('d', 'Obstetricia', 7, 'DIANA SALGADO'),
+  ])
+  const claves = (buscado) => a.filtrarDestinos(destinos, buscado).map((d) => d.consultorioId)
+  assert.deepEqual(claves(' '), ['a', 'b', 'c', 'd'], 'sin buscar, todos')
+  assert.deepEqual(claves('1'), ['a', 'b', 'c'], 'el 1 y los que empiezan por 1, no todo el Piso 1')
+  assert.deepEqual(claves('01'), ['a', 'b'], 'con cero, solo el 1')
+  assert.deepEqual(claves('0'), ['a', 'b', 'd'], 'a medio escribir no se queda vacio')
+  assert.deepEqual(claves('10'), ['c'])
+  assert.deepEqual(claves('7'), ['d'], 'el numero del consultorio, aunque no este en el nombre')
+  assert.deepEqual(claves('odontología'), ['b'], 'tambien por el nombre, con o sin tilde')
+  assert.deepEqual(claves('carlos leon'), ['a'])
+  assert.deepEqual(claves('carlos 10'), ['c'], 'medico y numero a la vez')
+  assert.deepEqual(claves('2'), [])
+})
+
 test('enviar: siempre con el medico, y los dos permisos juntos si se confirmaron las dos cosas', () => {
   const destino = { consultorioId: 'o2', medicoId: 'm1' }
   assert.deepEqual(a.cuerpoDeEnvio(destino), { officeId: 'o2', professionalId: 'm1' })
   assert.deepEqual(a.cuerpoDeEnvio(destino, { sinEntrar: true, repetida: true }), { officeId: 'o2', professionalId: 'm1', confirmNotHere: true, confirmDuplicate: true })
-  assert.deepEqual(a.cuerpoDeRegistrarYEnviar('d1', ' Ana ', 'Pérez', destino), { deskId: 'd1', firstName: 'Ana', lastName: 'Pérez', officeId: 'o2', professionalId: 'm1' })
 })
 
 test('la respuesta del envio, su aviso sin numero de turno y lo que se ofrece despues', () => {

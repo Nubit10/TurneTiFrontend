@@ -19,7 +19,7 @@ import { AZUL_PROFUNDO, FONDO_DE_LA_SALA } from './colores-cartelera'
 import { ESTILO_DEL_MEDIO, MedioCompleto } from './MedioCompleto'
 
 /** La foto de fabrica del panel: ya trae su boton y su rotulo. */
-const CONTENIDO_DE_FABRICA = '/img/pantalla/contenido-institucional.webp'
+export const CONTENIDO_DE_FABRICA = '/img/pantalla/contenido-institucional.webp'
 
 /**
  * El encuadre elegido en Pantalla (ver `Encuadre`): que punto de la foto queda
@@ -188,12 +188,12 @@ export function TarjetaDeTurnos({ children, className = 'flex-[2.3]' }: { childr
           background: `linear-gradient(90deg, #0F3F86 0%, ${AZUL_PROFUNDO} 50%, #082F66 100%)`,
         }}
       >
-        <span aria-hidden className="shrink rounded-full" style={{ width: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
+        <span aria-hidden className="rounded-full" style={{ flex: '1 1 0', maxWidth: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
         <UsersThree weight="fill" className="shrink-0" style={{ width: '5.4vmin', height: '5.4vmin' }} aria-hidden />
         <h2 className="min-w-0 truncate font-extrabold" style={{ fontSize: 'clamp(1.2rem, 4.2vmin, 3.2rem)', lineHeight: 1.1, letterSpacing: '-0.02em' }}>
           Turnos en atención
         </h2>
-        <span aria-hidden className="shrink rounded-full" style={{ width: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
+        <span aria-hidden className="rounded-full" style={{ flex: '1 1 0', maxWidth: '9vmin', height: '0.3vmin', minHeight: 1, backgroundColor: 'rgba(255,255,255,.8)' }} />
       </div>
       <div className="relative min-h-0 flex-1">{children}</div>
     </section>

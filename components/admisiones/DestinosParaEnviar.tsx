@@ -3,10 +3,14 @@
 /**
  * Las tarjetas de «¿A dónde va?» (SPEC-47): una por médico, en su consultorio.
  * Un toque envía, sin preguntar. Las que no se pueden usar van al final, en
- * gris y con el motivo. Con más de 8 sale el buscador.
+ * gris y con el motivo.
+ *
+ * Se ven dos filas de tarjetas y el resto con scroll, para que los botones de
+ * abajo no se pierdan; encima, el buscador por número de consultorio o médico
+ * (SPEC-55).
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { CircleNotch, Stethoscope } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Loader'
@@ -20,6 +24,9 @@ import estilos from './destinos.module.css'
 
 /** Varios avisos seguidos del canal hacen una sola relectura. */
 const MS_AGRUPAR_DESTINOS = 2000
+
+/** Las filas de tarjetas que se ven sin bajar. */
+const FILAS_A_LA_VISTA = 2
 
 export interface Destinos {
   /** null = todavía no cargan. */
@@ -66,6 +73,44 @@ export function useDestinosParaEnviar(): Destinos {
   return { lista, error, recargar: () => void recargar(), recargarPronto }
 }
 
+/**
+ * El alto que deja ver `FILAS_A_LA_VISTA` filas enteras de una rejilla, o
+ * `undefined` si cabe toda. Se mide porque el alto de cada fila depende de lo
+ * largos que sean los nombres y del ancho de la pantalla. Al buscar, la
+ * lista vuelve arriba.
+ */
+function useAltoDeLasFilas(tarjetas: readonly unknown[], buscado: string) {
+  const rejilla = useRef<HTMLUListElement>(null)
+  const [alto, setAlto] = useState<number>()
+
+  useLayoutEffect(() => {
+    const ul = rejilla.current
+    if (!ul) return
+    const medir = () => {
+      const hijas = [...ul.children] as HTMLElement[]
+      const filas = [...new Set(hijas.map((h) => h.offsetTop))].sort((a, b) => a - b)
+      if (filas.length <= FILAS_A_LA_VISTA) return setAlto(undefined)
+      const ultima = filas[FILAS_A_LA_VISTA - 1]
+      const fin = Math.max(...hijas.filter((h) => h.offsetTop === ultima).map((h) => h.offsetTop + h.offsetHeight))
+      const { paddingTop, paddingBottom } = getComputedStyle(ul)
+      setAlto(Math.ceil(fin - filas[0] + parseFloat(paddingTop) + parseFloat(paddingBottom)))
+    }
+    medir()
+    const vigia = new ResizeObserver(medir)
+    vigia.observe(ul)
+    for (const hija of ul.children) vigia.observe(hija)
+    return () => vigia.disconnect()
+  }, [tarjetas])
+
+  useEffect(() => {
+    if (rejilla.current) rejilla.current.scrollTop = 0
+  }, [buscado])
+
+  return { rejilla, alto }
+}
+
+const NINGUNO: DestinoParaEnviar[] = []
+
 export default function DestinosParaEnviar({
   destinos,
   enviandoA,
@@ -83,6 +128,8 @@ export default function DestinosParaEnviar({
 }) {
   const [buscado, setBuscado] = useState('')
   const { lista, error, recargar } = destinos
+  const visibles = useMemo(() => (lista ? filtrarDestinos(lista, buscado) : NINGUNO), [lista, buscado])
+  const { rejilla, alto } = useAltoDeLasFilas(visibles, buscado)
 
   if (lista === null) {
     if (!error) return <Skeleton className="h-28 rounded-xl" />
@@ -104,7 +151,6 @@ export default function DestinosParaEnviar({
     )
   }
 
-  const visibles = filtrarDestinos(lista, buscado)
   return (
     <div className="space-y-3">
       {lista.length > DESTINOS_SIN_BUSCADOR ? (
@@ -112,18 +158,19 @@ export default function DestinosParaEnviar({
           type="search"
           value={buscado}
           onChange={(e) => setBuscado(e.target.value)}
-          placeholder="Buscar médico, consultorio o servicio"
-          aria-label="Buscar médico, consultorio o servicio"
+          placeholder="N.º de consultorio o médico"
+          aria-label="Buscar por número de consultorio o médico"
         />
       ) : null}
-      {visibles.length === 0 ? <p className="text-sm text-slate-600">Nadie coincide con «{buscado}».</p> : null}
-      <ul className={estilos.tarjetas}>
+      {visibles.length === 0 ? <p className="text-sm text-slate-600">Ningún consultorio ni médico coincide con «{buscado}».</p> : null}
+      <ul ref={rejilla} className={estilos.tarjetas} style={{ maxHeight: alto }}>
         {visibles.map((d) => (
           <li key={d.clave}>
             <Tarjeta destino={d} enviando={enviandoA === d.clave} actual={actual === d.clave} deshabilitado={deshabilitado || enviandoA !== null} onElegir={() => onElegir(d)} />
           </li>
         ))}
       </ul>
+      {alto === undefined ? null : <p className="text-sm text-slate-600">{visibles.length} en total. Baja en la lista para ver los demás.</p>}
     </div>
   )
 }

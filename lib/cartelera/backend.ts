@@ -15,8 +15,6 @@ import type {
   CampoDelBackend,
   ColumnaDelBackend,
   CuerpoDeAjustesDeCartelera,
-  MuestraDelBackend,
-  MuestraPorConsultorioDelBackend,
 } from '@/lib/contratos/cartelera'
 import {
   CAMPOS,
@@ -24,8 +22,6 @@ import {
   type Abreviatura,
   type CampoCartelera,
   type ColumnaCartelera,
-  type LoQueMuestraElServicio,
-  type LoQueMuestraEnConsultorio,
 } from '@/lib/turnos/columnas-cartelera'
 import { SIN_FONDO } from '@/lib/turnos/fondo-pantalla'
 import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
@@ -52,18 +48,6 @@ const CAMPO_INTERNO: Record<CampoDelBackend, CampoCartelera> = {
 const CAMPO_DEL_BACKEND = Object.fromEntries(Object.entries(CAMPO_INTERNO).map(([fuera, dentro]) => [dentro, fuera])) as Record<
   CampoCartelera,
   CampoDelBackend
->
-
-const MUESTRA_INTERNA: Record<MuestraPorConsultorioDelBackend, LoQueMuestraEnConsultorio> = {
-  service: 'servicio',
-  program: 'programa',
-  specialty: 'especialidad',
-  programOrSpecialty: 'programaOEspecialidad',
-}
-
-const MUESTRA_DEL_BACKEND = Object.fromEntries(Object.entries(MUESTRA_INTERNA).map(([fuera, dentro]) => [dentro, fuera])) as Record<
-  LoQueMuestraEnConsultorio,
-  MuestraPorConsultorioDelBackend
 >
 
 export function campoInterno(campo: unknown): CampoCartelera | null {
@@ -115,33 +99,24 @@ export function casillaDesdeSlot(slot: unknown, turnoObligatorio = false): Casil
 
 // --- Las columnas -------------------------------------------------------------------
 
-function excepcionesDesdeElBackend(valor: unknown): Record<string, LoQueMuestraEnConsultorio> | undefined {
-  if (!esObjeto(valor)) return undefined
-  const validas = Object.entries(valor).filter(([, muestra]) => esTexto(muestra) && muestra in MUESTRA_INTERNA)
-  if (!validas.length) return undefined
-  return Object.fromEntries(validas.map(([moduloId, muestra]) => [moduloId, MUESTRA_INTERNA[muestra as MuestraPorConsultorioDelBackend]]))
-}
-
-/** Las columnas del Backend, en su orden. Lo desconocido se descarta. */
+/**
+ * Las columnas del Backend, en su orden. Lo desconocido se descarta, y tambien
+ * `service`: la columna "Servicio" se retiro (SPEC-24, T-24.11). Al guardar los
+ * ajustes sale ademas del Backend, porque el PUT manda las que quedan.
+ */
 export function columnasDesdeElBackend(columnas: unknown): ColumnaCartelera[] {
   if (!Array.isArray(columnas)) return []
   const leidas: ColumnaCartelera[] = []
   for (const columna of columnas) {
     if (!esObjeto(columna)) continue
     const campo = campoInterno(columna.field)
-    if (!campo || leidas.some((otra) => otra.campo === campo)) continue
+    if (!campo || campo === 'especialidad' || leidas.some((otra) => otra.campo === campo)) continue
     const leida: ColumnaCartelera = {
       campo,
       titulo: esTexto(columna.title) && columna.title.trim() ? columna.title : CAMPOS[campo].titulo,
       activa: columna.active !== false,
     }
     if (campo === 'consultorio' && columna.serviceIcon === true) leida.iconoDelServicio = true
-    if (campo === 'especialidad') {
-      const muestra = esTexto(columna.show) && columna.show in MUESTRA_INTERNA ? MUESTRA_INTERNA[columna.show as MuestraDelBackend] : null
-      if (muestra && muestra !== 'servicio') leida.muestra = muestra as LoQueMuestraElServicio
-      const excepciones = excepcionesDesdeElBackend(columna.showByOffice)
-      if (excepciones) leida.muestraPorConsultorio = excepciones
-    }
     leidas.push(leida)
   }
   return leidas
@@ -152,11 +127,6 @@ export function columnasParaElBackend(columnas: readonly ColumnaCartelera[]): Co
   return columnas.map((columna) => {
     const fuera: ColumnaDelBackend = { field: CAMPO_DEL_BACKEND[columna.campo], title: columna.titulo.trim(), active: columna.activa }
     if (columna.campo === 'consultorio' && columna.iconoDelServicio) fuera.serviceIcon = true
-    if (columna.campo === 'especialidad') {
-      if (columna.muestra) fuera.show = MUESTRA_DEL_BACKEND[columna.muestra] as MuestraDelBackend
-      const excepciones = Object.entries(columna.muestraPorConsultorio ?? {})
-      if (excepciones.length) fuera.showByOffice = Object.fromEntries(excepciones.map(([id, muestra]) => [id, MUESTRA_DEL_BACKEND[muestra]]))
-    }
     return fuera
   })
 }
@@ -240,9 +210,16 @@ function conPacienteEnVezDelCodigo(columnas: ColumnaCartelera[], crudas: unknown
   return columnas.map((c) => (c.campo === 'paciente' ? { ...c, activa: true } : c))
 }
 
+/** Si solo estaba encendida la columna retirada, se enciende Paciente: sin ninguna activa no se podria guardar. */
+function conAlgunaActiva(columnas: ColumnaCartelera[]): ColumnaCartelera[] {
+  if (columnas.some((c) => c.activa)) return columnas
+  const paciente = columnas.find((c) => c.campo === 'paciente') ?? { campo: 'paciente', titulo: CAMPOS.paciente.titulo }
+  return [{ ...paciente, activa: true }, ...columnas.filter((c) => c.campo !== 'paciente')]
+}
+
 export function ajustesDeCarteleraDesdeElBackend(respuesta: AjustesDeCarteleraDelBackend): AjustesDeCartelera {
   return {
-    columnas: conPacienteEnVezDelCodigo(columnasDesdeElBackend(respuesta.columns), respuesta.columns),
+    columnas: conAlgunaActiva(conPacienteEnVezDelCodigo(columnasDesdeElBackend(respuesta.columns), respuesta.columns)),
     abreviaturas: abreviaturasDesdeElBackend(respuesta.abbreviations),
     fondo: fondoDesdeElBackend(respuesta.background),
     version: respuesta.version,

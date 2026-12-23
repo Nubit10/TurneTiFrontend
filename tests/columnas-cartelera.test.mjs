@@ -10,6 +10,7 @@ const {
   ABREVIATURAS_INICIALES,
   CAMPOS,
   CAMPOS_CARTELERA,
+  CAMPOS_OFRECIDOS,
   COLUMNAS_INICIALES,
   MAXIMO_COLUMNAS_ACTIVAS,
   abreviarEspecialidad,
@@ -63,7 +64,7 @@ test('sin columna del consultorio no hay donde poner el icono', () => {
 test('la opcion se guarda en la columna del consultorio y se puede quitar', () => {
   const encendidas = ponerIconoDelServicio(COLUMNAS_INICIALES, true)
   assert.equal(conIconoDelServicio(encendidas), true)
-  assert.deepEqual(encendidas.find((c) => c.campo === 'consultorio'), { ...COLUMNAS_INICIALES[2], iconoDelServicio: true })
+  assert.deepEqual(encendidas.find((c) => c.campo === 'consultorio'), { ...COLUMNAS_INICIALES[1], iconoDelServicio: true })
   assert.deepEqual(ponerIconoDelServicio(encendidas, false), COLUMNAS_INICIALES.map((c) => ({ ...c })))
 })
 
@@ -83,16 +84,22 @@ test('al leer, la opcion solo vale encendida de verdad y solo en el consultorio'
   assert.equal(conIconoDelServicio(encendida), true)
 })
 
-// La columna del servicio se titula "Servicio" desde que existe la especialidad del medico (2026-11-12).
-test('la cartelera arranca con Paciente, Servicio y N.º, en ese orden y activas', () => {
+test('la cartelera arranca con Paciente y N.º, en ese orden y activas', () => {
   assert.deepEqual(
     COLUMNAS_INICIALES.map((c) => [c.campo, c.titulo, c.activa]),
     [
       ['paciente', 'Paciente', true],
-      ['especialidad', 'Servicio', true],
       ['consultorio', 'N.º', true],
     ],
   )
+})
+
+// Se retiro el 2026-12-22 (SPEC-24, T-24.11): la franja ya dice el lugar.
+test('la columna del servicio no se ofrece ni se pinta, aunque este guardada y activa', () => {
+  assert.equal(CAMPOS_OFRECIDOS.includes('especialidad'), false)
+  assert.equal(CAMPOS_OFRECIDOS.length, CAMPOS_CARTELERA.length - 1)
+  const guardadas = normalizarColumnas([columna('paciente'), columna('especialidad'), columna('consultorio')])
+  assert.deepEqual(columnasActivas(guardadas).map((c) => c.campo), ['paciente', 'consultorio'])
 })
 
 test('cada campo ofrecido tiene definicion, titulo y forma', () => {

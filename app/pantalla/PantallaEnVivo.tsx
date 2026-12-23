@@ -19,7 +19,7 @@
  * por el paso del tiempo. Se ven todas a la vez, ajustadas al televisor que
  * toque; solo si ni con la letra minima caben, se reparten en paginas que
  * rotan, y la rotacion salta a la pagina del consultorio que acaba de llamar
- * (ver `planDeCartelera` y `decidirPagina`).
+ * (ver `planDeTarjetas` y `decidirPagina`).
  *
  * SIN PORTADA. La pantalla pinta los turnos y abre el canal en cuanto carga:
  * tras un apagon o un reinicio del PC, el televisor vuelve solo. El gesto de

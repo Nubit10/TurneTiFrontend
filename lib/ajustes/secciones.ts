@@ -10,7 +10,7 @@
  * (`?abrir=pantallas&pestana=sala|televisores`) siguen sirviendo.
  */
 
-export const SECCIONES_DE_AJUSTES = ['sala', 'horarios', 'cierre', 'nombres'] as const
+export const SECCIONES_DE_AJUSTES = ['sala', 'horarios', 'cierre', 'formatos', 'nombres'] as const
 export type SeccionDeAjustes = (typeof SECCIONES_DE_AJUSTES)[number]
 
 /** Las partes (pestanas) de "Sala de espera", en su orden. */

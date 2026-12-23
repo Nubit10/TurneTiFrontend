@@ -1,10 +1,12 @@
 'use client'
 
 /**
- * Admisiones del administrador (SPEC-50): el UNICO lugar donde se crean los
- * modulos de admisiones, sus ventanillas y quien atiende cada una.
+ * Ventanillas del administrador (SPEC-50): el UNICO lugar donde se crean las
+ * ventanillas y se dice quien atiende cada una. Se llamaba «Admisiones»; en
+ * pantalla, admision es registrar a la persona (SPEC-55).
  *
- * Un modulo es una sala con ventanillas (`desks` en la API). Sus televisores se
+ * Un modulo es una sala con ventanillas (`desks` en la API) y en pantalla se
+ * dice «sala», como en Televisores. Sus televisores se
  * vinculan en Televisores; aqui solo se avisa si ninguno muestra admisiones.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -86,9 +88,9 @@ export default function ModulosDeAdmisionesClient() {
     try {
       for (const v of sala.puestos.filter((p) => p.activo)) await pedir<unknown>(rutaDelPuesto(v.id), { method: 'DELETE' })
       if (quedaVacia(sala)) await pedir<unknown>(rutaDeLaSala(sala.id), { method: 'DELETE' })
-      toast.info('Admisión quitada', sala.nombre)
+      toast.info('Ventanillas quitadas', sala.nombre)
     } catch (error) {
-      toast.error('No se pudo quitar toda la admisión', mensajeDeError(error))
+      toast.error('No se pudieron quitar todas las ventanillas', mensajeDeError(error))
     } finally {
       setQuitando(false)
       setVentana(null)
@@ -100,7 +102,7 @@ export default function ModulosDeAdmisionesClient() {
   if (estado.tipo === 'error') {
     return (
       <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800">
-        <span>No se pudieron cargar las admisiones: {estado.mensaje}</span>
+        <span>No se pudieron cargar las ventanillas: {estado.mensaje}</span>
         <Button size="sm" variant="secondary" onClick={() => void recargar()}>
           Reintentar
         </Button>
@@ -110,7 +112,7 @@ export default function ModulosDeAdmisionesClient() {
 
   const botonNuevo = (
     <Button onClick={() => setVentana({ tipo: 'modulo-nuevo' })}>
-      <Plus size={16} weight="bold" aria-hidden /> Nueva admisión
+      <Plus size={16} weight="bold" aria-hidden /> Nueva sala
     </Button>
   )
 
@@ -118,7 +120,7 @@ export default function ModulosDeAdmisionesClient() {
     <div className="space-y-5">
       {modulos.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-tinta">Admisiones ({modulos.length})</h2>
+          <h2 className="text-base font-bold text-tinta">Salas con ventanillas ({modulos.length})</h2>
           {botonNuevo}
         </div>
       ) : null}
@@ -145,8 +147,8 @@ export default function ModulosDeAdmisionesClient() {
       {modulos.length === 0 ? (
         <EmptyState
           icon={Headset}
-          title="Todavía no hay admisiones"
-          description="Crea la primera con sus ventanillas. Después, en Usuarios, creas las cuentas de quienes llaman (admisionistas) y de quien registra en la entrada (portero)."
+          title="Todavía no hay ventanillas"
+          description="Crea la primera sala con sus ventanillas. Después, en Usuarios, creas las cuentas de quienes llaman (admisionistas) y de quien registra en la entrada (portero)."
           action={botonNuevo}
         />
       ) : (
@@ -197,15 +199,15 @@ export default function ModulosDeAdmisionesClient() {
           if (ventana?.tipo === 'quitar-modulo') void quitarModulo(ventana.sala)
         }}
         loading={quitando}
-        title="Quitar admisión"
+        title="Quitar las ventanillas"
         description={
           ventana?.tipo === 'quitar-modulo'
             ? quedaVacia(ventana.sala)
-              ? `Se borra «${ventana.sala.nombre}» con sus ventanillas.`
+              ? `Se borra la sala «${ventana.sala.nombre}» con sus ventanillas.`
               : `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas, y la sala queda con sus televisores y consultorios.`
             : ''
         }
-        confirmLabel="Quitar admisión"
+        confirmLabel="Quitar ventanillas"
         danger
       />
     </div>
@@ -264,7 +266,7 @@ function TarjetaDelModulo({
                   alQuitar()
                 }}
               >
-                Quitar admisión
+                Quitar todas las ventanillas
               </OpcionDelMenu>
             )}
           </Menu>
@@ -329,7 +331,7 @@ function TarjetaDelModulo({
 
       <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-[13px]', televisores.length ? 'text-tinta-suave' : 'text-amber-800')}>
         <Television size={16} aria-hidden />
-        {televisores.length ? `Sus llamados salen en: ${televisores.map((t) => t.nombre).join(', ')}.` : 'Ningún televisor muestra los llamados de esta admisión.'}
+        {televisores.length ? `Sus llamados salen en: ${televisores.map((t) => t.nombre).join(', ')}.` : 'Ningún televisor muestra los llamados de estas ventanillas.'}
         <Link href={TELEVISORES} className="font-semibold text-brand-700 hover:underline">
           {televisores.length ? 'Ver televisores' : 'Vincular un televisor'}
         </Link>

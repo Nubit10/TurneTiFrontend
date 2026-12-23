@@ -124,7 +124,7 @@ export function VentanaConsultoriosDeLaSala({
       onClose={onClose}
       size="xl"
       title={`Consultorios de ${sala.nombre}`}
-      description="Marca los consultorios que están en esta sala. Las ventanillas de admisiones no van aquí."
+      description="Marca los consultorios que están en esta sala. Las ventanillas no van aquí."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
           <Button variant="secondary" onClick={onClose}>

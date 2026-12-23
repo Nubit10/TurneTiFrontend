@@ -81,3 +81,41 @@ Las columnas siguen siendo las de Ajustes (hasta 5) y el reparto
 - [x] T-24.9 El título «Turnos en atención» y las tarjetas con sus medidas en
   `style`: en un `next dev` abierto antes las clases nuevas de Tailwind no
   existían y el título salía diminuto en el televisor.
+
+## Cartelera compacta y nombres que siempre se leen (22-dic-2026)
+
+- [x] T-24.10 Pedido del dueño, con foto del televisor. Antes: con un turno la
+  tarjeta llenaba media pantalla pegada arriba y, con 12, un nombre largo bajaba a
+  unos 21 px y el consultorio a 18 px, cada nombre con un tamaño distinto. Ahora
+  (`lib/turnos/distribucion-tarjetas.ts`):
+  - La letra del nombre es la mayor que quepa y la misma en todas las tarjetas. Un
+    nombre largo se parte en dos líneas antes que achicarse; solo uno larguísimo
+    achica la suya.
+  - De fábrica, hasta 5 turnos una columna y desde 6, dos. Depende de la cantidad y
+    del espacio, nunca de los nombres. Hasta 15 a la vista; con más, páginas.
+  - Con uno o dos turnos, tarjetas compactas al medio; desde 3 llenan el alto.
+  - La franja dice el lugar completo: «Admisiones · Ventanilla 1», «Consultorio 1 ·
+    Odontología». El detalle baja al cuerpo solo si en la franja achica el lugar.
+  - «NUEVO» va en la franja, junto al lugar: ya no tapa nada.
+  - Medido en el navegador de 1 a 12 turnos a 1920×1080 y 1366×768, con nombres
+    largos y con ventanillas: ningún nombre cortado ni salido. A 1920×1080 el nombre
+    va de 92 px (uno) a 45 px (12 cortos) o 35 px (12 largos).
+  - `planDeCartelera` (`distribucion-cartelera.ts`) ya no lo usa ninguna pantalla;
+    queda con sus pruebas hasta que el dueño diga si se borra.
+
+## Sin la columna «Servicio» (22-dic-2026)
+
+- [x] T-24.11 Pedido del dueño: «C. EXT.» y «ODONT.» sobraban bajo el nombre, porque la
+  franja ya dice el lugar; dos consultorios con el mismo número los distingue la voz. Era la
+  columna «Servicio» de Ajustes → Sala de espera → Cartelera → Columnas.
+  - Se retiró: no se pinta aunque esté guardada, no se ofrece y no se manda al guardar los
+    ajustes. De fábrica quedan Paciente y N.º. Si era la única encendida, se enciende Paciente.
+  - Salió también «Columna Servicio» de cada televisor (SPEC-34), que solo cambiaba esa
+    columna, y el interruptor «Ícono del servicio junto al número», que no pintaba nada desde
+    T-24.8.
+  - En Abreviaturas ya no se sugieren servicios; los guardados se marcan y se pueden quitar.
+  - La franja no repite la abreviatura: el Backend manda el servicio abreviado y podía salir
+    «C. EXT. CONSULTA EXTERNA 1». Ahora «CONSULTA EXTERNA 1», o «CONSULTORIO 1» si el nombre
+    no dice el servicio (`partesDeConsultorio`).
+  - Programa, Especialidad, Médico, Hora y Documento siguen disponibles.
+  - Al Backend: `docs/backend/prompt-cartelera-sin-servicio.md` (`serviceName` completo).

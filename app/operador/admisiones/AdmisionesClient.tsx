@@ -4,7 +4,7 @@
  * Registro de llegada en admisiones.
  *
  * Es el paso que convierte una cita de la agenda en un turno en espera: el
- * paciente llega, da su documento, el funcionario confirma que se presento y
+ * paciente llega, da su documento o su nombre, el funcionario confirma que se presento y
  * desde ese momento aparece en la fila de su profesional.
  *
  * El documento y el nombre completo solo se ven aqui, en una pantalla con
@@ -15,7 +15,10 @@
  * grande, el consultorio, el medico, la hora y cuantos van antes. Es la misma
  * ventana de Citas y de la Agenda (`ComprobanteDeLlegada`).
  *
- * Backend: `POST /appointments/search { document }` y
+ * Un solo campo (SPEC-58): con numeros busca por documento; sin numeros, por
+ * nombre. Los pacientes de Kubapp llegan sin documento.
+ *
+ * Backend: `POST /appointments/search { document } | { name }` y
  * `POST /appointments/:id/arrival` (ver `lib/contratos/llegada.ts`).
  *
  * DISEÑO: las tres piezas (buscar, comprobante, citas) son secciones del mismo
@@ -28,9 +31,9 @@ import {
   ArrowClockwise,
   CheckCircle,
   FileText,
-  IdentificationCard,
   MagnifyingGlass,
   Prohibit,
+  User,
   UserFocus,
   WifiSlash,
 } from '@phosphor-icons/react/dist/ssr'
@@ -49,11 +52,8 @@ import { esReintentable, type ResultadoDeCarga } from '@/lib/api/reintento'
 import { horaCorta, hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
 import type { Cita } from '@/lib/turnos/types'
 import { RUTA_BUSQUEDA_DE_CITAS } from '@/lib/contratos/llegada'
-import { busquedaDesdeBackend, conQuienEsLaCita, ETIQUETA_DEL_TURNO, type CitaDeAdmision } from '@/lib/citas/llegada'
+import { busquedaDesdeBackend, busquedaEscrita, conQuienEsLaCita, ETIQUETA_DEL_TURNO, MAXIMO_DE_LA_BUSQUEDA, type CitaDeAdmision } from '@/lib/citas/llegada'
 import { useRegistroDeLlegada } from '@/components/citas/ComprobanteDeLlegada'
-
-/** Digitos minimos antes de consultar: menos que esto da media EPS. */
-const MINIMO_DIGITOS = 4
 
 /** "jueves, 11 de septiembre" — para que no haya duda de que no es hoy. */
 function fechaLarga(iso: string) {
@@ -73,8 +73,8 @@ const etiquetaEstado: Record<Cita['estado'], { texto: string; tono: 'blue' | 'gr
 }
 
 export default function AdmisionesClient() {
-  const [documento, setDocumento] = useState('')
-  // El documento que de verdad se consulta. Lo pone la pausa al escribir o,
+  const [escrito, setEscrito] = useState('')
+  // Lo que de verdad se consulta. Lo pone la pausa al escribir o,
   // sin esperar, el boton Buscar / la tecla Enter.
   const [consulta, setConsulta] = useState('')
   const [citas, setCitas] = useState<CitaDeAdmision[] | null>(null)
@@ -89,12 +89,12 @@ export default function AdmisionesClient() {
   const [falloBusqueda, setFalloBusqueda] = useState<{ mensaje: string; reintentable: boolean } | null>(null)
 
   // Busca sola al dejar de escribir.
-  const documentoDiferido = useValorConRetraso(documento, 400)
+  const escritoDiferido = useValorConRetraso(escrito, 400)
   useEffect(() => {
-    setConsulta(documentoDiferido.trim())
-  }, [documentoDiferido])
+    setConsulta(escritoDiferido.trim())
+  }, [escritoDiferido])
 
-  // La ultima busqueda gana: la respuesta de un documento que el operador ya
+  // La ultima busqueda gana: la respuesta de un paciente que el operador ya
   // reemplazo al seguir escribiendo se descarta.
   const busquedas = useUltimaPeticion()
   const buscadoRef = useRef<string | null>(null)
@@ -102,25 +102,26 @@ export default function AdmisionesClient() {
   const buscar = useCallback(async (): Promise<ResultadoDeCarga> => {
     const buscado = consulta
     const peticion = busquedas.iniciar()
-    // Otro documento: se vacia la lista. El mismo (recarga tras la llegada):
+    // Otro paciente: se vacia la lista. El mismo (recarga tras la llegada):
     // la lista se queda y se cambia sola al llegar la respuesta.
-    const mismoDocumento = buscadoRef.current === buscado
+    const elMismo = buscadoRef.current === buscado
     buscadoRef.current = buscado
-    if (!mismoDocumento) {
+    if (!elMismo) {
       setCitas(null)
       setOtras([])
     }
     setFalloBusqueda(null)
-    if (buscado.length < MINIMO_DIGITOS) {
+    const { cuerpo: pedido } = busquedaEscrita(buscado)
+    if (!pedido) {
       setBuscando(false)
       return
     }
-    setBuscando(!mismoDocumento)
+    setBuscando(!elMismo)
     try {
-      // Por POST y en el cuerpo: en la URL, la cedula quedaba en el log del servidor.
+      // Por POST y en el cuerpo: en la URL, la cedula o el nombre quedaban en el log del servidor.
       const cuerpo = await pedir<unknown>(RUTA_BUSQUEDA_DE_CITAS, {
         method: 'POST',
-        body: JSON.stringify({ document: buscado }),
+        body: JSON.stringify(pedido),
         signal: peticion.signal,
       })
       if (!peticion.esVigente()) return 'reemplazada'
@@ -142,7 +143,7 @@ export default function AdmisionesClient() {
   }, [consulta, busquedas])
 
   // Con reintento: un corte de red no deja al operador esperando a que vuelva
-  // a escribir el mismo documento, que antes no buscaba de nuevo.
+  // a escribir lo mismo, que antes no buscaba de nuevo.
   const reintentarBusqueda = useCargaConReintento(buscar)
 
   /*
@@ -159,14 +160,15 @@ export default function AdmisionesClient() {
 
   // Canal en vivo (SPEC-21): con un paciente a la vista, cualquier cambio
   // (otra ventanilla le registro la llegada, lo llamaron) vuelve a buscarlo.
-  useRecargaEnVivo(rebuscar, { activo: consulta.length >= MINIMO_DIGITOS })
+  useRecargaEnVivo(rebuscar, { activo: busquedaEscrita(consulta).cuerpo !== null })
 
-  /** Buscar ya, sin esperar la pausa. Con el mismo documento, vuelve a consultar. */
+  /** Buscar ya, sin esperar la pausa. Con lo mismo escrito, vuelve a consultar. */
   function buscarAhora(evento: React.FormEvent) {
     evento.preventDefault()
-    const buscado = documento.trim()
-    if (buscado.length < MINIMO_DIGITOS) {
-      toast.info('Documento incompleto', `Escribe al menos ${MINIMO_DIGITOS} dígitos.`)
+    const buscado = escrito.trim()
+    const { falta } = busquedaEscrita(buscado)
+    if (falta) {
+      toast.info('Escribe un poco más', falta)
       return
     }
     if (buscado === consulta) void reintentarBusqueda()
@@ -174,40 +176,38 @@ export default function AdmisionesClient() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       <Card padded={false}>
         <CardHeader>
           <div className="min-w-0">
             <CardTitle>Buscar al paciente</CardTitle>
-            <CardDescription>Las citas del día aparecen solas al escribir el documento.</CardDescription>
+            <CardDescription>Sus citas aparecen solas al escribir.</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={buscarAhora}>
             <label
-              htmlFor="documento-paciente"
+              htmlFor="buscar-paciente"
               className="mb-1.5 block text-[13px] font-medium text-slate-700"
             >
-              Número de documento
+              Documento o nombre
             </label>
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="relative min-w-0 flex-1">
-                <IdentificationCard
+                <User
                   size={20}
-                 
                   aria-hidden="true"
                   className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
-                  id="documento-paciente"
+                  id="buscar-paciente"
                   type="text"
-                  inputMode="numeric"
-                  maxLength={20}
+                  maxLength={80}
                   autoComplete="off"
                   autoFocus
-                  value={documento}
-                  onChange={(e) => setDocumento(e.target.value)}
-                  placeholder="Cédula del paciente"
+                  value={escrito}
+                  onChange={(e) => setEscrito(e.target.value)}
+                  placeholder="Cédula, o nombre y apellido"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-base font-semibold tabular-nums text-slate-900 outline-none transition placeholder:font-medium placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
                 />
               </div>
@@ -259,8 +259,8 @@ export default function AdmisionesClient() {
       ) : citas === null ? (
         <EmptyState
           icon={UserFocus}
-          title="Busca por documento"
-          description="Escribe el número de documento del paciente para ver sus citas de hoy y registrar su llegada."
+          title="Busca por documento o por nombre"
+          description="Escribe la cédula o el nombre del paciente para ver sus citas de hoy y registrar su llegada."
         />
       ) : citas.length === 0 ? (
         <EmptyState
@@ -268,8 +268,8 @@ export default function AdmisionesClient() {
           title="No tiene cita para hoy"
           description={
             otras.length > 0
-              ? 'Este paciente sí tiene cita, pero en otra fecha. Mírala abajo y confírmasela; hoy no se le puede registrar la llegada.'
-              : 'Verifica el número. Si el paciente no tiene cita, envíalo a admisiones.'
+              ? 'Sí hay cita, pero en otra fecha. Mírala abajo y confírmasela al paciente; hoy no se le puede registrar la llegada.'
+              : 'Revisa lo que escribiste. También puedes buscarlo por el otro dato: documento o nombre. Si no tiene cita, envíalo a admisiones.'
           }
         />
       ) : (
@@ -277,7 +277,11 @@ export default function AdmisionesClient() {
           <CardHeader>
             <div className="min-w-0">
               <CardTitle>Citas de hoy ({citas.length})</CardTitle>
-              <CardDescription>Confirma la llegada de la cita que corresponda.</CardDescription>
+              <CardDescription>
+                {citas.length >= MAXIMO_DE_LA_BUSQUEDA
+                  ? `Se muestran las primeras ${MAXIMO_DE_LA_BUSQUEDA}. Si no está, escribe el nombre completo o el documento.`
+                  : 'Confirma la llegada de la cita que corresponda.'}
+              </CardDescription>
             </div>
           </CardHeader>
           <ul className="divide-y divide-slate-100">
@@ -298,9 +302,9 @@ export default function AdmisionesClient() {
                     {horaCorta(cita.horaCita)}
                   </span>
                   <div className="min-w-[12rem] flex-1">
-                    <p className="truncate text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
+                    <p className="break-words text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
                     {conQuienEsLaCita(cita) ? <p className="mt-0.5 text-sm font-medium text-slate-700">{conQuienEsLaCita(cita)}</p> : null}
-                    <p className="mt-0.5 text-sm tabular-nums text-slate-500">Documento {cita.documentoPaciente}</p>
+                    {cita.documentoPaciente ? <p className="mt-0.5 text-sm tabular-nums text-slate-500">Documento {cita.documentoPaciente}</p> : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-3">
                     {turno ? (
@@ -372,7 +376,7 @@ export default function AdmisionesClient() {
             {otras.map((cita) => (
               <li key={cita.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
+                  <p className="break-words text-base font-semibold text-slate-900">{cita.nombrePaciente}</p>
                   <p className="mt-1 whitespace-nowrap text-sm font-medium text-amber-700 first-letter:uppercase">
                     {fechaLarga(cita.horaCita)} · {horaCorta(cita.horaCita)}
                   </p>

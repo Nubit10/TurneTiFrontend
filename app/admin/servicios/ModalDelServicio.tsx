@@ -76,7 +76,7 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
   const idFormulario = useId()
   const idPestanas = useId()
 
-  /** Sus ventanillas viven en Admisiones: aqui solo cambia de nombre (SPEC-52). */
+  /** Sus ventanillas viven en Ventanillas: aqui solo cambia de nombre (SPEC-52). */
   const esAdmisiones = servicio?.esAdmisiones === true
   const eraConsultorio = servicio?.modoFila === 'POR_PROFESIONAL'
   const esConsultorio = datos.modoFila === 'POR_PROFESIONAL'
@@ -148,9 +148,9 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
       ) : null}
       {esAdmisiones ? (
         <Nota>
-          Es el servicio de las ventanillas de admisiones. Sus ventanillas se crean, se activan y se quitan en{' '}
+          Es el servicio de quienes llegan sin cita. Desde dónde se les llama se configura en{' '}
           <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
-            Admisiones
+            Ventanillas
           </Link>
           .
         </Nota>
@@ -167,7 +167,7 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
       }}
       size="xl"
       title={servicio ? servicio.nombre : 'Nuevo servicio'}
-      description={esAdmisiones ? 'Ventanillas de admisiones' : servicio ? ETIQUETA_MODO[servicio.modoFila] : 'Elige cómo atiende y ponle un nombre.'}
+      description={esAdmisiones ? 'Se llama desde las ventanillas' : servicio ? ETIQUETA_MODO[servicio.modoFila] : 'Elige cómo atiende y ponle un nombre.'}
       footer={
         puedeEditar ? (
           <>
