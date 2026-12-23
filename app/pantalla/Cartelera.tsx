@@ -237,36 +237,45 @@ function Tabla({ filas, referencia, columnas, abreviaturas, pantalla, resaltes, 
     resaltado && indiceResaltado >= 0 ? { clave: resaltado, pagina: Math.floor(indiceResaltado / plan.porPagina), vez: resaltes.contador } : null,
   )
   const visibles = tarjetas.slice(numero * plan.porPagina, (numero + 1) * plan.porPagina)
-  // Equilibradas: la izquierda se llena primero con su mitad (o una mas) y la
-  // derecha lleva el resto (ver `planDeTarjetas`).
-  const bloques = Array.from({ length: plan.bloques }, (_, i) => visibles.slice(i * plan.filasPorBloque, (i + 1) * plan.filasPorBloque))
+  // La izquierda se llena primero, de arriba abajo, y la derecha lleva el resto.
+  // Con un numero impar la ultima va debajo de las dos, a todo lo ancho: el orden
+  // se conserva y no queda un hueco (ver `planDeTarjetas`).
+  const { anchoDeLaUltima } = plan
+  const ultima = anchoDeLaUltima ? visibles.at(-1) : undefined
+  const filasDelBloque = ultima ? plan.filasPorBloque - 1 : plan.filasPorBloque
+  const enColumnas = ultima ? visibles.slice(0, -1) : visibles
+  const bloques = Array.from({ length: plan.bloques }, (_, i) => enColumnas.slice(i * filasDelBloque, (i + 1) * filasDelBloque))
+  const pintar = ({ clave, textos }: (typeof tarjetas)[number], ancho = plan.anchoTarjeta) => (
+    <div key={clave} style={{ height: plan.altoTarjeta, width: ancho }}>
+      <FilaCartelera
+        textos={textos}
+        plan={ancho === plan.anchoTarjeta ? plan : { ...plan, anchoTarjeta: ancho }}
+        destacada={resaltes.resaltados.has(clave)}
+        resaltada={resaltes.resaltados.has(clave)}
+        nueva={resaltes.nuevos.has(clave)}
+      />
+    </div>
+  )
   // Sin medir aun, el plan saldria de un espacio supuesto: mejor un instante en blanco que filas mal
-  // repartidas. Invisible y no oculta, porque el hueco tiene que seguir midiendose.
+  // repartidas. Transparente y no oculta, porque el hueco tiene que seguir midiendose; y no
+  // `invisible`, que se hereda: con «reducir movimiento» cada texto volvia un cuadro despues que
+  // su caja y las tarjetas salian un instante sin nombre.
   const medida = hueco.ancho > 0 && pantalla.ancho > 0
 
   return (
-    <section ref={medirHueco} className={cn('relative h-full w-full min-w-0', !medida && 'invisible')}>
+    <section ref={medirHueco} className={cn('relative h-full w-full min-w-0', !medida && 'opacity-0')}>
       {filas.length > 0 ? (
-        // Con uno o dos turnos sobra alto: las tarjetas van al medio. Con paginas, siempre arriba, para que no salten.
+        // Si sobra alto (una pantalla vertical con pocos turnos), al medio. Con paginas, siempre arriba, para que no salten.
         <div className="flex h-full flex-col" style={{ padding: relleno, justifyContent: paginas > 1 ? 'flex-start' : 'center' }}>
           <div className="flex items-start" style={{ gap: plan.separacionBloques }}>
             {bloques.map((tarjetasDelBloque, i) => (
               // Las dos columnas miden lo mismo; la segunda entra deslizandose desde la derecha.
               <div key={i} className={cn('flex shrink-0 flex-col', i > 0 && 'entra-bloque-tv')} style={{ width: plan.anchoTarjeta, gap: plan.separacionFilas }}>
-                {tarjetasDelBloque.map(({ clave, textos }) => (
-                  <div key={clave} style={{ height: plan.altoTarjeta }}>
-                    <FilaCartelera
-                      textos={textos}
-                      plan={plan}
-                      destacada={resaltes.resaltados.has(clave)}
-                      resaltada={resaltes.resaltados.has(clave)}
-                      nueva={resaltes.nuevos.has(clave)}
-                    />
-                  </div>
-                ))}
+                {tarjetasDelBloque.map((tarjeta) => pintar(tarjeta))}
               </div>
             ))}
           </div>
+          {ultima && anchoDeLaUltima ? <div style={{ marginTop: plan.separacionFilas }}>{pintar(ultima, anchoDeLaUltima)}</div> : null}
         </div>
       ) : (
         // Sin llamados: un aviso grande y centrado, que se lee desde la sala.

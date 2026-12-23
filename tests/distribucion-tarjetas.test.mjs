@@ -19,6 +19,7 @@ const PANTALLAS = {
   '1920x1080 video abajo': { pantalla: { ancho: 1920, alto: 1080 }, hueco: { ancho: 1850, alto: 330 } },
   '1024x768 (4:3)': { pantalla: { ancho: 1024, alto: 768 }, hueco: { ancho: 660, alto: 555 } },
   '1080x1920 (vertical)': { pantalla: { ancho: 1080, alto: 1920 }, hueco: { ancho: 1010, alto: 1610 } },
+  '1080x1920 (vertical, con el video al lado)': { pantalla: { ancho: 1080, alto: 1920 }, hueco: { ancho: 680, alto: 1690 } },
 }
 const LARGOS = ['MARIA DEL CARMEN RODRIGUEZ DE LA OSSA', 'JUAN SEBASTIAN MARTINEZ BUSTAMANTE', 'SOFIA ALEJANDRA CASTAÑEDA VILLADIEGO', 'JHON JAIRO BALLESTEROS CONTRERAS']
 const CORTOS = ['JESUS ALVAREZ', 'ANA RUIZ', 'LUIS PEREZ', 'SOFIA MARTINEZ']
@@ -51,6 +52,18 @@ for (const [nombre, caso] of Object.entries(PANTALLAS)) {
   })
 }
 
+test('el consultorio nunca se corta: sin su numero, el paciente no sabe a donde ir', () => {
+  for (const [nombre, caso] of Object.entries(PANTALLAS)) {
+    for (let n = 1; n <= 15; n += 1) {
+      for (const nombres of [CORTOS, LARGOS]) {
+        const lista = tarjetas(n, nombres).map((t, i) => ({ ...t, lugar: i % 4 === 3 ? `Admisiones · Ventanilla ${i + 1}` : `CONSULTA EXTERNA ${i + 1}` }))
+        const plan = planDeTarjetas(caso.hueco, lista, lista, caso.pantalla)
+        for (const t of lista) assert.ok(anchoEnEm(t.lugar) * plan.letraLugar <= anchoDeTextoEn(plan.anchoTarjeta) + 0.5, `${nombre}, ${n} turnos: «${t.lugar}»`)
+      }
+    }
+  }
+})
+
 test('en 1080p, hasta 12 turnos con los nombres mas largos se leen desde el fondo', () => {
   const minima = MINIMO_TEXTO * 1080
   for (let n = 1; n <= 12; n += 1) {
@@ -74,23 +87,43 @@ test('un nombre larguisimo achica solo su letra', () => {
   assert.ok(repartirNombre('MARIA DEL ROSARIO MONTERROSA BUSTAMANTE DE LA ESPRIELLA', plan).letra < plan.letra)
 })
 
-test('de fabrica: hasta 5 una columna, desde 6 dos; y no depende de como se llamen', () => {
+test('de fabrica: hasta 3 una columna, desde 4 dos; y no depende de como se llamen', () => {
   for (let n = 1; n <= 15; n += 1) {
     const [largos, cortos] = [LARGOS, CORTOS].map((nombres) => planCon(FABRICA, n, nombres).plan)
-    assert.equal(largos.bloques, n <= 5 ? 1 : 2, `${n} turnos`)
+    assert.equal(largos.bloques, n <= 3 ? 1 : 2, `${n} turnos`)
     assert.equal(cortos.bloques, largos.bloques)
     assert.equal(cortos.filasPorBloque, Math.ceil(n / largos.bloques))
     assert.ok(cortos.letra >= largos.letra)
   }
 })
 
-test('con uno o dos turnos la tarjeta es compacta; desde tres llenan el alto', () => {
-  assert.ok(planCon(FABRICA, 1, CORTOS).plan.altoTarjeta < FABRICA.hueco.alto * 0.4)
-  for (let n = 3; n <= 12; n += 1) {
-    const { plan } = planCon(FABRICA, n)
-    const usado = plan.filasPorBloque * plan.altoTarjeta + (plan.filasPorBloque - 1) * plan.separacionFilas
-    assert.ok(usado > FABRICA.hueco.alto * 0.97, `${n} turnos: usa ${usado}`)
+test('de 1 a 15 turnos las tarjetas llenan el alto, con nombres cortos o largos', () => {
+  for (let n = 1; n <= 15; n += 1) {
+    for (const nombres of [CORTOS, LARGOS]) {
+      const { plan } = planCon(FABRICA, n, nombres)
+      const usado = plan.filasPorBloque * plan.altoTarjeta + (plan.filasPorBloque - 1) * plan.separacionFilas
+      assert.ok(usado > FABRICA.hueco.alto * 0.97, `${n} turnos: usa ${usado}`)
+    }
   }
+})
+
+test('en dos columnas y con un numero impar, la ultima ocupa las dos: no queda un hueco', () => {
+  for (let n = 1; n <= 15; n += 1) {
+    const { plan } = planCon(FABRICA, n)
+    const esperado = plan.bloques === 2 && n % 2 ? 2 * plan.anchoTarjeta + plan.separacionBloques : null
+    assert.equal(plan.anchoDeLaUltima, esperado, `${n} turnos`)
+    if (esperado) assert.ok(esperado <= FABRICA.hueco.ancho)
+  }
+  // Paginando, la ultima pagina ya trae sus propias tarjetas: ninguna se estira.
+  assert.equal(planCon(FABRICA, 17).plan.anchoDeLaUltima, null)
+})
+
+test('con pocos turnos el nombre aprovecha la pantalla: mas grande cuantos menos hay', () => {
+  const letra = (n) => planCon(FABRICA, n).plan.letra
+  for (let n = 2; n <= 15; n += 1) assert.ok(letra(n) <= letra(n - 1) + 0.01, `${n}: ${letra(n)}`)
+  // Con los nombres mas largos, en pixeles de un 1080p.
+  assert.ok(letra(1) >= 100 && letra(2) >= 75 && letra(3) >= 70)
+  for (const n of [4, 5, 6]) assert.ok(letra(n) >= 52, `${n}: ${letra(n)}`)
 })
 
 test('«NUEVO» solo achica la franja de su tarjeta, y solo si no cabe', () => {

@@ -70,6 +70,27 @@ export function anchoEnEm(texto: string): number {
   return ancho
 }
 
+/** Un texto partido por palabras, y lo que mide su linea mas larga, en em. */
+export interface TextoPartido {
+  lineas: string[]
+  ancho: number
+}
+
+/** El texto en `cuantas` lineas o menos, partido por las palabras que mejor las equilibran. */
+export function partirEnLineas(texto: string, cuantas: number): TextoPartido {
+  const palabras = texto.trim().split(/\s+/)
+  const entero = palabras.join(' ')
+  let mejor: TextoPartido = { lineas: [entero], ancho: anchoEnEm(entero) }
+  if (cuantas <= 1) return mejor
+  for (let corte = 1; corte < palabras.length; corte += 1) {
+    const primera = palabras.slice(0, corte).join(' ')
+    const resto = partirEnLineas(palabras.slice(corte).join(' '), cuantas - 1)
+    const ancho = Math.max(anchoEnEm(primera), resto.ancho)
+    if (ancho < mejor.ancho) mejor = { lineas: [primera, ...resto.lineas], ancho }
+  }
+  return mejor
+}
+
 /** Lo que ocupa un texto en una linea y, partido por la mejor palabra, en dos. En em. */
 export interface AnchoDeTexto {
   unaLinea: number
@@ -77,14 +98,7 @@ export interface AnchoDeTexto {
 }
 
 export function anchoDeTexto(texto: string): AnchoDeTexto {
-  const palabras = texto.trim().split(/\s+/)
-  let dosLineas = anchoEnEm(texto.trim())
-  for (let corte = 1; corte < palabras.length; corte += 1) {
-    const arriba = anchoEnEm(palabras.slice(0, corte).join(' '))
-    const abajo = anchoEnEm(palabras.slice(corte).join(' '))
-    dosLineas = Math.min(dosLineas, Math.max(arriba, abajo))
-  }
-  return { unaLinea: anchoEnEm(texto.trim()), dosLineas }
+  return { unaLinea: anchoEnEm(texto.trim()), dosLineas: partirEnLineas(texto, 2).ancho }
 }
 
 /**

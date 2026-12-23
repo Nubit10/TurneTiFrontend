@@ -177,6 +177,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-63 La cartelera del 1 al 10 y sin huecos | hecha y probada en local; faltan el orden de la liviana (Backend) y verla en el televisor |
 | SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
 | SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
 | SPEC-60 App del televisor y cartelera fija | en progreso: hecha, con el parche de Android aplicado; faltan compilar la app y el televisor real |
@@ -353,6 +354,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-63 T-63.6: entregar al Backend `docs/backend/prompt-orden-de-la-cartelera-liviana.md`: la
+  versión liviana de `/tv` aún ordena por servicio y no por número. T-63.7: que el dueño la vea en
+  el televisor.
 - SPEC-62 T-62.7: que el dueño oiga la simulación en Chrome o Edge (el navegador con que se
   probó no trae voz en español: el orden y las esperas se comprobaron con una voz simulada).
 - SPEC-61 T-61.5 y T-61.6: vincular la cartelera liviana con `admin` y oír un llamado, y abrir
@@ -465,6 +469,14 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — SPEC-63 (captura del dueño): la cartelera va siempre por el número del consultorio
+  (1, 2, 3, 5… y el 4 en su sitio), sea del servicio que sea; al final, los que no tienen número y
+  las ventanillas. Las tarjetas llenan el alto de 1 a 15 turnos: dos columnas desde 4, nombres hasta
+  en tres líneas y, con un número impar, la última a todo lo ancho (con 4, el nombre pasa de 54 a
+  69 px; con 6, de 39 a 57). La franja ya no corta el consultorio en un televisor vertical, y los
+  botones de la Simulación se van solos. Pide al Backend el mismo orden en la cartelera liviana
+  (`docs/backend/prompt-orden-de-la-cartelera-liviana.md`). Pruebas, build y navegador.
 
 - 23-dic-2026 — SPEC-62 (pedido del dueño): «Simulación» (`/admin/simulacion`), solo para los
   administradores de `TURNOS_USUARIOS_DE_PRUEBA`: la cartelera real con llamados inventados o con

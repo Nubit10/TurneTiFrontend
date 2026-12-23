@@ -6,6 +6,7 @@
  * lo que la sala tiene que ver, no de como se dibuja.
  */
 import type { EstadoDelAudio } from './anuncio'
+import { leerLugarYNumero, numeroDelNombre } from './nombre-consultorio'
 import type { CasillaPantalla } from './types'
 
 /**
@@ -98,8 +99,14 @@ export function motivoDeFalloPorEstado(status: number): MotivoDeFalloDeCarga {
  * Antes iban del llamado mas reciente al mas antiguo, asi que con cada llamado
  * las filas cambiaban de lugar: el paciente que ya habia ubicado a su doctor
  * lo perdia de vista, y la sala veia la tabla entera moverse. Ahora el orden
- * es por consultorio y doctor, que no cambia en toda la jornada: al llamar
- * solo cambia el paciente de ESA fila (y se resalta).
+ * no cambia en toda la jornada: al llamar solo cambia el paciente de ESA fila
+ * (y se resalta).
+ *
+ * MANDA EL NUMERO DE LA PUERTA, sea del servicio que sea (el dueño, SPEC-63):
+ * 1, 2, 3, 5... y si llaman en el 4, entra entre el 3 y el 5. Antes iba primero
+ * el nombre del servicio y Odontologia 5 quedaba despues de Consulta externa 9.
+ * Al final, los que no tienen numero («Obstetricia»), por nombre, y las
+ * ventanillas de admisiones.
  *
  * `masReciente` es el ultimo llamado, para lo que la cabecera dice del servicio.
  */
@@ -115,11 +122,29 @@ export function filasDeCartelera(casillas: CasillaPantalla[]): {
   const orden = new Intl.Collator('es', { numeric: true, sensitivity: 'base' })
   const filas = [...llamados].sort(
     (a, b) =>
+      Number(Boolean(a.esAdmision)) - Number(Boolean(b.esAdmision)) ||
+      numeroDeLaPuerta(a) - numeroDeLaPuerta(b) ||
       orden.compare(a.moduloNombre, b.moduloNombre) ||
       orden.compare(a.profesionalNombre ?? '', b.profesionalNombre ?? '') ||
       orden.compare(a.puesto ?? a.moduloId, b.puesto ?? b.moduloId),
   )
   return { filas, masReciente }
+}
+
+/** Mas alla de cualquier puerta (1 a 999). */
+const SIN_NUMERO = 1_000_000
+
+/**
+ * El numero por el que se ordena. Con «Nombre en la pantalla» el servidor manda
+ * `null`: «Consultorio 4B» sigue siendo el 4, pero «Rayos X 2» no es el 2.
+ */
+function numeroDeLaPuerta({ moduloNumero, moduloNombre, esAdmision }: CasillaPantalla): number {
+  if (esAdmision) return SIN_NUMERO
+  if (typeof moduloNumero === 'number') return moduloNumero
+  const { numero } = leerLugarYNumero(moduloNombre)
+  if (numero) return Number(numero)
+  const loDiceElNombre = moduloNumero === undefined || /^\s*cons/i.test(moduloNombre)
+  return (loDiceElNombre ? numeroDelNombre(moduloNombre) : null) ?? SIN_NUMERO
 }
 
 /**

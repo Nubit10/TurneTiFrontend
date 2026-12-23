@@ -93,6 +93,24 @@ test('el orden es por consultorio con su numero, y dentro por doctor', () => {
   assert.deepEqual(filasDeCartelera(lista).filas.map((c) => c.moduloId), ['m3', 'm2', 'm1'])
 })
 
+// El dueño (SPEC-63): «siempre 1, 2, 3...; si no, se pierden los pacientes». Iba
+// primero el nombre del servicio, y Odontologia 5 salia despues de Consulta externa 9.
+const numerado = (numero, servicioNombre) => casilla(numero, { moduloNombre: `${servicioNombre}\u2063${numero}`, moduloNumero: numero, servicioNombre })
+
+test('del 1 al 10, sin importar el servicio; y el 4, cuando lo llaman, entra en su sitio', () => {
+  const lista = [10, 5, 1, 8, 3, 6, 2, 9, 7].map((n) => numerado(n, n % 5 ? 'CONSULTA EXTERNA' : 'ODONTOLOGIA'))
+  const orden = (casillas) => filasDeCartelera(casillas).filas.map((c) => c.moduloNumero)
+  assert.deepEqual(orden(lista), [1, 2, 3, 5, 6, 7, 8, 9, 10])
+  assert.deepEqual(orden([numerado(4, 'CONSULTA EXTERNA'), ...lista]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+})
+
+test('al final, los que no tienen numero y luego las ventanillas de admisiones', () => {
+  const propio = (nombre) => casilla(0, { moduloId: nombre, moduloNombre: nombre, moduloNumero: null })
+  const ventanilla = (n) => casilla(0, { moduloId: `v${n}`, moduloNombre: `Ventanilla ${n}`, moduloNumero: null, esAdmision: true })
+  const { filas } = filasDeCartelera([ventanilla(2), propio('Rayos X 2'), ventanilla(1), propio('Obstetricia'), numerado(12, 'PEDIATRIA'), propio('Consultorio 4B'), numerado(3, 'PEDIATRIA')])
+  assert.deepEqual(filas.map((c) => c.moduloId), ['m3', 'Consultorio 4B', 'm12', 'Obstetricia', 'Rayos X 2', 'v1', 'v2'])
+})
+
 test('los consultorios libres no ocupan fila', () => {
   const casillas = [casilla(1), casilla(2, { turnoId: null, horaLlamado: null })]
   assert.deepEqual(filasDeCartelera(casillas).filas.map((c) => c.moduloId), ['m1'])
