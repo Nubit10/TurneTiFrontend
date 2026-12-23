@@ -35,7 +35,7 @@
  * Admisión, antes «Registrar persona» (seccion `admission-register`):
  *   GET  /api/admissions/rooms               -> SalaDeRegistroDelBackend[]
  *   POST /api/admissions/tickets             { firstName, lastName, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
- *        sin `roomId`: 400 `Elige a qué admisión va.` si la cuenta puede mandar a varias;
+ *        sin `roomId`: 400 `Elige a qué sala va.` si la cuenta puede mandar a varias;
  *        403 en una que no es del portero. `suggested` = la de menos espera
  *        409 { code: 'already_waiting', message, ticket } = ya espera hoy en esa sala
  *   GET  /api/admissions/tickets/mine        -> mis registros de hoy (30, mas nuevos primero)

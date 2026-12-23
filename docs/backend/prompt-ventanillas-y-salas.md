@@ -1,5 +1,7 @@
 # Prompt para el Backend: «admisión» ya no es un lugar (SPEC-55)
 
+> **Hecho el 23-dic-2026** (SPEC-52 del Backend). Queda como historia.
+
 Solo cambian textos en español. Ninguna ruta, campo, llave ni permiso cambia.
 
 ## Qué cambió y por qué

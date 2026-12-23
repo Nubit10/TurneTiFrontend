@@ -1,5 +1,7 @@
 # Prompt para el Backend: la cartelera liviana, del 1 al 10 (SPEC-63)
 
+> **Hecho el 23-dic-2026** (SPEC-52 del Backend). Queda como historia.
+
 ## Qué cambió y por qué
 
 El dueño pidió que el televisor muestre los consultorios siempre por su número: 1, 2, 3, 5… y, si

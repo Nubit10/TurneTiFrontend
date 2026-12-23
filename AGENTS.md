@@ -21,7 +21,7 @@ reinician: no dependas del historial, depende de este archivo.
    implementación (ver `docs/specs/README.md`).
 3. **Al terminar cada tarea:** `npm run verify` en verde; actualiza aquí el
    tablero, el estado y el registro; actualiza la spec. Si cambió una
-   funcionalidad, deja el prompt para el Backend (regla 11). Sube los cambios a
+   funcionalidad, cambia también el Backend (regla 11). Sube los cambios a
    `main` (regla 12).
 
 ## Qué es
@@ -44,7 +44,7 @@ negocio de servidor (ADR-0001).
 
 ## Reglas y decisiones de arquitectura
 
-1. **Solo Frontend.** Nada de Prisma, PostgreSQL, ORM, migraciones ni route
+1. **Este repositorio es solo Frontend** (el Backend está al lado, regla 11). Nada de Prisma, PostgreSQL, ORM, migraciones ni route
    handlers de negocio. Único route handler: `app/api/auth/[...nextauth]`.
    (ADR-0001)
 2. **Un solo contrato con el Backend:** `docs/specs/SPEC-03-contrato-backend.md`
@@ -66,14 +66,15 @@ negocio de servidor (ADR-0001).
 9. Textos en español. Errores que digan la verdad y qué hacer.
 10. No se tocan: bases de datos externas, `.env` del usuario, proyectos de
     referencia, `android-pantalla/` (salvo spec propia).
-11. **Todo cambio de funcionalidad deja su prompt para el Backend** (regla del
-    dueño, 21-dic-2026: él hace el Frontend y otra persona el Backend). Antes de
-    dar la tarea por terminada, preguntarse si pide algo del Backend: campo,
-    ruta, validación, evento o regla. Si sí, escribir
-    `docs/backend/prompt-<tema>.md` listo para copiar (qué cambia y por qué,
-    ruta por ruta con JSON, errores, qué no tocar, pruebas y qué debe devolver),
-    entregarlo al dueño sin esperar a que lo pida y anotarlo en Pendientes. Si
-    no hace falta, decirlo. Primero comprobar en el Swagger que no exista ya.
+11. **Frontend y Backend se cambian juntos** (regla del dueño, 23-dic-2026; reemplaza
+    la de dejar solo un prompt). El Backend está en la carpeta de al lado,
+    `TurneTiFrontend backend` (`Nubit10/TurneTixBackend`). Al recibir un trabajo,
+    preguntar **«¿Vamos a trabajar en ambos o solo en el Frontend?»**, salvo que ya lo
+    haya dicho. Con «ambos»: cambiar también el Backend, con las reglas y la spec de su
+    `AGENTS.md`, correr sus pruebas y comprobar que rutas y campos cuadren
+    (`tests/datos/rutas-del-backend.json` contra `/api/docs-json`). Allá, commit y push
+    solo cuando el dueño lo pida. Con «solo el Frontend»: si algo hace falta del Backend,
+    dejar `docs/backend/prompt-<tema>.md` y anotarlo en Pendientes.
 12. **Todos los cambios se suben siempre a `main`, sin preguntar** (regla del
     dueño, 23-dic-2026). Al terminar, con `npm run verify` en verde: commit en
     `main` y `git push turnetix main`. Sin ramas aparte ni pull requests, salvo
@@ -177,7 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
-| SPEC-63 La cartelera del 1 al 10 y sin huecos | hecha y probada en local; faltan el orden de la liviana (Backend) y verla en el televisor |
+| SPEC-63 La cartelera del 1 al 10 y sin huecos | hecha y probada en local, también en la liviana; falta verla en el televisor |
 | SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
 | SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
 | SPEC-60 App del televisor y cartelera fija | en progreso: hecha, con el parche de Android aplicado; faltan compilar la app y el televisor real |
@@ -354,9 +355,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
-- SPEC-63 T-63.6: entregar al Backend `docs/backend/prompt-orden-de-la-cartelera-liviana.md`: la
-  versión liviana de `/tv` aún ordena por servicio y no por número. T-63.7: que el dueño la vea en
-  el televisor.
+- SPEC-63 T-63.7: que el dueño vea la cartelera en el televisor.
 - SPEC-62 T-62.7: que el dueño oiga la simulación en Chrome o Edge (el navegador con que se
   probó no trae voz en español: el orden y las esperas se comprobaron con una voz simulada).
 - SPEC-61 T-61.5 y T-61.6: vincular la cartelera liviana con `admin` y oír un llamado, y abrir
@@ -368,10 +367,6 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   solo; repetirlo no crea ni mueve; un Excel con otros títulos se configura y luego entra solo;
   la admisionista ve solo el mensaje; llegada por nombre y citas sin documento). El 22-dic-2026
   el 3010 estaba apagado.
-- SPEC-24 T-24.11: entregar al Backend `docs/backend/prompt-cartelera-sin-servicio.md`
-  (`serviceName` completo en la cartelera, sin la columna `service`). No es urgente.
-- SPEC-55: entregar al Backend `docs/backend/prompt-ventanillas-y-salas.md` (solo textos: la
-  descripción del Portero y los errores que dicen «admisión» por la sala).
 - El túnel ya no es requisito para probar (el dueño, 22-dic-2026): el Backend está en
   este equipo. Las pruebas pendientes "por el túnel" se hacen en local contra el 3010.
 - El 3010 ya tiene la versión nueva del Backend (22-dic-2026: su fase 2, SPEC-44 y
@@ -469,6 +464,13 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 23-dic-2026 — Frontend y Backend al día (pedido del dueño: «que todo cuadre»). Regla 11 nueva: se
+  cambian los dos. En el Backend (su SPEC-52) quedaron hechos los tres pedidos que seguían sin
+  aplicar: la cartelera liviana va del 1 al 10 con las mismas tarjetas (SPEC-63 T-63.6), el servicio
+  llega completo (SPEC-24 T-24.11) y los mensajes dicen «sala» y «ventanilla» (SPEC-55). Además, las
+  abreviaturas de programas y especialidades de Ajustes ya llegan al televisor: se guardaban, pero
+  el Backend no las aplicaba. Las 207 rutas del Backend son las mismas que conoce el Frontend.
 
 - 23-dic-2026 — SPEC-63 (captura del dueño): la cartelera va siempre por el número del consultorio
   (1, 2, 3, 5… y el 4 en su sitio), sea del servicio que sea; al final, los que no tienen número y

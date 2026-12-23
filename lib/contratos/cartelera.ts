@@ -47,9 +47,8 @@ export interface SlotDeLaCartelera {
   seat: string
   serviceId: string
   /**
-   * El servicio, ya abreviado si tiene abreviatura. Se pidio que venga siempre
-   * completo (`docs/backend/prompt-cartelera-sin-servicio.md`): con el se arma
-   * la franja, y la columna `service` ya no se muestra.
+   * El servicio, siempre completo (SPEC-52 del Backend): con el se arma la franja,
+   * y la columna `service` ya no se muestra. `program` y `specialty` si llegan abreviados.
    */
   serviceName: string
   professionalId: string | null

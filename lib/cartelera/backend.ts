@@ -4,7 +4,7 @@
  * (`GET/PUT /api/settings/board`) a los tipos internos en español, para que
  * la cartelera, "Turnos en curso" y los editores de Ajustes no cambien.
  *
- * Lo que el Backend ya resolvio (servicio abreviado o cambiado por programa,
+ * Lo que el Backend ya resolvio (programa y especialidad con su abreviatura,
  * numero del consultorio) viaja en `servicioEnLaSala` y `consultorioEnLaSala`
  * y no se recalcula: por eso la foto llega con `abreviaturas: []`.
  *

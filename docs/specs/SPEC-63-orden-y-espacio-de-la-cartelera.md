@@ -64,5 +64,5 @@ ancho) se descartó: el dueño la vio demasiado grande.
 - [x] T-63.4 Botones de la Simulación que se van solos.
 - [x] T-63.5 Vista en `/pantalla/muestra` de 1 a 10 turnos (1920×1080), y casos en 1366×768 y
   1080×1920; y la Simulación llamando en vivo.
-- [ ] T-63.6 El Backend aplica `docs/backend/prompt-orden-de-la-cartelera-liviana.md`.
+- [x] T-63.6 El Backend aplicó el mismo orden y las mismas tarjetas en la liviana (su SPEC-52).
 - [ ] T-63.7 Que el dueño la vea en el televisor.

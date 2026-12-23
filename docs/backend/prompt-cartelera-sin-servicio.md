@@ -1,5 +1,7 @@
 # Prompt para el Backend: la cartelera ya no muestra la columna «Servicio» (SPEC-24, T-24.11)
 
+> **Hecho el 23-dic-2026** (SPEC-52 del Backend). Queda como historia.
+
 ## Qué cambió y por qué
 
 En el televisor, bajo el nombre del paciente salía «C. EXT.» u «ODONT.». Sobraba: la franja de
