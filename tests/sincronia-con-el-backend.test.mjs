@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { seccionesDelMenu, puedeVerSeccion, primeraRutaPermitida, seccionesRepartibles, tieneMiCuenta } = await import('@/lib/permissions/rutas')
+const { seccionesDelMenu, puedeVerSeccion, primeraRutaPermitida, seccionesRepartibles } = await import('@/lib/permissions/rutas')
 const { rutaInicialPorRol } = await import('@/lib/auth-routing')
 const { cuerpoDeUsuario, usuarioDesdeBackend } = await import('@/lib/usuarios/backend')
 const { destinosDesdeBackend } = await import('@/lib/citas/backend')
@@ -18,7 +18,6 @@ test('el super administrador solo ve Negocios, y nadie mas lo ve', () => {
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/plataforma/negocios'), false)
   assert.equal(puedeVerSeccion('ADMISIONISTA', ['/plataforma/negocios'], '/plataforma/negocios'), false)
   assert.ok(!seccionesRepartibles.some((s) => s.href === '/plataforma/negocios'))
-  assert.equal(tieneMiCuenta('PLATAFORMA'), true)
 })
 
 test('editar a una admisionista le conserva las llegadas y la pantalla abierta', () => {
@@ -26,7 +25,7 @@ test('editar a una admisionista le conserva las llegadas y la pantalla abierta',
   const usuario = usuarioDesdeBackend({ id: 'u1', username: 'ana', fullName: 'Ana', role: 'ADMISSIONS', sections: llaves, isActive: true })
   assert.deepEqual(usuario.secciones, ['/operador/admisiones', '/operador/pantalla', '/operador/agenda', '/admin/turnos', '/acciones/gestionar-pines'])
   const cuerpo = cuerpoDeUsuario({
-    nombre: 'Ana', usuario: 'ana', rol: 'ADMISIONISTA', area: '', password: '', secciones: usuario.secciones, salaId: null, entraCon: 'LOCAL', usuarioExterno: '',
+    nombre: 'Ana', usuario: 'ana', rol: 'ADMISIONISTA', area: '', password: '', secciones: usuario.secciones, salaId: null,
   }, true)
   assert.deepEqual(cuerpo.sections, llaves)
 })

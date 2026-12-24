@@ -38,6 +38,8 @@ export interface CambioPedido {
   rol?: RolUsuario
   secciones?: string[] | null
   password?: string
+  /** Solo al cambiar la contrasena propia: si escribio bien la actual (lo comprueba el Backend). */
+  passwordActual?: 'falta' | 'mal' | 'bien'
   activo?: boolean
 }
 
@@ -117,8 +119,14 @@ export function revisarCambio(actor: Actor, objetivo: Usuario, cambio: CambioPed
 
   // Cambiar la clave propia exige la actual: sin eso, una sesion olvidada
   // abierta basta para apropiarse de la cuenta.
-  if (esYo && cambio.password !== undefined) {
-    return { motivo: 'Tu propia contraseña se cambia desde Mi cuenta, con la contraseña actual.', estado: 403 }
+  if (esYo && cambio.password !== undefined && cambio.passwordActual !== 'bien') {
+    return {
+      motivo:
+        cambio.passwordActual === 'mal'
+          ? 'La contraseña actual no es correcta.'
+          : 'Para cambiar tu propia contraseña, escribe también la actual.',
+      estado: 400,
+    }
   }
 
   const rolResultante = cambio.rol ?? objetivo.rol

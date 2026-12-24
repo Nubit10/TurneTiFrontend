@@ -1,6 +1,6 @@
 # SPEC-44 — Entrar con el usuario del sistema del negocio
 
-Estado: en progreso (13-dic-2026).
+Estado: retirada (24-dic-2026) por la SPEC-65: solo se entra con cuentas de Turnetix.
 Origen: SPEC-33 del Backend («Entrar con el usuario del sistema del
 negocio»). Aquí es SPEC-44 porque SPEC-33 ya es Estadísticas. Se suma a
 SPEC-37 (Integraciones), SPEC-42 (conector) y SPEC-39 (Usuarios).

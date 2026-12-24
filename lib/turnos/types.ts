@@ -25,6 +25,7 @@
  * lleva `modoFila`.
  */
 import type { Abreviatura, ColumnaCartelera } from './columnas-cartelera'
+import type { IconoDelLugar } from './icono-del-lugar'
 import type { VozDelLlamado } from './voz-del-llamado'
 
 /**
@@ -733,6 +734,8 @@ export interface CasillaPantalla {
    */
   esAdmision?: boolean
   salaId?: string
+  /** Diente o fonendoscopio, segun el Backend; `null` en una ventanilla. Si falta, se deduce (`iconoDelLugar`). */
+  icono?: IconoDelLugar | null
   /**
    * Lo que va en la columna "Servicio" tal como lo resolvio el Backend (ya
    * abreviado o cambiado por programa/especialidad, SPEC-22). Si viene, la

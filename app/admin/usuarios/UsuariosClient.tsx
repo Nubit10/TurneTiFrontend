@@ -4,19 +4,23 @@
  * Administracion de usuarios internos (requerimiento seccion 16), contra
  * `/api/users` del Backend (SPEC-39).
  *
- * Roles: Administrador, Admisionista (antes Operador) y Portero. La ficha va en
- * dos pasos (SPEC-56): la cuenta y donde trabaja. Al portero se le dice a que
- * salas puede mandar; a la admisionista, su ventanilla o que la elija al entrar
- * (SPEC-53) y a que consultorios envia (SPEC-47), con sus permisos plegados
- * debajo. El portero no tiene secciones: solo registra personas.
+ * Roles: Administrador, Admisionista (antes Operador) y Portero. La ficha va por
+ * pasos (SPEC-56, SPEC-65): la cuenta, donde atiende y, en la admisionista, sus
+ * permisos. Al portero se le dice a que salas puede mandar; a la admisionista, si
+ * atiende en una ventanilla (SPEC-53) y a que consultorios envia (SPEC-47), o si
+ * solo trabaja con los consultorios. El portero no tiene secciones.
+ *
+ * Todos entran con el usuario y la contraseña de esta ficha. La cuenta propia se
+ * cambia tambien aqui (reemplaza a «Mi cuenta», SPEC-65).
  *
  * No se borran usuarios, se desactivan: el historico de turnos guarda quien
  * llamo cada uno y ese rastro no puede quedar huerfano.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
-import { CaretLeft, CaretRight, Key, MapPin, Plus, SignIn, UsersThree } from '@phosphor-icons/react/dist/ssr'
+import { useRouter } from 'next/navigation'
+import { CaretLeft, CaretRight, MapPin, Plus, UsersThree } from '@phosphor-icons/react/dist/ssr'
+import { releerMiCuenta, salirTrasCambiarLaContrasena } from '@/app/actions/auth'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -25,12 +29,12 @@ import Modal from '@/components/ui/Modal'
 import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import EmptyState from '@/components/ui/EmptyState'
 import { toast } from '@/components/ui/toast'
-import { Campo, Entrada, Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
+import { Campo, Entrada, Interruptor, InterruptorConAyuda, Tabla, TablaSkeleton } from '@/components/admin/Campos'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import {
   ACCION_ADMISIONES_EN_CUALQUIER_ORDEN,
+  SECCION_ADMISIONES,
   SECCION_REGISTRAR_PERSONA,
-  agruparSecciones,
   seccionesRepartibles as catalogoSecciones,
   seccionesDelRol,
 } from '@/lib/permissions/rutas'
@@ -40,22 +44,20 @@ import { RUTA_SALAS } from '@/lib/contratos/salas'
 import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import {
   ROLES_DE_RESPALDO,
+  cuerpoDeMiCuenta,
   cuerpoDeUsuario,
-  motivoDeRegistrar,
   porterosActivos,
   rolesDesdeBackend,
   type RolDisponible,
 } from '@/lib/usuarios/backend'
+import { atiendeEnVentanilla, conPermiso, conVentanilla, pantallasEncendidas, permisosDeLaFicha } from '@/lib/usuarios/permisos'
 import type { RolDelNegocioLocal, RolUsuario, Usuario } from '@/lib/usuarios/types'
 import { consultoriosParaEnviar, type CatalogoDeTelevisores } from '@/app/admin/pantallas/useSalas'
 import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
-import { ConsultoriosParaEnviar, SalasDelPortero, VentanillaDeLaAdmisionista } from './DondeTrabaja'
-import { PermisosDeLaAdmisionista, TarjetasDeRol } from './PiezasDeLaFicha'
-import type { FuenteDeIngreso } from '@/lib/contratos/inicio-de-sesion-externo'
-import { nombreDelSistema } from '@/lib/integraciones/inicio-de-sesion'
-import { useProveedorDeIngreso } from '@/app/admin/integraciones/useInicioDeSesionExterno'
-import { cn } from '@/lib/ui'
+import { ComoAtiende, ConsultoriosParaEnviar, SalasDelPortero, SinVentanilla, VentanillaDeLaAdmisionista } from './DondeTrabaja'
+import { PermisosDeLaCuenta } from './PermisosDeLaCuenta'
+import { EntradaDeContrasena, TarjetasDeRol } from './PiezasDeLaFicha'
 
 type Formulario = {
   nombre: string
@@ -63,6 +65,8 @@ type Formulario = {
   rol: RolDelNegocioLocal
   area: string
   password: string
+  /** Solo al cambiar la contraseña propia. */
+  passwordActual: string
   /** Rutas del menu de la admisionista; `null` = las de su rol. */
   secciones: string[] | null
   /** Portero: a que admisiones manda; null = a todas. */
@@ -73,10 +77,6 @@ type Formulario = {
   salaId: string | null
   /** SPEC-47: consultorios a los que envia la admisionista. */
   consultorioIds: string[]
-  /** SPEC-44: contrasena de DigiTurno o usuario del sistema del negocio. */
-  entraCon: FuenteDeIngreso
-  /** Su usuario alla; vacio = el mismo de DigiTurno. */
-  usuarioExterno: string
 }
 
 const FORMULARIO_VACIO: Formulario = {
@@ -85,31 +85,31 @@ const FORMULARIO_VACIO: Formulario = {
   rol: 'ADMISIONISTA',
   area: '',
   password: '',
+  passwordActual: '',
   secciones: null,
   admisionIds: null,
   ventanillaId: null,
   salaId: null,
   consultorioIds: [],
-  entraCon: 'LOCAL',
-  usuarioExterno: '',
 }
 
-const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Dónde', 'Acceso', 'Creado', 'Estado']
+const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Dónde atiende', 'Permisos', 'Creado', 'Estado']
 
 /** Las que se pueden repartir; el nombre a mostrar sale de `nombreDeSeccion`. */
 const hrefsRepartibles = new Set(catalogoSecciones.map((seccion) => seccion.href))
 
-/** Las que van en interruptores propios y no con las demas secciones. */
-const CON_INTERRUPTOR = new Set([SECCION_REGISTRAR_PERSONA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
+/** Los que una cuenta nueva no trae encendidos: registrar es del portero, y el orden de llegada es la regla. */
+const APAGADAS_AL_CREAR = new Set([SECCION_REGISTRAR_PERSONA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
 
-/** Cuantas secciones se nombran en la tabla antes de resumir el resto. */
+/** Cuantos permisos se nombran en la tabla antes de resumir el resto. */
 const SECCIONES_VISIBLES = 3
 
 function resumenDeAcceso(formulario: Formulario) {
   if (formulario.rol === 'ADMINISTRADOR') return 'acceso a todo el sistema'
   if (formulario.rol === 'PORTERO') return 'solo registra personas'
-  if (!formulario.secciones) return 'las secciones de admisionista'
-  return `${formulario.secciones.length} sección(es)`
+  if (!formulario.secciones) return 'los permisos de admisionista'
+  const cuantos = pantallasEncendidas(formulario.secciones)
+  return cuantos === 1 ? '1 permiso' : `${cuantos} permisos`
 }
 
 /** Si cambio el nombre de entrada, se dice en el aviso: es lo que necesita para volver a entrar. */
@@ -123,22 +123,15 @@ function Acceso({ usuario, nombresSecciones }: { usuario: Usuario; nombresSeccio
   if (usuario.rol === 'ADMINISTRADOR') return <span className="text-sm font-semibold text-slate-500">Todo el sistema</span>
   if (usuario.rol === 'PORTERO') return <span className="text-sm font-semibold text-slate-500">Registra personas</span>
 
-  if (!usuario.secciones || usuario.secciones.length === 0) {
-    return (
-      <div className="flex flex-col gap-0.5">
-        <Badge tone="slate">Su rol</Badge>
-        <span className="text-xs font-semibold text-slate-400">las {seccionesDelRol('ADMISIONISTA').length} secciones de admisionista</span>
-      </div>
-    )
-  }
-
-  const nombres = usuario.secciones.map((href) => nombreDeSeccion(href, nombresSecciones))
+  // Sin lista propia tiene los de su rol: se dicen igual, que es lo que puede hacer.
+  const suyas = usuario.secciones?.length ? usuario.secciones : seccionesDelRol('ADMISIONISTA').map((s) => s.href)
+  const nombres = suyas.map((href) => nombreDeSeccion(href, nombresSecciones))
   const visibles = nombres.slice(0, SECCIONES_VISIBLES)
   const resto = nombres.length - visibles.length
   return (
-    <div className="flex flex-col gap-0.5" title={nombres.join(', ')}>
-      <Badge tone="blue">{nombres.length} secciones</Badge>
-      <span className="text-xs font-semibold text-slate-400">
+    <div className="flex flex-col items-start gap-0.5" title={nombres.join(', ')}>
+      <Badge tone="blue">{nombres.length === 1 ? '1 permiso' : `${nombres.length} permisos`}</Badge>
+      <span className="text-xs font-medium text-slate-500">
         {visibles.join(', ')}
         {resto > 0 ? ` y ${resto} más` : ''}
       </span>
@@ -149,6 +142,7 @@ function Acceso({ usuario, nombresSecciones }: { usuario: Usuario; nombresSeccio
 /** Donde trabaja, en la tabla: la ventanilla de la admisionista o las admisiones del portero. */
 function dondeTrabaja(usuario: Usuario): string {
   if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => s.nombre).join(', ') : 'Todas las salas'
+  if (usuario.secciones?.length && !atiendeEnVentanilla(usuario.secciones)) return 'Solo consultorios'
   if (usuario.ventanilla) return [usuario.ventanilla.nombre, usuario.sala?.nombre].filter(Boolean).join(' · ')
   return usuario.sala ? `Elige ventanilla en ${usuario.sala.nombre}` : 'Elige ventanilla al entrar'
 }
@@ -159,12 +153,12 @@ function fechaCorta(iso: string) {
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(fecha)
 }
 
-/** Las secciones por defecto de una admisionista nueva, segun el Backend o el catalogo. */
+/** Los permisos por defecto de una admisionista nueva, segun el Backend o el catalogo. */
 function seccionesIniciales(roles: readonly RolDisponible[], conRegistrar: boolean): string[] {
   const delBackend = roles.find((r) => r.rol === 'ADMISIONISTA')?.seccionesPorDefecto ?? []
   const base = delBackend.length > 0 ? delBackend : seccionesDelRol('ADMISIONISTA').map((s) => s.href)
-  const sinInterruptores = base.filter((href) => !CON_INTERRUPTOR.has(href))
-  return conRegistrar ? [...sinInterruptores, SECCION_REGISTRAR_PERSONA] : sinInterruptores
+  const suyas = base.filter((href) => !APAGADAS_AL_CREAR.has(href))
+  return conRegistrar ? [...suyas, SECCION_REGISTRAR_PERSONA] : suyas
 }
 
 export default function UsuariosClient({
@@ -181,23 +175,13 @@ export default function UsuariosClient({
   nombresSecciones: NombresSecciones
 }) {
   /** Las secciones que este funcionario PUEDE repartir (el administrador, todas). */
-  const gruposQuePuedeDar = useMemo(() => {
-    const grupos = agruparSecciones(conNombresPersonalizados(catalogoSecciones, nombresSecciones))
-    return esAdministrador
-      ? grupos
-      : grupos
-          .map(({ grupo, items }) => ({ grupo, items: items.filter((item) => !item.esAccion && seccionesPropias.includes(item.href)) }))
-          .filter(({ items }) => items.length > 0)
+  const lasQuePuedeDar = useMemo(() => {
+    const todas = conNombresPersonalizados(catalogoSecciones, nombresSecciones)
+    return esAdministrador ? todas : todas.filter((s) => !s.esAccion && seccionesPropias.includes(s.href))
   }, [esAdministrador, nombresSecciones, seccionesPropias])
+  const puedeDar = (href: string) => lasQuePuedeDar.some((s) => s.href === href)
 
-  const avanzadas = useMemo(
-    () =>
-      gruposQuePuedeDar
-        .map(({ grupo, items }) => ({ grupo, items: items.filter((s) => !CON_INTERRUPTOR.has(s.href)) }))
-        .filter(({ items }) => items.length > 0),
-    [gruposQuePuedeDar],
-  )
-
+  const router = useRouter()
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const pagina = usePaginacion(usuarios)
   const [cargando, setCargando] = useState(true)
@@ -205,7 +189,7 @@ export default function UsuariosClient({
   const [salas, setSalas] = useState<Sala[] | null>(null)
   const [errorSalas, setErrorSalas] = useState<string | null>(null)
   const [abierto, setAbierto] = useState(false)
-  /** Paso visible: 1 la cuenta, 2 donde trabaja. */
+  /** Paso visible: 1 la cuenta, 2 donde atiende, 3 los permisos. */
   const [paso, setPaso] = useState(1)
   if (!abierto && paso !== 1) setPaso(1)
   const [editando, setEditando] = useState<Usuario | null>(null)
@@ -213,10 +197,6 @@ export default function UsuariosClient({
   const [guardando, setGuardando] = useState(false)
   const [catalogo, setCatalogo] = useState<CatalogoDeTelevisores | null>(null)
   const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null)
-  // SPEC-44: `null` = el negocio no configuró el inicio de sesión con su sistema;
-  // `false` = no se pudo leer (quien mira no tiene Integraciones): se deja elegir.
-  const proveedor = useProveedorDeIngreso()
-  const sistema = nombreDelSistema(proveedor || null)
 
   const porteros = porterosActivos(usuarios)
   const rolActual = roles.find((r) => r.rol === formulario.rol)
@@ -224,9 +204,12 @@ export default function UsuariosClient({
   const salasListas = salas !== null && !errorSalas
   /** Solo si el Backend lo dice (`usesReferralOffices`, SPEC-47). */
   const enviaAConsultorios = formulario.rol === 'ADMISIONISTA' && rolActual?.enviaAConsultorios === true
-  const pasos = ['Rol y cuenta', formulario.rol === 'PORTERO' ? 'Salas' : enviaAConsultorios ? 'Ventanilla y consultorios' : 'Ventanilla']
-  /** Una cuenta nueva pasa por los dos pasos antes de crearse; una que se edita se guarda desde cualquiera. */
-  const faltaUnPaso = !editando && formulario.rol !== 'ADMINISTRADOR' && paso < pasos.length
+  const esYoEditando = editando?.id === usuarioActualId
+  /** La cuenta propia y la de un administrador no tienen donde atiende ni permisos que elegir. */
+  const soloLaCuenta = esYoEditando || formulario.rol === 'ADMINISTRADOR'
+  const pasos = soloLaCuenta ? ['Cuenta'] : formulario.rol === 'PORTERO' ? ['Rol y cuenta', 'Salas'] : ['Rol y cuenta', 'Dónde atiende', 'Permisos']
+  /** Una cuenta nueva pasa por todos los pasos antes de crearse; una que se edita se guarda desde cualquiera. */
+  const faltaUnPaso = !editando && paso < pasos.length
   const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
 
   const cargar = useCallback(async () => {
@@ -271,23 +254,22 @@ export default function UsuariosClient({
     setAbierto(true)
   }
 
-  /** `enPaso` 2 abre de una vez donde trabaja (se toca esa celda en la tabla). */
+  /** `enPaso` abre de una vez donde atiende (2) o sus permisos (3): se toca esa celda en la tabla. */
   function abrirEdicion(usuario: Usuario, enPaso = 1) {
     setEditando(usuario)
-    setPaso(enPaso)
+    setPaso(usuario.id === usuarioActualId ? 1 : enPaso)
     setFormulario({
       nombre: usuario.nombre,
       usuario: usuario.usuario,
       rol: usuario.rol,
       area: usuario.area ?? '',
       password: '',
+      passwordActual: '',
       secciones: usuario.secciones?.filter((href) => hrefsRepartibles.has(href)) ?? null,
       admisionIds: usuario.admisiones?.length ? usuario.admisiones.map((s) => s.id) : null,
       ventanillaId: usuario.ventanilla?.id ?? null,
       salaId: usuario.rol === 'ADMISIONISTA' ? (usuario.sala?.id ?? null) : null,
       consultorioIds: usuario.consultoriosQueEnvia?.map((c) => c.id) ?? [],
-      entraCon: usuario.entraCon ?? 'LOCAL',
-      usuarioExterno: usuario.usuarioExterno ?? '',
     })
     setAbierto(true)
   }
@@ -295,7 +277,7 @@ export default function UsuariosClient({
   function elegirRol(rol: RolDelNegocioLocal) {
     setFormulario((f) => {
       if (f.rol === rol) return f
-      // Al pasar a Admisionista se parte de sus secciones de siempre.
+      // Al pasar a Admisionista se parte de sus permisos de siempre.
       const secciones = rol === 'ADMISIONISTA' ? (f.secciones ?? seccionesIniciales(roles, porteros === 0)) : f.secciones
       return { ...f, rol, secciones }
     })
@@ -304,19 +286,16 @@ export default function UsuariosClient({
   /** Lo que se guarda: si el catalogo cargo, sin los que ya no se pueden usar; sin el campo, no se manda. */
   function consultoriosPorGuardar(): string[] | undefined {
     if (!enviaAConsultorios) return undefined
+    if (!atiende) return []
     return destinos ? formulario.consultorioIds.filter((id) => destinos.some((d) => d.id === id)) : formulario.consultorioIds
   }
 
-  /** Marca o desmarca una seccion de la admisionista, en el orden del catalogo. */
-  function marcar(href: string, marcada: boolean) {
-    setFormulario((f) => {
-      const actuales = f.secciones ?? seccionesDelRol('ADMISIONISTA').map((s) => s.href)
-      const siguientes = catalogoSecciones.map((s) => s.href).filter((h) => (h === href ? marcada : actuales.includes(h)))
-      return { ...f, secciones: siguientes }
-    })
-  }
-
-  const marcadas = formulario.secciones ?? seccionesDelRol('ADMISIONISTA').map((s) => s.href)
+  const seccionesDe = (f: Formulario) => f.secciones ?? seccionesDelRol('ADMISIONISTA').map((s) => s.href)
+  const marcar = (href: string, activo: boolean) => setFormulario((f) => ({ ...f, secciones: conPermiso(seccionesDe(f), href, activo) }))
+  const cambiarComoAtiende = (enVentanilla: boolean) => setFormulario((f) => ({ ...f, secciones: conVentanilla(seccionesDe(f), enVentanilla) }))
+  const marcadas = seccionesDe(formulario)
+  /** Con «Atención» lleva ventanilla y consultorios; sin ella, no hay nada que asignarle. */
+  const atiende = atiendeEnVentanilla(marcadas)
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -324,9 +303,13 @@ export default function UsuariosClient({
       setPaso(paso + 1)
       return
     }
-    if (formulario.rol === 'ADMISIONISTA' && marcadas.filter((h) => h !== ACCION_ADMISIONES_EN_CUALQUIER_ORDEN).length === 0) {
-      setPaso(2)
-      toast.error('Marca al menos una sección', 'Sin ninguna, la admisionista entra y no tiene a dónde ir.')
+    if (esYoEditando) {
+      await guardarMiCuenta(editando)
+      return
+    }
+    if (formulario.rol === 'ADMISIONISTA' && pantallasEncendidas(marcadas) === 0) {
+      setPaso(3)
+      toast.error('Activa al menos un permiso', 'Sin ninguno, la admisionista entra y no tiene a dónde ir.')
       return
     }
     setGuardando(true)
@@ -338,7 +321,8 @@ export default function UsuariosClient({
           consultorioIds: consultoriosPorGuardar(),
           // Sin las salas a la vista no se manda nada: queda como estaba.
           admisionIds: salasListas ? (formulario.admisionIds ?? []) : undefined,
-          ventanillaId: salasListas ? formulario.ventanillaId : undefined,
+          ventanillaId: !atiende ? null : salasListas ? formulario.ventanillaId : undefined,
+          salaId: atiende ? formulario.salaId : null,
         },
         !editando,
       )
@@ -359,6 +343,29 @@ export default function UsuariosClient({
     }
   }
 
+  /** La cuenta propia (SPEC-65): sus datos y, si la escribió, la contraseña nueva con la actual. */
+  async function guardarMiCuenta(yo: Usuario) {
+    setGuardando(true)
+    try {
+      await pedir(rutaDelUsuario(yo.id), { method: 'PATCH', body: JSON.stringify(cuerpoDeMiCuenta(formulario)) })
+    } catch (error) {
+      toast.error('No se pudo guardar', mensajeDeError(error))
+      setGuardando(false)
+      return
+    }
+    if (formulario.password) {
+      // El Backend ya cerró todas sus sesiones, esta incluida: se entra con la nueva.
+      await salirTrasCambiarLaContrasena()
+      return
+    }
+    toast.success('Tu cuenta quedó actualizada', avisoDeRenombrado(yo, formulario).replace(' · ahora inicia sesión', 'Desde ahora entras') || undefined)
+    setAbierto(false)
+    setGuardando(false)
+    // El menú muestra el nombre de la sesión: vuelve a leerse del Backend.
+    await Promise.all([cargar(), releerMiCuenta()])
+    router.refresh()
+  }
+
   async function cambiarEstado(usuario: Usuario, activo: boolean) {
     try {
       await pedir(rutaDelUsuario(usuario.id), { method: 'PATCH', body: JSON.stringify({ isActive: activo }) })
@@ -369,9 +376,6 @@ export default function UsuariosClient({
     }
   }
 
-  const esYoEditando = editando?.id === usuarioActualId
-  /** Al crear, o al pasar de EXTERNAL a LOCAL, la contraseña es obligatoria. */
-  const pideContrasena = formulario.entraCon === 'LOCAL' && (!editando || editando.entraCon === 'EXTERNAL')
   const etiquetaDe = (rol: RolUsuario) => roles.find((r) => r.rol === rol)?.etiqueta ?? rol
 
   return (
@@ -380,7 +384,7 @@ export default function UsuariosClient({
         <CardHeader>
           <div className="min-w-0">
             <CardTitle>Funcionarios ({usuarios.length})</CardTitle>
-            <CardDescription>Cuentas del personal, su rol, dónde trabajan y las secciones a las que entra</CardDescription>
+            <CardDescription>Cuentas del personal: su rol, dónde atiende cada persona y qué puede hacer</CardDescription>
           </div>
           <Button size="sm" onClick={abrirNuevo}>
             <Plus size={17} weight="bold" />
@@ -407,12 +411,6 @@ export default function UsuariosClient({
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-700">
                         {usuario.usuario}
-                        {usuario.entraCon === 'EXTERNAL' ? (
-                          <span className="mt-1 flex w-fit items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                            <SignIn size={12} weight="bold" aria-hidden="true" />
-                            Entra con {sistema}
-                          </span>
-                        ) : null}
                       </td>
                       <td className="px-4 py-3">
                         <Badge tone={usuario.rol === 'ADMINISTRADOR' ? 'blue' : usuario.rol === 'PORTERO' ? 'amber' : 'slate'}>{etiquetaDe(usuario.rol)}</Badge>
@@ -423,7 +421,7 @@ export default function UsuariosClient({
                         ) : (
                           <button
                             type="button"
-                            title="Cambiar dónde trabaja"
+                            title="Cambiar dónde atiende"
                             onClick={(e) => {
                               e.stopPropagation()
                               abrirEdicion(usuario, 2)
@@ -436,7 +434,21 @@ export default function UsuariosClient({
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <Acceso usuario={usuario} nombresSecciones={nombresSecciones} />
+                        {usuario.rol === 'ADMISIONISTA' && !esYo ? (
+                          <button
+                            type="button"
+                            title="Cambiar sus permisos"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              abrirEdicion(usuario, 3)
+                            }}
+                            className="rounded-lg text-left transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                          >
+                            <Acceso usuario={usuario} nombresSecciones={nombresSecciones} />
+                          </button>
+                        ) : (
+                          <Acceso usuario={usuario} nombresSecciones={nombresSecciones} />
+                        )}
                       </td>
                       <td className="px-4 py-3 text-slate-500">{fechaCorta(usuario.fechaCreacion)}</td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
@@ -459,8 +471,8 @@ export default function UsuariosClient({
         open={abierto}
         onClose={() => setAbierto(false)}
         size="xl"
-        title={editando ? 'Editar usuario' : 'Nuevo usuario'}
-        description="Los funcionarios entran con usuario y contraseña de Turnetix o con los de su sistema."
+        title={esYoEditando ? 'Tu cuenta' : editando ? 'Editar usuario' : 'Nuevo usuario'}
+        description={esYoEditando ? 'Cambia aquí tu nombre, tu usuario y tu contraseña.' : 'Entra a Turnetix con el usuario y la contraseña que le pongas aquí.'}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
             {paso > 1 ? (
@@ -474,7 +486,7 @@ export default function UsuariosClient({
               </Button>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              {editando && paso < pasos.length && formulario.rol !== 'ADMINISTRADOR' ? (
+              {editando && paso < pasos.length ? (
                 <Button type="button" variant="ghost" onClick={() => setPaso(paso + 1)}>
                   Siguiente
                   <CaretRight size={16} weight="bold" aria-hidden="true" />
@@ -489,194 +501,120 @@ export default function UsuariosClient({
         }
       >
         <form id="formulario-usuario" onSubmit={guardar} onInvalidCapture={() => setPaso(1)} className="space-y-5">
-          {formulario.rol !== 'ADMINISTRADOR' ? (
-            <PasosDeVentana pasos={pasos} actual={paso} alElegir={setPaso} />
-          ) : null}
+          {pasos.length > 1 ? <PasosDeVentana pasos={pasos} actual={paso} alElegir={setPaso} /> : null}
 
           <div hidden={paso !== 1} className="space-y-5">
-            <TarjetasDeRol roles={roles} elegido={formulario.rol} onElegir={elegirRol} bloqueado={esYoEditando} />
-
-            <Campo etiqueta="Nombre completo">
-              <Entrada
-                value={formulario.nombre}
-                onChange={(e) => setFormulario((f) => ({ ...f, nombre: e.target.value }))}
-                placeholder="María Fernanda Gómez"
-                required
-                minLength={3}
-              />
-            </Campo>
+            {esYoEditando ? null : <TarjetasDeRol roles={roles} elegido={formulario.rol} onElegir={elegirRol} />}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo
-                etiqueta="Usuario"
-                ayuda={editando ? 'Con este nombre inicia sesión. Si lo cambias, la cuenta y su histórico siguen siendo los mismos.' : undefined}
-              >
+              <Campo etiqueta="Nombre completo" className={formulario.rol === 'PORTERO' ? 'sm:col-span-2' : undefined}>
                 <Entrada
-                  value={formulario.usuario}
-                  onChange={(e) => setFormulario((f) => ({ ...f, usuario: e.target.value.toLowerCase() }))}
-                  placeholder="mgomez"
-                  autoCapitalize="none"
+                  value={formulario.nombre}
+                  onChange={(e) => setFormulario((f) => ({ ...f, nombre: e.target.value }))}
+                  placeholder="María Fernanda Gómez"
                   required
                   minLength={3}
                 />
               </Campo>
               {formulario.rol !== 'PORTERO' ? (
-                <Campo etiqueta="Área" ayuda="Opcional. Por ejemplo: Facturación, SIAU, Sistemas.">
-                  <Entrada value={formulario.area} onChange={(e) => setFormulario((f) => ({ ...f, area: e.target.value }))} placeholder="Facturación" />
+                <Campo etiqueta="Área (opcional)">
+                  <Entrada value={formulario.area} onChange={(e) => setFormulario((f) => ({ ...f, area: e.target.value }))} placeholder="Facturación, SIAU, Sistemas…" />
                 </Campo>
               ) : null}
-            </div>
-
-            <ComoEntra
-              entraCon={formulario.entraCon}
-              sistema={sistema}
-              sinProveedor={proveedor === null}
-              alElegir={(entraCon) => setFormulario((f) => ({ ...f, entraCon, password: entraCon === 'EXTERNAL' ? '' : f.password }))}
-            />
-
-            {formulario.entraCon === 'EXTERNAL' ? (
-              <Campo etiqueta={`Usuario en ${sistema}`} ayuda="Opcional. Vacío: el mismo usuario de Turnetix.">
+              <Campo etiqueta="Usuario" ayuda={editando ? 'Con este nombre entra. Si lo cambias, la cuenta y su historial siguen siendo los mismos.' : 'Con este nombre entra. Sin espacios.'}>
                 <Entrada
-                  value={formulario.usuarioExterno}
-                  onChange={(e) => setFormulario((f) => ({ ...f, usuarioExterno: e.target.value }))}
-                  placeholder={formulario.usuario || 'mgomez'}
+                  value={formulario.usuario}
+                  onChange={(e) => setFormulario((f) => ({ ...f, usuario: e.target.value.toLowerCase() }))}
+                  placeholder="mgomez"
                   autoCapitalize="none"
                   autoComplete="off"
-                  spellCheck={false}
+                  required
+                  minLength={3}
                 />
               </Campo>
-            ) : (
-              <Campo
-                etiqueta={pideContrasena ? 'Contraseña' : 'Nueva contraseña'}
-                ayuda={
-                  pideContrasena
-                    ? editando
-                      ? 'Para que entre con contraseña de Turnetix, escribe una. Mínimo 8 caracteres.'
-                      : 'Mínimo 8 caracteres.'
-                    : 'Déjala vacía para no cambiarla.'
-                }
-              >
-                <Entrada
-                  type="password"
+              <Campo etiqueta={editando ? 'Contraseña nueva' : 'Contraseña'} ayuda={editando && !formulario.password ? 'Déjala vacía para seguir con la misma.' : 'Mínimo 8 caracteres.'}>
+                <EntradaDeContrasena
                   value={formulario.password}
                   onChange={(e) => setFormulario((f) => ({ ...f, password: e.target.value }))}
                   autoComplete="new-password"
-                  required={pideContrasena}
-                  minLength={!pideContrasena && !formulario.password ? undefined : 8}
+                  required={!editando}
+                  minLength={editando && !formulario.password ? undefined : 8}
                 />
               </Campo>
-            )}
+            </div>
 
-            {editando && editando.entraCon !== formulario.entraCon ? (
-              <p className="rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">Al guardar se cierran las sesiones abiertas de esta cuenta.</p>
+            {esYoEditando && formulario.password ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+                <Campo etiqueta="Tu contraseña actual" ayuda="Se pide para confirmar que eres tú. Al guardar vuelves a entrar con la nueva, aquí y en los demás equipos.">
+                  <EntradaDeContrasena
+                    value={formulario.passwordActual}
+                    onChange={(e) => setFormulario((f) => ({ ...f, passwordActual: e.target.value }))}
+                    autoComplete="current-password"
+                    required
+                  />
+                </Campo>
+              </div>
             ) : null}
 
-            {formulario.rol === 'ADMINISTRADOR' ? (
-              <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">El administrador ve todo el sistema y no tiene sala.</p>
+            {formulario.rol === 'ADMINISTRADOR' && !esYoEditando ? (
+              <p className="rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">El administrador ve todo el sistema: no hace falta darle permisos ni ventanilla.</p>
             ) : null}
           </div>
 
-          {formulario.rol !== 'ADMINISTRADOR' ? (
-            <div hidden={paso !== 2} className="space-y-6">
-              {formulario.rol === 'PORTERO' ? (
-                <SalasDelPortero salas={salas} error={errorSalas} elegidas={formulario.admisionIds} onChange={(admisionIds) => setFormulario((f) => ({ ...f, admisionIds }))} />
-              ) : (
-                <>
-                  <VentanillaDeLaAdmisionista
-                    salas={salas}
-                    error={errorSalas}
-                    usuarioId={editando?.id ?? null}
-                    valor={{ ventanillaId: formulario.ventanillaId, salaId: formulario.salaId }}
-                    onChange={(v) => setFormulario((f) => ({ ...f, ...v }))}
-                  />
-                  {enviaAConsultorios ? (
-                    <ConsultoriosParaEnviar
-                      consultorios={destinos}
-                      error={errorCatalogo}
-                      elegidos={formulario.consultorioIds}
-                      onChange={(consultorioIds) => setFormulario((f) => ({ ...f, consultorioIds }))}
-                    />
-                  ) : null}
-                  <PermisosDeLaAdmisionista
-                    registra={marcadas.includes(SECCION_REGISTRAR_PERSONA)}
-                    onRegistra={(v) => marcar(SECCION_REGISTRAR_PERSONA, v)}
-                    motivoDeRegistrar={motivoDeRegistrar(porteros)}
-                    cualquierOrden={marcadas.includes(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN)}
-                    onCualquierOrden={(v) => marcar(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, v)}
-                    avanzadas={avanzadas}
-                    marcadas={marcadas}
-                    onMarcar={marcar}
-                  />
-                </>
-              )}
+          {!soloLaCuenta && formulario.rol === 'PORTERO' ? (
+            <div hidden={paso !== 2}>
+              <SalasDelPortero salas={salas} error={errorSalas} elegidas={formulario.admisionIds} onChange={(admisionIds) => setFormulario((f) => ({ ...f, admisionIds }))} />
             </div>
+          ) : null}
+
+          {!soloLaCuenta && formulario.rol === 'ADMISIONISTA' ? (
+            <>
+              <div hidden={paso !== 2} className="space-y-6">
+                <ComoAtiende atiende={atiende} puedeAtender={puedeDar(SECCION_ADMISIONES)} onChange={cambiarComoAtiende} />
+                {atiende ? (
+                  <>
+                    <VentanillaDeLaAdmisionista
+                      salas={salas}
+                      error={errorSalas}
+                      usuarioId={editando?.id ?? null}
+                      valor={{ ventanillaId: formulario.ventanillaId, salaId: formulario.salaId }}
+                      onChange={(v) => setFormulario((f) => ({ ...f, ...v }))}
+                    />
+                    {enviaAConsultorios ? (
+                      <ConsultoriosParaEnviar
+                        consultorios={destinos}
+                        error={errorCatalogo}
+                        elegidos={formulario.consultorioIds}
+                        onChange={(consultorioIds) => setFormulario((f) => ({ ...f, consultorioIds }))}
+                      />
+                    ) : null}
+                    {puedeDar(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN) ? (
+                      <InterruptorConAyuda
+                        titulo="Puede llamar en cualquier orden"
+                        ayuda="Si está apagado, siempre llama por orden de llegada."
+                        activo={marcadas.includes(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN)}
+                        onChange={(v) => marcar(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, v)}
+                        etiqueta="Puede llamar en cualquier orden"
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <SinVentanilla dejaLibre={editando?.ventanilla?.nombre ?? null} />
+                )}
+              </div>
+              <div hidden={paso !== 3}>
+                <PermisosDeLaCuenta
+                  permisos={permisosDeLaFicha(lasQuePuedeDar, marcadas)}
+                  marcadas={marcadas}
+                  onCambiar={marcar}
+                  atiende={atiende}
+                  faltaQuienRegistre={porteros === 0 && !marcadas.includes(SECCION_REGISTRAR_PERSONA)}
+                />
+              </div>
+            </>
           ) : null}
         </form>
       </Modal>
     </>
-  )
-}
-
-/** SPEC-44: «¿Cómo entra?». Sin inicio de sesión configurado, la opción de afuera va apagada. */
-function ComoEntra({
-  entraCon,
-  sistema,
-  sinProveedor,
-  alElegir,
-}: {
-  entraCon: FuenteDeIngreso
-  sistema: string
-  sinProveedor: boolean
-  alElegir: (entraCon: FuenteDeIngreso) => void
-}) {
-  const opciones = [
-    { valor: 'LOCAL' as const, icono: Key, titulo: 'Contraseña de Turnetix', ayuda: 'Se la pones aquí.', apagada: false },
-    {
-      valor: 'EXTERNAL' as const,
-      icono: SignIn,
-      titulo: `Usuario ${sistema.startsWith('el ') ? `d${sistema}` : `de ${sistema}`}`,
-      ayuda: `Usa la contraseña que ya tiene en ${sistema}.`,
-      apagada: sinProveedor && entraCon !== 'EXTERNAL',
-    },
-  ]
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-[13px] font-medium text-slate-700">¿Cómo entra?</legend>
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-        {opciones.map(({ valor, icono: Icono, titulo, ayuda, apagada }) => {
-          const elegida = entraCon === valor
-          return (
-            <button
-              key={valor}
-              type="button"
-              role="radio"
-              aria-checked={elegida}
-              disabled={apagada}
-              onClick={() => alElegir(valor)}
-              className={cn(
-                'flex items-start gap-2.5 rounded-lg border p-3 text-left transition',
-                elegida ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-slate-200 bg-white hover:border-slate-300',
-                apagada && 'cursor-not-allowed opacity-60 hover:border-slate-200',
-              )}
-            >
-              <Icono size={18} weight="bold" className={cn('mt-0.5 shrink-0', elegida ? 'text-brand-600' : 'text-slate-400')} aria-hidden="true" />
-              <span>
-                <span className="block text-sm font-semibold text-slate-900">{titulo}</span>
-                <span className="block text-xs text-slate-500">{ayuda}</span>
-              </span>
-            </button>
-          )
-        })}
-      </div>
-      {sinProveedor ? (
-        <p className="mt-1.5 text-xs text-slate-500">
-          Para que entre con el usuario del sistema del negocio, primero configúralo en{' '}
-          <Link href="/admin/integraciones?parte=inicio" className="font-medium text-brand-700 underline-offset-2 hover:underline">
-            Integraciones → Inicio de sesión
-          </Link>
-          .
-        </p>
-      ) : null}
-    </fieldset>
   )
 }

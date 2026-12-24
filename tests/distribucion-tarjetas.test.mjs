@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { anchoDeTextoEn, letraDeFranja, planDeTarjetas, repartirNombre, textoDeFranja, ALTO_DE_RENGLON } = await import('@/lib/turnos/distribucion-tarjetas')
+const { anchoDeTextoEn, emDeLaFranja, letraDeFranja, planDeTarjetas, repartirNombre, textoDeFranja, ALTO_DE_RENGLON } = await import('@/lib/turnos/distribucion-tarjetas')
 const { anchoEnEm, MINIMO_TEXTO } = await import('@/lib/turnos/legibilidad-pantalla')
 
 /** El hueco de las tarjetas (ya sin su relleno) medido en /pantalla/muestra: turnos en 2/3 del ancho. */
@@ -56,9 +56,12 @@ test('el consultorio nunca se corta: sin su numero, el paciente no sabe a donde 
   for (const [nombre, caso] of Object.entries(PANTALLAS)) {
     for (let n = 1; n <= 15; n += 1) {
       for (const nombres of [CORTOS, LARGOS]) {
-        const lista = tarjetas(n, nombres).map((t, i) => ({ ...t, lugar: i % 4 === 3 ? `Admisiones · Ventanilla ${i + 1}` : `CONSULTA EXTERNA ${i + 1}` }))
+        const lista = tarjetas(n, nombres).map((t, i) => ({ ...t, lugar: i % 4 === 3 ? `Admisiones · Ventanilla ${i + 1}` : `CONSULTA EXTERNA ${i + 1}`, icono: i % 4 === 3 ? null : 'diente' }))
         const plan = planDeTarjetas(caso.hueco, lista, lista, caso.pantalla)
-        for (const t of lista) assert.ok(anchoEnEm(t.lugar) * plan.letraLugar <= anchoDeTextoEn(plan.anchoTarjeta) + 0.5, `${nombre}, ${n} turnos: «${t.lugar}»`)
+        for (const t of lista) {
+          assert.ok(emDeLaFranja(t, false) >= anchoEnEm(t.lugar) + (t.icono ? 1.5 : 0), 'el dibujo tiene su sitio')
+          assert.ok(emDeLaFranja(t, false) * plan.letraLugar <= anchoDeTextoEn(plan.anchoTarjeta) + 0.5, `${nombre}, ${n} turnos: «${t.lugar}»`)
+        }
       }
     }
   }

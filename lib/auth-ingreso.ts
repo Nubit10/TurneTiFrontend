@@ -28,7 +28,6 @@ export type ResultadoDeIngreso =
   | 'cuenta_en_espera'
   | 'origen_en_espera'
   | 'fuente_no_disponible'
-  | 'sistema_del_negocio'
   | 'servidor_ocupado'
   | 'sin_conexion'
   | 'fallo_inesperado'
@@ -60,8 +59,6 @@ export const MENSAJES_DE_INGRESO: Record<FalloDeIngreso, string> = {
     'Hay demasiados intentos de entrada desde esta red. Espera unos minutos y vuelve a intentarlo; si sigue pasando, avisa a sistemas.',
   fuente_no_disponible:
     'No se pudo verificar tu acceso: el servidor del sistema no responde. Avisa a soporte; no es tu contraseña.',
-  sistema_del_negocio:
-    'No pudimos validar tu usuario con el sistema del negocio. Intenta de nuevo; si sigue pasando, avisa a sistemas. No es tu contraseña.',
   servidor_ocupado:
     'El servidor está ocupado o reiniciándose y no pudo atenderte. Espera unos segundos y vuelve a intentarlo; no es tu contraseña.',
   sin_conexion:
@@ -122,26 +119,6 @@ const DESENLACE_POR_CODIGO = new Map<string, ResultadoDeIngreso>([
 ])
 
 /**
- * SPEC-44: el 503 del Backend cuando el sistema del negocio (Salud Plus u
- * otro) no respondio bien. Su `message` viaja en el `code` de Auth.js, que va
- * en la URL de la respuesta JSON: se recorta y se le quitan saltos de linea.
- */
-const PREFIJO_DEL_SISTEMA = 'sistema_del_negocio:'
-const MAXIMO_DEL_MENSAJE = 240
-
-export function codigoDelSistemaDelNegocio(mensaje: string): string {
-  return PREFIJO_DEL_SISTEMA + mensaje.replace(/\s+/g, ' ').trim().slice(0, MAXIMO_DEL_MENSAJE)
-}
-
-/** El mensaje del Backend, si el `code` lo trae. */
-export function mensajeDelSistemaDelNegocio(url: string): string | null {
-  if (!url) return null
-  const codigo = new URL(url, 'http://local').searchParams.get('code') ?? ''
-  if (!codigo.startsWith(PREFIJO_DEL_SISTEMA)) return null
-  return codigo.slice(PREFIJO_DEL_SISTEMA.length).trim() || null
-}
-
-/**
  * Lee el desenlace en la URL que devuelve Auth.js.
  *
  * `code` lo pone `lib/auth.ts` cuando lo que fallo no fueron las credenciales
@@ -154,7 +131,6 @@ export function resultadoDeLaUrl(url: string): ResultadoDeIngreso {
   const error = parametros.get('error')
   if (!error) return 'ingreso'
   if (error !== 'CredentialsSignin') return 'fallo_inesperado'
-  if ((parametros.get('code') ?? '').startsWith(PREFIJO_DEL_SISTEMA)) return 'sistema_del_negocio'
   return DESENLACE_POR_CODIGO.get(parametros.get('code') ?? '') ?? 'credenciales_invalidas'
 }
 
@@ -179,7 +155,7 @@ export async function ingresarConCredenciales(credenciales: LoginInput, pedir: P
   return (await ingresar(credenciales, pedir)).resultado
 }
 
-/** Igual, con el texto que se le muestra al funcionario (el del Backend con SPEC-44). */
+/** Igual, con el texto que se le muestra al funcionario. */
 export function ingresar(credenciales: LoginInput, pedir: Pedir = pedirAlServidor): Promise<{ resultado: ResultadoDeIngreso; mensaje: string }> {
   return conPeticionEnCurso(() => intentarIngreso(credenciales, pedir))
 }
@@ -191,7 +167,7 @@ async function intentarIngreso(credenciales: LoginInput, pedir: Pedir): Promise<
     const url = await enviarCredenciales(pedir, { credenciales, csrfToken, signal })
     const resultado = resultadoDeLaUrl(url)
     if (resultado === 'ingreso') return { resultado, mensaje: '' }
-    return { resultado, mensaje: mensajeDelSistemaDelNegocio(url) ?? MENSAJES_DE_INGRESO[resultado] }
+    return { resultado, mensaje: MENSAJES_DE_INGRESO[resultado] }
   } catch (error) {
     const resultado = falloDe(error)
     return { resultado, mensaje: MENSAJES_DE_INGRESO[resultado] }

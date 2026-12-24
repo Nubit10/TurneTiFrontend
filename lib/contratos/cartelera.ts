@@ -62,6 +62,8 @@ export interface SlotDeLaCartelera {
   documentLast4?: string | null
   program?: string | null
   specialty?: string | null
+  /** SPEC-54 del Backend: el dibujo del lugar; `null` en una ventanilla. Una API anterior no lo manda. */
+  icon?: 'tooth' | 'stethoscope' | null
 }
 
 /** Una columna tal como viaja. `serviceIcon` solo en `office`; `show`/`showByOffice` solo en `service`. */

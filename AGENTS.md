@@ -168,7 +168,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-41 Pantalla de vinculación del televisor | en progreso: hecha; falta que el dueño la vea en el televisor |
 | SPEC-42 Traer la agenda del sistema del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
 | SPEC-43 Televisor por consultorios y varios aparatos | en progreso: conectada; falta la prueba por el túnel con `admin` |
-| SPEC-44 Entrar con el usuario del sistema del negocio | en progreso: conectada; falta la prueba por el túnel con `admin` |
+| SPEC-44 Entrar con el usuario del sistema del negocio | retirada por la SPEC-65 (el dueño: solo se entra con cuentas de Turnetix) |
 | SPEC-45 Vista del médico | en progreso: hecha; falta que el dueño la revise y la prueba con un PIN de médico |
 | SPEC-46 Traer la agenda de Salud Plus | en progreso: conectada; falta la prueba por el túnel con `admin` y credenciales de Salud Plus |
 | SPEC-47 Ventanillas de admisiones y envío al consultorio | en progreso: conectada; falta la prueba por el túnel con `admin` |
@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-65 Usuarios más claro, sin «Mi cuenta», y el dibujo del lugar en el televisor | hecha y probada en local; necesita la SPEC-54 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-64 Cuatro voces para elegir y velocidad con números | hecha y probada en local; necesita la SPEC-53 del Backend (el 3010 ya la tiene); falta que el dueño oiga al Mateo nuevo |
 | SPEC-63 La cartelera del 1 al 10 y sin huecos | hecha y probada en local, también en la liviana; falta verla en el televisor |
 | SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
@@ -222,12 +223,6 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - T-34.9 Prueba en un TV vinculado por el túnel: videos e imágenes llenan
   su sección sin franjas en varios tamaños; cambiar el diseño sin reiniciar
   el video. **Falta:** la contraseña de `admin`.
-- T-44.6 Prueba de SPEC-44 por el túnel (pasos 1-5 de la guía del Backend:
-  configurar «Inicio de sesión» contra un servidor de prueba y recargar
-  (secreta «Guardada ✓»), Probar con contraseña buena y mala, admisionista
-  «Entra con {sistema}» sin contraseña, entrar con la del otro sistema y Mi
-  cuenta sin cambiar contraseña, apagarlo y ver el 503 con su mensaje).
-  **Falta:** la contraseña de `admin` y un servidor de prueba de login.
 - T-43.5 Prueba de SPEC-43 por el túnel (pasos 1-7 de la guía del Backend:
   sala con 2 consultorios y televisor en «Los consultorios de su sala», 2
   aparatos «2 aparatos · 2 conectados», 3.er consultorio sin recargar, «Con
@@ -356,6 +351,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-65 T-65.6: que el dueño revise Usuarios y vea los dibujos en un televisor.
 - SPEC-64 T-64.4: que el dueño oiga al Mateo nuevo en Ajustes → Sonido y voz → Voz.
 - SPEC-63 T-63.7: que el dueño vea la cartelera en el televisor.
 - SPEC-62 T-62.7: que el dueño oiga la simulación en Chrome o Edge (el navegador con que se
@@ -466,6 +462,13 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 24-dic-2026 — SPEC-65 (pedido del dueño, con capturas), con la SPEC-54 del Backend: a Turnetix se
+  entra solo con cuentas de Turnetix (fuera «¿Cómo entra?» y la pestaña «Inicio de sesión»; SPEC-44
+  retirada) y sin «Mi cuenta»: el administrador cambia lo suyo en Usuarios, con su contraseña actual.
+  La ficha del usuario va en «Rol y cuenta», «Dónde atiende» (en una ventanilla, o solo consultorios y
+  sin ventanilla) y «Permisos», numerados y con lo que deja hacer cada uno. El televisor pone un diente
+  en odontología y un fonendoscopio en las demás consultas. 1474 pruebas, build y navegador.
 
 - 23-dic-2026 — SPEC-64 T-64.5 (pedido del dueño): la velocidad de la voz va con su número, de 0,70 a
   1,50 de centésima en centésima (barra, «−», «+» y cada décima a un toque), en vez de «Lenta» o

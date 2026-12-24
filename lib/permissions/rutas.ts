@@ -116,18 +116,18 @@ export const secciones: SeccionSistema[] = [
   // --- Administrador ---
   // El orden del catalogo es el del menu (pedido del hospital, nov. 2026). La
   // primera seccion es la entrada del administrador (`primeraRutaPermitida`).
-  { href: '/admin/turnos', label: 'Turnos en curso', grupo: 'Operación', rol: 'ADMINISTRADOR' },
-  { href: '/admin/citas', label: 'Citas', grupo: 'Operación', rol: 'ADMINISTRADOR' },
-  { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
-  { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
+  { href: '/admin/turnos', label: 'Turnos en curso', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve en vivo quién espera y quién está siendo atendido en cada consultorio.' },
+  { href: '/admin/citas', label: 'Citas', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve las citas de todos los médicos, las agenda, las cambia y carga el archivo de la agenda.' },
+  { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los servicios, sus programas y sus especialidades.' },
+  { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los consultorios: su número, su servicio y su nombre en la pantalla.' },
   // Los modulos de admisiones con sus ventanillas y quien atiende cada una
   // (SPEC-50). Usa `/rooms` y `/desks` del Backend, que son del administrador.
   { href: SECCION_MODULOS_DE_ADMISIONES, label: 'Ventanillas', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
-  { href: '/admin/profesionales', label: 'Profesionales', grupo: 'Administración', rol: 'ADMINISTRADOR' },
-  { href: '/admin/usuarios', label: 'Usuarios', grupo: 'Administración', rol: 'ADMINISTRADOR' },
+  { href: '/admin/profesionales', label: 'Profesionales', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los médicos, con su consultorio y su jornada.' },
+  { href: '/admin/usuarios', label: 'Usuarios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita las cuentas del personal, sin dar más permisos de los que tiene.' },
   // Los medicos entran SOLO con su PIN (decision del hospital, oct. 2026). Los
   // "Enlaces de consultorio" se retiraron: ni la pantalla ni sus APIs existen.
-  { href: '/admin/pines', label: 'PIN de médicos', grupo: 'Seguridad', rol: 'ADMINISTRADOR' },
+  { href: '/admin/pines', label: 'PIN de médicos', grupo: 'Seguridad', rol: 'ADMINISTRADOR', descripcion: 'Ve qué médicos tienen PIN para entrar a su consultorio.' },
   // Los navegadores de medico y televisores bloqueados por PIN equivocados, con
   // su historial y lo necesario para reconocer el equipo. Solo el administrador
   // (decision del hospital): lleva IP, ubicacion y nombres de medicos.
@@ -140,14 +140,14 @@ export const secciones: SeccionSistema[] = [
   },
   // Reportes vuelve al menu (pedido del hospital, sep. 2026): el PDF de turnos
   // por periodo, con su resumen. Historico sigue retirado.
-  { href: '/admin/reportes', label: 'Reportes', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
+  { href: '/admin/reportes', label: 'Reportes', grupo: 'Informes y registros', rol: 'ADMINISTRADOR', descripcion: 'Consulta los turnos de un periodo y los descarga en PDF.' },
   // Lo de dias anteriores en un solo lugar, de solo consulta: las citas con su
   // llegada y su llamado, y lo que trabajo cada medico cada dia (nov. 2026).
   // Sin `soloAdministrador`: se le puede activar a un operador desde Usuarios.
-  { href: '/admin/historial', label: 'Historial de turnos', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
+  { href: '/admin/historial', label: 'Historial de turnos', grupo: 'Informes y registros', rol: 'ADMINISTRADOR', descripcion: 'Consulta las citas y los llamados de días anteriores.' },
   // Estadisticas de la atencion (SPEC-33, llave `statistics` del Backend): solo
   // cifras, sin pacientes. Se le puede activar a un operador desde Usuarios.
-  { href: '/admin/estadisticas', label: 'Estadísticas', grupo: 'Informes y registros', rol: 'ADMINISTRADOR' },
+  { href: '/admin/estadisticas', label: 'Estadísticas', grupo: 'Informes y registros', rol: 'ADMINISTRADOR', descripcion: 'Ve las cifras de la atención: tiempos de espera, asistencia y turnos por servicio.' },
   // La configuracion general: logo, columnas, abreviaturas, sonido, horarios y
   // la ventana de pantallas. Solo del administrador.
   { href: '/admin/ajustes', label: 'Ajustes', grupo: 'Sistema', rol: 'ADMINISTRADOR', soloAdministrador: true },
@@ -162,6 +162,7 @@ export const secciones: SeccionSistema[] = [
     label: 'Pantalla',
     grupo: 'Sistema',
     rol: 'ADMINISTRADOR',
+    descripcion: 'Cambia el volumen del sonido de la sala de espera.',
     enAjustes: { parte: 'sonido' },
   },
   // Los televisores con la app de Android TV: crear el PIN para vincularlos y
@@ -197,13 +198,13 @@ export const secciones: SeccionSistema[] = [
     rol: 'ADMISIONISTA',
     descripcion: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.',
   },
-  { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA' },
-  { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA' },
+  { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Agenda citas, les cambia la fecha o la hora y las cancela.' },
+  { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Confirma que el paciente con cita ya llegó y lo pasa a la fila de su médico.' },
   // Solo poner en marcha el televisor: quien abre la sala en la mañana lo
   // enciende. La configuracion de la pantalla y de la agenda vive aparte, en
   // '/admin/pantalla', que es de administracion porque ahi se cambian
   // parametros que le mueven la agenda a todo el hospital.
-  { href: '/operador/pantalla', label: 'Abrir pantalla', grupo: 'Atención', rol: 'ADMISIONISTA' },
+  { href: '/operador/pantalla', label: 'Abrir pantalla', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Pone en marcha el televisor de la sala de espera.' },
   // Filas por orden de llegada (caja, facturacion, SIAU: servicios con
   // `queueMode: "SHARED"`, SPEC-32). Rol ADMINISTRADOR: el administrador la
   // tiene siempre y a un operador hay que marcarsela en Usuarios (llave del
@@ -224,7 +225,7 @@ export const secciones: SeccionSistema[] = [
   {
     href: ACCION_CAMBIAR_PROFESIONAL,
     label: 'Cambiar paciente de profesional',
-    descripcion: 'Puede pasar un paciente a otro profesional desde Citas.',
+    descripcion: 'Puede pasar la cita de un paciente a otro profesional.',
     grupo: 'Permisos especiales',
     rol: 'ADMINISTRADOR',
     esAccion: true,
@@ -422,16 +423,6 @@ export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: stri
   // La admisionista que tambien registra entra a su ventanilla, no al registro (SPEC-55).
   if (permitida?.href === SECCION_REGISTRAR_PERSONA && puedeVerSeccion(rol, seccionesDelUsuario, SECCION_ADMISIONES)) return SECCION_ADMISIONES
   return permitida?.href ?? '/auth/login'
-}
-
-/**
- * "Mi cuenta" es SOLO del administrador (decision del hospital): ahi cambia su
- * usuario y su contrasena. Las cuentas de los operadores las cambia el
- * administrador desde Usuarios, y la de demostracion no se toca. El super
- * administrador tambien la tiene, solo para su contrasena (SPEC-49).
- */
-export function tieneMiCuenta(rol: RolUsuario, demostracion = false): boolean {
-  return (rol === 'ADMINISTRADOR' || rol === 'PLATAFORMA') && !demostracion
 }
 
 /**

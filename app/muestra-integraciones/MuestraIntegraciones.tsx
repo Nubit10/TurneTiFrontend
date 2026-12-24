@@ -112,26 +112,6 @@ function instalar(estado: string | null) {
   if (instalado || typeof window === 'undefined') return
   instalado = true
   let conector = conectorDeMuestra(estado)
-  // SPEC-44: `?inicio=ninguno` arranca sin inicio de sesión configurado.
-  let proveedor: Record<string, unknown> | null = new URLSearchParams(window.location.search).get('inicio') === 'ninguno' ? null : {
-    id: 'idp_1',
-    kind: 'HTTP_LOGIN',
-    displayName: 'Salud Plus',
-    isActive: true,
-    config: {
-      url: 'https://his.saludplus.co/api/login',
-      method: 'POST',
-      format: 'json',
-      body: '{ "usuario": "{{username}}", "clave": "{{password}}" }',
-      headers: { Accept: 'application/json' },
-      success: { status: [200], path: '$.ok', equals: true },
-      namePath: '$.data.nombreCompleto',
-      active: { path: '$.data.estado', equals: ['ACTIVO', 'A'] },
-      timeoutMs: 8000,
-    },
-    secretHeaders: ['X-Api-Key'],
-    updatedAt: '2026-12-13T10:00:00Z',
-  }
   const original = window.fetch.bind(window)
   window.fetch = async (entrada, init) => {
     const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
@@ -143,24 +123,6 @@ function instalar(estado: string | null) {
     if (ruta === '/api/blocked-devices') return responder({ items: [] })
     if (ruta === '/api/brand') return responder({ logo: null, configured: false })
     if (ruta === '/api/integrations' && metodo === 'GET') return responder({ integrations: [CONEXION] })
-    if (ruta === '/api/identity-provider') {
-      if (metodo === 'GET') return responder({ provider: proveedor })
-      const cuerpo = JSON.parse(String(init?.body)) as { displayName: string; isActive?: boolean; config: Record<string, unknown>; secrets?: { headers: Record<string, string> } }
-      if (String(cuerpo.config.url).includes('falla400')) return responder({ statusCode: 400, field: 'config.success.path', message: 'La ruta no existe en la respuesta de prueba.' }, 400)
-      const antes = new Set((proveedor?.secretHeaders as string[] | undefined) ?? [])
-      for (const [nombre, valor] of Object.entries(cuerpo.secrets?.headers ?? {})) {
-        if (valor) antes.add(nombre)
-        else antes.delete(nombre)
-      }
-      proveedor = { id: 'idp_1', kind: 'HTTP_LOGIN', displayName: cuerpo.displayName, isActive: cuerpo.isActive !== false, config: { method: 'POST', ...cuerpo.config }, secretHeaders: [...antes], updatedAt: new Date().toISOString() }
-      return responder({ provider: proveedor })
-    }
-    if (ruta === '/api/identity-provider/test') {
-      const { username, password } = JSON.parse(String(init?.body)) as { username: string; password: string }
-      if (username === 'caido') return responder({ ok: false, statusCode: null, ms: 8003, reason: 'No respondió en 8 s.', unavailable: true })
-      if (password !== 'buena') return responder({ ok: false, statusCode: 401, ms: 142, reason: 'Respondió 401: usuario o contraseña incorrectos allá.', unavailable: false })
-      return responder({ ok: true, statusCode: 200, ms: 186, name: 'Ana Pérez Gómez', active: true, unavailable: false })
-    }
     if (ruta === '/api/integration-connector') {
       if (metodo === 'GET') return responder({ connector: conector })
       if (metodo === 'DELETE') {

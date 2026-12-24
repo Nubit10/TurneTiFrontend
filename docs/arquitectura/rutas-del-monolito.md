@@ -24,7 +24,7 @@ son del sistema viejo y responden 404.
 | Antes | Equivalente probable | Dónde |
 | --- | --- | --- |
 | `/api/usuarios`, `/api/usuarios/:id` | `GET/POST /api/users`, `GET/PATCH /api/users/:id` | Usuarios |
-| `/api/cuenta/contrasena` | `PATCH /api/auth/password` (choca con Auth.js en `/api/auth/*`: hace falta un camino aparte en `proxy.ts`) | Mi cuenta |
+| `/api/cuenta/contrasena` | `PATCH /api/auth/password` (choca con Auth.js en `/api/auth/*`: entra por `/api/account/password`, que `proxy.ts` reenvía) | Negocios → «Cambiar mi contraseña» |
 | `/api/turnos/agenda` (crear), `/api/turnos/agenda/:id` (cancelar) | `POST /api/appointments`, `POST /api/appointments/:id/cancel` | Citas |
 | `/api/turnos/agenda/medicos-destino`, `/api/turnos/citas/:id/profesional` | `GET /api/appointments/target-professionals`, `POST /api/appointments/:id/change-professional` | Cambiar profesional |
 | `/api/turnos/configuracion` (servidor) | `GET /api/settings` | `lib/backend/configuracion.ts` |

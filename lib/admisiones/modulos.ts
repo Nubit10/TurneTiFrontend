@@ -7,6 +7,7 @@
  * elegir a la persona.
  */
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
+import { SECCION_ADMISIONES } from '@/lib/permissions/rutas'
 import type { Usuario } from '@/lib/usuarios/types'
 import { siguienteNumeroLibre, type PuestoDeLaSala } from './backend'
 
@@ -38,9 +39,13 @@ export function ventanillaDeCadaPersona(salas: readonly SalaConVentanillas[]): M
   return mapa
 }
 
-/** Las que pueden atender una ventanilla: admisionistas activas, por nombre. */
+/**
+ * Las que pueden atender una ventanilla, por nombre: admisionistas activas con
+ * «Atención». La que solo trabaja con los consultorios no necesita una (SPEC-65).
+ */
 export function admisionistasActivas(usuarios: readonly Usuario[]): Usuario[] {
-  return usuarios.filter((u) => u.rol === 'ADMISIONISTA' && u.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  const atiende = (u: Usuario) => !u.secciones || u.secciones.includes(SECCION_ADMISIONES) || Boolean(u.ventanilla)
+  return usuarios.filter((u) => u.rol === 'ADMISIONISTA' && u.activo && atiende(u)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 /** El siguiente numero libre en TODO el negocio (no se repite entre modulos), sin los ya escritos. */

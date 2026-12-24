@@ -199,14 +199,17 @@ test('una lista vacia se trata igual que no tener lista, no como no tener acceso
   assert.deepEqual([...alcanceDe('ADMISIONISTA', [])], [...alcanceDe('ADMISIONISTA', null)])
 })
 
-test('la contrasena propia no se cambia desde la administracion de usuarios: exige la actual en Mi cuenta', () => {
+test('la contrasena propia se cambia desde Usuarios solo escribiendo la actual (SPEC-65)', () => {
   const yo = { ...ADMIN, id: 'u-admin' }
-  const rechazo = revisarCambio(ADMIN, cuenta({ id: yo.id, rol: 'ADMINISTRADOR', secciones: null }), {
+  const rechazo = revisarCambio(yo, cuenta({ id: yo.id, rol: 'ADMINISTRADOR', secciones: null }), {
     password: 'nuevaclave123',
   })
 
-  assert.equal(rechazo?.estado, 403)
-  assert.match(rechazo.motivo, /Mi cuenta/)
+  assert.equal(rechazo?.estado, 400)
+  assert.match(rechazo.motivo, /escribe también la actual/)
+  const objetivo = cuenta({ id: yo.id, rol: 'ADMINISTRADOR', secciones: null })
+  assert.match(revisarCambio(yo, objetivo, { password: 'nuevaclave123', passwordActual: 'mal' }).motivo, /no es correcta/)
+  assert.equal(revisarCambio(yo, objetivo, { password: 'nuevaclave123', passwordActual: 'bien' }), null)
 })
 
 // --- Llaves de accion (fase 3a) ---

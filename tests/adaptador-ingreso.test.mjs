@@ -47,8 +47,6 @@ test('respuesta con usuario anidado y vencimiento del JWT', () => {
       area: 'Admisiones',
       secciones: ['/operador/agenda'],
       esDemostracion: false,
-      entraCon: 'LOCAL',
-      usuarioExterno: null,
       negocio: null,
     },
   })
@@ -144,12 +142,3 @@ test('las llaves de seccion del Backend se leen como rutas del menu', () => {
   assert.deepEqual(ingreso.usuario.secciones, ['/admin/citas', '/operador/agenda', '/acciones/cambiar-profesional', 'otra'])
 })
 
-test('SPEC-44: la cuenta que entra con el sistema del negocio', () => {
-  const ingreso = leerRespuestaDeIngreso(
-    { token: 'jwt', expiresAt: '2027-01-15T12:00:00.000Z', id: 'u2', fullName: 'Ana desde Salud Plus', username: 'ana', role: 'ADMISSIONS', authSource: 'EXTERNAL', externalUsername: 'aperez' },
-    AHORA,
-  )
-  assert.equal(ingreso.usuario.entraCon, 'EXTERNAL')
-  assert.equal(ingreso.usuario.usuarioExterno, 'aperez')
-  assert.equal(ingreso.usuario.nombre, 'Ana desde Salud Plus')
-})

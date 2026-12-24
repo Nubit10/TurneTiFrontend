@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ArrowSquareOut, CalendarCheck, Plus, PlugsConnected, SignIn } from '@phosphor-icons/react'
+import { ArrowSquareOut, CalendarCheck, Plus, PlugsConnected } from '@phosphor-icons/react'
 import { PanelDePestana, Pestanas } from '@/components/ui/Pestanas'
 import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -27,20 +27,18 @@ import VentanaDeConexion from './VentanaDeConexion'
 import VentanaDeSecretos from './VentanaDeSecretos'
 import PanelDeEntregas from './PanelDeEntregas'
 import PanelDelConector from './PanelDelConector'
-import PanelDeInicioDeSesion from './PanelDeInicioDeSesion'
 import { useIntegraciones } from './useIntegraciones'
 
-type Parte = 'conexiones' | 'agenda' | 'inicio'
+type Parte = 'conexiones' | 'agenda'
 
 const PESTANAS = [
   { id: 'conexiones', etiqueta: 'Conexiones', icono: PlugsConnected },
   { id: 'agenda', etiqueta: 'Traer la agenda', icono: CalendarCheck },
-  { id: 'inicio', etiqueta: 'Inicio de sesión', icono: SignIn },
 ] as const
 
-/** `?parte=agenda` (aviso del conector, SPEC-42) o `?parte=inicio` (Usuarios, SPEC-44). */
+/** `?parte=agenda` (aviso del conector, SPEC-42). */
 function parteDeLaUrl(valor: string | null): Parte {
-  return valor === 'agenda' || valor === 'inicio' ? valor : 'conexiones'
+  return valor === 'agenda' ? valor : 'conexiones'
 }
 
 type Rotacion = 'rotar-llave' | 'rotar-entrada' | 'rotar-webhook'
@@ -234,10 +232,6 @@ export default function IntegracionesClient() {
             setEditando('nueva')
           }}
         />
-      </PanelDePestana>
-
-      <PanelDePestana idBase="integraciones" id="inicio" activa={parte}>
-        <PanelDeInicioDeSesion />
       </PanelDePestana>
 
       {editando ? <VentanaDeConexion conexion={editando === 'nueva' ? null : editando} onClose={() => setEditando(null)} alGuardar={guardar} /> : null}

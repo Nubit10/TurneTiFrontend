@@ -20,6 +20,7 @@
  *
  * Todo puro: se prueba con muchas pantallas sin navegador.
  */
+import type { IconoDelLugar } from './icono-del-lugar'
 import { anchoDeTexto, espacioUtil, ladoCorto, MAXIMO_EN_UNA_PANTALLA, MINIMO_TEXTO, partirEnLineas, type Espacio } from './legibilidad-pantalla'
 
 /** Lo que dice una tarjeta. */
@@ -29,6 +30,8 @@ export interface TextosDeTarjeta {
   lugar: string
   /** Las demas columnas (especialidad, medico...), o vacio. */
   detalle: string
+  /** El dibujo delante del lugar; sin el, en una ventanilla. */
+  icono?: IconoDelLugar | null
 }
 
 export interface PlanDeTarjetas {
@@ -69,6 +72,9 @@ const RENGLON_DEL_DETALLE = 1.27
 const ALTO_DETALLE_EM = DETALLE_MINIMO * RENGLON_DEL_DETALLE
 /** «NUEVO» va en la franja junto al lugar: su sitio, en em de la letra del lugar. */
 const NUEVO_EM = 3.1
+/** El dibujo del lugar (un poco mas alto que la letra) y lo que lo separa de ella. */
+export const DIBUJO_EM = 1.3
+const ICONO_EM = DIBUJO_EM + 0.4
 /** Por mucho sitio que haya, el nombre no pasa de esto (fraccion del lado corto). */
 const TOPE_DE_LETRA = 0.085
 /** Un nombre mas largo que lo reservado achica SOLO su letra, hasta aqui; despues, puntos suspensivos. */
@@ -223,13 +229,15 @@ export function planDeTarjetas(espacio: Espacio, visibles: readonly TextosDeTarj
 /** Lo que dice la franja: el lugar y, si cabe en ella, su detalle. */
 export const textoDeFranja = (textos: TextosDeTarjeta, conDetalle: boolean) => (conDetalle && textos.detalle ? textos.lugar + SEPARADOR + textos.detalle : textos.lugar)
 
-const masLargo = (textos: readonly TextosDeTarjeta[], conDetalle: boolean) =>
-  Math.max(1, ...textos.map((t) => anchoDeTexto(textoDeFranja(t, conDetalle)).unaLinea))
+/** Lo que ocupa la franja, en em de su letra: el dibujo y el texto. */
+export const emDeLaFranja = (textos: TextosDeTarjeta, conDetalle: boolean) => anchoDeTexto(textoDeFranja(textos, conDetalle)).unaLinea + (textos.icono ? ICONO_EM : 0)
+
+const masLargo = (textos: readonly TextosDeTarjeta[], conDetalle: boolean) => Math.max(1, ...textos.map((t) => emDeLaFranja(t, conDetalle)))
 
 /** La letra de la franja de UNA tarjeta: la de todas, salvo que «NUEVO» le quite el sitio a un lugar largo. */
 export function letraDeFranja(textos: TextosDeTarjeta, plan: PlanDeTarjetas, nueva: boolean): number {
   if (!nueva) return plan.letraLugar
-  const em = anchoDeTexto(textoDeFranja(textos, plan.detalleEnFranja)).unaLinea + NUEVO_EM
+  const em = emDeLaFranja(textos, plan.detalleEnFranja) + NUEVO_EM
   return Math.min(plan.letraLugar, anchoDeTextoEn(plan.anchoTarjeta) / em)
 }
 

@@ -6,7 +6,7 @@
  * borran: apagado, su personal no puede entrar y sus datos se conservan.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Buildings, Plus } from '@phosphor-icons/react'
+import { Buildings, Key, Plus } from '@phosphor-icons/react'
 import { Campo, Entrada, Interruptor, Tabla, TablaSkeleton } from '@/components/admin/Campos'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,7 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { RUTA_NEGOCIOS, rutaDelNegocio } from '@/lib/contratos/negocios'
 import { filtrarNegocios, negociosDesdeBackend, type Negocio } from '@/lib/plataforma/negocios'
 import { CambiarNombre, NegocioNuevo } from './VentanasDelNegocio'
+import CambiarMiContrasena from './CambiarMiContrasena'
 
 const COLUMNAS = ['Negocio', 'Código', 'Creado', 'Estado']
 
@@ -35,6 +36,7 @@ export default function NegociosClient() {
   const [error, setError] = useState<string | null>(null)
   const [busqueda, setBusqueda] = useState('')
   const [creando, setCreando] = useState(false)
+  const [conContrasena, setConContrasena] = useState(false)
   const [editando, setEditando] = useState<Negocio | null>(null)
   const [aApagar, setAApagar] = useState<Negocio | null>(null)
   const [cambiando, setCambiando] = useState(false)
@@ -141,6 +143,10 @@ export default function NegociosClient() {
               aria-label="Buscar negocio"
               className="w-56"
             />
+            <Button variant="secondary" onClick={() => setConContrasena(true)}>
+              <Key size={17} weight="bold" />
+              Cambiar mi contraseña
+            </Button>
             <Button onClick={() => setCreando(true)}>
               <Plus size={17} weight="bold" />
               Nuevo negocio
@@ -152,6 +158,8 @@ export default function NegociosClient() {
           {visibles.length > 0 ? <Paginacion {...pagina} /> : null}
         </CardContent>
       </Card>
+
+      {conContrasena ? <CambiarMiContrasena onClose={() => setConContrasena(false)} /> : null}
 
       {creando ? (
         <NegocioNuevo

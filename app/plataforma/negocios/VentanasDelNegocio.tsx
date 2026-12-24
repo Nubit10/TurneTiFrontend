@@ -10,7 +10,7 @@ import { RUTA_NEGOCIOS, rutaDelNegocio } from '@/lib/contratos/negocios'
 import { codigoSugerido, cuerpoDelNegocioNuevo, type Negocio } from '@/lib/plataforma/negocios'
 
 /** Guarda y deja el error dentro de la ventana, sin perder lo escrito. */
-function useGuardar(porDefecto: string) {
+export function useGuardar(porDefecto: string) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -41,7 +41,7 @@ type VentanaProps = {
   children: React.ReactNode
 }
 
-function Ventana({ titulo, descripcion, formulario, textoGuardar, guardando, sinCambios, onClose, children }: VentanaProps) {
+export function Ventana({ titulo, descripcion, formulario, textoGuardar, guardando, sinCambios, onClose, children }: VentanaProps) {
   return (
     <Modal
       open
@@ -65,7 +65,7 @@ function Ventana({ titulo, descripcion, formulario, textoGuardar, guardando, sin
   )
 }
 
-function ErrorDelFormulario({ mensaje }: { mensaje: string | null }) {
+export function ErrorDelFormulario({ mensaje }: { mensaje: string | null }) {
   if (!mensaje) return null
   return (
     <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-800">

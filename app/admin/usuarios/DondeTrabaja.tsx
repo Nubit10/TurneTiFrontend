@@ -1,10 +1,10 @@
 'use client'
 
 /**
- * «Dónde trabaja»: el segundo y último paso de la ficha de un usuario (SPEC-56).
+ * «Dónde atiende»: el segundo paso de la ficha de un usuario (SPEC-56).
  *
- * - Admisionista: en que ventanilla atiende y a que consultorios envia, en la
- *   misma vista. Cada cosa se elige con UN toque: «La elige al entrar» es una
+ * - Admisionista: primero, si atiende en una ventanilla o solo trabaja con los
+ *   consultorios (SPEC-65); con ventanilla, en cual y a que consultorios envia. Cada cosa se elige con UN toque: «La elige al entrar» es una
  *   opcion mas junto a las ventanillas, y un servicio entero se marca desde su
  *   titulo.
  * - Portero: a que salas puede mandar («Todas» es una opcion mas).
@@ -13,6 +13,7 @@
  */
 import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { Stethoscope, Storefront } from '@phosphor-icons/react/dist/ssr'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { Casilla, Opcion } from '@/components/ui/casilla'
 import type { ConsultorioElegible } from '@/app/admin/pantallas/SelectorDeConsultorios'
@@ -111,6 +112,63 @@ export function SalasDelPortero({
   )
 }
 
+/**
+ * «¿Atiende en una ventanilla?» (SPEC-65). Es «Atención» dicho como pregunta:
+ * sin ella no hay ventanilla que asignar ni consultorios a los que enviar.
+ */
+export function ComoAtiende({ atiende, puedeAtender, onChange }: { atiende: boolean; /** Quien edita puede dar «Atención». */ puedeAtender: boolean; onChange: (atiende: boolean) => void }) {
+  const grupo = useId()
+  const opciones = [
+    {
+      valor: true,
+      icono: Storefront,
+      titulo: 'Sí, en una ventanilla',
+      ayuda: 'Llama por su nombre a quien llega sin cita, lo atiende y lo envía al consultorio.',
+    },
+    {
+      valor: false,
+      icono: Stethoscope,
+      titulo: 'No, solo consultorios',
+      ayuda: 'Registra la llegada de quien ya tiene cita y pasa a la fila de su médico. No necesita ventanilla.',
+    },
+  ]
+  return (
+    <section>
+      <Titulo>¿Atiende en una ventanilla?</Titulo>
+      <div role="radiogroup" aria-label="¿Atiende en una ventanilla?" className="grid gap-2 sm:grid-cols-2">
+        {opciones.map(({ valor, icono: Icono, titulo, ayuda }) => (
+          <label
+            key={titulo}
+            className={cn(
+              'flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 transition-colors hover:border-slate-300 hover:bg-slate-50 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand-500',
+              valor && !puedeAtender && !atiende && 'cursor-not-allowed opacity-60',
+            )}
+          >
+            <Icono size={22} weight={atiende === valor ? 'fill' : 'regular'} className={cn('mt-0.5 shrink-0', atiende === valor ? 'text-brand-600' : 'text-slate-500')} aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-tinta">{titulo}</span>
+              <span className="mt-0.5 block text-xs leading-5 text-slate-600">{ayuda}</span>
+            </span>
+            <Opcion name={grupo} checked={atiende === valor} disabled={valor && !puedeAtender && !atiende} onChange={() => onChange(valor)} className="mt-0.5" />
+          </label>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Lo que pasa con quien no atiende en ventanilla: nada que elegir aqui. */
+export function SinVentanilla({ dejaLibre }: { /** La ventanilla que tenia; queda libre al guardar. */ dejaLibre: string | null }) {
+  return (
+    <>
+      <p className="rounded-lg bg-slate-50 px-3.5 py-3 text-sm leading-6 text-slate-700">
+        No tienes que asignarle ventanilla ni consultorios: cada paciente pasa a la fila del médico con el que tiene la cita. En el paso siguiente eliges qué puede hacer.
+      </p>
+      {dejaLibre ? <Aviso>Al guardar, {dejaLibre} queda libre para otra persona.</Aviso> : null}
+    </>
+  )
+}
+
 export interface DondeAtiende {
   /** Su ventanilla de siempre; null = la elige cada vez que entra. */
   ventanillaId: string | null
@@ -167,13 +225,12 @@ export function VentanillaDeLaAdmisionista({
               <label key={p.id} className={FICHA} title={[p.nombre, s.nombre, s.piso].filter(Boolean).join(' · ')}>
                 <Opcion name={grupo} checked={p.id === valor.ventanillaId} onChange={() => onChange({ ...valor, ventanillaId: p.id })} />
                 <span className="min-w-0">
-                  <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="truncate text-sm font-semibold text-tinta">{p.nombre}</span>
-                    <span className={cn('min-w-0 truncate text-xs', p.asignadaA ? 'text-slate-500' : 'text-emerald-700')}>
-                      {!p.asignadaA ? 'Libre' : p.asignadaA.usuarioId === usuarioId ? 'La suya' : `De ${p.asignadaA.nombre}`}
-                    </span>
+                  {/* El nombre va solo en su linea: junto al de la persona se cortaba el numero. */}
+                  <span className="block text-sm font-semibold text-tinta">{p.nombre}</span>
+                  <span className={cn('block truncate text-xs leading-4', p.asignadaA ? 'text-slate-500' : 'text-emerald-700')}>
+                    {!p.asignadaA ? 'Libre' : p.asignadaA.usuarioId === usuarioId ? 'La suya' : `De ${p.asignadaA.nombre}`}
                   </span>
-                  <span className="block truncate text-xs leading-4 text-slate-500">{s.nombre}</span>
+                  {variasSalas ? <span className="block truncate text-xs leading-4 text-slate-500">{s.nombre}</span> : null}
                 </span>
               </label>
             )),

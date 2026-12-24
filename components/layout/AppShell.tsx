@@ -3,13 +3,13 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { CaretLeft, CaretRight, List, SignOut, UserCircle } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, List, SignOut } from '@phosphor-icons/react'
 import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import { sinMenuLateral, tieneMiCuenta } from '@/lib/permissions/rutas'
+import { sinMenuLateral } from '@/lib/permissions/rutas'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
 import { navDelUsuario, rolLabels, type NavSection } from './navigation'
 import MarcoOperativo from './MarcoOperativo'
@@ -27,7 +27,7 @@ export type AppShellProps = {
   description: string
   /** Secciones permitidas del usuario; `null` = las propias de su rol. */
   secciones?: string[] | null
-  /** Cuenta de demostracion: no tiene "Mi cuenta". */
+  /** Cuenta de demostracion: sin los avisos de equipos reales. */
   demostracion?: boolean
   /** Ve la Simulacion (SPEC-62). */
   usuarioDePrueba?: boolean
@@ -221,30 +221,6 @@ function MarcoConMenu({
     </>
   )
 
-  /**
-   * MI CUENTA, JUNTO A CERRAR SESION Y NO DENTRO DEL MENU.
-   *
-   * No es una seccion del sistema (no se reparte ni se quita: la necesita todo
-   * el que tiene cuenta), asi que no sale del catalogo de `navDelUsuario`. Va
-   * al pie, donde ya se buscan las cosas de la propia cuenta.
-   */
-  const enlaceMiCuenta = (
-    <Link
-      href="/mi-cuenta"
-      title="Mi cuenta"
-      className={cn(
-        'flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition active:scale-[.98]',
-        esActiva(pathname, '/mi-cuenta')
-          ? 'bg-brand-50 font-semibold text-brand-900'
-          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
-        sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
-      )}
-    >
-      <UserCircle size={18} className="shrink-0 text-slate-500" />
-      <span className={cn('whitespace-nowrap', sidebarColapsado && 'lg:hidden')}>Mi cuenta</span>
-    </Link>
-  )
-
   const botonSalir = (
     <button
       type="button"
@@ -265,8 +241,8 @@ function MarcoConMenu({
   )
 
   /*
-    El pie de la barra se separa del menu con una linea tenue. Ni la cuenta ni
-    la salida son secciones del sistema, y sin esa separacion "Cerrar sesion"
+    El pie de la barra se separa del menu con una linea tenue. La salida no es
+    una seccion del sistema, y sin esa separacion "Cerrar sesion"
     se leia como una seccion mas del menu, justo debajo de la ultima.
   */
   const pieDeBarra = (
@@ -289,7 +265,6 @@ function MarcoConMenu({
           <span className="block truncate text-xs text-slate-500">{rolLabels[rol]}</span>
         </span>
       </div>
-      {tieneMiCuenta(rol, demostracion) ? enlaceMiCuenta : null}
       {botonSalir}
     </div>
   )

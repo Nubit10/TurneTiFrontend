@@ -19,7 +19,7 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
   const sesionExpirada = parametros.get('sesion') === 'expirada'
   // Llega asi cuando el computador quedo quieto (ver `VigiaDeInactividad`).
   const sesionInactiva = parametros.get('sesion') === 'inactiva'
-  // Acaba de cambiar su contrasena en Mi cuenta: el Backend cierra sus sesiones.
+  // Acaba de cambiar su propia contrasena: el Backend cierra sus sesiones.
   const contrasenaCambiada = parametros.get('sesion') === 'contrasena'
   const [error, setError] = useState('')
   const [verPassword, setVerPassword] = useState(false)
@@ -42,8 +42,6 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
     // No lanza nunca: una red caida, un 429 de nginx o una base caida vuelven
     // como resultado, cada uno con su mensaje (ver `lib/auth-ingreso.ts`). Asi
     // el boton no se queda cargando y la contrasena solo se culpa cuando es ella.
-    // Con SPEC-44, un 503 trae el texto del Backend ("No pudimos validar tu
-    // usuario con Salud Plus...") y se muestra tal cual.
     const { resultado, mensaje } = await ingresar(parsed.data)
 
     if (resultado !== 'ingreso') {

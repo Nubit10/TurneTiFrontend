@@ -3,8 +3,7 @@
  * del monolito, T-03.2). TypeScript puro.
  *
  * El Backend habla en llaves de seccion (`admissions`, `action:...`) y el
- * Frontend en rutas del menu: aqui se traduce en los dos sentidos. Con
- * SPEC-44 cada cuenta dice como entra (`authSource`). Lo que no
+ * Frontend en rutas del menu: aqui se traduce en los dos sentidos. Lo que no
  * se conoce pasa tal cual, para no perder secciones al guardar.
  */
 import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
@@ -63,8 +62,6 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
     sala: rol === 'ADMINISTRADOR' ? null : sala,
     admisiones: Array.isArray(v.admissionRooms) ? v.admissionRooms.map(salaDelUsuario).filter((s) => s !== null) : [],
     ventanilla: ventanilla ? { id: ventanilla.id, nombre: ventanilla.nombre } : null,
-    entraCon: v.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
-    usuarioExterno: texto(v.externalUsername),
     consultoriosQueEnvia: Array.isArray(v.referralOffices)
       ? v.referralOffices.flatMap((c) => (esObjeto(c) && texto(c.id) ? [{ id: c.id as string, nombre: texto(c.name) ?? 'Consultorio' }] : []))
       : [],
@@ -134,10 +131,8 @@ export interface DatosDelFormulario {
   ventanillaId?: string | null
   /** La lista completa de consultorios a los que envia; sin ella, el Backend conserva los que tenia. */
   consultorioIds?: string[]
-  /** SPEC-44: de fabrica `LOCAL`. */
-  entraCon?: 'LOCAL' | 'EXTERNAL'
-  /** Solo con `EXTERNAL`; vacio = el mismo usuario de DigiTurno. */
-  usuarioExterno?: string
+  /** Solo cuando quien edita cambia la contrasena de su propia cuenta (`cuerpoDeMiCuenta`). */
+  passwordActual?: string
 }
 
 /**
@@ -166,22 +161,24 @@ export function cuerpoDeUsuario(datos: DatosDelFormulario, alCrear: boolean): Re
   if (datos.rol === 'ADMISIONISTA') cuerpo.sections = datos.secciones ? datos.secciones.map(llaveDeLaSeccion) : null
   else if (!alCrear) cuerpo.sections = datos.rol === 'PORTERO' ? [] : null
   if (datos.rol === 'ADMISIONISTA' && datos.consultorioIds) cuerpo.referralOfficeIds = [...new Set(datos.consultorioIds)]
-  // SPEC-44: la cuenta EXTERNAL no lleva contrasena de DigiTurno; la LOCAL no
-  // lleva `externalUsername` (el Backend lo rechaza).
-  const entraCon = datos.entraCon ?? 'LOCAL'
-  cuerpo.authSource = entraCon
-  if (entraCon === 'EXTERNAL') cuerpo.externalUsername = datos.usuarioExterno?.trim() || null
-  else if (datos.password) cuerpo.password = datos.password
+  if (datos.password) cuerpo.password = datos.password
   return cuerpo
 }
 
-/** Cuantos porteros activos hay: decide si "Tambien registra personas" nace encendido. */
-export function porterosActivos(usuarios: readonly Usuario[]): number {
-  return usuarios.filter((u) => u.rol === 'PORTERO' && u.activo).length
+/**
+ * El cuerpo al cambiar la cuenta PROPIA (SPEC-65): solo sus datos de entrada.
+ * El rol, los permisos y donde trabaja no se los cambia nadie a si mismo.
+ */
+export function cuerpoDeMiCuenta(datos: Pick<DatosDelFormulario, 'nombre' | 'usuario' | 'area' | 'password' | 'passwordActual'>): Record<string, unknown> {
+  return {
+    fullName: datos.nombre.trim(),
+    username: datos.usuario.trim(),
+    area: datos.area.trim() || null,
+    ...(datos.password ? { password: datos.password, currentPassword: datos.passwordActual ?? '' } : {}),
+  }
 }
 
-/** "Hay 2 porteros registrando: esta cuenta solo llamará." */
-export function motivoDeRegistrar(porteros: number): string {
-  if (porteros === 0) return 'No hay porteros activos: alguien tiene que registrar a quien llega.'
-  return porteros === 1 ? 'Hay 1 portero registrando: esta cuenta solo llamará.' : `Hay ${porteros} porteros registrando: esta cuenta solo llamará.`
+/** Cuantos porteros activos hay: decide si «Admisión» nace encendida. */
+export function porterosActivos(usuarios: readonly Usuario[]): number {
+  return usuarios.filter((u) => u.rol === 'PORTERO' && u.activo).length
 }

@@ -35,7 +35,6 @@ import {
 import { estaRevocada, revocarSesion } from '@/lib/seguridad/revocados'
 import { esUsuarioDePrueba } from '@/lib/simulacion/usuario-de-prueba'
 import { BackendNoDisponible, ErrorDelBackend, pedirAlBackend } from '@/lib/backend/servidor'
-import { codigoDelSistemaDelNegocio } from '@/lib/auth-ingreso'
 import { codigoDelNegocio, cuerpoDeIngreso, debeRenovarElToken, formaDelCuerpo, leerRespuestaDeIngreso } from '@/lib/backend/adaptador-ingreso'
 import {
   RUTA_LOGIN_BACKEND,
@@ -50,29 +49,12 @@ class FuenteUsuariosNoDisponible extends CredentialsSignin {
   code = 'fuente_no_disponible'
 }
 
-/**
- * SPEC-44: el sistema del negocio (Salud Plus u otro) no valido al usuario.
- * El `message` del Backend va en el `code` (sale en la URL de la respuesta
- * JSON de Auth.js, no se navega a ella) y el login lo muestra tal cual.
- */
-class SistemaDelNegocioNoDisponible extends CredentialsSignin {
-  constructor(mensaje: string) {
-    super()
-    this.code = codigoDelSistemaDelNegocio(mensaje)
-  }
-}
-
 /** La cuenta o la red estan en espera por intentos fallidos (lo decide el Backend). */
 class IngresoEnEspera extends CredentialsSignin {
   constructor(codigo: CodigoDeEspera) {
     super()
     this.code = codigo
   }
-}
-
-function mensajeDelCuerpo(cuerpo: unknown): string | null {
-  const mensaje = cuerpo && typeof cuerpo === 'object' && 'message' in cuerpo ? cuerpo.message : null
-  return typeof mensaje === 'string' && mensaje.trim() ? mensaje.trim() : null
 }
 
 const duracionSesionSegundos = TOPE_ABSOLUTO_MS / 1000
@@ -108,11 +90,6 @@ async function ingresarEnElBackend(usuario: string, password: string): Promise<R
     if (error instanceof BackendNoDisponible) console.warn('[auth] el Backend no respondio al login:', error.cause)
     if (error instanceof ErrorDelBackend && (error.status === 400 || error.status === 401)) return null
     if (error instanceof ErrorDelBackend && error.status === 429) throw new IngresoEnEspera(codigoDeEspera(error.cuerpo))
-    // SPEC-44: 503 con `message` = el sistema del negocio no respondio bien. Sin
-    // `message` (nginx, Backend caido) sigue siendo "el servidor no responde".
-    if (error instanceof ErrorDelBackend && error.status === 503 && mensajeDelCuerpo(error.cuerpo)) {
-      throw new SistemaDelNegocioNoDisponible(mensajeDelCuerpo(error.cuerpo)!)
-    }
     if (error instanceof BackendNoDisponible || error instanceof ErrorDelBackend) throw new FuenteUsuariosNoDisponible()
     throw error
   }
@@ -136,7 +113,6 @@ async function renovarEnElBackend(token: JWT, aunqueNoToque = false) {
     token.rol = renovado.usuario.rol
     token.area = renovado.usuario.area
     token.secciones = renovado.usuario.secciones
-    token.entraCon = renovado.usuario.entraCon
     token.name = renovado.usuario.nombre
     token.usuario = renovado.usuario.usuario
     token.negocio = renovado.usuario.negocio
@@ -203,7 +179,6 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
           area: usuario.area,
           secciones: usuario.secciones ?? null,
           esDemostracion: usuario.esDemostracion,
-          entraCon: usuario.entraCon,
           negocio: usuario.negocio,
           accessToken: ingreso.token,
           expiraEn: ingreso.expiraEn,
@@ -220,7 +195,6 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
         token.area = user.area
         token.secciones = user.secciones ?? null
         token.demostracion = user.esDemostracion ?? false
-        token.entraCon = user.entraCon ?? 'LOCAL'
         token.negocio = user.negocio ?? null
         token.accessToken = user.accessToken
         token.expiraEn = user.expiraEn
@@ -249,7 +223,6 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.secciones = (token.secciones as string[] | null) ?? null
       session.user.demostracion = token.demostracion === true
       session.user.usuarioDePrueba = esUsuarioDePrueba(session.user.usuario, process.env.TURNOS_USUARIOS_DE_PRUEBA)
-      session.user.entraCon = token.entraCon === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL'
       session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
       session.ingreso = token.iniciada ?? 0

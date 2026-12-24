@@ -134,8 +134,6 @@ export function leerRespuestaDeIngreso(cuerpo: unknown, ahora = Date.now()): Res
     area: typeof area === 'string' && area.trim() ? area : null,
     secciones: secciones(datos.sections ?? datos.secciones),
     esDemostracion: datos.isDemo === true || datos.esDemostracion === true,
-    entraCon: datos.authSource === 'EXTERNAL' ? 'EXTERNAL' : 'LOCAL',
-    usuarioExterno: primerTexto(datos, ['externalUsername']),
     negocio: nombreDelNegocio(cuerpo),
   }
   return { token, expiraEn, usuario: sesion }

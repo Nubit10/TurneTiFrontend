@@ -7,6 +7,7 @@
  * resaltarse. Las medidas van en `cqw`: se agranda con su caja.
  */
 import { AZUL_PROFUNDO, BORDE_FILA_LLAMADA, FONDO_DE_LA_SALA, FONDO_FILA_LLAMADA } from '@/app/pantalla/colores-cartelera'
+import { DibujoDelLugar } from '@/app/pantalla/DibujoDelLugar'
 import { FRANJA, detallesDeLaTarjeta, textosDeLaTarjeta } from '@/app/pantalla/FilaCartelera'
 import type { Abreviatura, CampoCartelera, ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
 import type { CasillaPantalla } from '@/lib/turnos/types'
@@ -24,14 +25,15 @@ interface TurnoDeCercaProps {
 const RESALTADO = 'bg-amber-200 shadow-[0_0_0_0.18em_#fde68a]'
 
 export function TurnoDeCerca({ casilla, columnas, abreviaturas, realce }: TurnoDeCercaProps) {
-  const { lugar, nombre } = textosDeLaTarjeta(casilla, columnas, abreviaturas)
+  const { lugar, nombre, icono } = textosDeLaTarjeta(casilla, columnas, abreviaturas)
   const detalles = detallesDeLaTarjeta(casilla, columnas, abreviaturas)
   const caja = useMovimiento<HTMLDivElement>(detalles.map((detalle) => detalle.campo).join())
   const zona = 'rounded-[0.2em] transition-[background-color,box-shadow] duration-300'
   return (
     <div className="flex h-full w-full p-[4%]" style={{ backgroundColor: FONDO_DE_LA_SALA }}>
       <div className="flex min-h-0 w-full flex-col overflow-hidden rounded-[3cqw] border-2" style={{ backgroundColor: FONDO_FILA_LLAMADA, borderColor: BORDE_FILA_LLAMADA }}>
-        <div className="flex shrink-0 items-center justify-center px-[3%] py-[2.6cqw] text-white" style={{ background: FRANJA }}>
+        <div className="flex shrink-0 items-center justify-center gap-[1.4cqw] px-[3%] py-[2.6cqw] text-white" style={{ background: FRANJA }}>
+          {icono ? <DibujoDelLugar icono={icono} tamano="7cqw" /> : null}
           <span className={cn('px-[0.3em] text-center text-[5.4cqw] font-bold leading-[1.15]', zona, realce === 'consultorio' && cn(RESALTADO, 'text-slate-950'))}>{lugar}</span>
         </div>
         <div ref={caja} className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-[2cqw] px-[3%] text-center">

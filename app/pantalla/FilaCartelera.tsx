@@ -10,16 +10,19 @@
  * COMPACTA (22-dic-2026, T-24.10): las demas columnas que eligio el
  * administrador (especialidad, medico...) van en la franja junto al lugar y
  * solo bajan al cuerpo si no caben; una ventanilla dice «Admisiones ·
- * Ventanilla 1». Asi el blanco queda entero para el nombre, que se parte en dos
+ * Ventanilla 1». Delante del consultorio va su dibujo (SPEC-65): un diente en
+ * odontologia, un fonendoscopio en las demas consultas. Asi el blanco queda entero para el nombre, que se parte en dos
  * lineas antes que achicarse.
  *
  * Las medidas salen del plan (`planDeTarjetas`), en pixeles: aqui solo se pinta.
  */
 import { textoDeCelda, type Abreviatura, type CampoCartelera, type ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
-import { ALTO_DE_RENGLON, letraDeFranja, repartirNombre, SEPARADOR, type PlanDeTarjetas, type TextosDeTarjeta } from '@/lib/turnos/distribucion-tarjetas'
+import { ALTO_DE_RENGLON, DIBUJO_EM, letraDeFranja, repartirNombre, SEPARADOR, type PlanDeTarjetas, type TextosDeTarjeta } from '@/lib/turnos/distribucion-tarjetas'
+import { iconoDelLugar } from '@/lib/turnos/icono-del-lugar'
 import { leerLugarYNumero } from '@/lib/turnos/nombre-consultorio'
 import type { CasillaPantalla } from '@/lib/turnos/types'
 import { cn } from '@/lib/ui'
+import { DibujoDelLugar } from './DibujoDelLugar'
 import { EtiquetaNuevo } from './EtiquetaNuevo'
 import { AZUL_PROFUNDO, BORDE_FILA_LLAMADA, FONDO_FILA_LLAMADA } from './colores-cartelera'
 
@@ -72,7 +75,7 @@ export function textosDeLaTarjeta(casilla: CasillaPantalla, columnas: readonly C
   const detalle = detallesDeLaTarjeta(casilla, columnas, abreviaturas)
     .map(({ texto }) => texto)
     .join(SEPARADOR)
-  return { nombre: casilla.nombrePaciente?.trim() || SIN_NOMBRE, lugar: lugarDe(casilla, columnas, abreviaturas), detalle }
+  return { nombre: casilla.nombrePaciente?.trim() || SIN_NOMBRE, lugar: lugarDe(casilla, columnas, abreviaturas), detalle, icono: iconoDelLugar(casilla) }
 }
 
 /**
@@ -99,6 +102,7 @@ export function FilaCartelera({ textos, plan, destacada, resaltada, nueva }: Fil
         style={{ height: plan.altoFranja, gap: letraLugar * 0.4, paddingInline: '3%', background: destacada ? FRANJA_LLAMADA : FRANJA }}
       >
         {nueva ? <EtiquetaNuevo tamano={letraLugar * 0.55} className="shrink-0" /> : null}
+        {textos.icono ? <DibujoDelLugar icono={textos.icono} tamano={letraLugar * DIBUJO_EM} /> : null}
         <p className="min-w-0 truncate font-bold" style={{ fontSize: letraLugar, lineHeight: 1.2, letterSpacing: '-0.01em' }}>
           {textos.lugar}
           {plan.detalleEnFranja && textos.detalle ? <span style={{ fontWeight: 500, color: '#D6E6FB' }}>{SEPARADOR + textos.detalle}</span> : null}

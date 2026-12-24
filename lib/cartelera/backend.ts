@@ -24,6 +24,7 @@ import {
   type ColumnaCartelera,
 } from '@/lib/turnos/columnas-cartelera'
 import { SIN_FONDO } from '@/lib/turnos/fondo-pantalla'
+import { iconoDesdeElBackend } from '@/lib/turnos/icono-del-lugar'
 import type { CasillaPantalla, ConfiguracionSistema } from '@/lib/turnos/types'
 
 type Objeto = Record<string, unknown>
@@ -85,6 +86,7 @@ export function casillaDesdeSlot(slot: unknown, turnoObligatorio = false): Casil
     vecesLlamado: typeof slot.timesCalled === 'number' ? slot.timesCalled : esTexto(slot.ticketId) ? 1 : 0,
   }
   if (esTexto(slot.voiceId) && slot.voiceId) casilla.vozId = slot.voiceId
+  if ('icon' in slot) casilla.icono = iconoDesdeElBackend(slot.icon)
   if ('patientName' in slot) casilla.nombrePaciente = textoONulo(slot.patientName)
   // Ventanilla de admisiones (SPEC-39): trae su sala.
   if (esTexto(slot.roomId) && slot.roomId) {

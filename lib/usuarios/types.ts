@@ -47,10 +47,6 @@ export interface Usuario {
   ventanilla?: { id: string; nombre: string } | null
   /** Consultorios a los que envia la admisionista (SPEC-47); vacio = no puede enviar. */
   consultoriosQueEnvia?: { id: string; nombre: string }[]
-  /** SPEC-44: `EXTERNAL` = entra con el usuario del sistema del negocio. */
-  entraCon?: 'LOCAL' | 'EXTERNAL'
-  /** SPEC-44: su usuario en el sistema del negocio, si no es el mismo. */
-  usuarioExterno?: string | null
   /**
    * Secciones del menu (hrefs) a las que puede entrar un OPERADOR. `null` o
    * `undefined` significa acceso a todas las secciones de su rol. Se ignora

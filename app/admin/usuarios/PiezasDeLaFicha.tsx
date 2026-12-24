@@ -2,20 +2,18 @@
 
 /**
  * Piezas de la ficha de un usuario (SPEC-39): el rol en tarjetas compactas, con
- * un icono que abre dentro de cada una lo que hace (SPEC-55, SPEC-56), y los
- * permisos de una admisionista plegados en una linea. Donde trabaja cada uno va
- * en `DondeTrabaja.tsx`.
+ * un icono que abre dentro de cada una lo que hace (SPEC-55, SPEC-56), y la
+ * contraseña. Donde trabaja cada uno va en `DondeTrabaja.tsx` y sus permisos en
+ * `PermisosDeLaCuenta.tsx`.
  */
 
 import { useId, useState } from 'react'
-import { CaretDown, DoorOpen, Info, Microphone, ShieldCheck } from '@phosphor-icons/react/dist/ssr'
+import { DoorOpen, Eye, EyeSlash, Info, Microphone, ShieldCheck } from '@phosphor-icons/react/dist/ssr'
 import type { Icon } from '@phosphor-icons/react'
-import { InterruptorConAyuda } from '@/components/admin/Campos'
-import { Casilla } from '@/components/ui/casilla'
+import { Entrada } from '@/components/admin/Campos'
 import { cn } from '@/lib/ui'
 import type { RolDisponible } from '@/lib/usuarios/backend'
 import type { RolDelNegocioLocal } from '@/lib/usuarios/types'
-import type { SeccionSistema } from '@/lib/permissions/rutas'
 
 const ICONO_DEL_ROL: Record<RolDelNegocioLocal, Icon> = {
   ADMINISTRADOR: ShieldCheck,
@@ -101,83 +99,21 @@ export function TarjetasDeRol({
   )
 }
 
-/** Los permisos de la admisionista, en una linea que dice como estan: casi nunca se tocan. */
-export function PermisosDeLaAdmisionista({
-  registra,
-  onRegistra,
-  motivoDeRegistrar,
-  cualquierOrden,
-  onCualquierOrden,
-  avanzadas,
-  marcadas,
-  onMarcar,
-}: {
-  registra: boolean
-  onRegistra: (valor: boolean) => void
-  motivoDeRegistrar: string
-  cualquierOrden: boolean
-  onCualquierOrden: (valor: boolean) => void
-  /** El resto de las secciones que se le pueden dar, agrupadas como en el menu. */
-  avanzadas: { grupo: string; items: SeccionSistema[] }[]
-  marcadas: readonly string[]
-  onMarcar: (href: string, marcada: boolean) => void
-}) {
-  const [tocado, setTocado] = useState(false)
-  const id = useId()
-  const cuantas = avanzadas.flatMap((g) => g.items).filter((s) => marcadas.includes(s.href)).length
-  /** Sin ninguna seccion no se puede guardar: se abre sola para que se vea que marcar. */
-  const abiertos = tocado || (cuantas === 0 && !registra)
-  const resumen = [
-    registra ? 'Registra y llama' : 'Solo llama',
-    cualquierOrden ? 'en cualquier orden' : 'por orden de llegada',
-    cuantas === 1 ? '1 sección del menú' : `${cuantas} secciones del menú`,
-  ].join(' · ')
+/** La contraseña que se le pone a la cuenta, con el ojo para leerla antes de entregarla. */
+export function EntradaDeContrasena(props: Omit<React.ComponentProps<'input'>, 'type'>) {
+  const [visible, setVisible] = useState(false)
+  const Icono = visible ? EyeSlash : Eye
   return (
-    <div className="rounded-lg border border-slate-200">
+    <span className="relative block">
+      <Entrada type={visible ? 'text' : 'password'} autoCapitalize="none" spellCheck={false} {...props} className="pr-11" />
       <button
         type="button"
-        aria-expanded={abiertos}
-        aria-controls={id}
-        onClick={() => setTocado(!abiertos)}
-        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? 'Ocultar la contraseña' : 'Ver la contraseña'}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-lg text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-tinta">Permisos</span>
-          <span className="block text-xs leading-5 text-slate-500">{resumen}</span>
-        </span>
-        <CaretDown size={16} weight="bold" className={cn('shrink-0 text-slate-500 transition-transform', abiertos && 'rotate-180')} aria-hidden="true" />
+        <Icono size={18} aria-hidden="true" />
       </button>
-      <div id={id} hidden={!abiertos} className="space-y-4 border-t border-slate-200 p-3.5">
-        <div className="space-y-3">
-          <InterruptorConAyuda titulo="También registra personas" ayuda={motivoDeRegistrar} activo={registra} onChange={onRegistra} etiqueta="También registra personas" />
-          <InterruptorConAyuda
-            titulo="Puede llamar en cualquier orden"
-            ayuda="Si está apagado, siempre llama por orden de llegada."
-            activo={cualquierOrden}
-            onChange={onCualquierOrden}
-            etiqueta="Puede llamar en cualquier orden"
-          />
-        </div>
-        {avanzadas.map(({ grupo, items }) => (
-          <div key={grupo}>
-            <p className="mb-1.5 text-xs font-medium text-slate-500">{grupo}</p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {items.map((item) => (
-                <label
-                  key={item.href}
-                  className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 has-[:checked]:border-brand-300 has-[:checked]:bg-brand-50/60"
-                >
-                  <Casilla checked={marcadas.includes(item.href)} onChange={(e) => onMarcar(item.href, e.target.checked)} />
-                  <span>
-                    {item.label}
-                    {item.descripcion ? <span className="block text-xs font-normal text-slate-500">{item.descripcion}</span> : null}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+    </span>
   )
 }

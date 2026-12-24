@@ -83,7 +83,7 @@ test('cada rol tiene al menos una seccion propia', () => {
 })
 
 test('la simulacion solo la ve el usuario de prueba, y no se reparte desde Usuarios', async () => {
-  const { puedeVerSeccion, seccionesRepartibles, tieneMiCuenta } = await import('@/lib/permissions/rutas')
+  const { puedeVerSeccion, seccionesRepartibles } = await import('@/lib/permissions/rutas')
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/simulacion'), false, 'el administrador real no la ve')
   assert.equal(puedeVerSeccion('ADMISIONISTA', ['/admin/simulacion'], '/admin/simulacion'), false, 'ni dandosela a mano')
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/simulacion', true), true, 'el usuario de prueba si')
@@ -91,10 +91,6 @@ test('la simulacion solo la ve el usuario de prueba, y no se reparte desde Usuar
   assert.ok(!seccionesRepartibles.some((s) => s.href === '/admin/simulacion'))
   // Lo demas del administrador no cambia.
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/usuarios'), true)
-
-  assert.equal(tieneMiCuenta('ADMINISTRADOR'), true)
-  assert.equal(tieneMiCuenta('ADMISIONISTA'), false)
-  assert.equal(tieneMiCuenta('ADMINISTRADOR', true), false, 'la cuenta demo no cambia su usuario ni su clave')
 })
 
 test('Ajustes es solo del administrador: ni marcandosela a un operador, y no se reparte desde Usuarios', async () => {
