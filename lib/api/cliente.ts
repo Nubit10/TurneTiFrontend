@@ -2,6 +2,7 @@ import type { Turno } from '@/lib/turnos/types'
 import { diaColombia } from '@/lib/turnos/tiempo'
 import { CODIGO_SESION_INACTIVA } from '@/lib/consultorio/inactividad-reglas'
 import { anotarInicioDePeticion, avisarDatosGuardados } from '@/lib/version/actividad'
+import { LecturasCompartidas } from './lecturas-compartidas'
 
 /**
  * Error de la API que conserva el codigo HTTP (para distinguir un 401) y el
@@ -127,7 +128,7 @@ export type OpcionesPedir = RequestInit & {
  */
 export async function pedir<T>(url: string, opciones?: OpcionesPedir): Promise<T> {
   const { sinRedirigirAlLogin, msLimite = MS_LIMITE_PETICION, soloLee = false, ...init } = opciones ?? {}
-  const { res, cuerpo } = await enviar(url, init, msLimite)
+  const { res, cuerpo } = await enviarUnaVez(url, init, msLimite)
 
   if (!res.ok) {
     irAlLoginSiCaducoLaSesion(res.status, sinRedirigirAlLogin)
@@ -246,6 +247,37 @@ export function subirConProgreso<T>(
 
 /** Marca de "la respuesta no traia JSON legible". */
 const SIN_JSON = Symbol('sin-json')
+
+type Respuesta = Awaited<ReturnType<typeof enviar>>
+const lecturas = new LecturasCompartidas<Respuesta>()
+
+/**
+ * Una lectura simple que ya va en camino se comparte (ver `lecturas-compartidas`);
+ * cada quien recibe su copia, para que nadie cambie la del vecino. Lo demas sale
+ * siempre, y al terminar una escritura ninguna lectura anterior se reparte.
+ */
+async function enviarUnaVez(url: string, init: RequestInit, msLimite: number): Promise<Respuesta> {
+  if (esEscritura(init)) {
+    try {
+      return await enviar(url, init, msLimite)
+    } finally {
+      lecturas.olvidar()
+    }
+  }
+  const soloSenal = Object.keys(init).every((campo) => campo === 'signal' || campo === 'method')
+  if (!soloSenal || msLimite !== MS_LIMITE_PETICION) return enviar(url, init, msLimite)
+  let mia = false
+  const respuesta = await lecturas.leer(
+    url,
+    init.signal,
+    (signal) => {
+      mia = true
+      return enviar(url, { ...init, signal }, msLimite)
+    },
+    () => new PeticionCancelada(),
+  )
+  return mia || typeof respuesta.cuerpo !== 'object' ? respuesta : { res: respuesta.res, cuerpo: structuredClone(respuesta.cuerpo) }
+}
 
 /**
  * Hace la peticion y lee el cuerpo, con limite de tiempo y la cancelacion de

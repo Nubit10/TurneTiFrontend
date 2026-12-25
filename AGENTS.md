@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-69 Auditoría completa: ataques, pantallas por rol y velocidad | hecha y probada en local; necesita la SPEC-57 del Backend; faltan `nginx -t` en la VPS y un televisor real en vertical |
 | SPEC-68 «Mis sedes»: el dueño de una institución entra a cada una | hecha y probada en local; necesita la SPEC-56 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-67 Panel del dueño de Turnetix: clientes, planes, pagos y usuarios | hecha y probada en local; necesita la SPEC-56 del Backend (el 3010 ya la tiene); falta que el dueño lo revise |
 | SPEC-66 Soporte técnico con tickets y avisos | hecha y probada en local; necesita la SPEC-55 del Backend (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
@@ -354,6 +355,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- SPEC-69 T-69.8 y T-69.9: probar `deploy/nginx/turnos.conf` con `nginx -t` en la VPS (aquí no hay
+  nginx) y ver un televisor real en vertical. La lista para salir a internet: `docs/despliegue.md`.
 - SPEC-67 T-67.6 y SPEC-68 T-68.5: que el dueño revise su panel y «Mis sedes».
 - SPEC-66 T-66.9: un aviso real en el celular del dueño, con HTTPS y el dominio definitivo.
 - SPEC-65 T-65.6: que el dueño revise Usuarios y vea los dibujos en un televisor.
@@ -398,8 +401,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - T-04.0 Resolver D-1 (paleta), D-2 (íconos), D-3 (Tailwind 4) de SPEC-04.
 - T-04.1 … T-04.6 Migración visual por fases (SPEC-04).
 - T-02.4 Refresh token, si el Backend lo ofrece.
-- Despliegue solo-Frontend: revisar `deploy/` (nginx, systemd, APK) y escribir
-  su guía. La guía anterior está en `docs/backend/`.
+- Despliegue: revisar lo de systemd y el APK en `deploy/`. nginx y la guía ya están
+  (`docs/despliegue.md`, SPEC-69).
 
 ### En progreso
 - T-03.2 Quitar las rutas del monolito en español (`/api/turnos/*`,
@@ -467,6 +470,16 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-69 (pedido del dueño: «auditar todo el proyecto»), con la SPEC-57 del Backend.
+  Atacado en copias de la base: 243 rutas con 10 identidades, cruces entre negocios, 14 493 entradas
+  raras, archivos trucados y avalanchas. **Seguridad:** el Backend ya sabe de qué red viene cada
+  ingreso (antes, los fallos de uno frenaban a todos los hospitales), cada ruta tiene su tamaño
+  máximo y los archivos solo se reciben con sesión, las integraciones pasan por el dominio y nginx
+  está al día. **Pantallas:** recorridas con cada rol; corregidos la búsqueda de profesionales, los
+  textos cortados en el celular, el televisor vertical y el ícono de la pestaña. **Velocidad:** las
+  lecturas iguales y simultáneas salen una vez. Guía para la VPS en `docs/despliegue.md`. 1515
+  pruebas, build y navegador.
 
 - 24-dic-2026 — SPEC-66, 67 y 68 (pedido del dueño), con las SPEC-55 y 56 del Backend. **Soporte
   técnico** para todos los roles: ticket con fotos, videos y archivos que se borran al cerrarlo, en

@@ -62,7 +62,7 @@ export function TarjetaIndicador({
       <div className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-slate-600">{etiqueta}</p>
+            <p className="text-xs leading-4 sm:truncate font-medium text-slate-600">{etiqueta}</p>
             <p data-cifras className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-slate-900 sm:text-[30px]">
               {valor}
             </p>
@@ -73,7 +73,7 @@ export function TarjetaIndicador({
         </div>
         <p className="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
           <span className={`size-1.5 shrink-0 rounded-full ${tono.barra}`} aria-hidden="true" />
-          <span className="truncate">{detalle}</span>
+          <span className="min-w-0 leading-4 sm:truncate">{detalle}</span>
         </p>
       </div>
     </Card>

@@ -64,6 +64,20 @@ function mensajeDelCuerpo(cuerpo: unknown, status: number): string {
   return `El Backend respondió ${status}.`
 }
 
+/**
+ * De quien es la peticion: la direccion que escribe nginx. Sin ella, para el
+ * Backend todos los ingresos vienen de este servidor, y unos cuantos intentos
+ * fallidos de cualquiera frenaban la entrada de todos los hospitales (SPEC-69).
+ * Fuera de una peticion (al compilar, en una prueba) no hay cabeceras.
+ */
+async function direccionDelCliente(): Promise<string | null> {
+  try {
+    return (await headers()).get('x-forwarded-for')
+  } catch {
+    return null
+  }
+}
+
 export async function pedirAlBackend<T>(ruta: string, opciones: OpcionesDePeticion = {}): Promise<T> {
   const { token: tokenIndicado, cuerpo, busqueda, headers: cabecerasExtra, ...init } = opciones
   const token = tokenIndicado === undefined ? await tokenDeLaSesion() : tokenIndicado
@@ -72,6 +86,8 @@ export async function pedirAlBackend<T>(ruta: string, opciones: OpcionesDePetici
   cabeceras.set(CABECERA_SIN_AVISO_NGROK, 'true')
   if (cuerpo !== undefined) cabeceras.set('Content-Type', 'application/json')
   if (token) cabeceras.set('Authorization', `Bearer ${token}`)
+  const cliente = await direccionDelCliente()
+  if (cliente) cabeceras.set('X-Forwarded-For', cliente)
 
   let respuesta: Response
   try {

@@ -494,3 +494,21 @@
     animation: none;
   }
 }
+
+/*
+ * Televisor colgado en vertical (SPEC-69): el codigo va debajo de los pasos y
+ * todo crece con el ancho; lado a lado quedaba a un tercio de su tamaño.
+ */
+@media (orientation: portrait) {
+  .pantalla {
+    --u: min(0.5625vh, 0.9vw);
+  }
+
+  .cuerpo {
+    grid-template-columns: auto;
+    justify-items: center;
+    align-content: center;
+    gap: calc(var(--u) * 9);
+    padding: calc(var(--u) * 4) calc(var(--u) * 3) calc(var(--u) * 2);
+  }
+}

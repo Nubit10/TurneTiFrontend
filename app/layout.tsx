@@ -28,9 +28,9 @@ export const metadata: Metadata = {
     title: 'Turnos',
     statusBarStyle: 'black-translucent',
   },
-  // El de la pestaña sale de `app/icon.svg`; este es el del icono en el iPhone:
-  // el logo de fabrica, porque sin sesion no se sabe el negocio (SPEC-29).
-  icons: { apple: '/img/turnetix-marca.png' },
+  // El de la pestaña y el del iPhone: el logo de fabrica, porque sin sesion no se
+  // sabe el negocio (SPEC-29). Van los dos aqui: con `icons`, Next no mira `app/icon.*`.
+  icons: { icon: '/img/turnetix-marca.png', apple: '/img/turnetix-marca.png' },
   // Sistema interno del hospital: nunca debe indexarse.
   robots: {
     index: false,

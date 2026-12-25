@@ -120,6 +120,7 @@ const DESENLACE_POR_CODIGO = new Map<string, ResultadoDeIngreso>([
   ['cuenta_en_espera', 'cuenta_en_espera'],
   ['origen_en_espera', 'origen_en_espera'],
   ['negocio_inactivo', 'negocio_inactivo'],
+  ['servidor_ocupado', 'servidor_ocupado'],
 ])
 
 /**

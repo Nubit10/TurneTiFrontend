@@ -373,7 +373,7 @@ function MarcoConMenu({
         </div>
 
         {tarjetaInstitucion}
-        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto pr-1">{navegacion('nav-movil')}</nav>
+        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1">{navegacion('nav-movil')}</nav>
         {pieDeBarra}
       </aside>
 
@@ -393,7 +393,7 @@ function MarcoConMenu({
         </div>
         {tarjetaInstitucion}
 
-        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto pr-0.5">{navegacion('nav-escritorio')}</nav>
+        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-0.5">{navegacion('nav-escritorio')}</nav>
         {pieDeBarra}
       </aside>
 

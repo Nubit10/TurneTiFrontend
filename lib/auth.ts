@@ -58,6 +58,11 @@ class IngresoEnEspera extends CredentialsSignin {
   }
 }
 
+/** Hay demasiadas entradas a la vez (503 del Backend). */
+class ServidorOcupado extends CredentialsSignin {
+  code = 'servidor_ocupado'
+}
+
 /** La institucion esta suspendida, o esa sede apagada (SPEC-67). */
 class NegocioInactivo extends CredentialsSignin {
   code = 'negocio_inactivo'
@@ -66,8 +71,8 @@ class NegocioInactivo extends CredentialsSignin {
 const duracionSesionSegundos = TOPE_ABSOLUTO_MS / 1000
 
 function codigoDeEspera(cuerpo: unknown): CodigoDeEspera {
-  const codigo = cuerpo && typeof cuerpo === 'object' && 'codigo' in cuerpo ? cuerpo.codigo : null
-  return codigo === 'origen_en_espera' ? 'origen_en_espera' : 'cuenta_en_espera'
+  const codigo = cuerpo && typeof cuerpo === 'object' && 'code' in cuerpo ? cuerpo.code : null
+  return codigo === 'origin_on_hold' ? 'origen_en_espera' : 'cuenta_en_espera'
 }
 
 async function ingresarEnElBackend(usuario: string, password: string): Promise<RespuestaDeIngreso | null> {
@@ -96,6 +101,8 @@ async function ingresarEnElBackend(usuario: string, password: string): Promise<R
     if (error instanceof BackendNoDisponible) console.warn('[auth] el Backend no respondio al login:', error.cause)
     if (error instanceof ErrorDelBackend && (error.status === 400 || error.status === 401)) return null
     if (error instanceof ErrorDelBackend && error.status === 403) throw new NegocioInactivo()
+    // Muchas personas entrando a la vez: no es la contrasena ni una espera de 15 minutos.
+    if (error instanceof ErrorDelBackend && error.status === 503) throw new ServidorOcupado()
     if (error instanceof ErrorDelBackend && error.status === 429) throw new IngresoEnEspera(codigoDeEspera(error.cuerpo))
     if (error instanceof BackendNoDisponible || error instanceof ErrorDelBackend) throw new FuenteUsuariosNoDisponible()
     throw error
@@ -181,6 +188,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
         console.warn('[auth] cookie de sesion antigua o ilegible: se ignora y se pide iniciar sesion de nuevo.')
         return
       }
+      // Un ingreso rechazado ya quedo en una linea: con la pila de cada uno, probar contrasenas llenaba el disco.
+      if (error.name === 'CredentialsSignin' || error instanceof CredentialsSignin) return
       console.error('[auth]', error)
     },
   },

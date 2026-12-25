@@ -401,7 +401,8 @@ export default function ProfesionalesClient({ jornadas, fichaPedida = null }: Pr
     [profesionales, tieneAgenda, puedeFiltrarPorAgenda],
   )
 
-  const filtrando = busquedaDiferida.trim() !== '' || servicioFiltro !== ''
+  const buscando = busquedaDiferida.trim() !== ''
+  const filtrando = buscando || servicioFiltro !== ''
 
   const filtrados = useMemo(() => {
     const texto = busquedaDiferida.trim().toLowerCase()
@@ -409,7 +410,8 @@ export default function ProfesionalesClient({ jornadas, fichaPedida = null }: Pr
     return profesionales.filter((profesional) => {
       const delDia = jornadasDelDia.get(profesional.id)
 
-      if (puedeFiltrarPorAgenda && !verSinAgenda && !delDia?.jornada) return false
+      // Quien escribe un nombre busca a esa persona, atienda hoy o no: el medico recien creado decia "ninguno coincide".
+      if (puedeFiltrarPorAgenda && !verSinAgenda && !texto && !delDia?.jornada) return false
       if (servicioFiltro && profesional.servicioId !== servicioFiltro) return false
 
       if (!texto) return true
@@ -796,7 +798,7 @@ export default function ProfesionalesClient({ jornadas, fichaPedida = null }: Pr
                   {jornadaActiva === 'MANANA' ? 'Profesionales de la mañana' : 'Profesionales de la tarde'} ({deLaJornada.length})
                 </CardTitle>
                 <p className="mt-0.5 text-xs font-medium text-slate-500">
-                  {verSinAgenda || !puedeFiltrarPorAgenda
+                  {verSinAgenda || buscando || !puedeFiltrarPorAgenda
                     ? 'Todos los registrados, atiendan hoy o no.'
                     : 'Solo los que tienen citas hoy.'}{' '}
                   Toca uno para editar su ficha.
@@ -811,7 +813,7 @@ export default function ProfesionalesClient({ jornadas, fichaPedida = null }: Pr
               alta otra vez, duplicando el catalogo.
             */}
             <div className="flex flex-wrap items-center gap-2">
-            {ocultosSinAgenda > 0 ? (
+            {ocultosSinAgenda > 0 && !buscando ? (
               <Button
                 variant="secondary"
                 size="sm"

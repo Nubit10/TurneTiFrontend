@@ -31,7 +31,7 @@ const RETIRADOS = new Set([
 const SIN_SWAGGER = new Set(['/api/v1/integration/spec'])
 
 /** Armadas por partes: la accion o el id se agregan despues, y se comprueban por su comienzo. */
-const POR_PARTES = new Set(['/api/doctor/tickets/*/*', '/api/counter/tickets/*/*', '/api/screens/voice', '/api/consultorio', '/api/doctor', '/api/screens', '/api/:path', '/api/support', '/api/doctor/support', '/api/platform/support', '/api/platform'])
+const POR_PARTES = new Set(['/api/doctor/tickets/*/*', '/api/counter/tickets/*/*', '/api/screens/voice', '/api/consultorio', '/api/doctor', '/api/screens', '/api/:path', '/api/support', '/api/doctor/support', '/api/platform/support', '/api/platform', '/api/v1/integration'])
 
 function archivos(carpeta) {
   return readdirSync(join(RAIZ, carpeta), { withFileTypes: true }).flatMap((e) => {

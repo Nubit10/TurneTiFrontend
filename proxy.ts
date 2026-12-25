@@ -37,7 +37,14 @@
  * 5. `/tv` ES UNA SOLA DIRECCION CON DOS CARTELERAS (SPEC-61): un navegador de
  *    televisor, o viejo, recibe la liviana que sirve el Backend en `/api/tv`.
  *
- * 6. LOS ENLACES VIEJOS DE CONSULTORIO YA NO DAN ENTRADA: `/consultorio/<token>`
+ * 6. EL TAMANO DE CADA PETICION (SPEC-69) se mira antes de recibirla, y los
+ *    archivos solo se reciben de quien tiene sesion
+ *    (`lib/seguridad/tamano-de-la-peticion.ts`).
+ *
+ * 7. LAS INTEGRACIONES (`/api/v1/integration/*`) las llama otro servidor con su
+ *    propia llave: su `Authorization` si pasa, y las cookies no.
+ *
+ * 8. LOS ENLACES VIEJOS DE CONSULTORIO YA NO DAN ENTRADA: `/consultorio/<token>`
  *    manda a la pantalla del PIN y borra la cookie de consultorio que hubiera.
  *
  * SE LLAMA `proxy.ts` Y NO `middleware.ts` porque es el convenio de Next 16.
@@ -64,15 +71,20 @@ import {
 } from '@/lib/contratos/televisores'
 import { VERSION_DEL_SISTEMA } from '@/lib/version/version-del-sistema'
 import { necesitaLaLiviana } from '@/lib/televisor/version-liviana'
+import { BYTES_QUE_PIDEN_COMPROBAR, mensajeDeMuyPesado, revisarElCuerpo, topeDelCuerpo } from '@/lib/seguridad/tamano-de-la-peticion'
 import { esMetodoQueCambiaEstado, esOrigenAceptado, origenesDeclarados } from '@/lib/seguridad/origenes-permitidos'
 
 /** El mismo nombre que pone el Backend al acertar el PIN del medico. */
 const COOKIE_CONSULTORIO = 'turnos_consultorio'
+const PUERTA_DE_LAS_INTEGRACIONES = '/api/v1/integration/'
 
 export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   if (pathname === '/tv') return abrirLaCartelera(request)
+  const rechazo = await rechazarPorElCuerpo(request)
+  if (rechazo) return rechazo
   if (pathname.startsWith('/api/auth/')) return NextResponse.next()
+  if (pathname.startsWith(PUERTA_DE_LAS_INTEGRACIONES)) return reenviarLaIntegracion(request)
   if (pathname.startsWith('/api/')) return responderRutaPendiente(request) ?? reenviarAlBackend(request)
   return retirarEnlaceDeConsultorio(request)
 }
@@ -89,6 +101,53 @@ function abrirLaCartelera(request: NextRequest) {
     request: { headers: cabecerasHaciaElBackend(request) },
     headers: { 'X-Cartelera': 'liviana' },
   })
+}
+
+/**
+ * Un cuerpo que no cabe, o un archivo de alguien sin sesion, no pasa de aqui.
+ * Next lo sigue leyendo mientras llega: quien corta la conexion es nginx, con los
+ * mismos topes (`deploy/nginx/turnos.conf`).
+ */
+async function rechazarPorElCuerpo(request: NextRequest) {
+  if (!esMetodoQueCambiaEstado(request.method)) return null
+  const { pathname } = request.nextUrl
+  const revision = revisarElCuerpo(pathname, request.headers)
+  if (revision === 'muy_pesado') return noRecibir(413, mensajeDeMuyPesado(pathname))
+  if (revision === 'sin_tamano') return noRecibir(411, 'La peticion no dice cuanto pesa.')
+  if (!topeDelCuerpo(pathname).esArchivo || (await tieneSesionParaSubir(request))) return null
+  return noRecibir(401, 'Tu sesion termino. Vuelve a entrar para subir el archivo.')
+}
+
+function noRecibir(status: number, message: string) {
+  return NextResponse.json({ statusCode: status, message }, { status, headers: { 'Cache-Control': 'no-store' } })
+}
+
+/**
+ * La cookie del personal va cifrada: si abre, es buena. La del medico la puede
+ * inventar cualquiera; antes de recibirle un archivo grande se le pregunta al
+ * Backend. Si no contesta, se deja pasar y el reenvio dira que no hay conexion.
+ */
+async function tieneSesionParaSubir(request: NextRequest) {
+  if (!request.nextUrl.pathname.startsWith('/api/doctor/')) return Boolean(await tokenDelPersonal(request))
+  const token = request.cookies.get(COOKIE_DEL_MEDICO)?.value
+  if (!token) return false
+  if (Number(request.headers.get('content-length')) < BYTES_QUE_PIDEN_COMPROBAR) return true
+  const respuesta = await fetch(rutaEnElBackend(RUTA_SESION_DEL_MEDICO), {
+    headers: { authorization: `Bearer ${token}`, 'x-forwarded-for': request.headers.get('x-forwarded-for') ?? '' },
+    cache: 'no-store',
+  }).catch(() => null)
+  return respuesta?.status !== 401
+}
+
+/**
+ * Otro sistema con su llave (SPEC-37). No hay cookie que otra pagina pueda
+ * aprovechar, asi que tampoco se mira el origen.
+ */
+function reenviarLaIntegracion(request: NextRequest) {
+  const cabeceras = cabecerasHaciaElBackend(request)
+  const llave = request.headers.get('authorization')
+  if (llave) cabeceras.set('authorization', llave)
+  return NextResponse.rewrite(rutaEnElBackend(request.nextUrl.pathname, request.nextUrl.search), { request: { headers: cabeceras } })
 }
 
 function retirarEnlaceDeConsultorio(request: NextRequest) {
@@ -156,6 +215,8 @@ function cabecerasHaciaElBackend(request: NextRequest) {
   const cabeceras = new Headers(request.headers)
   // El token lo pone solo esta puerta: el que trajera el navegador se descarta.
   cabeceras.delete('authorization')
+  // El Backend no lee cookies: la sesion del personal, el medico o el televisor no sale de aqui.
+  cabeceras.delete('cookie')
   cabeceras.set('x-forwarded-host', request.headers.get('host') ?? request.nextUrl.host)
   cabeceras.set('x-forwarded-proto', request.nextUrl.protocol.replace(':', ''))
   cabeceras.set(CABECERA_SIN_AVISO_NGROK, 'true')
@@ -234,7 +295,6 @@ const CABECERAS_QUE_NO_PASAN = ['connection', 'content-encoding', 'content-lengt
  * resto del dia va por el reenvio de siempre.
  */
 async function carteleraRenovandoLaCookie(request: NextRequest, cabeceras: Headers, token: string) {
-  cabeceras.delete('cookie')
   // Que `fetch` pida solo las compresiones que sabe abrir, no las del navegador.
   cabeceras.delete('accept-encoding')
   let respuesta: Response
@@ -258,7 +318,6 @@ async function carteleraRenovandoLaCookie(request: NextRequest, cabeceras: Heade
 
 async function ingresarYGuardarElToken(request: NextRequest, cookie: CookieDelToken) {
   const cabeceras = cabecerasHaciaElBackend(request)
-  cabeceras.delete('cookie')
   cabeceras.delete('content-length')
   let respuesta: Response
   try {

@@ -13,6 +13,7 @@ import type {
   GrupoDeLaAgendaDelMedico,
   TicketDelMedico,
 } from '@/lib/contratos/consultorio-del-medico'
+import { aLaHora } from '@/lib/turnos/tiempo'
 
 type Objeto = Record<string, unknown>
 
@@ -217,7 +218,7 @@ function confirmacionDesdeBackend(valor: unknown): ConfirmacionDeLlamado | null 
 /** Datos que acompañan la pregunta de `confirm_call`. */
 export function detallesDeLaConfirmacion(c: ConfirmacionDeLlamado): string[] {
   const lineas: string[] = []
-  if (c.appointmentTime) lineas.push(`Cita a las ${c.appointmentTime}.`)
+  if (c.appointmentTime) lineas.push(`Cita ${aLaHora(c.appointmentTime)}.`)
   if (c.appointmentsBefore > 0) {
     lineas.push(c.appointmentsBefore === 1 ? 'Hay 1 cita antes que todavía no llega.' : `Hay ${c.appointmentsBefore} citas antes que todavía no llegan.`)
   }

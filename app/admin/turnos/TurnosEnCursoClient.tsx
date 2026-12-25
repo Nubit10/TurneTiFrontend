@@ -510,7 +510,7 @@ function TarjetaServicio({
             abierto se dice, porque una cola que no avanza y una cola sin nadie
             atendiendola se ven igual y no son lo mismo.
           */}
-          <p className="mt-0.5 truncate text-xs font-medium leading-tight text-slate-500">
+          <p className="mt-0.5 text-xs font-medium leading-tight text-slate-500 sm:truncate">
             {consultorios.length > 0 ? consultorios.join(' · ') : esAdmisiones ? 'Ninguna ventanilla atendiendo' : 'Ningún consultorio atendiendo'}
           </p>
         </div>
@@ -537,7 +537,7 @@ function TarjetaServicio({
               return (
                 <li
                   key={turno.id}
-                  className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-50"
+                  className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg px-2 py-1.5 transition-colors sm:flex-nowrap duration-[var(--suave)] ease-[var(--curva)] hover:bg-slate-50"
                 >
                   <span
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[0.015em] ring-1 ${estilo.chip}`}
@@ -546,15 +546,16 @@ function TarjetaServicio({
                     {estilo.etiqueta}
                   </span>
 
-                  <span className="min-w-0 truncate text-sm font-medium tracking-[-0.01em] text-slate-900">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-[-0.01em] text-slate-900 sm:flex-none">
                     {nombreAbreviado(turno.nombrePaciente)}
                   </span>
 
+                  {/* En el celular el lugar baja a otro renglon: al lado, el nombre quedaba en «A…». */}
                   {modulo ? (
-                    <>
+                    <span className="order-last flex min-w-0 basis-full items-center gap-2.5 sm:order-none sm:basis-auto">
                       <ArrowRight size={12} weight="bold" className="shrink-0 text-slate-300" />
                       <span className="truncate text-xs font-medium text-slate-500">{modulo}</span>
-                    </>
+                    </span>
                   ) : null}
 
                   <span className="ml-auto shrink-0 text-xs font-medium tabular-nums text-slate-400">
