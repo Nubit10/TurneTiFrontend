@@ -3,10 +3,13 @@
 /** Las llamadas del soporte tecnico (SPEC-66), iguales para quien pide ayuda y para quien la da. */
 import { pedir, subirConProgreso } from '@/lib/api/cliente'
 import {
+  RUTA_HORARIO_DE_SOPORTE,
   RUTA_SOPORTE_DE_LA_PLATAFORMA,
   RUTA_SOPORTE_DEL_MEDICO,
   type BaseDeSoporte,
+  type CambiosDelHorario,
   type DetalleDelTicket,
+  type HorarioDelDueno,
   type ListaDeTicketsDeSoporte,
   type ResumenDeSoporte,
   type TemaDeSoporte,
@@ -32,6 +35,10 @@ export const cambiarPrioridad = (id: string, isPriority: boolean) =>
   pedir<DetalleDelTicket>(`${RUTA_SOPORTE_DE_LA_PLATAFORMA}/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ isPriority }) })
 
 export const cerrarTicket = (id: string) => pedir<DetalleDelTicket>(`${RUTA_SOPORTE_DE_LA_PLATAFORMA}/tickets/${id}/close`, { method: 'POST' })
+
+export const pedirHorario = () => pedir<HorarioDelDueno>(RUTA_HORARIO_DE_SOPORTE)
+
+export const guardarHorario = (cambios: CambiosDelHorario) => pedir<HorarioDelDueno>(RUTA_HORARIO_DE_SOPORTE, { method: 'PUT', body: JSON.stringify(cambios) })
 
 export interface Envio {
   base: BaseDeSoporte

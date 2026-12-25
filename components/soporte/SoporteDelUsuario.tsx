@@ -8,7 +8,7 @@
  */
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ChatsCircle, Clock, Plus, WarningCircle } from '@phosphor-icons/react'
+import { CalendarX, ChatsCircle, Clock, Plus, WarningCircle } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
@@ -44,6 +44,12 @@ export function FranjaDelHorario({ horario, ahora }: { horario: HorarioDeSoporte
           <Clock size={14} className="mt-[3px] shrink-0" aria-hidden="true" />
           {horario.hours}
         </p>
+        {horario.upcoming ? (
+          <p className="flex items-start gap-1 font-medium text-tinta">
+            <CalendarX size={14} className="mt-[3px] shrink-0 text-amber-600" aria-hidden="true" />
+            {horario.upcoming}
+          </p>
+        ) : null}
       </div>
     </div>
   )

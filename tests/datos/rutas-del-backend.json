@@ -126,6 +126,8 @@
   "POST /api/platform/push/test",
   "PATCH /api/platform/sites/*",
   "GET /api/platform/support/files/*",
+  "GET /api/platform/support/hours",
+  "PUT /api/platform/support/hours",
   "GET /api/platform/support/stream",
   "GET /api/platform/support/summary",
   "GET /api/platform/support/tickets",

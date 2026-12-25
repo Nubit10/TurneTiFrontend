@@ -14,15 +14,21 @@ const HORAS = 'De lunes a viernes, de 8:00 a. m. a 12:00 p. m. y de 2:00 p. m. a
 const JUEVES = new Date('2026-12-25T00:30:00Z')
 
 test('el horario dice si hay alguien y, si no, cuando vuelve', () => {
-  assert.deepEqual(textoDelHorario({ attending: true, until: '2026-12-24T17:00:00Z', opensAt: null, holiday: false, hours: HORAS }, new Date('2026-12-24T14:00:00Z')), {
+  assert.deepEqual(textoDelHorario({ attending: true, until: '2026-12-24T17:00:00Z', opensAt: null, holiday: false, closure: null, hours: HORAS, upcoming: null }, new Date('2026-12-24T14:00:00Z')), {
     titulo: 'Estamos atendiendo',
     detalle: 'Hoy hasta las 12:00 p. m.',
   })
-  assert.deepEqual(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, hours: HORAS }, JUEVES), {
+  assert.deepEqual(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, closure: null, hours: HORAS, upcoming: null }, JUEVES), {
     titulo: 'Fuera de horario',
     detalle: 'Volvemos el lunes 28 de diciembre a las 8:00 a. m.',
   })
-  assert.equal(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: true, hours: HORAS }, JUEVES).titulo, 'Hoy es festivo')
+  assert.equal(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: true, closure: null, hours: HORAS, upcoming: null }, JUEVES).titulo, 'Hoy es festivo')
+})
+
+test('un cierre del dueño dice el motivo y cuando se vuelve', () => {
+  const cerrado = (note) => textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, closure: { note }, hours: HORAS, upcoming: null }, JUEVES)
+  assert.deepEqual(cerrado('Vacaciones'), { titulo: 'Hoy no atendemos (Vacaciones)', detalle: 'Volvemos el lunes 28 de diciembre a las 8:00 a. m.' })
+  assert.equal(cerrado(null).titulo, 'Hoy no atendemos')
 })
 
 test('los dias se cuentan con el calendario de Colombia, no con el del equipo', () => {
@@ -83,7 +89,7 @@ test('los tres lados del soporte existen en el Backend con las mismas partes', (
   const rutas = new Set(JSON.parse(readFileSync(new URL('./datos/rutas-del-backend.json', import.meta.url), 'utf8')))
   const comunes = ['GET /summary', 'GET /tickets', 'GET /tickets/*', 'POST /tickets/*/messages', 'POST /tickets/*/read', 'GET /files/*']
   const deQuienPide = [...comunes, 'POST /tickets']
-  const deLaPlataforma = [...comunes, 'PATCH /tickets/*', 'POST /tickets/*/close', 'GET /stream']
+  const deLaPlataforma = [...comunes, 'PATCH /tickets/*', 'POST /tickets/*/close', 'GET /stream', 'GET /hours', 'PUT /hours']
   const faltan = [
     [RUTA_SOPORTE, deQuienPide],
     [RUTA_SOPORTE_DEL_MEDICO, deQuienPide],

@@ -67,6 +67,7 @@ export function textoDelHorario(horario: HorarioDeSoporte, ahora: Date): { titul
     return { titulo: 'Estamos atendiendo', detalle: horario.until ? `Hoy hasta las ${horaDe(horario.until)}` : horario.hours }
   }
   const vuelve = horario.opensAt ? `Volvemos ${cuandoSeAtiende(horario.opensAt, ahora)}` : horario.hours
+  if (horario.closure) return { titulo: `Hoy no atendemos${horario.closure.note ? ` (${horario.closure.note})` : ''}`, detalle: vuelve }
   return { titulo: horario.holiday ? 'Hoy es festivo' : 'Fuera de horario', detalle: vuelve }
 }
 

@@ -22,8 +22,8 @@ quién la tiene, en qué institución ni en qué municipio.
 
 ## Decisiones
 
-- Horario: lunes a viernes, 8:00 a 12:00 y 14:00 a 18:00. Cerrado en festivos de Colombia
-  (decisión propuesta, por confirmar con el dueño). Fuera de horario el ticket queda en pausa
+- Horario: lo fija el dueño en su panel (SPEC-70). De partida, lunes a viernes, 8:00 a 12:00 y
+  14:00 a 18:00, cerrado en festivos de Colombia. Fuera de horario el ticket queda en pausa
   y el mensaje se guarda; con prioridad se sigue atendiendo.
 - Solo el super administrador cierra. Al cerrar se borran fotos, videos y archivos; el texto queda.
 - Los archivos van al servidor del Backend, nunca a Cloudinary.

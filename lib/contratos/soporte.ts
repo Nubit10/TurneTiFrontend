@@ -14,12 +14,17 @@
  *   GET   …/files/:messageId        -> los bytes
  *
  * Solo la plataforma: `PATCH …/tickets/:id { isPriority }`,
- * `POST …/tickets/:id/close` (borra los archivos) y `GET …/stream` (SSE).
+ * `POST …/tickets/:id/close` (borra los archivos), `GET …/stream` (SSE) y el
+ * horario que fija el dueño (SPEC-70; SPEC-58 del Backend):
+ *
+ *   GET   …/hours                   -> HorarioDelDueno
+ *   PUT   …/hours                   CambiosDelHorario -> HorarioDelDueno
  */
 export const RUTA_SOPORTE = '/api/support'
 export const RUTA_SOPORTE_DEL_MEDICO = '/api/doctor/support'
 export const RUTA_SOPORTE_DE_LA_PLATAFORMA = '/api/platform/support'
 export const RUTA_CANAL_DE_SOPORTE = '/api/platform/support/stream'
+export const RUTA_HORARIO_DE_SOPORTE = '/api/platform/support/hours'
 
 export type BaseDeSoporte = typeof RUTA_SOPORTE | typeof RUTA_SOPORTE_DEL_MEDICO | typeof RUTA_SOPORTE_DE_LA_PLATAFORMA
 
@@ -32,9 +37,41 @@ export interface HorarioDeSoporte {
   attending: boolean
   /** Hasta cuando se atiende hoy; `null` si no se esta atendiendo. */
   until: string | null
+  /** Cuando se vuelve; `null` si se esta atendiendo o no hay fecha a la vista. */
   opensAt: string | null
   holiday: boolean
+  /** Hoy esta cerrado por un dia especial. */
+  closure: { note: string | null } | null
   hours: string
+  /** El proximo dia especial, ya en texto. */
+  upcoming: string | null
+}
+
+/** «HH:MM» de 24 horas. */
+export interface TramoDeAtencion {
+  from: string
+  to: string
+}
+
+/** `from` y `to` son «AAAA-MM-DD»; sin tramos, cerrado. */
+export interface DiaEspecial {
+  from: string
+  to: string
+  shifts: TramoDeAtencion[]
+  note: string
+}
+
+export interface CambiosDelHorario {
+  /** `day`: 0 domingo … 6 sabado; el que falta esta cerrado. */
+  week: { day: number; shifts: TramoDeAtencion[] }[]
+  closedOnHolidays: boolean
+  specialDays: DiaEspecial[]
+  /** Los avisos suenan tambien fuera de horario. */
+  ringOffHours: boolean
+}
+
+export interface HorarioDelDueno extends CambiosDelHorario {
+  schedule: HorarioDeSoporte
 }
 
 export interface LimitesDeSoporte {

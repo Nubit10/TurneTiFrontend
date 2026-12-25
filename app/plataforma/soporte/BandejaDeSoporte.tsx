@@ -6,7 +6,7 @@
  */
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Bell, BellRinging, Buildings, ChatsCircle, CheckCircle, Lightning, Lock, MapPin, PauseCircle, UserCircle, WarningCircle } from '@phosphor-icons/react'
+import { Bell, BellRinging, Buildings, CalendarX, ChatsCircle, CheckCircle, Clock, Lightning, Lock, MapPin, PauseCircle, UserCircle, WarningCircle } from '@phosphor-icons/react'
 import { BotonDeVolver, CargandoConversacion, FalloDeLaConversacion, NotaDelTicket } from '@/components/soporte/Conversacion'
 import { Mensajes } from '@/components/soporte/Mensajes'
 import { ICONO_DEL_TEMA } from '@/components/soporte/NuevoTicket'
@@ -28,26 +28,40 @@ import { useValorConRetraso } from '@/lib/hooks'
 import { avisarSoporteCambiado } from '@/lib/soporte/aviso'
 import { archivosDe, conPunto, cuandoFue, cuandoSeAtiende, ESTADOS, horaDe, lugarDe, nombreDelRol, nombreDelTema } from '@/lib/soporte/textos'
 import { cn } from '@/lib/utils'
+import { VentanaDelHorario } from './VentanaDelHorario'
 import estilos from '@/components/soporte/soporte.module.css'
 
 const BASE = RUTA_SOPORTE_DE_LA_PLATAFORMA
 const CUANTOS = 100
 
+function porQueNoSeAtiende({ closure, holiday }: HorarioDeSoporte): string {
+  if (closure) return closure.note ? `Cerrado hoy (${closure.note}).` : 'Cerrado hoy.'
+  return holiday ? 'Festivo.' : 'Fuera de jornada.'
+}
+
 function Jornada({ horario, ahora }: { horario: HorarioDeSoporte; ahora: Date }) {
   return (
-    <p className="flex items-start gap-2.5 border-b border-borde px-4 py-2.5 text-[13px] leading-5 text-tinta-suave">
-      <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', horario.attending ? 'bg-emerald-500' : 'bg-amber-500')} />
-      {horario.attending ? (
-        <span>
-          <strong className="font-semibold text-tinta">En jornada</strong>
-          {horario.until ? ` hasta las ${horaDe(horario.until)}` : ''}
-        </span>
-      ) : (
-        <span>
-          <strong className="font-semibold text-tinta">{horario.holiday ? 'Festivo.' : 'Fuera de jornada.'}</strong> Solo siguen los de prioridad{horario.opensAt ? conPunto(`; los demás, ${cuandoSeAtiende(horario.opensAt, ahora)}`) : '.'}
-        </span>
-      )}
-    </p>
+    <div className="space-y-1 border-b border-borde px-4 py-2.5 text-[13px] leading-5 text-tinta-suave">
+      <p className="flex items-start gap-2.5">
+        <span aria-hidden="true" className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', horario.attending ? 'bg-emerald-500' : 'bg-amber-500')} />
+        {horario.attending ? (
+          <span>
+            <strong className="font-semibold text-tinta">En jornada</strong>
+            {horario.until ? ` hasta las ${horaDe(horario.until)}` : ''}
+          </span>
+        ) : (
+          <span>
+            <strong className="font-semibold text-tinta">{porQueNoSeAtiende(horario)}</strong> Solo siguen los de prioridad{horario.opensAt ? conPunto(`; los demás, ${cuandoSeAtiende(horario.opensAt, ahora)}`) : '.'}
+          </span>
+        )}
+      </p>
+      {horario.upcoming ? (
+        <p className="flex items-start gap-1.5">
+          <CalendarX size={14} className="-ml-[3px] mt-[3px] shrink-0 text-amber-600" aria-hidden="true" />
+          {horario.upcoming}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -248,7 +262,7 @@ export default function BandejaDeSoporte() {
   const abierto = useSearchParams().get('ticket')
   const [vista, setVista] = useState<Vista>('OPEN')
   const [busqueda, setBusqueda] = useState('')
-  const [conAvisos, setConAvisos] = useState(false)
+  const [ventana, setVentana] = useState<'avisos' | 'horario' | null>(null)
   const q = useValorConRetraso(busqueda.trim())
   const caja = useRef<HTMLDivElement>(null)
   const ahora = useAhora()
@@ -304,10 +318,16 @@ export default function BandejaDeSoporte() {
           <div className="space-y-3 border-b border-borde p-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold text-tinta">Tickets</h2>
-              <Button variant="secondary" size="sm" onClick={() => setConAvisos(true)}>
-                {avisos.esteId ? <BellRinging size={16} weight="fill" className="text-emerald-600" aria-hidden="true" /> : <Bell size={16} aria-hidden="true" />}
-                Avisos
-              </Button>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setVentana('horario')}>
+                  <Clock size={16} aria-hidden="true" />
+                  Horario
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setVentana('avisos')}>
+                  {avisos.esteId ? <BellRinging size={16} weight="fill" className="text-emerald-600" aria-hidden="true" /> : <Bell size={16} aria-hidden="true" />}
+                  Avisos
+                </Button>
+              </div>
             </div>
             <EntradaDeBusqueda value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Institución, municipio, persona o número" aria-label="Buscar ticket" />
             <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label="Qué tickets ver">
@@ -329,7 +349,7 @@ export default function BandejaDeSoporte() {
             </div>
           </div>
           {sinAvisos ? (
-            <button type="button" onClick={() => setConAvisos(true)} className="flex items-center gap-2.5 border-b border-brand-100 bg-primario-suave px-4 py-2.5 text-left text-[13px] leading-5 text-brand-900 transition-colors hover:bg-brand-100">
+            <button type="button" onClick={() => setVentana('avisos')} className="flex items-center gap-2.5 border-b border-brand-100 bg-primario-suave px-4 py-2.5 text-left text-[13px] leading-5 text-brand-900 transition-colors hover:bg-brand-100">
               <BellRinging size={18} weight="fill" className="shrink-0 text-brand-700" aria-hidden="true" />
               <span>
                 <strong className="font-semibold">Activa los avisos en este equipo</strong> para enterarte aunque Turnetix esté cerrado.
@@ -352,7 +372,8 @@ export default function BandejaDeSoporte() {
           )}
         </section>
       </div>
-      {conAvisos ? <VentanaDeAvisos avisos={avisos} alCerrar={() => setConAvisos(false)} /> : null}
+      {ventana === 'avisos' ? <VentanaDeAvisos avisos={avisos} alCerrar={() => setVentana(null)} /> : null}
+      {ventana === 'horario' ? <VentanaDelHorario alCerrar={() => setVentana(null)} /> : null}
     </>
   )
 }
