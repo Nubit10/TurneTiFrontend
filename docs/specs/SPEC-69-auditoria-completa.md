@@ -3,7 +3,7 @@
 - **Estado:** hecha y probada en local
 - **Pedido del dueño:** 25-dic-2026 («auditar todo el proyecto… que no nos puedan tumbar… que vaya
   full rápido… incluso la pantalla del televisor»)
-- **Backend:** SPEC-57 (hecha y probada en local; sin commit)
+- **Backend:** SPEC-57 (hecha y probada en local; en GitHub)
 
 ## Cómo se probó
 

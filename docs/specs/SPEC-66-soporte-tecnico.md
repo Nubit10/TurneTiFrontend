@@ -2,7 +2,7 @@
 
 - **Estado:** hecha y probada en local; falta el aviso en un celular real (necesita HTTPS)
 - **Pedido del dueño:** 24-dic-2026
-- **Backend:** SPEC-55 (hecha y probada en local; sin commit)
+- **Backend:** SPEC-55 (hecha y probada en local; en GitHub)
 
 ## Problema
 

@@ -2,7 +2,7 @@
 
 - **Estado:** hecha y probada en local
 - **Pedido del dueño:** 24-dic-2026
-- **Backend:** SPEC-56 (hecha y probada en local; sin commit)
+- **Backend:** SPEC-56 (hecha y probada en local; en GitHub)
 
 ## Problema
 
