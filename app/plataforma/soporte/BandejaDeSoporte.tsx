@@ -1,15 +1,16 @@
 'use client'
 
 /**
- * Los tickets de todas las instituciones (SPEC-66): quien escribe, su rol, su
- * municipio, su institucion y que pide, en una linea. Primero los de prioridad.
+ * Los tickets de todas las instituciones (SPEC-66): de que institucion es, con el
+ * nombre completo, y quien escribe con su cargo (SPEC-72). Primero los de prioridad.
  */
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Bell, BellRinging, Buildings, CalendarX, ChatsCircle, CheckCircle, Clock, Lightning, Lock, MapPin, PauseCircle, UserCircle, WarningCircle } from '@phosphor-icons/react'
+import { Bell, BellRinging, Buildings, CalendarX, ChatsCircle, CheckCircle, Clock, Lightning, Lock, MapPin, PauseCircle, WarningCircle } from '@phosphor-icons/react'
 import { BotonDeVolver, CargandoConversacion, FalloDeLaConversacion, NotaDelTicket } from '@/components/soporte/Conversacion'
 import { Mensajes } from '@/components/soporte/Mensajes'
 import { EstadoDelOtro } from '@/components/soporte/EnVivo'
+import { EtiquetaDelRol } from '@/components/soporte/EtiquetaDelRol'
 import { ICONO_DEL_TEMA } from '@/components/soporte/NuevoTicket'
 import { Redactor } from '@/components/soporte/Redactor'
 import { irA } from '@/components/soporte/SoporteDelUsuario'
@@ -27,7 +28,7 @@ import { cambiarPrioridad, cerrarTicket } from '@/lib/api/soporte'
 import { RUTA_SOPORTE_DE_LA_PLATAFORMA, type DetalleDelTicket, type HorarioDeSoporte, type TicketDeSoporte } from '@/lib/contratos/soporte'
 import { useValorConRetraso } from '@/lib/hooks'
 import { avisarSoporteCambiado } from '@/lib/soporte/aviso'
-import { archivosDe, conPunto, cuandoFue, cuandoSeAtiende, ESTADOS, horaDe, lugarDe, nombreDelRol, nombreDelTema } from '@/lib/soporte/textos'
+import { archivosDe, conPunto, cuandoFue, cuandoSeAtiende, ESTADOS, horaDe, institucionDe, nombreDelTema, sedeDe } from '@/lib/soporte/textos'
 import { cn } from '@/lib/utils'
 import { VentanaDelHorario } from './VentanaDelHorario'
 import estilos from '@/components/soporte/soporte.module.css'
@@ -75,7 +76,7 @@ function Jornada({ horario, ahora }: { horario: HorarioDeSoporte; ahora: Date })
 function Fila({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: TicketDeSoporte; abierto: boolean; ahora: Date; escribiendo: boolean; alAbrir: () => void }) {
   const Icono = ICONO_DEL_TEMA[ticket.topic]
   const sinLeer = ticket.unread > 0
-  const lugar = lugarDe(ticket.business)
+  const sede = sedeDe(ticket.business)
   return (
     <li>
       <button
@@ -91,17 +92,19 @@ function Fila({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: Ticket
           <Icono size={19} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className={cn('truncate text-sm text-tinta', sinLeer ? 'font-bold' : 'font-semibold')}>{ticket.business.name}</span>
-            <time dateTime={ticket.last.at} className={cn('shrink-0 text-xs tabular-nums', sinLeer ? 'font-semibold text-brand-700' : 'text-tinta-suave')}>
-              {cuandoFue(ticket.last.at, ahora)}
-            </time>
+          {/* El nombre va completo: es lo que dice desde donde escriben. */}
+          <span className={cn('block break-words text-sm leading-5 text-tinta', sinLeer ? 'font-bold' : 'font-semibold')}>{institucionDe(ticket.business)}</span>
+          {sede ? (
+            <span className="mt-0.5 flex items-start gap-1 text-[13px] leading-5 text-tinta-suave">
+              <MapPin size={14} className="mt-[3px] shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{sede}</span>
+            </span>
+          ) : null}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <EtiquetaDelRol rol={ticket.requester.role} />
+            <span className="min-w-0 break-words text-[13px] leading-5 text-tinta">{ticket.requester.name}</span>
           </span>
-          <span className="block truncate text-[13px] leading-5 text-tinta-suave">
-            {ticket.requester.name} · {nombreDelRol(ticket.requester.role)}
-            {lugar ? ` · ${lugar}` : ''}
-          </span>
-          <span className={cn('block truncate text-[13px] leading-5', sinLeer ? 'font-medium text-tinta' : 'text-tinta-suave')}>
+          <span className={cn('mt-1.5 block truncate text-[13px] leading-5', sinLeer ? 'font-medium text-tinta' : 'text-tinta-suave')}>
             {escribiendo ? (
               <span className="font-semibold text-emerald-700">Escribiendo…</span>
             ) : (
@@ -111,22 +114,27 @@ function Fila({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: Ticket
               </>
             )}
           </span>
-          <span className="mt-1.5 flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2">
+          <span className="mt-1 flex min-h-5 items-center justify-between gap-3">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
               {ticket.isPriority ? (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700">
                   <Lightning size={14} weight="fill" aria-hidden="true" />
                   Prioridad
                 </span>
               ) : null}
-              <span className="truncate text-xs text-tinta-suave">{nombreDelTema(ticket.topic)}</span>
+              <span className="text-xs text-tinta-suave">{nombreDelTema(ticket.topic)}</span>
             </span>
-            {sinLeer ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primario px-1.5 text-[11px] font-bold tabular-nums text-white">
-                {ticket.unread}
-                <span className="sr-only"> sin leer</span>
-              </span>
-            ) : null}
+            <span className="flex shrink-0 items-center gap-2">
+              <time dateTime={ticket.last.at} className={cn('text-xs tabular-nums', sinLeer ? 'font-semibold text-brand-700' : 'text-tinta-suave')}>
+                {cuandoFue(ticket.last.at, ahora)}
+              </time>
+              {sinLeer ? (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primario px-1.5 text-[11px] font-bold tabular-nums text-white">
+                  {ticket.unread}
+                  <span className="sr-only"> sin leer</span>
+                </span>
+              ) : null}
+            </span>
           </span>
         </span>
       </button>
@@ -136,29 +144,25 @@ function Fila({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: Ticket
 
 /** Quien pide ayuda, a la vista mientras se responde. */
 function QuienEscribe({ ticket, enLinea, escribiendo }: { ticket: TicketDeSoporte; enLinea: boolean; escribiendo: boolean }) {
-  const datos = [
-    { icono: UserCircle, texto: `${ticket.requester.name} · ${nombreDelRol(ticket.requester.role)}` },
-    { icono: MapPin, texto: lugarDe(ticket.business) ?? 'Sin municipio' },
-  ]
   return (
     <div className="min-w-0 flex-1 basis-60">
-      <h2 className="flex items-center gap-2 text-base font-semibold text-tinta">
-        <Buildings size={18} className="shrink-0 text-brand-700" aria-hidden="true" />
-        <span className="truncate">{ticket.business.name}</span>
+      <h2 className="flex items-start gap-2 text-base font-semibold leading-6 text-tinta">
+        <Buildings size={18} className="mt-[3px] shrink-0 text-brand-700" aria-hidden="true" />
+        <span className="min-w-0 break-words">{institucionDe(ticket.business)}</span>
       </h2>
-      <ul className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-tinta-suave">
-        {datos.map(({ icono: Icono, texto }) => (
-          <li key={texto} className="flex items-center gap-1.5">
-            <Icono size={15} className="shrink-0" aria-hidden="true" />
-            {texto}
-          </li>
-        ))}
+      <p className="mt-0.5 flex items-start gap-1.5 text-[13px] leading-5 text-tinta-suave">
+        <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{sedeDe(ticket.business) ?? 'Sin municipio'}</span>
+      </p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-tinta-suave">
+        <EtiquetaDelRol rol={ticket.requester.role} />
+        <span className="min-w-0 break-words font-medium text-tinta">{ticket.requester.name}</span>
         {ticket.state === 'closed' ? null : (
-          <li role="status">
+          <span role="status" className="ml-1">
             <EstadoDelOtro enLinea={enLinea} escribiendo={escribiendo} ausente="No está en el chat" />
-          </li>
+          </span>
         )}
-      </ul>
+      </div>
     </div>
   )
 }
@@ -206,7 +210,7 @@ function TicketAbierto({ id, ahora, escribiendo, alVolver }: { id: string; ahora
   if (ticket.state === 'closed') {
     pie = (
       <NotaDelTicket icono={Lock}>
-        Cerrado{ticket.closedAt ? ` ${cuandoFue(ticket.closedAt, ahora).toLowerCase()}` : ''}. Queda la conversación; los archivos se borraron.
+        {conPunto(ticket.closedAt ? `Cerrado: ${cuandoFue(ticket.closedAt, ahora).toLowerCase()}` : 'Cerrado')} Queda la conversación; los archivos se borraron.
       </NotaDelTicket>
     )
   } else if (ticket.state === 'paused') {

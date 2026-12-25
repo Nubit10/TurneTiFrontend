@@ -3,14 +3,14 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { CaretLeft, CaretRight, CaretUpDown, Headset, List, SignOut } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, CaretUpDown, Headset, List, SealCheck, SignOut } from '@phosphor-icons/react'
 import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import { SECCION_MIS_SEDES, sinMenuLateral } from '@/lib/permissions/rutas'
-import { useCambioDeSede } from '@/lib/api/plataforma'
+import { PAGINA_DE_MI_PLAN, SECCION_MIS_SEDES, sinMenuLateral } from '@/lib/permissions/rutas'
+import { useCambioDeSede, useMiPlan } from '@/lib/api/plataforma'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
 import { navDelUsuario, rolLabels, type NavSection } from './navigation'
 import MarcoOperativo from './MarcoOperativo'
@@ -107,6 +107,8 @@ function MarcoConMenu({
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
   const { cerrandoSesion, cerrarSesion } = useCerrarSesion()
   const sinLeer = useSoporteDelMarco(rol)
+  const veSuPlan = veBloqueosDePin(rol, demostracion)
+  const miPlan = useMiPlan(veSuPlan ? `${negocio}|${nombreUsuario}` : null)
 
   useEffect(() => {
     setSidebarColapsado(localStorage.getItem(CLAVE_SIDEBAR) === 'true')
@@ -309,8 +311,8 @@ function MarcoConMenu({
       {/* El logo del negocio (SPEC-29, `GET /api/brand`); sin logo subido, el de fabrica. */}
       <Isotipo size={28} className="ring-1 ring-slate-200" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">{esDueno ? 'Sede' : 'Institución'}</span>
-        <span className="block truncate text-sm font-medium text-slate-900">{negocio}</span>
+        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">{esDueno && miPlan?.institution !== negocio ? 'Sede' : 'Institución'}</span>
+        <span className="block break-words text-sm font-medium leading-5 text-slate-900">{negocio}</span>
       </span>
     </>
   )
@@ -337,6 +339,25 @@ function MarcoConMenu({
     )
   ) : negocio === undefined ? (
     <div aria-hidden="true" className={cn('mt-3 h-[52px] animate-pulse rounded-lg bg-slate-50', sidebarColapsado && 'lg:hidden')} />
+  ) : null
+
+  /** El plan que tiene, siempre a la vista: al tocarlo se ve lo que incluye (SPEC-72). */
+  const enMiPlan = pathname === PAGINA_DE_MI_PLAN
+  const planDeLaInstitucion = veSuPlan ? (
+    <Link
+      href={PAGINA_DE_MI_PLAN}
+      aria-current={enMiPlan ? 'page' : undefined}
+      title={sidebarColapsado ? 'Mi plan' : undefined}
+      className={cn(
+        'mt-1 flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors active:scale-[.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-500/20',
+        enMiPlan ? 'bg-brand-50 font-semibold text-brand-900' : 'font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+        sidebarColapsado && 'lg:mt-3 lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
+      )}
+    >
+      <SealCheck size={18} weight="fill" aria-hidden="true" className="shrink-0 text-brand-600" />
+      <span className={cn('min-w-0 flex-1 break-words leading-5', sidebarColapsado && 'lg:hidden')}>{miPlan?.plan ? `Plan ${miPlan.plan.name}` : 'Mi plan'}</span>
+      <CaretRight size={13} weight="bold" aria-hidden="true" className={cn('shrink-0 text-slate-400', sidebarColapsado && 'lg:hidden')} />
+    </Link>
   ) : null
 
   return (
@@ -373,6 +394,7 @@ function MarcoConMenu({
         </div>
 
         {tarjetaInstitucion}
+        {planDeLaInstitucion}
         <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1">{navegacion('nav-movil')}</nav>
         {pieDeBarra}
       </aside>
@@ -392,6 +414,7 @@ function MarcoConMenu({
           {sidebarColapsado ? <MarcaTurnetix className="size-9" /> : <LogoTurnetix subtitulo="Panel" />}
         </div>
         {tarjetaInstitucion}
+        {planDeLaInstitucion}
 
         <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-0.5">{navegacion('nav-escritorio')}</nav>
         {pieDeBarra}
@@ -476,7 +499,7 @@ function MarcoConMenu({
 
         <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">
           {veBloqueosDePin(rol, demostracion) ? <AvisoBloqueosDePin /> : null}
-          {veBloqueosDePin(rol, demostracion) ? <AvisoDelPlan /> : null}
+          {veSuPlan && !enMiPlan ? <AvisoDelPlan plan={miPlan} /> : null}
           {veBloqueosDePin(rol, demostracion) ? <AvisoDelConector /> : null}
           {children}
         </div>

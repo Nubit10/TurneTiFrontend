@@ -1,6 +1,7 @@
 /** Las lecturas del panel del dueño y de «Mis sedes» (SPEC-67, SPEC-68). */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { esCancelacion, mensajeDeError, pedir } from '@/lib/api/cliente'
+import { RUTA_MI_PLAN, type MiPlan } from '@/lib/contratos/plataforma'
 import { CLAVE_DE_LA_SEDE } from '@/lib/plataforma/mis-sedes'
 
 /**
@@ -39,6 +40,39 @@ export function useLectura<T>(ruta: string | null) {
   }, [releer])
 
   return { datos, setDatos, error, leyendo, releer }
+}
+
+const MS_RELECTURA_DEL_PLAN = 60 * 60_000
+/** Cada pantalla arma su marco: sin recordarlo, el plan desapareceria un instante en cada una. */
+let planLeido: { cuenta: string; plan: MiPlan } | null = null
+
+/** El plan de la institucion para el marco del panel, al entrar y cada hora; `cuenta` en `null` no lo pide (SPEC-72). */
+export function useMiPlan(cuenta: string | null): MiPlan | null {
+  const [plan, setPlan] = useState<MiPlan | null>(null)
+
+  useEffect(() => {
+    if (!cuenta) return
+    let vigente = true
+    if (planLeido?.cuenta === cuenta) setPlan(planLeido.plan)
+    const leer = async () => {
+      try {
+        const leido = await pedir<MiPlan>(RUTA_MI_PLAN, { sinRedirigirAlLogin: true })
+        if (!vigente) return
+        planLeido = { cuenta, plan: leido }
+        setPlan(leido)
+      } catch {
+        // Sin Backend no hay nada que decir: el marco sigue sin el plan.
+      }
+    }
+    void leer()
+    const id = setInterval(() => void leer(), MS_RELECTURA_DEL_PLAN)
+    return () => {
+      vigente = false
+      clearInterval(id)
+    }
+  }, [cuenta])
+
+  return plan
 }
 
 export const enviar = <T>(ruta: string, method: 'POST' | 'PATCH' | 'PUT', cuerpo?: unknown) =>

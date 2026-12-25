@@ -20,6 +20,7 @@ import { RUTA_CLIENTES, RUTA_USUARIOS_DE_LA_PLATAFORMA, type Cliente, type Cuent
 import { useValorConRetraso } from '@/lib/hooks'
 import { SECCION_CUENTAS } from '@/lib/permissions/rutas'
 import { lugar, ROL_DE_LA_CUENTA, ultimoIngreso } from '@/lib/plataforma/textos'
+import ClienteNuevo from '../clientes/ClienteNuevo'
 
 const COLUMNAS = ['Persona', 'Rol', 'Institución', 'Último ingreso', 'Cuenta', '']
 type FiltroDeRol = RolDeLaCuenta | 'OWNER' | ''
@@ -37,8 +38,8 @@ export default function CuentasClient() {
     RUTA_USUARIOS_DE_LA_PLATAFORMA +
       consulta({ q, clientId: cliente, role: rol === 'OWNER' ? '' : rol, owners: rol === 'OWNER' ? 'true' : '', state: estado, limit: pagina.limit, offset: pagina.offset }),
   )
-  const { datos: clientes } = useLectura<{ clients: Cliente[] }>(RUTA_CLIENTES)
-  const [creando, setCreando] = useState(false)
+  const { datos: clientes, releer: releerClientes } = useLectura<{ clients: Cliente[] }>(RUTA_CLIENTES)
+  const [creando, setCreando] = useState<'cuenta' | 'cliente' | null>(null)
   const [editando, setEditando] = useState<CuentaDeLaPlataforma | null>(null)
   const [conContrasena, setConContrasena] = useState(false)
 
@@ -128,7 +129,7 @@ export default function CuentasClient() {
 
   const cuentas = datos?.counts
   const guardada = () => {
-    setCreando(false)
+    setCreando(null)
     setEditando(null)
     void releer()
   }
@@ -151,7 +152,7 @@ export default function CuentasClient() {
               <Key size={17} aria-hidden="true" />
               Mi contraseña
             </Button>
-            <Button onClick={() => setCreando(true)} disabled={!clientes?.clients.length}>
+            <Button onClick={() => setCreando('cuenta')} disabled={!clientes}>
               <UserPlus size={17} aria-hidden="true" />
               Nueva cuenta
             </Button>
@@ -188,7 +189,18 @@ export default function CuentasClient() {
         <CardContent padded={false}>{contenido}</CardContent>
       </Card>
 
-      {creando && clientes ? <CrearCuenta clientes={clientes.clients} onClose={() => setCreando(false)} onGuardada={guardada} /> : null}
+      {creando === 'cuenta' && clientes ? (
+        <CrearCuenta clientes={clientes.clients} onClose={() => setCreando(null)} onGuardada={guardada} alCrearCliente={() => setCreando('cliente')} />
+      ) : null}
+      {creando === 'cliente' ? (
+        <ClienteNuevo
+          onClose={() => setCreando(null)}
+          onCreado={() => {
+            void releer()
+            void releerClientes()
+          }}
+        />
+      ) : null}
       {editando ? <EditarCuenta cuenta={editando} onClose={() => setEditando(null)} onGuardada={guardada} /> : null}
       {conContrasena ? <CambiarMiContrasena onClose={() => setConContrasena(false)} /> : null}
     </div>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const { archivosDe, conPunto, cuandoFue, cuandoSeAtiende, diaDeLaConversacion, horaDe, lugarDe, porDia, revisarAdjuntos, tamanoDe, textoDelArchivoBorrado, textoDelHorario } = await import('@/lib/soporte/textos')
+const { archivosDe, conPunto, cuandoFue, cuandoSeAtiende, diaDeLaConversacion, horaDe, institucionDe, lugarDe, porDia, revisarAdjuntos, sedeDe, tamanoDe, textoDelArchivoBorrado, textoDelHorario } = await import('@/lib/soporte/textos')
 const { interpretarMensajeDelCanal: leerMensaje } = await import('@/lib/tiempo-real/mensajes')
 
 const { esIphoneOIpad, llaveEnBytes, nombreDelEquipo, sePuedeAvisar } = await import('@/lib/soporte/avisos-del-equipo')
@@ -49,6 +49,17 @@ test('el lugar sale con lo que haya', () => {
   assert.equal(lugarDe({ city: 'Chinú', department: 'Córdoba' }), 'Chinú, Córdoba')
   assert.equal(lugarDe({ city: 'Chinú', department: null }), 'Chinú')
   assert.equal(lugarDe({ city: null, department: null }), null)
+})
+
+test('un ticket dice de que institucion es, y la sede solo si se llama distinto (SPEC-72)', () => {
+  const sede = { id: '1', name: 'Sede Cereté', institution: 'IPS Salud del Sinú', city: 'Cereté', department: 'Córdoba' }
+  assert.equal(institucionDe(sede), 'IPS Salud del Sinú')
+  assert.equal(sedeDe(sede), 'Sede Cereté · Cereté, Córdoba')
+  const unica = { ...sede, name: 'ESE Hospital San Rafael de Chinú', institution: 'ESE Hospital San Rafael de Chinú' }
+  assert.equal(sedeDe(unica), 'Cereté, Córdoba')
+  assert.equal(sedeDe({ ...unica, city: null, department: null }), null)
+  // Con un Backend anterior no llega la institucion: queda el nombre de la sede.
+  assert.equal(institucionDe({ ...sede, institution: undefined }), 'Sede Cereté')
 })
 
 test('los adjuntos que no caben se dicen antes de subirlos', () => {

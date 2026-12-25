@@ -261,19 +261,20 @@ export function CamposDeLaCuenta({
   cuenta,
   alCambiar,
   sugerido,
-  autoFocus = false,
+  enUnaColumna = false,
 }: {
   cuenta: CuentaNueva
   alCambiar: (cuenta: CuentaNueva) => void
   sugerido: string
-  autoFocus?: boolean
+  /** Al lado de otros datos no caben el usuario y la contraseña juntos. */
+  enUnaColumna?: boolean
 }) {
   return (
     <div className="space-y-4">
       <Campo etiqueta="Nombre completo">
-        <Entrada value={cuenta.nombre} onChange={(e) => alCambiar({ ...cuenta, nombre: e.target.value })} required minLength={3} maxLength={80} autoComplete="off" autoFocus={autoFocus} />
+        <Entrada value={cuenta.nombre} onChange={(e) => alCambiar({ ...cuenta, nombre: e.target.value })} required minLength={3} maxLength={80} autoComplete="off" />
       </Campo>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={cn('grid gap-4', !enUnaColumna && 'sm:grid-cols-2')}>
         <Campo etiqueta="Usuario" ayuda="Con este entra. No puede repetirse.">
           <Entrada
             value={cuenta.usuario ?? sugerido}

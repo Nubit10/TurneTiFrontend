@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-72 Tickets con institución y rol, alta de una institución en dos pasos y «Mi plan» | hecha y probada en local; necesita la SPEC-60 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-71 El chat del soporte en vivo: escribiendo, en línea y saludo automático | hecha y probada en local; necesita la SPEC-59 del Backend (el 3010 ya la tiene) |
 | SPEC-70 El dueño fija el horario del soporte y los días que cierra; fuera de servicio se ve cerrado | hecha y probada en local; necesita la SPEC-58 del Backend, v2 (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
 | SPEC-69 Auditoría completa: ataques, pantallas por rol y velocidad | hecha y probada en local; necesita la SPEC-57 del Backend; faltan `nginx -t` en la VPS y un televisor real en vertical |
@@ -359,7 +360,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 ### Pendientes
 - SPEC-69 T-69.8 y T-69.9: probar `deploy/nginx/turnos.conf` con `nginx -t` en la VPS (aquí no hay
   nginx) y ver un televisor real en vertical. La lista para salir a internet: `docs/despliegue.md`.
-- SPEC-67 T-67.6 y SPEC-68 T-68.5: que el dueño revise su panel y «Mis sedes».
+- SPEC-67 T-67.6, SPEC-68 T-68.5 y SPEC-72: que el dueño revise su panel, el alta en dos pasos, «Mis sedes» y «Mi plan».
 - SPEC-66 T-66.9 y SPEC-70 T-70.5: un aviso real en el celular del dueño, con HTTPS y el dominio definitivo.
 - SPEC-65 T-65.6: que el dueño revise Usuarios y vea los dibujos en un televisor.
 - SPEC-64 T-64.4: que el dueño oiga al Mateo nuevo en Ajustes → Sonido y voz → Voz.
@@ -472,6 +473,14 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-72 (pedido del dueño, con captura), con la SPEC-60 del Backend. **Tickets:** el nombre de
+  la institución se lee completo, con su sede, el rol de quien escribe y la hora abajo. **Alta de una
+  institución en dos pasos** (institución y cuenta, plan), también desde Usuarios; un dato repetido devuelve a
+  su paso sin perder nada. **«Mi plan»:** la institución ve su plan en el menú apenas entra y, al tocarlo, lo
+  que incluye, su vigencia y lo que usa cada sede; nunca precios. Regla del dueño para todo lo que se
+  construya: moderno, fácil y en 2 o 3 pasos como máximo, con los nombres completos. Probado con cada rol en
+  una copia de la base. 1531 pruebas, build y navegador.
 
 - 25-dic-2026 — SPEC-71 y SPEC-70 T-70.6 (pedidos del dueño), con las SPEC-59 y 58 v2 del Backend. **Fuera de
   servicio el soporte se ve cerrado**, con el motivo y el día en que se vuelve; no entran tickets ni mensajes,

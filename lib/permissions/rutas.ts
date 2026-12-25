@@ -120,6 +120,9 @@ export const SECCION_SOPORTE = '/plataforma/soporte'
 /** Las sedes de la institucion, solo de su dueño (SPEC-68). */
 export const SECCION_MIS_SEDES = '/admin/sedes'
 
+/** El plan de la institucion (SPEC-72). No es del catalogo: la abre todo administrador y no se reparte ni se renombra. */
+export const PAGINA_DE_MI_PLAN = '/admin/plan'
+
 export const secciones: SeccionSistema[] = [
   // --- Super administrador ---
   // Lleva los clientes de Turnetix (`/api/platform`) y no pertenece a ninguno:

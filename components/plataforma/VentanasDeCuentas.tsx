@@ -6,9 +6,10 @@ import { Campo, Entrada, InterruptorConAyuda, Seleccion } from '@/components/adm
 import { toast } from '@/components/ui/toast'
 import { enviar } from '@/lib/api/plataforma'
 import { RUTA_USUARIOS_DE_LA_PLATAFORMA, rutaDelUsuarioDeLaPlataforma, type Cliente, type CuentaDeLaPlataforma, type RolDeLaCuenta } from '@/lib/contratos/plataforma'
-import { lugar, ROL_DE_LA_CUENTA, usuarioSugerido } from '@/lib/plataforma/textos'
+import { institucionYSede, lugar, ROL_DE_LA_CUENTA, usuarioSugerido } from '@/lib/plataforma/textos'
 import { EntregaDeAcceso } from './EntregaDeAcceso'
 import { CampoDeContrasena, CamposDeLaCuenta, cuentaPorCrear, ErrorDelFormulario, OpcionesEnTarjetas, useGuardar, Ventana } from './formularios'
+import { EtiquetaDeEstado } from './piezas'
 
 const ROLES: { valor: RolDeLaCuenta; titulo: string; detalle: string }[] = [
   { valor: 'ADMIN', titulo: ROL_DE_LA_CUENTA.ADMIN, detalle: 'Configura su sede' },
@@ -16,9 +17,23 @@ const ROLES: { valor: RolDeLaCuenta; titulo: string; detalle: string }[] = [
   { valor: 'PORTER', titulo: ROL_DE_LA_CUENTA.PORTER, detalle: 'Registra la llegada' },
 ]
 
-export function CrearCuenta({ clientes, clienteId, onClose, onGuardada }: { clientes: Cliente[]; clienteId?: string; onClose: () => void; onGuardada: () => void }) {
+export function CrearCuenta({
+  clientes,
+  clienteId,
+  onClose,
+  onGuardada,
+  alCrearCliente,
+}: {
+  clientes: Cliente[]
+  clienteId?: string
+  onClose: () => void
+  onGuardada: () => void
+  /** La institucion todavia no esta: se crea con su plan y su dueño. */
+  alCrearCliente?: () => void
+}) {
   const [cliente, setCliente] = useState(clienteId ?? '')
-  const sedes = clientes.find((c) => c.id === cliente)?.sites ?? []
+  const elegido = clientes.find((c) => c.id === cliente)
+  const sedes = elegido?.sites ?? []
   const [sede, setSede] = useState(sedes[0]?.id ?? '')
   const [rol, setRol] = useState<RolDeLaCuenta>('ADMIN')
   const [esDueno, setEsDueno] = useState(false)
@@ -43,7 +58,7 @@ export function CrearCuenta({ clientes, clienteId, onClose, onGuardada }: { clie
     return (
       <EntregaDeAcceso
         titulo="Cuenta creada"
-        acceso={{ lugar: sedes.find((s) => s.id === sede)?.name ?? '', usuario, contrasena: cuenta.password }}
+        acceso={{ lugar: institucionYSede(elegido?.name, sedes.find((s) => s.id === sede)?.name ?? ''), plan: elegido?.plan?.name, usuario, contrasena: cuenta.password }}
         onClose={onGuardada}
       />
     )
@@ -84,6 +99,22 @@ export function CrearCuenta({ clientes, clienteId, onClose, onGuardada }: { clie
             </Seleccion>
           </Campo>
         </div>
+        {elegido ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3">
+            <p className="min-w-0 text-sm leading-5 text-slate-600">
+              <span className="block break-words font-semibold text-slate-900">{elegido.name}</span>
+              {elegido.plan ? `Plan ${elegido.plan.name}` : 'Todavía no tiene un plan. Asígnaselo en su ficha.'}
+            </p>
+            {elegido.plan ? <EtiquetaDeEstado estado={elegido.status} /> : null}
+          </div>
+        ) : alCrearCliente ? (
+          <p className="text-[13px] leading-5 text-slate-600">
+            ¿La institución no está en la lista?{' '}
+            <button type="button" onClick={alCrearCliente} className="rounded font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40">
+              Crearla con su plan
+            </button>
+          </p>
+        ) : null}
         <div>
           <p className="mb-1.5 text-[13px] font-medium text-slate-700">Rol</p>
           <OpcionesEnTarjetas etiqueta="Rol" opciones={ROLES} valor={rol} alElegir={setRol} columnas="sm:grid-cols-3" />
@@ -129,7 +160,7 @@ export function EditarCuenta({ cuenta, onClose, onGuardada }: { cuenta: CuentaDe
       <EntregaDeAcceso
         titulo="Contraseña cambiada"
         descripcion={`La anterior de ${nombre.trim()} ya no sirve. Mándale la nueva: no se vuelve a ver.`}
-        acceso={{ lugar: cuenta.site.name, usuario, contrasena: password }}
+        acceso={{ lugar: institucionYSede(cuenta.client?.name, cuenta.site.name), usuario, contrasena: password }}
         onClose={onGuardada}
       />
     )
@@ -137,7 +168,7 @@ export function EditarCuenta({ cuenta, onClose, onGuardada }: { cuenta: CuentaDe
   return (
     <Ventana
       titulo="Editar la cuenta"
-      descripcion={[ROL_DE_LA_CUENTA[cuenta.role], cuenta.site.name, lugar(cuenta.site)].filter(Boolean).join(' · ')}
+      descripcion={[ROL_DE_LA_CUENTA[cuenta.role], institucionYSede(cuenta.client?.name, cuenta.site.name), lugar(cuenta.site)].filter(Boolean).join(' · ')}
       formulario="cuenta"
       textoGuardar="Guardar cambios"
       guardando={guardando}

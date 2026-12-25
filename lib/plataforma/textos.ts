@@ -71,6 +71,10 @@ export function lugar(sede: { city: string | null; department?: string | null })
   return [sede.city, sede.department].filter(Boolean).join(', ')
 }
 
+/** «IPS Salud del Sinú · Sede Cereté», o solo la institucion si la sede se llama igual. */
+export const institucionYSede = (institucion: string | null | undefined, sede: string): string =>
+  !institucion || institucion === sede ? sede : `${institucion} · ${sede}`
+
 /** "Hoy", "Ayer", "Hace 12 días" o "Sin registro". */
 export function ultimoIngreso(iso: string | null, ahora = new Date()): string {
   if (!iso) return 'Sin registro'
@@ -80,9 +84,32 @@ export function ultimoIngreso(iso: string | null, ahora = new Date()): string {
   return hace === 1 ? 'Ayer' : `Hace ${dias(hace)}`
 }
 
+type VigenciaDelPlan = Pick<MiPlan, 'status' | 'daysLeft' | 'expiresOn' | 'graceEndsOn'> & { awaitingFirstPayment?: boolean }
+
+/** Hasta cuando esta al dia, para «Mi plan» (SPEC-72). */
+export function vigenciaDeMiPlan(plan: VigenciaDelPlan): { estado: string; tono: TonoDelEstado; titulo: string; detalle: string } {
+  const { nombre, tono } = ESTADO_DEL_CLIENTE[plan.status]
+  if (plan.awaitingFirstPayment)
+    return { estado: 'Activo', tono: plan.status === 'RESTRICTED' ? 'red' : 'green', titulo: 'Falta registrar tu primer pago', detalle: plan.graceEndsOn ? `Tienes hasta el ${fechaCorta(plan.graceEndsOn)}.` : '' }
+  const vencio = plan.status === 'OVERDUE' || plan.status === 'RESTRICTED'
+  const detalle = plan.status === 'OVERDUE' ? `Todo funciona hasta el ${fechaCorta(plan.graceEndsOn)}.` : `${cuandoVence(plan.daysLeft)}.`
+  return { estado: nombre, tono, titulo: `${vencio ? 'Estuvo pagado' : 'Pagado'} hasta el ${fechaCorta(plan.expiresOn)}`, detalle }
+}
+
 /** El aviso fijo del administrador de la institucion; `null` si no hay nada que decirle. */
-export function avisoDeMiPlan(plan: Pick<MiPlan, 'status' | 'daysLeft' | 'expiresOn' | 'graceEndsOn'>): { titulo: string; descripcion: string } | null {
+export function avisoDeMiPlan(plan: VigenciaDelPlan): { titulo: string; descripcion: string } | null {
   const fecha = fechaCorta(plan.expiresOn)
+  // Recien creado no ha vencido nada: lo que falta es su primer pago.
+  if (plan.awaitingFirstPayment) {
+    if (plan.status === 'OVERDUE')
+      return { titulo: 'Falta registrar tu primer pago', descripcion: `Todo funciona hasta el ${fechaCorta(plan.graceEndsOn)}. Si ya pagaste, escríbenos por Soporte técnico.` }
+    if (plan.status === 'RESTRICTED')
+      return {
+        titulo: 'Falta registrar tu primer pago',
+        descripcion: 'Puedes seguir llamando pacientes, pero no crear usuarios, consultorios ni televisores. Si ya pagaste, escríbenos por Soporte técnico.',
+      }
+    return null
+  }
   if (plan.status === 'EXPIRING')
     return { titulo: `Tu plan ${cuandoVence(plan.daysLeft).toLowerCase()}`, descripcion: `Está pagado hasta el ${fecha}. Escríbenos por Soporte técnico para renovarlo.` }
   if (plan.status === 'OVERDUE')

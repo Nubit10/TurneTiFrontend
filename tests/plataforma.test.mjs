@@ -4,7 +4,7 @@ import test from 'node:test'
 const { conPuntos, cotizar, diasEntre, hoyEnColombia, numeroDe, pesos, sumarMeses, valorDeLosMeses } = await import('@/lib/plataforma/precios')
 const { contrasenaNueva } = await import('@/lib/plataforma/contrasena')
 const { resumenDeLasSedes } = await import('@/lib/plataforma/mis-sedes')
-const { avisoDeMiPlan, cuandoVence, fechaCorta, situacionDelCliente, ultimoIngreso, usuarioSugerido } = await import('@/lib/plataforma/textos')
+const { avisoDeMiPlan, cuandoVence, fechaCorta, institucionYSede, situacionDelCliente, ultimoIngreso, usuarioSugerido, vigenciaDeMiPlan } = await import('@/lib/plataforma/textos')
 
 const ESENCIAL = { monthlyPrice: 400000, extraScreenPrice: 50000, extraSitePrice: 200000, adsPrice: 60000 }
 const INTEGRADO = { monthlyPrice: 600000, extraScreenPrice: 50000, extraSitePrice: 300000, adsPrice: 0 }
@@ -55,6 +55,27 @@ test('el administrador solo ve aviso cuando tiene que hacer algo', () => {
   assert.equal(avisoDeMiPlan({ ...plan, status: 'EXPIRING' }).titulo, 'Tu plan vence en 5 días')
   assert.match(avisoDeMiPlan({ ...plan, status: 'OVERDUE' }).descripcion, /hasta el 30 ene 2027/)
   assert.match(avisoDeMiPlan({ ...plan, status: 'RESTRICTED' }).descripcion, /seguir llamando/)
+})
+
+test('a una institucion recien creada no se le dice que su plan vencio (SPEC-72)', () => {
+  const plan = { daysLeft: 0, expiresOn: '2027-01-15', graceEndsOn: '2027-01-30', awaitingFirstPayment: true }
+  assert.equal(avisoDeMiPlan({ ...plan, status: 'EXPIRING' }), null)
+  assert.equal(avisoDeMiPlan({ ...plan, status: 'OVERDUE' }).titulo, 'Falta registrar tu primer pago')
+  assert.match(avisoDeMiPlan({ ...plan, status: 'RESTRICTED' }).descripcion, /seguir llamando/)
+  assert.deepEqual(vigenciaDeMiPlan({ ...plan, status: 'EXPIRING' }), { estado: 'Activo', tono: 'green', titulo: 'Falta registrar tu primer pago', detalle: 'Tienes hasta el 30 ene 2027.' })
+})
+
+test('«Mi plan» dice hasta cuando esta pagado', () => {
+  const plan = { daysLeft: 20, expiresOn: '2027-01-15', graceEndsOn: '2027-01-30', awaitingFirstPayment: false }
+  assert.deepEqual(vigenciaDeMiPlan({ ...plan, status: 'ACTIVE' }), { estado: 'Al día', tono: 'green', titulo: 'Pagado hasta el 15 ene 2027', detalle: 'Vence en 20 días.' })
+  assert.equal(vigenciaDeMiPlan({ ...plan, status: 'OVERDUE', daysLeft: -2 }).titulo, 'Estuvo pagado hasta el 15 ene 2027')
+  assert.equal(vigenciaDeMiPlan({ ...plan, status: 'OVERDUE', daysLeft: -2 }).detalle, 'Todo funciona hasta el 30 ene 2027.')
+})
+
+test('la sede solo se dice cuando no se llama igual que la institucion', () => {
+  assert.equal(institucionYSede('IPS Salud del Sinú', 'Sede Cereté'), 'IPS Salud del Sinú · Sede Cereté')
+  assert.equal(institucionYSede('IPS Vida', 'IPS Vida'), 'IPS Vida')
+  assert.equal(institucionYSede(null, 'IPS Vida'), 'IPS Vida')
 })
 
 test('el ultimo ingreso cuenta dias de Colombia', () => {

@@ -108,7 +108,8 @@ export interface TicketDeSoporte {
   /** Lo abrio quien mira: solo ahi puede escribir. */
   mine: boolean
   unread: number
-  business: { id: string; name: string; city: string | null; department: string | null }
+  /** `name` es la sede desde la que escriben; `institution`, de quien es (SPEC-60 del Backend). */
+  business: { id: string; name: string; institution: string; city: string | null; department: string | null }
   requester: { name: string; role: RolDeSoporte }
   last: { text: string; fromSupport: boolean; at: string }
   createdAt: string

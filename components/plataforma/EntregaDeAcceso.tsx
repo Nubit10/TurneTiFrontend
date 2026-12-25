@@ -11,6 +11,8 @@ export interface Acceso {
   lugar: string
   usuario: string
   contrasena: string
+  /** El plan con que queda la institucion. Sin precios: esto se le manda. */
+  plan?: string
 }
 
 export function EntregaDeAcceso({
@@ -28,7 +30,14 @@ export function EntregaDeAcceso({
   secundario?: { texto: string; alTocar: () => void }
 }) {
   const entrada = typeof window === 'undefined' ? '' : `${window.location.origin}/auth/login`
-  const mensaje = `Turnetix: ${acceso.lugar}\nEntra en: ${entrada}\nUsuario: ${acceso.usuario}\nContraseña: ${acceso.contrasena}`
+  const filas = [
+    ['Institución', acceso.lugar],
+    ...(acceso.plan ? [['Plan', acceso.plan]] : []),
+    ['Entra en', entrada],
+    ['Usuario', acceso.usuario],
+    ['Contraseña', acceso.contrasena],
+  ]
+  const mensaje = ['Tu cuenta de Turnetix', ...filas.map(([rotulo, valor]) => `${rotulo}: ${valor}`)].join('\n')
   return (
     <Modal
       open
@@ -50,14 +59,10 @@ export function EntregaDeAcceso({
       }
     >
       <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4">
-        {[
-          ['Entra en', entrada],
-          ['Usuario', acceso.usuario],
-          ['Contraseña', acceso.contrasena],
-        ].map(([rotulo, valor]) => (
+        {filas.map(([rotulo, valor]) => (
           <div key={rotulo} className="py-2.5">
             <dt className="text-xs text-slate-500">{rotulo}</dt>
-            <dd className="mt-0.5 select-all break-all text-sm font-semibold text-slate-900">{valor}</dd>
+            <dd className="mt-0.5 select-all break-words text-sm font-semibold text-slate-900">{valor}</dd>
           </div>
         ))}
       </dl>

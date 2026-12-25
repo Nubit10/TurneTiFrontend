@@ -2,8 +2,9 @@
 
 /** Los planes y precios de Turnetix (SPEC-67): se ven, se cambian, se cotizan y se bajan en PDF para el cliente. */
 import { useState } from 'react'
-import { Calculator, Check, FilePdf, PencilSimple, Plus, Tag } from '@phosphor-icons/react'
+import { Calculator, FilePdf, PencilSimple, Plus, Tag } from '@phosphor-icons/react'
 import { Tabla } from '@/components/admin/Campos'
+import { LoQueIncluye } from '@/components/plataforma/LoQueIncluye'
 import { CargandoPanel, Dato, Falla } from '@/components/plataforma/piezas'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -50,14 +51,7 @@ function TarjetaDelPlan({ plan, alEditar }: { plan: Plan; alEditar: () => void }
           <span className="ml-1.5 text-sm font-normal tracking-normal text-slate-500">al mes, con un televisor</span>
         </p>
         {plan.description ? <p className="mt-2 text-sm leading-6 text-slate-600">{plan.description}</p> : null}
-        <ul className="mt-4 flex-1 space-y-2">
-          {plan.features.map((f) => (
-            <li key={f} className="flex gap-2.5 text-sm leading-5 text-slate-700">
-              <Check size={16} weight="bold" aria-hidden="true" className="mt-0.5 shrink-0 text-brand-600" />
-              {f}
-            </li>
-          ))}
-        </ul>
+        <LoQueIncluye puntos={plan.features} className="mt-4 flex-1" />
         <dl className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
           <Dato etiqueta="Televisor adicional">{pesos(plan.extraScreenPrice)} al mes</Dato>
           <Dato etiqueta="Máximo por sede">{cuantos(plan.maxScreens, 'televisor', 'televisores')}</Dato>

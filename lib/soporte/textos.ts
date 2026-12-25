@@ -38,6 +38,15 @@ export function lugarDe({ city, department }: Pick<TicketDeSoporte['business'], 
   return [city, department].filter(Boolean).join(', ') || null
 }
 
+/** De quien es el ticket: «IPS Salud del Sinú», no «Sede Principal». */
+export const institucionDe = ({ institution, name }: Pick<TicketDeSoporte['business'], 'institution' | 'name'>): string => institution || name
+
+/** La sede, si no se llama igual que la institucion, y su municipio: «Sede Cereté · Cereté, Córdoba». */
+export function sedeDe(business: TicketDeSoporte['business']): string | null {
+  const sede = business.name === institucionDe(business) ? null : business.name
+  return [sede, lugarDe(business)].filter(Boolean).join(' · ') || null
+}
+
 const formato = (opciones: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-CO', { timeZone: ZONA, ...opciones })
 const HORA = formato({ hour: 'numeric', minute: '2-digit' })
 const DIA_LARGO = formato({ weekday: 'long', day: 'numeric', month: 'long' })

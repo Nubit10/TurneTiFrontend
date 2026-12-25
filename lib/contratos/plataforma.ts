@@ -18,7 +18,7 @@
  * Mas televisores que los del plan: 400 `{ code: 'above_plan_screens' }`; se
  * repite con `authorizeExtraScreens: true`.
  *
- * Administradores: `GET /api/my-plan` (sin precios). Solo el dueño de la
+ * Administradores: `GET /api/my-plan` -> MiPlan (sin precios; SPEC-60 del Backend). Solo el dueño de la
  * institucion: `GET /api/my-sites` y `POST /api/my-sites/:id/enter`.
  */
 const BASE = '/api/platform'
@@ -212,13 +212,25 @@ export interface ListaDeCuentas {
 }
 
 export interface MiPlan {
+  institution: string
   status: EstadoDelCliente
   daysLeft: number | null
+  startsOn: string | null
   expiresOn: string | null
   graceEndsOn: string | null
-  planName: string | null
-  contractedScreens: number | null
-  linkedScreens: number
+  awaitingFirstPayment: boolean
+  plan: {
+    name: string
+    description: string
+    integration: boolean
+    maxScreens: number
+    hasAds: boolean
+    features: string[]
+    /** El plan que este trae completo («todo lo del plan Esencial»), con lo suyo. */
+    base: { name: string; features: string[] } | null
+  } | null
+  /** El dueño, todas las suyas; otro administrador, la suya. */
+  sites: { id: string; name: string; city: string | null; isCurrent: boolean; contractedScreens: number; linkedScreens: number; activeUsers: number }[]
 }
 
 export interface MiSede {

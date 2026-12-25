@@ -3,10 +3,12 @@
 /**
  * Una seccion que se pliega: cerrada solo muestra su titulo con el contador
  * ("Programas · 6") y un detalle opcional; abierta, su contenido. La usan el
- * modal de Servicios, la ficha del medico y el editor de grupos de TV.
+ * modal de Servicios, la ficha del medico y el editor de grupos de TV; y las
+ * ventanas del dueño, para lo opcional (SPEC-72).
  *
  * Plegada, el contenido queda `inert`: la altura animada no basta, porque el
- * teclado seguiria entrando a casillas que no se ven.
+ * teclado seguiria entrando a casillas que no se ven. Si al enviar hay ahi un
+ * campo mal escrito, se abre sola: el navegador no puede señalar lo escondido.
  */
 
 import { useId, useState } from 'react'
@@ -47,6 +49,7 @@ export default function SeccionPlegable({ titulo, detalle, abiertaAlInicio = fal
       <div
         id={idContenido}
         inert={!abierta}
+        onInvalidCapture={() => setAbierta(true)}
         className={cn(
           'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none',
           abierta ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
