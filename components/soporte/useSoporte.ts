@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { ErrorApi, mensajeDeError } from '@/lib/api/cliente'
 import { marcarLeido, pedirResumen, pedirTicket, pedirTickets } from '@/lib/api/soporte'
 import type { BaseDeSoporte, DetalleDelTicket, ListaDeTicketsDeSoporte, ResumenDeSoporte } from '@/lib/contratos/soporte'
-import { alCambiarElSoporte, avisarSoporteCambiado } from '@/lib/soporte/aviso'
+import { alCambiarElSoporte, alLlegarSenalDeSoporte, avisarSoporteCambiado } from '@/lib/soporte/aviso'
 
 /**
  * Sin canal en vivo (la mayoria de las pantallas del administrador no lo
@@ -141,12 +141,17 @@ export function useTicket(base: BaseDeSoporte, id: string): TicketEnPantalla {
     const soltar = alCambiarElSoporte((aviso) => {
       if (aviso.cambio !== 'read' && (aviso.ticketId === null || aviso.ticketId === id)) void leer()
     })
+    const soltarSenal = alLlegarSenalDeSoporte((senal) => {
+      if (senal.tipo !== 'presencia') return
+      setDetalle((previo) => (previo?.other.person === senal.persona ? { ...previo, other: { ...previo.other, online: senal.enLinea } } : previo))
+    })
     const alVolver = () => aLaVista() && void leer()
     const reloj = setInterval(alVolver, MS_ENTRE_PREGUNTAS)
     document.addEventListener('visibilitychange', alVolver)
     return () => {
       vuelta.current += 1
       soltar()
+      soltarSenal()
       clearInterval(reloj)
       document.removeEventListener('visibilitychange', alVolver)
     }
@@ -159,6 +164,41 @@ export function useTicket(base: BaseDeSoporte, id: string): TicketEnPantalla {
   }, [])
 
   return { detalle, error, recargar: () => void leer(), poner }
+}
+
+/** Quien escribe avisa cada tres segundos: el doble sin avisos es que paro. */
+const MS_ESCRIBIENDO = 6_000
+
+/** Los tickets en que el otro lado escribe ahora. `alLlegar`: el cambio que trae su mensaje. */
+export function useEscribiendo(alLlegar: 'asked' | 'answered'): ReadonlySet<string> {
+  const [tickets, setTickets] = useState<ReadonlySet<string>>(new Set())
+  useEffect(() => {
+    const relojes = new Map<string, ReturnType<typeof setTimeout>>()
+    const dejar = (id: string) => {
+      clearTimeout(relojes.get(id))
+      if (relojes.delete(id)) setTickets(new Set(relojes.keys()))
+    }
+    const soltarSenal = alLlegarSenalDeSoporte((senal) => {
+      if (senal.tipo !== 'escribiendo') return
+      const { ticketId } = senal
+      const yaEstaba = relojes.has(ticketId)
+      clearTimeout(relojes.get(ticketId))
+      relojes.set(
+        ticketId,
+        setTimeout(() => dejar(ticketId), MS_ESCRIBIENDO),
+      )
+      if (!yaEstaba) setTickets(new Set(relojes.keys()))
+    })
+    const soltar = alCambiarElSoporte(({ ticketId, cambio }) => {
+      if (ticketId && (cambio === alLlegar || cambio === 'closed')) dejar(ticketId)
+    })
+    return () => {
+      soltarSenal()
+      soltar()
+      relojes.forEach((reloj) => clearTimeout(reloj))
+    }
+  }, [alLlegar])
+  return tickets
 }
 
 /** La hora de ahora, al minuto: «hoy», «ayer», «mañana» no se quedan viejos. */

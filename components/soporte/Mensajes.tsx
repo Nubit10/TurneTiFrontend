@@ -9,6 +9,7 @@ import { rutaDelArchivo } from '@/lib/api/soporte'
 import type { BaseDeSoporte, MensajeDeSoporte } from '@/lib/contratos/soporte'
 import { horaDe, porDia, tamanoDe, textoDelArchivoBorrado } from '@/lib/soporte/textos'
 import { cn } from '@/lib/utils'
+import { BurbujaEscribiendo } from './EnVivo'
 import estilos from './soporte.module.css'
 
 type ArchivoDelMensaje = NonNullable<MensajeDeSoporte['file']>
@@ -56,7 +57,7 @@ function Archivo({ archivo, ruta, propio, alAmpliar }: { archivo: ArchivoDelMens
 function Burbuja({ mensaje, propio, conAutor, base, alAmpliar }: { mensaje: MensajeDeSoporte; propio: boolean; conAutor: boolean; base: BaseDeSoporte; alAmpliar: () => void }) {
   return (
     <li className={cn('flex flex-col', propio ? 'items-end' : 'items-start')}>
-      {conAutor ? <span className="mb-1 mt-2 px-1 text-xs font-medium text-tinta-suave">{propio ? 'Tú' : mensaje.authorName}</span> : null}
+      {conAutor ? <span className="mb-1 mt-2 px-1 text-xs font-medium text-tinta-suave">{propio && !mensaje.automatic ? 'Tú' : mensaje.authorName}</span> : null}
       <div
         className={cn(
           estilos.burbuja,
@@ -69,12 +70,31 @@ function Burbuja({ mensaje, propio, conAutor, base, alAmpliar }: { mensaje: Mens
       </div>
       <time dateTime={mensaje.createdAt} className="mt-1 px-1 text-[11px] tabular-nums text-tinta-suave">
         {horaDe(mensaje.createdAt)}
+        {mensaje.automatic ? ' · Respuesta automática' : ''}
       </time>
     </li>
   )
 }
 
-export function Mensajes({ mensajes, base, soySoporte, puedoEscribir, ahora }: { mensajes: readonly MensajeDeSoporte[]; base: BaseDeSoporte; soySoporte: boolean; puedoEscribir: boolean; ahora: Date }) {
+/** Lo que mide «está escribiendo», con holgura. */
+const PIXELES_DE_LA_BURBUJA = 160
+
+export function Mensajes({
+  mensajes,
+  base,
+  soySoporte,
+  puedoEscribir,
+  ahora,
+  escribe,
+}: {
+  mensajes: readonly MensajeDeSoporte[]
+  base: BaseDeSoporte
+  soySoporte: boolean
+  puedoEscribir: boolean
+  ahora: Date
+  /** Quien esta escribiendo del otro lado, o `null`. */
+  escribe: string | null
+}) {
   const caja = useRef<HTMLDivElement>(null)
   const [ampliado, setAmpliado] = useState<MensajeDeSoporte | null>(null)
   const ultimo = mensajes.at(-1)?.id
@@ -84,6 +104,12 @@ export function Mensajes({ mensajes, base, soySoporte, puedoEscribir, ahora }: {
     const elemento = caja.current
     if (elemento) elemento.scrollTop = elemento.scrollHeight
   }, [ultimo])
+
+  // «Está escribiendo» solo baja a quien ya estaba abajo: no le quita a nadie lo que lee.
+  useEffect(() => {
+    const elemento = caja.current
+    if (escribe && elemento && elemento.scrollHeight - elemento.scrollTop - elemento.clientHeight < PIXELES_DE_LA_BURBUJA) elemento.scrollTop = elemento.scrollHeight
+  }, [escribe])
 
   // El administrador que mira el ticket de otra persona no es ninguno de los dos.
   const esPropio = (mensaje: MensajeDeSoporte) => (soySoporte ? mensaje.fromSupport : puedoEscribir && !mensaje.fromSupport)
@@ -107,6 +133,7 @@ export function Mensajes({ mensajes, base, soySoporte, puedoEscribir, ahora }: {
           </ol>
         </section>
       ))}
+      {escribe ? <BurbujaEscribiendo quien={escribe} /> : null}
 
       <Modal
         open={ampliado !== null}

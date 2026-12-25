@@ -178,7 +178,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
-| SPEC-70 El dueño fija el horario del soporte y los días que cierra | hecha y probada en local; necesita la SPEC-58 del Backend (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
+| SPEC-71 El chat del soporte en vivo: escribiendo, en línea y saludo automático | hecha y probada en local; necesita la SPEC-59 del Backend (el 3010 ya la tiene) |
+| SPEC-70 El dueño fija el horario del soporte y los días que cierra; fuera de servicio se ve cerrado | hecha y probada en local; necesita la SPEC-58 del Backend, v2 (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
 | SPEC-69 Auditoría completa: ataques, pantallas por rol y velocidad | hecha y probada en local; necesita la SPEC-57 del Backend; faltan `nginx -t` en la VPS y un televisor real en vertical |
 | SPEC-68 «Mis sedes»: el dueño de una institución entra a cada una | hecha y probada en local; necesita la SPEC-56 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-67 Panel del dueño de Turnetix: clientes, planes, pagos y usuarios | hecha y probada en local; necesita la SPEC-56 del Backend (el 3010 ya la tiene); falta que el dueño lo revise |
@@ -472,11 +473,19 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 ## Registro
 
+- 25-dic-2026 — SPEC-71 y SPEC-70 T-70.6 (pedidos del dueño), con las SPEC-59 y 58 v2 del Backend. **Fuera de
+  servicio el soporte se ve cerrado**, con el motivo y el día en que se vuelve; no entran tickets ni mensajes,
+  salvo los de prioridad o si el dueño enciende «Recibir tickets fuera de servicio». **El chat en vivo:**
+  «Escribiendo…», «En línea» y un saludo automático según la hora, en los dos sentidos. De paso, los avisos
+  flotantes de toda la aplicación ya no salen cortados en celulares angostos. Probado con cada rol en una
+  copia de la base. 1527 pruebas, build y navegador.
+
 - 25-dic-2026 — SPEC-70 (pedido del dueño), con la SPEC-58 del Backend: en Soporte, el botón «Horario»
   deja fijar a qué horas se atiende cada día, los festivos y los días especiales (cerrado u otras horas,
   con un motivo que ven las instituciones). Rige al guardar. Los avisos de tickets nuevos ya no se pierden
   por un fallo pasajero, esperan una semana con el equipo apagado y suenan a toda hora, salvo que el dueño
-  lo apague. Probado con un Chrome real: el aviso sale en menos de un segundo. 1523 pruebas, build y
+  lo apague. Probado con un Chrome real: el aviso sale en menos de un segundo. Con el
+  Backend apagado se dice que puede estar reiniciándose, no «error inesperado». 1525 pruebas, build y
   navegador.
 
 - 25-dic-2026 — SPEC-69 (pedido del dueño: «auditar todo el proyecto»), con la SPEC-57 del Backend.

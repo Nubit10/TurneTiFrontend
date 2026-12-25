@@ -33,6 +33,7 @@ export interface HorarioEditado {
   cierraEnFestivos: boolean
   especiales: DiaEspecial[]
   suenaSiempre: boolean
+  recibeFueraDeServicio: boolean
 }
 
 export function aEditar(horario: CambiosDelHorario): HorarioEditado {
@@ -44,6 +45,7 @@ export function aEditar(horario: CambiosDelHorario): HorarioEditado {
     cierraEnFestivos: horario.closedOnHolidays,
     especiales: horario.specialDays,
     suenaSiempre: horario.ringOffHours,
+    recibeFueraDeServicio: horario.acceptsOffHours,
   }
 }
 
@@ -53,6 +55,7 @@ export function aGuardar(editado: HorarioEditado): CambiosDelHorario {
     closedOnHolidays: editado.cierraEnFestivos,
     specialDays: editado.especiales,
     ringOffHours: editado.suenaSiempre,
+    acceptsOffHours: editado.recibeFueraDeServicio,
   }
 }
 

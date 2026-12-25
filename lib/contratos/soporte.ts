@@ -11,11 +11,13 @@
  *   GET   …/tickets/:id             -> DetalleDelTicket
  *   POST  …/tickets/:id/messages    multipart text?, file? -> DetalleDelTicket
  *   POST  …/tickets/:id/read        -> 204
+ *   POST  …/tickets/:id/typing      -> 204: «esta escribiendo», al otro lado (SPEC-71)
  *   GET   …/files/:messageId        -> los bytes
  *
  * Solo la plataforma: `PATCH …/tickets/:id { isPriority }`,
  * `POST …/tickets/:id/close` (borra los archivos), `GET …/stream` (SSE) y el
- * horario que fija el dueño (SPEC-70; SPEC-58 del Backend):
+ * horario que fija el dueño (SPEC-70; SPEC-58 del Backend). Con `receiving` en
+ * `false`, abrir un ticket o escribir en uno sin prioridad da 409:
  *
  *   GET   …/hours                   -> HorarioDelDueno
  *   PUT   …/hours                   CambiosDelHorario -> HorarioDelDueno
@@ -35,6 +37,8 @@ export type ClaseDeArchivo = 'image' | 'video' | 'document'
 
 export interface HorarioDeSoporte {
   attending: boolean
+  /** Se pueden abrir tickets y escribir: al atender, o si el dueño los recibe fuera de servicio. */
+  receiving: boolean
   /** Hasta cuando se atiende hoy; `null` si no se esta atendiendo. */
   until: string | null
   /** Cuando se vuelve; `null` si se esta atendiendo o no hay fecha a la vista. */
@@ -68,6 +72,8 @@ export interface CambiosDelHorario {
   specialDays: DiaEspecial[]
   /** Los avisos suenan tambien fuera de horario. */
   ringOffHours: boolean
+  /** Fuera de servicio los tickets se reciben y quedan guardados. */
+  acceptsOffHours: boolean
 }
 
 export interface HorarioDelDueno extends CambiosDelHorario {
@@ -84,6 +90,8 @@ export interface LimitesDeSoporte {
 export interface MensajeDeSoporte {
   id: string
   fromSupport: boolean
+  /** El saludo que responde solo el sistema (SPEC-71). */
+  automatic: boolean
   authorName: string
   text: string
   /** `available: false`: el ticket se cerro y el archivo se borro. */
@@ -117,6 +125,8 @@ export interface ListaDeTicketsDeSoporte {
 export interface DetalleDelTicket {
   schedule: HorarioDeSoporte
   limits: LimitesDeSoporte
+  /** Con quien se habla y si tiene Turnetix abierto; `person` es su clave en el canal. */
+  other: { person: string; online: boolean }
   ticket: TicketDeSoporte & { messages: MensajeDeSoporte[] }
 }
 

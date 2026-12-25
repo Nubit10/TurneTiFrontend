@@ -660,3 +660,23 @@
 [data-sileo-title] {
   text-transform: none !important;
 }
+
+/*
+ * El aviso mide 350 px fijos (la libreria dibuja su forma con esa medida). En un
+ * celular angosto se salia por la izquierda y cortaba el texto: aqui va centrado,
+ * y por debajo de 360 px se encoge entero.
+ */
+@media (max-width: 420px) {
+  [data-sileo-viewport] {
+    left: 0 !important;
+    right: 0 !important;
+    max-width: none !important;
+    padding-inline: 0 !important;
+    align-items: center !important;
+  }
+}
+@media (max-width: 359px) {
+  [data-sileo-viewport] {
+    zoom: 0.9;
+  }
+}

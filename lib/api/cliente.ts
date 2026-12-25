@@ -68,6 +68,7 @@ export function esCancelacion(error: unknown): boolean {
 /** Lo que ve el funcionario cuando no hay red. Nada de "Failed to fetch". */
 export const MENSAJE_SIN_CONEXION = 'Sin conexión con el servidor. Revisa el internet e intenta de nuevo.'
 const MENSAJE_SIN_RESPUESTA = 'El servidor tardó demasiado en responder. Revisa la conexión e intenta de nuevo.'
+const MENSAJE_SERVIDOR_REINICIANDOSE = 'El servidor no está disponible en este momento (puede estar reiniciándose). Vuelve a intentarlo en unos segundos.'
 
 /**
  * Traduce lo que lanza `fetch` a algo que se pueda leer en un mostrador.
@@ -363,9 +364,11 @@ export function mensajeDeLaApi(cuerpo: unknown): string | null {
  * el funcionario leia "Ocurrio un error inesperado", que no dice que hacer.
  */
 const MENSAJE_POR_ESTADO: Record<number, string> = {
+  // El Backend siempre explica sus 500: uno sin mensaje es de Next, que no lo encontró encendido.
+  500: MENSAJE_SERVIDOR_REINICIANDOSE,
   413: 'El archivo es demasiado grande para subirlo. Divide el reporte e inténtalo de nuevo.',
   429: 'Se hicieron demasiadas acciones seguidas. Espera unos segundos y vuelve a intentarlo.',
-  502: 'El servidor no está disponible en este momento (puede estar reiniciándose). Vuelve a intentarlo en unos segundos.',
+  502: MENSAJE_SERVIDOR_REINICIANDOSE,
   503: 'El servidor no está disponible en este momento (está muy ocupado). Vuelve a intentarlo en unos segundos.',
   504: MENSAJE_SIN_RESPUESTA,
 }

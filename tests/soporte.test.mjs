@@ -12,23 +12,25 @@ const { RUTA_SOPORTE, RUTA_SOPORTE_DE_LA_PLATAFORMA, RUTA_SOPORTE_DEL_MEDICO } =
 const HORAS = 'De lunes a viernes, de 8:00 a. m. a 12:00 p. m. y de 2:00 p. m. a 6:00 p. m., salvo festivos'
 // Jueves 24 de diciembre de 2026, 7:30 p. m. en Colombia (ya es viernes en UTC).
 const JUEVES = new Date('2026-12-25T00:30:00Z')
+const horario = (cambios) => ({ attending: false, receiving: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, closure: null, hours: HORAS, upcoming: null, ...cambios })
 
 test('el horario dice si hay alguien y, si no, cuando vuelve', () => {
-  assert.deepEqual(textoDelHorario({ attending: true, until: '2026-12-24T17:00:00Z', opensAt: null, holiday: false, closure: null, hours: HORAS, upcoming: null }, new Date('2026-12-24T14:00:00Z')), {
+  assert.deepEqual(textoDelHorario(horario({ attending: true, until: '2026-12-24T17:00:00Z', opensAt: null }), new Date('2026-12-24T14:00:00Z')), {
     titulo: 'Estamos atendiendo',
     detalle: 'Hoy hasta las 12:00 p. m.',
   })
-  assert.deepEqual(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, closure: null, hours: HORAS, upcoming: null }, JUEVES), {
-    titulo: 'Fuera de horario',
+  assert.deepEqual(textoDelHorario(horario({}), JUEVES), {
+    titulo: 'No estamos en servicio',
     detalle: 'Volvemos el lunes 28 de diciembre a las 8:00 a. m.',
   })
-  assert.equal(textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: true, closure: null, hours: HORAS, upcoming: null }, JUEVES).titulo, 'Hoy es festivo')
+  assert.equal(textoDelHorario(horario({ holiday: true }), JUEVES).titulo, 'No estamos en servicio (hoy es festivo)')
 })
 
 test('un cierre del dueño dice el motivo y cuando se vuelve', () => {
-  const cerrado = (note) => textoDelHorario({ attending: false, until: null, opensAt: '2026-12-28T13:00:00Z', holiday: false, closure: { note }, hours: HORAS, upcoming: null }, JUEVES)
-  assert.deepEqual(cerrado('Vacaciones'), { titulo: 'Hoy no atendemos (Vacaciones)', detalle: 'Volvemos el lunes 28 de diciembre a las 8:00 a. m.' })
-  assert.equal(cerrado(null).titulo, 'Hoy no atendemos')
+  const cerrado = (note) => textoDelHorario(horario({ closure: { note } }), JUEVES)
+  assert.deepEqual(cerrado('Vacaciones'), { titulo: 'No estamos en servicio (Vacaciones)', detalle: 'Volvemos el lunes 28 de diciembre a las 8:00 a. m.' })
+  assert.equal(cerrado(null).titulo, 'No estamos en servicio')
+  assert.deepEqual(textoDelHorario(horario({ opensAt: null }), JUEVES), { titulo: 'No estamos en servicio', detalle: HORAS })
 })
 
 test('los dias se cuentan con el calendario de Colombia, no con el del equipo', () => {
@@ -85,9 +87,16 @@ test('support.changed no es un evento de turnos: va por su propio aviso', () => 
   assert.deepEqual(leerMensaje('{"type":"support.changed","change":"otra-cosa"}'), { tipo: 'soporte', aviso: { ticketId: null, cambio: null } })
 })
 
+test('escribiendo y en linea van aparte: no cambian ningun ticket ni llegan a los turnos (SPEC-71)', () => {
+  assert.deepEqual(leerMensaje('{"type":"support.typing","ticketId":"t1","person":"user:u1"}'), { tipo: 'soporte-ahora', senal: { tipo: 'escribiendo', ticketId: 't1' } })
+  assert.deepEqual(leerMensaje('{"type":"support.presence","person":"support","online":true}'), { tipo: 'soporte-ahora', senal: { tipo: 'presencia', persona: 'support', enLinea: true } })
+  assert.equal(leerMensaje('{"type":"support.typing"}'), null)
+  assert.equal(leerMensaje('{"type":"support.presence","person":"support"}'), null)
+})
+
 test('los tres lados del soporte existen en el Backend con las mismas partes', () => {
   const rutas = new Set(JSON.parse(readFileSync(new URL('./datos/rutas-del-backend.json', import.meta.url), 'utf8')))
-  const comunes = ['GET /summary', 'GET /tickets', 'GET /tickets/*', 'POST /tickets/*/messages', 'POST /tickets/*/read', 'GET /files/*']
+  const comunes = ['GET /summary', 'GET /tickets', 'GET /tickets/*', 'POST /tickets/*/messages', 'POST /tickets/*/read', 'POST /tickets/*/typing', 'GET /files/*']
   const deQuienPide = [...comunes, 'POST /tickets']
   const deLaPlataforma = [...comunes, 'PATCH /tickets/*', 'POST /tickets/*/close', 'GET /stream', 'GET /hours', 'PUT /hours']
   const faltan = [

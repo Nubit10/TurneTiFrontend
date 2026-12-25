@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * «Horario»: a que horas atiende el soporte, que dias cierra y si los avisos
- * suenan fuera de esas horas (SPEC-70). Se guarda todo junto y rige en el acto.
+ * «Horario»: a que horas atiende el soporte, que dias cierra y si se reciben
+ * tickets fuera de esas horas (SPEC-70 y SPEC-71). Se guarda todo junto y rige en el acto.
  */
 import { useEffect, useState } from 'react'
 import { CalendarPlus, CalendarX, Clock, CopySimple, Plus, Trash, WarningCircle, X } from '@phosphor-icons/react'
@@ -336,12 +336,25 @@ export function VentanaDelHorario({ alCerrar }: { alCerrar: () => void }) {
               onChange={(cierraEnFestivos) => poner({ cierraEnFestivos })}
             />
             <InterruptorConAyuda
-              titulo="Avisos con sonido a toda hora"
-              ayuda="Cada ticket te avisa siempre. Apagado, los de fuera de horario llegan sin sonar, salvo los de prioridad."
-              etiqueta="Avisos con sonido a toda hora"
-              activo={horario.suenaSiempre}
-              onChange={(suenaSiempre) => poner({ suenaSiempre })}
+              titulo="Recibir tickets fuera de servicio"
+              ayuda={
+                horario.recibeFueraDeServicio
+                  ? 'Se guardan, te avisan y los respondes al volver.'
+                  : 'Apagado: nadie puede abrir tickets ni escribir. Ven «No estamos en servicio» y el día en que vuelves.'
+              }
+              etiqueta="Recibir tickets fuera de servicio"
+              activo={horario.recibeFueraDeServicio}
+              onChange={(recibeFueraDeServicio) => poner({ recibeFueraDeServicio })}
             />
+            {horario.recibeFueraDeServicio ? (
+              <InterruptorConAyuda
+                titulo="Que suenen a toda hora"
+                ayuda="Apagado, los de fuera de servicio te avisan sin sonar."
+                etiqueta="Que los avisos suenen a toda hora"
+                activo={horario.suenaSiempre}
+                onChange={(suenaSiempre) => poner({ suenaSiempre })}
+              />
+            ) : null}
           </div>
         </div>
       </div>
@@ -354,7 +367,7 @@ export function VentanaDelHorario({ alCerrar }: { alCerrar: () => void }) {
       onClose={alCerrar}
       size="2xl"
       title="Horario de atención"
-      description="Fuera de estas horas los tickets se reciben y quedan en pausa hasta la siguiente jornada. Los de prioridad siguen."
+      description="Fuera de estas horas el soporte se ve cerrado, con el día en que vuelves. Los tickets con prioridad siguen abiertos."
       footer={
         <>
           {problema ? <p className="mr-auto min-w-0 text-[13px] font-medium leading-5 text-red-700">{problema}</p> : null}

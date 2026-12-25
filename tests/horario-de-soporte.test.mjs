@@ -6,7 +6,7 @@ const { abrirOCerrar, aEditar, aGuardar, copiarALosAbiertos, enOrdenDeFecha, fec
 
 const MANANA = { from: '08:00', to: '12:00' }
 const TARDE = { from: '14:00', to: '18:00' }
-const HORARIO = { week: [1, 2, 3, 4, 5].map((day) => ({ day, shifts: [MANANA, TARDE] })), closedOnHolidays: true, specialDays: [], ringOffHours: true }
+const HORARIO = { week: [1, 2, 3, 4, 5].map((day) => ({ day, shifts: [MANANA, TARDE] })), closedOnHolidays: true, specialDays: [], ringOffHours: true, acceptsOffHours: false }
 const cierre = (from, to = from) => ({ from, to, shifts: [], note: '' })
 
 test('la semana va de lunes a domingo y vuelve igual al Backend', () => {
@@ -14,6 +14,11 @@ test('la semana va de lunes a domingo y vuelve igual al Backend', () => {
   assert.deepEqual(editado.semana.map((d) => d.nombre), ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'])
   assert.deepEqual(editado.semana.map((d) => d.abierto), [true, true, true, true, true, false, false])
   assert.deepEqual(aGuardar(editado), HORARIO)
+})
+
+test('recibir tickets fuera de servicio se guarda (SPEC-71)', () => {
+  assert.equal(aEditar(HORARIO).recibeFueraDeServicio, false)
+  assert.equal(aGuardar({ ...aEditar(HORARIO), recibeFueraDeServicio: true }).acceptsOffHours, true)
 })
 
 test('cerrar un dia no borra sus horas, y abrir uno vacio propone unas', () => {

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import EmptyState from '@/components/ui/EmptyState'
 import type { BaseDeSoporte, DetalleDelTicket } from '@/lib/contratos/soporte'
 import { ESTADOS, conPunto, cuandoFue, nombreDelRol, nombreDelTema, textoDelHorario } from '@/lib/soporte/textos'
+import { EstadoDelOtro } from './EnVivo'
 import { Mensajes } from './Mensajes'
 import { Redactor } from './Redactor'
 
@@ -61,6 +62,7 @@ export function ConversacionDelUsuario({
   base,
   detalle,
   ahora,
+  escribiendo,
   alCambiar,
   alVolver,
   alAbrirOtro,
@@ -68,13 +70,19 @@ export function ConversacionDelUsuario({
   base: BaseDeSoporte
   detalle: DetalleDelTicket
   ahora: Date
+  escribiendo: boolean
   alCambiar: (detalle: DetalleDelTicket) => void
   alVolver: () => void
   alAbrirOtro: () => void
 }) {
-  const { ticket, schedule } = detalle
+  const { ticket, schedule, other } = detalle
   const estado = ESTADOS[ticket.state]
-  const respondio = ticket.messages.some((m) => m.fromSupport)
+  const respondio = ticket.messages.some((m) => m.fromSupport && !m.automatic)
+  const horario = textoDelHorario(schedule, ahora)
+  const cerrado = ticket.state === 'paused' && !schedule.receiving
+
+  let loQuePuedeHacer = 'Si quieres agregar algo, escríbelo: queda guardado.'
+  if (cerrado) loQuePuedeHacer = schedule.opensAt ? 'Desde esa hora sigues escribiendo aquí mismo.' : ''
 
   let pie
   if (ticket.state === 'closed') {
@@ -82,9 +90,11 @@ export function ConversacionDelUsuario({
       <NotaDelTicket
         icono={Lock}
         accion={
-          <Button variant="secondary" onClick={alAbrirOtro}>
-            Abrir otro ticket
-          </Button>
+          schedule.receiving ? (
+            <Button variant="secondary" onClick={alAbrirOtro}>
+              Abrir otro ticket
+            </Button>
+          ) : null
         }
       >
         Este ticket se cerró{ticket.closedAt ? ` (${cuandoFue(ticket.closedAt, ahora).toLowerCase()})` : ''}. La conversación queda guardada; los archivos se borraron.
@@ -101,10 +111,10 @@ export function ConversacionDelUsuario({
       <>
         {ticket.state === 'paused' ? (
           <NotaDelTicket icono={PauseCircle}>
-            <strong className="font-semibold text-tinta">{textoDelHorario(schedule, ahora).titulo}.</strong> Escribe si quieres agregar algo: queda guardado. {conPunto(textoDelHorario(schedule, ahora).detalle)}
+            <strong className="font-semibold text-tinta">{horario.titulo}.</strong> {conPunto(horario.detalle)} {loQuePuedeHacer}
           </NotaDelTicket>
         ) : null}
-        <Redactor key={ticket.id} base={base} detalle={detalle} alEnviar={alCambiar} sugerencia={respondio ? 'Escribe tu respuesta' : 'Agrega algo más'} />
+        <Redactor key={ticket.id} base={base} detalle={detalle} alEnviar={alCambiar} sugerencia={respondio ? 'Escribe tu respuesta' : 'Agrega algo más'} cerrado={cerrado} />
       </>
     )
   }
@@ -115,13 +125,20 @@ export function ConversacionDelUsuario({
         <BotonDeVolver alVolver={alVolver} texto="Volver a mis tickets" />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-tinta">{nombreDelTema(ticket.topic)}</h2>
-          <p className="truncate text-[13px] text-tinta-suave">
-            Ticket {ticket.number} · {ticket.mine ? 'Soporte Turnetix' : `${ticket.requester.name}, ${nombreDelRol(ticket.requester.role).toLowerCase()}`}
+          <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-tinta-suave">
+            <span className="truncate">
+              Ticket {ticket.number} · {ticket.mine ? 'Soporte Turnetix' : `${ticket.requester.name}, ${nombreDelRol(ticket.requester.role).toLowerCase()}`}
+            </span>
+            {ticket.mine && ticket.state === 'open' ? (
+              <span className="shrink-0" role="status">
+                <EstadoDelOtro enLinea={other.online} escribiendo={escribiendo} />
+              </span>
+            ) : null}
           </p>
         </div>
         <Badge tone={estado.tono}>{estado.nombre}</Badge>
       </header>
-      <Mensajes mensajes={ticket.messages} base={base} soySoporte={false} puedoEscribir={ticket.mine} ahora={ahora} />
+      <Mensajes mensajes={ticket.messages} base={base} soySoporte={false} puedoEscribir={ticket.mine} ahora={ahora} escribe={escribiendo ? 'Soporte Turnetix' : null} />
       {pie}
     </>
   )

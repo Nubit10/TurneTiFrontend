@@ -18,7 +18,7 @@ import { ESTADOS, conPunto, cuandoFue, nombreDelRol, nombreDelTema, textoDelHora
 import { cn } from '@/lib/utils'
 import { CargandoConversacion, ConversacionDelUsuario, FalloDeLaConversacion } from './Conversacion'
 import { ICONO_DEL_TEMA, NuevoTicket } from './NuevoTicket'
-import { useAhora, useAltoQueQueda, useTicket, useTickets } from './useSoporte'
+import { useAhora, useAltoQueQueda, useEscribiendo, useTicket, useTickets } from './useSoporte'
 import estilos from './soporte.module.css'
 
 const CUANTOS = 100
@@ -55,7 +55,7 @@ export function FranjaDelHorario({ horario, ahora }: { horario: HorarioDeSoporte
   )
 }
 
-function FilaDelTicket({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSoporte; abierto: boolean; ahora: Date; alAbrir: () => void }) {
+function FilaDelTicket({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: TicketDeSoporte; abierto: boolean; ahora: Date; escribiendo: boolean; alAbrir: () => void }) {
   const Icono = ICONO_DEL_TEMA[ticket.topic]
   const sinLeer = ticket.unread > 0
   return (
@@ -85,8 +85,14 @@ function FilaDelTicket({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSo
             </span>
           )}
           <span className={cn('block truncate text-[13px] leading-5', sinLeer ? 'font-medium text-tinta' : 'text-tinta-suave')}>
-            {ticket.last.fromSupport ? 'Soporte: ' : ticket.mine ? 'Tú: ' : ''}
-            {ticket.last.text}
+            {escribiendo ? (
+              <span className="font-semibold text-emerald-700">Soporte está escribiendo…</span>
+            ) : (
+              <>
+                {ticket.last.fromSupport ? 'Soporte: ' : ticket.mine ? 'Tú: ' : ''}
+                {ticket.last.text}
+              </>
+            )}
           </span>
           <span className="mt-1.5 flex items-center justify-between gap-2">
             <Badge tone={ESTADOS[ticket.state].tono}>{ESTADOS[ticket.state].nombre}</Badge>
@@ -103,7 +109,7 @@ function FilaDelTicket({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSo
   )
 }
 
-function TicketAbierto({ base, id, ahora, alVolver, alAbrirOtro }: { base: BaseDeSoporte; id: string; ahora: Date; alVolver: () => void; alAbrirOtro: () => void }) {
+function TicketAbierto({ base, id, ahora, escribiendo, alVolver, alAbrirOtro }: { base: BaseDeSoporte; id: string; ahora: Date; escribiendo: boolean; alVolver: () => void; alAbrirOtro: () => void }) {
   const { detalle, error, recargar, poner } = useTicket(base, id)
   if (error && !detalle) return <FalloDeLaConversacion error={error} alReintentar={recargar} />
   if (!detalle) return <CargandoConversacion />
@@ -112,6 +118,7 @@ function TicketAbierto({ base, id, ahora, alVolver, alAbrirOtro }: { base: BaseD
       base={base}
       detalle={detalle}
       ahora={ahora}
+      escribiendo={escribiendo}
       alCambiar={(nuevo) => {
         poner(nuevo)
         avisarSoporteCambiado({ ticketId: id, cambio: 'read' })
@@ -129,6 +136,7 @@ export default function SoporteDelUsuario({ base, veTodaLaInstitucion = false }:
   const [todos, setTodos] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
   const ahora = useAhora()
+  const escribiendo = useEscribiendo('answered')
   useAltoQueQueda(caja)
   const { lista, error, recargar } = useTickets(base, { scope: todos ? 'all' : 'mine', limit: CUANTOS })
 
@@ -138,7 +146,7 @@ export default function SoporteDelUsuario({ base, veTodaLaInstitucion = false }:
 
   let derecha
   if (abierto) {
-    derecha = <TicketAbierto key={abierto} base={base} id={abierto} ahora={ahora} alVolver={alVolver} alAbrirOtro={() => irA({ nuevo: '1' })} />
+    derecha = <TicketAbierto key={abierto} base={base} id={abierto} ahora={ahora} escribiendo={escribiendo.has(abierto)} alVolver={alVolver} alAbrirOtro={() => irA({ nuevo: '1' })} />
   } else if (formulario && lista) {
     derecha = (
       <NuevoTicket
@@ -194,7 +202,7 @@ export default function SoporteDelUsuario({ base, veTodaLaInstitucion = false }:
     contenido = (
       <ul>
         {lista.items.map((ticket) => (
-          <FilaDelTicket key={ticket.id} ticket={ticket} abierto={ticket.id === abierto} ahora={ahora} alAbrir={() => irA({ ticket: ticket.id })} />
+          <FilaDelTicket key={ticket.id} ticket={ticket} abierto={ticket.id === abierto} ahora={ahora} escribiendo={escribiendo.has(ticket.id)} alAbrir={() => irA({ ticket: ticket.id })} />
         ))}
       </ul>
     )
@@ -211,7 +219,7 @@ export default function SoporteDelUsuario({ base, veTodaLaInstitucion = false }:
           <h2 className="text-base font-semibold text-tinta">Soporte técnico</h2>
           {/* Sin tickets, el formulario ya esta a la vista: el boton no llevaria a ninguna parte. */}
           {sinTickets ? null : (
-            <Button onClick={() => irA({ nuevo: '1' })} disabled={creando}>
+            <Button onClick={() => irA({ nuevo: '1' })} disabled={creando || lista?.schedule.receiving === false}>
               <Plus size={16} weight="bold" aria-hidden="true" />
               Nuevo ticket
             </Button>

@@ -50,6 +50,16 @@ test('un 429 o un 50x de nginx con HTML da un mensaje humano, no "error inespera
   }
 })
 
+test('con el Backend apagado, el 500 de Next dice que vuelva a intentarlo en unos segundos', async () => {
+  globalThis.fetch = async () => new Response('Internal Server Error', { status: 500 })
+  await assert.rejects(() => pedir('/api/x'), (error) => /no está disponible/i.test(error.message) && error.status === 500)
+})
+
+test('un 500 del Backend con su mensaje se muestra tal cual', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: 'No se pudo guardar.' }), { status: 500 })
+  await assert.rejects(() => pedir('/api/x'), /No se pudo guardar/)
+})
+
 test('si la API manda su propio mensaje, se respeta', async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ error: 'El turno ya se cerro.' }), { status: 409 })
   await assert.rejects(() => pedir('/api/x'), /El turno ya se cerro/)

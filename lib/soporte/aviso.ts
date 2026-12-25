@@ -20,20 +20,38 @@ export type AvisoDeSoporte = { ticketId: string | null; cambio: CambioDeSoporte 
 
 const EVENTO = 'turnos:soporte-cambiado'
 
+/**
+ * Lo que pasa ahora mismo y no se guarda (SPEC-71): no cambia ningun ticket,
+ * asi que nada se vuelve a pedir.
+ */
+export type SenalDeSoporte = { tipo: 'escribiendo'; ticketId: string } | { tipo: 'presencia'; persona: string; enLinea: boolean }
+
+const EVENTO_DE_SENAL = 'turnos:soporte-ahora'
+
 /** Nunca lanza: lo llama el canal que trae los llamados. */
-export function avisarSoporteCambiado(aviso: AvisoDeSoporte = { ticketId: null, cambio: null }): void {
+function emitir<T>(evento: string, detail: T): void {
   try {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      window.dispatchEvent(new CustomEvent<AvisoDeSoporte>(EVENTO, { detail: aviso }))
+      window.dispatchEvent(new CustomEvent<T>(evento, { detail }))
     }
   } catch {
     // Sin el aviso, el numero se pone al dia al volver a la pantalla.
   }
 }
 
+export const avisarSoporteCambiado = (aviso: AvisoDeSoporte = { ticketId: null, cambio: null }): void => emitir(EVENTO, aviso)
+
+export const avisarSenalDeSoporte = (senal: SenalDeSoporte): void => emitir(EVENTO_DE_SENAL, senal)
+
 /** Devuelve con que dejar de escuchar. */
 export function alCambiarElSoporte(hacer: (aviso: AvisoDeSoporte) => void): () => void {
   const oyente = (evento: Event) => hacer((evento as CustomEvent<AvisoDeSoporte>).detail ?? { ticketId: null, cambio: null })
   window.addEventListener(EVENTO, oyente)
   return () => window.removeEventListener(EVENTO, oyente)
+}
+
+export function alLlegarSenalDeSoporte(hacer: (senal: SenalDeSoporte) => void): () => void {
+  const oyente = (evento: Event) => hacer((evento as CustomEvent<SenalDeSoporte>).detail)
+  window.addEventListener(EVENTO_DE_SENAL, oyente)
+  return () => window.removeEventListener(EVENTO_DE_SENAL, oyente)
 }

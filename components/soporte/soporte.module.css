@@ -96,3 +96,70 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* «Está escribiendo» y «En línea» (SPEC-71). Quietos para quien pidio menos movimiento. */
+.puntos {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.puntos i {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: #64748b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .puntos i {
+    animation: punto-escribiendo 1.2s ease-in-out infinite;
+  }
+
+  .puntos i:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+
+  .puntos i:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+
+  .aparece {
+    animation: aparece-escribiendo 0.18s ease-out;
+  }
+
+  .enLinea {
+    animation: late-en-linea 2.4s ease-out infinite;
+  }
+}
+
+@keyframes punto-escribiendo {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-0.22rem);
+  }
+}
+
+@keyframes aparece-escribiendo {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+}
+
+@keyframes late-en-linea {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+
+  70%,
+  100% {
+    box-shadow: 0 0 0 0.4rem rgb(16 185 129 / 0);
+  }
+}

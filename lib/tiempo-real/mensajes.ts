@@ -9,7 +9,7 @@ import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 import { casillaDesdeSlot } from '@/lib/cartelera/backend'
 import { vozDelServidorDesde } from '@/lib/voz/backend'
 import { logoDelAviso, nombreDelNegocioDesde } from '@/lib/marca/backend'
-import type { AvisoDeSoporte, CambioDeSoporte } from '@/lib/soporte/aviso'
+import type { AvisoDeSoporte, CambioDeSoporte, SenalDeSoporte } from '@/lib/soporte/aviso'
 
 export type MensajeDelCanal =
   | { tipo: 'listo'; alDia: boolean }
@@ -17,6 +17,8 @@ export type MensajeDelCanal =
   | { tipo: 'sesion-cerrada' }
   /** Un ticket de soporte (SPEC-66): no es de turnos, va por su propio aviso. */
   | { tipo: 'soporte'; aviso: AvisoDeSoporte }
+  /** Alguien escribe en el soporte, o abrio o cerro Turnetix (SPEC-71). */
+  | { tipo: 'soporte-ahora'; senal: SenalDeSoporte }
   | { tipo: 'evento'; evento: EventoTurno }
 
 type Objeto = Record<string, unknown>
@@ -79,6 +81,11 @@ function avisoDeSoporteDesde(m: Objeto): AvisoDeSoporte {
   }
 }
 
+function senalDeSoporteDesde(m: Objeto): SenalDeSoporte | null {
+  if (m.type === 'support.typing') return esTexto(m.ticketId) ? { tipo: 'escribiendo', ticketId: m.ticketId } : null
+  return m.type === 'support.presence' && esTexto(m.person) && typeof m.online === 'boolean' ? { tipo: 'presencia', persona: m.person, enLinea: m.online } : null
+}
+
 /** Lee el `data:` de un mensaje. Lo desconocido o mal formado da `null` y se ignora. */
 export function interpretarMensajeDelCanal(datos: string): MensajeDelCanal | null {
   let leido: unknown
@@ -93,6 +100,8 @@ export function interpretarMensajeDelCanal(datos: string): MensajeDelCanal | nul
   // `screen.unlinked` (canal del televisor, SPEC-23): lo desvincularon. Tampoco se reconecta.
   if (leido.type === 'session.closed' || leido.type === 'screen.unlinked') return { tipo: 'sesion-cerrada' }
   if (leido.type === 'support.changed') return { tipo: 'soporte', aviso: avisoDeSoporteDesde(leido) }
+  const senal = senalDeSoporteDesde(leido)
+  if (senal) return { tipo: 'soporte-ahora', senal }
   const evento = eventoDesdeBackend(leido)
   return evento ? { tipo: 'evento', evento } : null
 }

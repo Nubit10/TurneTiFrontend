@@ -31,6 +31,9 @@ export const pedirTicket = (base: BaseDeSoporte, id: string) => pedir<DetalleDel
 
 export const marcarLeido = (base: BaseDeSoporte, id: string) => pedir<void>(`${base}/tickets/${id}/read`, { method: 'POST', ...sinLogin(base) })
 
+/** «Esta escribiendo», para el otro lado. Si falla, el mensaje llega igual. */
+export const avisarQueEscribo = (base: BaseDeSoporte, id: string) => pedir<void>(`${base}/tickets/${id}/typing`, { method: 'POST', sinRedirigirAlLogin: true }).catch(() => {})
+
 export const cambiarPrioridad = (id: string, isPriority: boolean) =>
   pedir<DetalleDelTicket>(`${RUTA_SOPORTE_DE_LA_PLATAFORMA}/tickets/${id}`, { method: 'PATCH', body: JSON.stringify({ isPriority }) })
 

@@ -9,11 +9,12 @@ import { useSearchParams } from 'next/navigation'
 import { Bell, BellRinging, Buildings, CalendarX, ChatsCircle, CheckCircle, Clock, Lightning, Lock, MapPin, PauseCircle, UserCircle, WarningCircle } from '@phosphor-icons/react'
 import { BotonDeVolver, CargandoConversacion, FalloDeLaConversacion, NotaDelTicket } from '@/components/soporte/Conversacion'
 import { Mensajes } from '@/components/soporte/Mensajes'
+import { EstadoDelOtro } from '@/components/soporte/EnVivo'
 import { ICONO_DEL_TEMA } from '@/components/soporte/NuevoTicket'
 import { Redactor } from '@/components/soporte/Redactor'
 import { irA } from '@/components/soporte/SoporteDelUsuario'
 import { useAvisosEnEsteEquipo } from '@/components/soporte/useAvisosEnEsteEquipo'
-import { useAhora, useAltoQueQueda, useTicket, useTickets } from '@/components/soporte/useSoporte'
+import { useAhora, useAltoQueQueda, useEscribiendo, useTicket, useTickets } from '@/components/soporte/useSoporte'
 import { VentanaDeAvisos } from '@/components/soporte/VentanaDeAvisos'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -39,6 +40,12 @@ function porQueNoSeAtiende({ closure, holiday }: HorarioDeSoporte): string {
   return holiday ? 'Festivo.' : 'Fuera de jornada.'
 }
 
+/** Que pasa con los tickets mientras no se atiende: cerrados, o guardados si el dueño los recibe. */
+function mientrasTanto({ receiving, opensAt }: HorarioDeSoporte, ahora: Date): string {
+  const hasta = opensAt ? ` hasta ${cuandoSeAtiende(opensAt, ahora)}` : ''
+  return `${receiving ? 'Los tickets quedan guardados' : 'No se reciben tickets'}${hasta}; los de prioridad siguen.`
+}
+
 function Jornada({ horario, ahora }: { horario: HorarioDeSoporte; ahora: Date }) {
   return (
     <div className="space-y-1 border-b border-borde px-4 py-2.5 text-[13px] leading-5 text-tinta-suave">
@@ -51,7 +58,7 @@ function Jornada({ horario, ahora }: { horario: HorarioDeSoporte; ahora: Date })
           </span>
         ) : (
           <span>
-            <strong className="font-semibold text-tinta">{porQueNoSeAtiende(horario)}</strong> Solo siguen los de prioridad{horario.opensAt ? conPunto(`; los demás, ${cuandoSeAtiende(horario.opensAt, ahora)}`) : '.'}
+            <strong className="font-semibold text-tinta">{porQueNoSeAtiende(horario)}</strong> {mientrasTanto(horario, ahora)}
           </span>
         )}
       </p>
@@ -65,7 +72,7 @@ function Jornada({ horario, ahora }: { horario: HorarioDeSoporte; ahora: Date })
   )
 }
 
-function Fila({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSoporte; abierto: boolean; ahora: Date; alAbrir: () => void }) {
+function Fila({ ticket, abierto, ahora, escribiendo, alAbrir }: { ticket: TicketDeSoporte; abierto: boolean; ahora: Date; escribiendo: boolean; alAbrir: () => void }) {
   const Icono = ICONO_DEL_TEMA[ticket.topic]
   const sinLeer = ticket.unread > 0
   const lugar = lugarDe(ticket.business)
@@ -95,8 +102,14 @@ function Fila({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSoporte; ab
             {lugar ? ` · ${lugar}` : ''}
           </span>
           <span className={cn('block truncate text-[13px] leading-5', sinLeer ? 'font-medium text-tinta' : 'text-tinta-suave')}>
-            {ticket.last.fromSupport ? 'Tú: ' : ''}
-            {ticket.last.text}
+            {escribiendo ? (
+              <span className="font-semibold text-emerald-700">Escribiendo…</span>
+            ) : (
+              <>
+                {ticket.last.fromSupport ? 'Tú: ' : ''}
+                {ticket.last.text}
+              </>
+            )}
           </span>
           <span className="mt-1.5 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2">
@@ -122,7 +135,7 @@ function Fila({ ticket, abierto, ahora, alAbrir }: { ticket: TicketDeSoporte; ab
 }
 
 /** Quien pide ayuda, a la vista mientras se responde. */
-function QuienEscribe({ ticket }: { ticket: TicketDeSoporte }) {
+function QuienEscribe({ ticket, enLinea, escribiendo }: { ticket: TicketDeSoporte; enLinea: boolean; escribiendo: boolean }) {
   const datos = [
     { icono: UserCircle, texto: `${ticket.requester.name} · ${nombreDelRol(ticket.requester.role)}` },
     { icono: MapPin, texto: lugarDe(ticket.business) ?? 'Sin municipio' },
@@ -140,12 +153,17 @@ function QuienEscribe({ ticket }: { ticket: TicketDeSoporte }) {
             {texto}
           </li>
         ))}
+        {ticket.state === 'closed' ? null : (
+          <li role="status">
+            <EstadoDelOtro enLinea={enLinea} escribiendo={escribiendo} ausente="No está en el chat" />
+          </li>
+        )}
       </ul>
     </div>
   )
 }
 
-function TicketAbierto({ id, ahora, alVolver }: { id: string; ahora: Date; alVolver: () => void }) {
+function TicketAbierto({ id, ahora, escribiendo, alVolver }: { id: string; ahora: Date; escribiendo: boolean; alVolver: () => void }) {
   const { detalle, error, recargar, poner } = useTicket(BASE, id)
   const [ocupado, setOcupado] = useState(false)
   const [cerrando, setCerrando] = useState(false)
@@ -153,7 +171,8 @@ function TicketAbierto({ id, ahora, alVolver }: { id: string; ahora: Date; alVol
   if (error && !detalle) return <FalloDeLaConversacion error={error} alReintentar={recargar} />
   if (!detalle) return <CargandoConversacion />
 
-  const { ticket, schedule } = detalle
+  const { ticket, schedule, other } = detalle
+  const nombre = ticket.requester.name.split(' ')[0]
   const archivos = archivosDe(ticket.messages)
 
   function alCambiar(nuevo: DetalleDelTicket) {
@@ -205,7 +224,7 @@ function TicketAbierto({ id, ahora, alVolver }: { id: string; ahora: Date; alVol
       </NotaDelTicket>
     )
   } else {
-    pie = <Redactor key={ticket.id} base={BASE} detalle={detalle} alEnviar={alCambiar} sugerencia={`Responde a ${ticket.requester.name.split(' ')[0]}`} />
+    pie = <Redactor key={ticket.id} base={BASE} detalle={detalle} alEnviar={alCambiar} sugerencia={`Responde a ${nombre}`} />
   }
 
   return (
@@ -214,7 +233,7 @@ function TicketAbierto({ id, ahora, alVolver }: { id: string; ahora: Date; alVol
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
           <div className="flex min-w-0 flex-1 basis-72 items-center gap-3">
             <BotonDeVolver alVolver={alVolver} texto="Volver a los tickets" />
-            <QuienEscribe ticket={ticket} />
+            <QuienEscribe ticket={ticket} enLinea={other.online} escribiendo={escribiendo} />
           </div>
           {ticket.state === 'closed' ? (
             <Badge tone="slate">Cerrado</Badge>
@@ -236,7 +255,7 @@ function TicketAbierto({ id, ahora, alVolver }: { id: string; ahora: Date; alVol
           {ticket.state === 'paused' ? <Badge tone={ESTADOS.paused.tono}>{ESTADOS.paused.nombre}</Badge> : null}
         </p>
       </header>
-      <Mensajes mensajes={ticket.messages} base={BASE} soySoporte puedoEscribir ahora={ahora} />
+      <Mensajes mensajes={ticket.messages} base={BASE} soySoporte puedoEscribir ahora={ahora} escribe={escribiendo ? nombre : null} />
       {pie}
       <ConfirmModal
         open={cerrando}
@@ -266,6 +285,7 @@ export default function BandejaDeSoporte() {
   const q = useValorConRetraso(busqueda.trim())
   const caja = useRef<HTMLDivElement>(null)
   const ahora = useAhora()
+  const escribiendo = useEscribiendo('asked')
   useAltoQueQueda(caja)
   const { lista, error, recargar } = useTickets(BASE, { status: vista, limit: CUANTOS, ...(q ? { q } : {}) })
   const avisos = useAvisosEnEsteEquipo()
@@ -303,7 +323,7 @@ export default function BandejaDeSoporte() {
       <>
         <ul>
           {lista.items.map((ticket) => (
-            <Fila key={ticket.id} ticket={ticket} abierto={ticket.id === abierto} ahora={ahora} alAbrir={() => irA({ ticket: ticket.id })} />
+            <Fila key={ticket.id} ticket={ticket} abierto={ticket.id === abierto} ahora={ahora} escribiendo={escribiendo.has(ticket.id)} alAbrir={() => irA({ ticket: ticket.id })} />
           ))}
         </ul>
         {lista.total > lista.items.length ? <p className="px-4 py-3 text-center text-xs text-tinta-suave">Se ven los {lista.items.length} más recientes de {lista.total}. Usa el buscador para llegar a los demás.</p> : null}
@@ -361,7 +381,7 @@ export default function BandejaDeSoporte() {
         </section>
         <section className={cn(estilos.panel, estilos.panelAbierto)} aria-label="Conversación">
           {abierto ? (
-            <TicketAbierto key={abierto} id={abierto} ahora={ahora} alVolver={() => irA({})} />
+            <TicketAbierto key={abierto} id={abierto} ahora={ahora} escribiendo={escribiendo.has(abierto)} alVolver={() => irA({})} />
           ) : (
             <div className="grid flex-1 place-items-center p-6 text-center">
               <div>

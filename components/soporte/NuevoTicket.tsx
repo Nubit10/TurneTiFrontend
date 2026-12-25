@@ -6,12 +6,14 @@ import { ArrowLeft, CalendarBlank, Headset, Microphone, Question, ShieldCheck, S
 import { Button } from '@/components/ui/Button'
 import { CONTROL, ROTULO_DE_CAMPO } from '@/components/ui/estilos'
 import { toast } from '@/components/ui/toast'
-import { mensajeDeError } from '@/lib/api/cliente'
+import { ErrorApi, mensajeDeError } from '@/lib/api/cliente'
 import { enviarASoporte } from '@/lib/api/soporte'
 import type { BaseDeSoporte, DetalleDelTicket, HorarioDeSoporte, LimitesDeSoporte, TemaDeSoporte } from '@/lib/contratos/soporte'
+import { avisarSoporteCambiado } from '@/lib/soporte/aviso'
 import { TEMAS, conPunto, tamanoDe, textoDelHorario } from '@/lib/soporte/textos'
 import { cn } from '@/lib/utils'
 import { AdjuntosPorEnviar, archivosPegados, AvanceDeSubida, BotonDeAdjuntar, useAdjuntos } from './Adjuntos'
+import { SoporteCerrado } from './SoporteCerrado'
 import estilos from './soporte.module.css'
 
 export const ICONO_DEL_TEMA: Record<TemaDeSoporte, Icon> = {
@@ -48,11 +50,12 @@ export function NuevoTicket({
   const id = useId()
   const faltaTema = revisado && !tema
   const faltaTexto = revisado && !texto.trim()
+  const cerrado = !horario.receiving
 
   async function enviar(evento: React.FormEvent) {
     evento.preventDefault()
     setRevisado(true)
-    if (enviando || !tema || !texto.trim()) {
+    if (enviando || cerrado || !tema || !texto.trim()) {
       if (tema && !texto.trim()) document.getElementById(`${id}-texto`)?.focus()
       return
     }
@@ -68,10 +71,15 @@ export function NuevoTicket({
       alAbrir(detalle)
     } catch (falla) {
       toast.error('No se envió el ticket', mensajeDeError(falla))
+      // Se cerro el servicio mientras escribia: que el formulario lo diga.
+      if (falla instanceof ErrorApi && falla.status === 409) avisarSoporteCambiado()
       setEnviando(false)
       setAvance(null)
     }
   }
+
+  // A quien ya escribio algo no se le borra: ve por que no sale y cuando puede enviarlo.
+  if (cerrado && !enviando && !texto.trim() && !adjuntos.length) return <SoporteCerrado horario={horario} ahora={ahora} alVolver={alVolver} />
 
   return (
     <form onSubmit={enviar} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -181,9 +189,17 @@ export function NuevoTicket({
           <AvanceDeSubida fraccion={avance} />
           <div className="flex flex-wrap items-center justify-end gap-3">
             {horario.attending ? null : (
-              <p className="min-w-0 flex-1 basis-60 text-[13px] leading-5 text-tinta-suave">Puedes enviarlo ya. {conPunto(textoDelHorario(horario, ahora).detalle)}</p>
+              <p role="status" className="min-w-0 flex-1 basis-60 text-[13px] leading-5 text-tinta-suave">
+                {cerrado ? (
+                  <>
+                    <strong className="font-semibold text-tinta">{textoDelHorario(horario, ahora).titulo}.</strong> {conPunto(textoDelHorario(horario, ahora).detalle)} Copia lo que escribiste si vas a salir de esta página.
+                  </>
+                ) : (
+                  <>Puedes enviarlo ya. {conPunto(textoDelHorario(horario, ahora).detalle)}</>
+                )}
+              </p>
             )}
-            <Button type="submit" size="lg" loading={enviando} className="w-full sm:w-auto">
+            <Button type="submit" size="lg" loading={enviando} disabled={cerrado} className="w-full sm:w-auto">
               {enviando ? 'Enviando…' : 'Enviar ticket'}
             </Button>
           </div>
