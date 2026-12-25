@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
-import { RUTA_ACTIVIDAD_DEL_MEDICO, RUTA_ESCRITORIO } from '@/lib/contratos/consultorio-del-medico'
+import { RUTA_ACTIVIDAD_DEL_MEDICO, RUTA_ESCRITORIO, RUTA_SESION_DEL_MEDICO } from '@/lib/contratos/consultorio-del-medico'
 import type { ConfirmacionDeLlamado, EscritorioDelBackend } from '@/lib/contratos/consultorio-del-medico'
 import { escritorioDesdeBackend, interpretarFallo } from '@/lib/consultorio/escritorio'
 import { clasificarFallo } from '@/lib/consultorio/cola-sin-red'
@@ -31,6 +31,11 @@ const SIN_LOGIN = { sinRedirigirAlLogin: true } as const
 
 export function volverAlPin() {
   window.location.replace('/medico')
+}
+
+export async function salirDelConsultorio() {
+  await pedir(RUTA_SESION_DEL_MEDICO, { method: 'DELETE', ...SIN_LOGIN }).catch(() => {})
+  volverAlPin()
 }
 
 /** Una accion lista para enviarse (y para repetirse tal cual con `confirmedFor`). */
@@ -109,7 +114,7 @@ function useLecturaDelEscritorio() {
 }
 
 /** El Backend cierra la sesion por inactividad: un toque o una tecla cuentan como uso. */
-function useAvisoDeActividad() {
+export function useAvisoDeActividad() {
   useEffect(() => {
     let ultimo = 0
     const avisar = () => {

@@ -9,7 +9,7 @@ import { salirTrasCambiarLaContrasena } from '@/app/actions/auth'
 import { Campo, Entrada } from '@/components/admin/Campos'
 import { pedir } from '@/lib/api/cliente'
 import { RUTA_CAMBIAR_MI_CONTRASENA } from '@/lib/contratos/autenticacion'
-import { ErrorDelFormulario, Ventana, useGuardar } from './VentanasDelNegocio'
+import { ErrorDelFormulario, Ventana, useGuardar } from './formularios'
 
 export default function CambiarMiContrasena({ onClose }: { onClose: () => void }) {
   const [clave, setClave] = useState({ actual: '', nueva: '', repetida: '' })

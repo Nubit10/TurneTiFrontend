@@ -36,6 +36,7 @@ import { estaRevocada, revocarSesion } from '@/lib/seguridad/revocados'
 import { esUsuarioDePrueba } from '@/lib/simulacion/usuario-de-prueba'
 import { BackendNoDisponible, ErrorDelBackend, pedirAlBackend } from '@/lib/backend/servidor'
 import { codigoDelNegocio, cuerpoDeIngreso, debeRenovarElToken, formaDelCuerpo, leerRespuestaDeIngreso } from '@/lib/backend/adaptador-ingreso'
+import { rutaEntrarALaSede } from '@/lib/contratos/plataforma'
 import {
   RUTA_LOGIN_BACKEND,
   RUTA_LOGOUT_BACKEND,
@@ -55,6 +56,11 @@ class IngresoEnEspera extends CredentialsSignin {
     super()
     this.code = codigo
   }
+}
+
+/** La institucion esta suspendida, o esa sede apagada (SPEC-67). */
+class NegocioInactivo extends CredentialsSignin {
+  code = 'negocio_inactivo'
 }
 
 const duracionSesionSegundos = TOPE_ABSOLUTO_MS / 1000
@@ -89,6 +95,7 @@ async function ingresarEnElBackend(usuario: string, password: string): Promise<R
     if (error instanceof ErrorDelBackend) console.warn(`[auth] el Backend rechazo el login: ${error.status} ${error.message}`)
     if (error instanceof BackendNoDisponible) console.warn('[auth] el Backend no respondio al login:', error.cause)
     if (error instanceof ErrorDelBackend && (error.status === 400 || error.status === 401)) return null
+    if (error instanceof ErrorDelBackend && error.status === 403) throw new NegocioInactivo()
     if (error instanceof ErrorDelBackend && error.status === 429) throw new IngresoEnEspera(codigoDeEspera(error.cuerpo))
     if (error instanceof BackendNoDisponible || error instanceof ErrorDelBackend) throw new FuenteUsuariosNoDisponible()
     throw error
@@ -107,17 +114,38 @@ async function renovarEnElBackend(token: JWT, aunqueNoToque = false) {
     const renovado = leerRespuestaDeIngreso(
       await pedirAlBackend<unknown>(RUTA_RENOVAR_BACKEND, { token: token.accessToken }),
     )
-    if (!renovado) return
-    token.accessToken = renovado.token
-    token.expiraEn = renovado.expiraEn
-    token.rol = renovado.usuario.rol
-    token.area = renovado.usuario.area
-    token.secciones = renovado.usuario.secciones
-    token.name = renovado.usuario.nombre
-    token.usuario = renovado.usuario.usuario
-    token.negocio = renovado.usuario.negocio
+    if (renovado) ponerEnElToken(token, renovado)
   } catch (error) {
     if (error instanceof ErrorDelBackend) console.warn(`[auth] no se pudo renovar el token: ${error.status} ${error.message}`)
+  }
+}
+
+function ponerEnElToken(token: JWT, { token: accessToken, expiraEn, usuario }: RespuestaDeIngreso) {
+  token.accessToken = accessToken
+  token.expiraEn = expiraEn
+  token.rol = usuario.rol
+  token.area = usuario.area
+  token.secciones = usuario.secciones
+  token.name = usuario.nombre
+  token.usuario = usuario.usuario
+  token.negocio = usuario.negocio
+  token.negocioId = usuario.negocioId
+  token.esDueno = usuario.esDueno
+}
+
+/**
+ * El dueño pasa a otra de sus sedes sin volver a entrar (SPEC-68). El
+ * navegador solo dice CUAL: el permiso lo revisa el Backend y el token nuevo
+ * viene de el. Si dice que no, la sesion sigue donde estaba.
+ */
+async function entrarALaSede(token: JWT, sedeId: string) {
+  try {
+    const ingreso = leerRespuestaDeIngreso(
+      await pedirAlBackend<unknown>(rutaEntrarALaSede(encodeURIComponent(sedeId)), { method: 'POST', token: token.accessToken }),
+    )
+    if (ingreso) ponerEnElToken(token, ingreso)
+  } catch (error) {
+    if (error instanceof ErrorDelBackend) console.warn(`[auth] no se pudo entrar a la sede: ${error.status} ${error.message}`)
   }
 }
 
@@ -180,6 +208,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
           secciones: usuario.secciones ?? null,
           esDemostracion: usuario.esDemostracion,
           negocio: usuario.negocio,
+          negocioId: usuario.negocioId,
+          esDueno: usuario.esDueno,
           accessToken: ingreso.token,
           expiraEn: ingreso.expiraEn,
         }
@@ -196,6 +226,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
         token.secciones = user.secciones ?? null
         token.demostracion = user.esDemostracion ?? false
         token.negocio = user.negocio ?? null
+        token.negocioId = user.negocioId ?? null
+        token.esDueno = user.esDueno ?? false
         token.accessToken = user.accessToken
         token.expiraEn = user.expiraEn
         Object.assign(token, marcasDeInicio(Date.now()))
@@ -203,6 +235,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
 
       // `releerLaCuenta` solo pide volver a preguntarle al Backend quien es: no trae datos.
       if (!user) await renovarEnElBackend(token, trigger === 'update' && session?.releerLaCuenta === true)
+      if (trigger === 'update' && typeof session?.entrarASede === 'string' && token.esDueno) await entrarALaSede(token, session.entrarASede)
 
       // El token del Backend vencido: no hay sesion que valga aunque la cookie siga viva.
       if (typeof token.expiraEn === 'number' && token.expiraEn <= Date.now()) return null
@@ -224,6 +257,8 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.demostracion = token.demostracion === true
       session.user.usuarioDePrueba = esUsuarioDePrueba(session.user.usuario, process.env.TURNOS_USUARIOS_DE_PRUEBA)
       session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
+      session.user.negocioId = typeof token.negocioId === 'string' ? token.negocioId : null
+      session.user.esDueno = token.esDueno === true
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
       session.ingreso = token.iniciada ?? 0
       // `token.accessToken` NO se copia aqui: no debe llegar al navegador.

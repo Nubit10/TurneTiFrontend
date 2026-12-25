@@ -88,7 +88,8 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
         </p>
       }
     >
-      <form onSubmit={form.handleSubmit(iniciarSesion)} className="w-full">
+      {/* `post`: si se envia antes de que cargue la pagina, la contrasena no queda escrita en la direccion. */}
+      <form method="post" onSubmit={form.handleSubmit(iniciarSesion)} className="w-full">
         <span
           className="inline-block rounded-md px-2 py-1 text-[13px] font-bold uppercase"
           style={{ backgroundColor: COLORES_INGRESO.fondoSuave, color: COLORES_INGRESO.primario }}

@@ -9,11 +9,14 @@ import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 import { casillaDesdeSlot } from '@/lib/cartelera/backend'
 import { vozDelServidorDesde } from '@/lib/voz/backend'
 import { logoDelAviso, nombreDelNegocioDesde } from '@/lib/marca/backend'
+import type { AvisoDeSoporte, CambioDeSoporte } from '@/lib/soporte/aviso'
 
 export type MensajeDelCanal =
   | { tipo: 'listo'; alDia: boolean }
   | { tipo: 'latido' }
   | { tipo: 'sesion-cerrada' }
+  /** Un ticket de soporte (SPEC-66): no es de turnos, va por su propio aviso. */
+  | { tipo: 'soporte'; aviso: AvisoDeSoporte }
   | { tipo: 'evento'; evento: EventoTurno }
 
 type Objeto = Record<string, unknown>
@@ -67,6 +70,15 @@ function eventoDesdeBackend(m: Objeto): EventoTurno | null {
   }
 }
 
+const CAMBIOS_DE_SOPORTE: readonly string[] = ['created', 'asked', 'answered', 'priority', 'closed'] satisfies CambioDeSoporte[]
+
+function avisoDeSoporteDesde(m: Objeto): AvisoDeSoporte {
+  return {
+    ticketId: esTexto(m.ticketId) ? m.ticketId : null,
+    cambio: esTexto(m.change) && CAMBIOS_DE_SOPORTE.includes(m.change) ? (m.change as CambioDeSoporte) : null,
+  }
+}
+
 /** Lee el `data:` de un mensaje. Lo desconocido o mal formado da `null` y se ignora. */
 export function interpretarMensajeDelCanal(datos: string): MensajeDelCanal | null {
   let leido: unknown
@@ -80,6 +92,7 @@ export function interpretarMensajeDelCanal(datos: string): MensajeDelCanal | nul
   if (leido.type === 'heartbeat') return { tipo: 'latido' }
   // `screen.unlinked` (canal del televisor, SPEC-23): lo desvincularon. Tampoco se reconecta.
   if (leido.type === 'session.closed' || leido.type === 'screen.unlinked') return { tipo: 'sesion-cerrada' }
+  if (leido.type === 'support.changed') return { tipo: 'soporte', aviso: avisoDeSoporteDesde(leido) }
   const evento = eventoDesdeBackend(leido)
   return evento ? { tipo: 'evento', evento } : null
 }

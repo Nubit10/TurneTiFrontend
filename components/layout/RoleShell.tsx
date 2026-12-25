@@ -15,18 +15,20 @@ type RoleShellProps = {
    * administracion (ver `lib/permissions/rutas.ts`).
    */
   seccion?: string
+  /** La ven todas las cuentas de una institucion, tengan el rol que tengan (Soporte). La plataforma, no. */
+  paraTodaLaInstitucion?: boolean
   title: string
   description: string
   children: React.ReactNode
 }
 
 /** Envoltura de las pantallas internas: verifica sesion y permisos (seccion 17). */
-export default async function RoleShell({ rol, seccion, title, description, children }: RoleShellProps) {
+export default async function RoleShell({ rol, seccion, paraTodaLaInstitucion = false, title, description, children }: RoleShellProps) {
   const session = await auth()
 
   if (!session?.user) redirect('/auth/login')
 
-  const { rol: rolUsuario, secciones, demostracion, usuarioDePrueba } = session.user
+  const { rol: rolUsuario, secciones, demostracion, usuarioDePrueba, esDueno } = session.user
 
   // El modo de entrada de los medicos oculta Enlaces o PIN (ver `soloConAcceso`).
   // Si no se pudiera leer, se muestran las dos: mejor que dejar al
@@ -39,7 +41,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
   const nombresSecciones = sinNegocio ? {} : await nombresDeSeccionesDeLaPeticion()
 
   const permitido =
-    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, usuarioDePrueba) : rolUsuario === rol) &&
+    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, usuarioDePrueba, esDueno) : paraTodaLaInstitucion ? !sinNegocio : rolUsuario === rol) &&
     (!seccion || seccionDelModo(seccion, modoAcceso))
   if (!permitido) redirect(primeraRutaPermitida(rolUsuario, secciones))
 
@@ -53,6 +55,7 @@ export default async function RoleShell({ rol, seccion, title, description, chil
       secciones={secciones}
       demostracion={demostracion}
       usuarioDePrueba={usuarioDePrueba}
+      esDueno={esDueno}
       modoAcceso={modoAcceso}
       nombresSecciones={nombresSecciones}
       negocio={session.user.negocio}

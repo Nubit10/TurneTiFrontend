@@ -60,6 +60,12 @@ export async function releerMiCuenta(): Promise<void> {
   await actualizarSesion({ releerLaCuenta: true } as Parameters<typeof actualizarSesion>[0])
 }
 
+/** El dueño entra a otra de sus sedes con su misma cuenta (SPEC-68). `false` = el Backend no lo dejo. */
+export async function entrarASede(sedeId: string): Promise<boolean> {
+  const sesion = await actualizarSesion({ entrarASede: sedeId } as unknown as Parameters<typeof actualizarSesion>[0])
+  return sesion?.user.negocioId === sedeId
+}
+
 /** Cambio su contrasena: el Backend cerro todas sus sesiones, esta incluida (SPEC-49). */
 export async function salirTrasCambiarLaContrasena() {
   await cerrarSesionActual()

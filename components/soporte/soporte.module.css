@@ -1,0 +1,98 @@
+/*
+ * El armado de la bandeja de soporte (SPEC-66): lista y conversacion lado a
+ * lado; en el celular, una a la vez. Va en un modulo CSS por lo mismo que la
+ * barra de arriba: no depende de la hoja de Tailwind que tenga `next dev`.
+ */
+
+.bandeja {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.lista {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.mensajes {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Celular: o la lista o lo abierto; lo abierto ocupa el alto que queda. */
+@media (max-width: 1023px) {
+  .bandeja[data-abierto] > .panelLista,
+  .bandeja:not([data-abierto]) > .panelAbierto {
+    display: none;
+  }
+
+  .bandeja[data-abierto='conversacion'] > .panelAbierto {
+    height: max(26rem, calc(100dvh - var(--soporte-arriba, 8rem) - 0.75rem));
+  }
+}
+
+@media (min-width: 1024px) {
+  .bandeja {
+    grid-template-columns: 23rem minmax(0, 1fr);
+    height: max(32rem, calc(100dvh - var(--soporte-arriba, 8rem) - 1.75rem));
+  }
+
+  .lista {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .panelAbierto {
+    border-left: 1px solid var(--ds-borde);
+  }
+}
+
+.burbuja {
+  max-width: min(36rem, 86%);
+  overflow-wrap: anywhere;
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  min-width: 14rem;
+  height: 12rem;
+  /* Una captura con transparencia no puede quedar sobre el azul de la burbuja. */
+  background: #ffffff;
+  object-fit: cover;
+}
+
+.video {
+  display: block;
+  width: 20rem;
+  max-width: 100%;
+  max-height: 15rem;
+  background: #0f172a;
+}
+
+.temas {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .temas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1440px) {
+  .temas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

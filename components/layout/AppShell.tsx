@@ -3,21 +3,24 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { CaretLeft, CaretRight, List, SignOut } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, CaretUpDown, Headset, List, SignOut } from '@phosphor-icons/react'
 import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import { sinMenuLateral } from '@/lib/permissions/rutas'
+import { SECCION_MIS_SEDES, sinMenuLateral } from '@/lib/permissions/rutas'
+import { useCambioDeSede } from '@/lib/api/plataforma'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
 import { navDelUsuario, rolLabels, type NavSection } from './navigation'
 import MarcoOperativo from './MarcoOperativo'
 import { FechaYHora, esActiva, rutaActivaDe, useCerrarSesion, useRedDeSeguridadDelDesplazamiento } from './piezas-del-marco'
 import { cn } from '@/lib/ui'
+import { PAGINA_DE_SOPORTE, PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
 import VigiaDeInactividad from './VigiaDeInactividad'
 import AvisoBloqueosDePin, { veBloqueosDePin } from './AvisoBloqueosDePin'
 import AvisoDelConector from './AvisoDelConector'
+import AvisoDelPlan from './AvisoDelPlan'
 
 export type AppShellProps = {
   rol: RolUsuario
@@ -31,6 +34,8 @@ export type AppShellProps = {
   demostracion?: boolean
   /** Ve la Simulacion (SPEC-62). */
   usuarioDePrueba?: boolean
+  /** Dueño de la institucion: su tarjeta de arriba lleva a «Mis sedes» (SPEC-68). */
+  esDueno?: boolean
   /** Como entran los medicos: decide si el menu muestra Enlaces o PIN. */
   modoAcceso?: ModoAccesoProfesional
   /** Los nombres que el hospital le puso a las secciones en Ajustes. */
@@ -43,7 +48,6 @@ export type AppShellProps = {
 }
 
 const CLAVE_SIDEBAR = 'turnos-sidebar-colapsado'
-
 
 /** Rotulo de un grupo del menu con su icono; con la barra plegada solo lo oye el lector de pantalla. */
 function RotuloDeGrupo({ id, seccionNav, oculto }: { id: string; seccionNav: NavSection; oculto: boolean }) {
@@ -66,6 +70,17 @@ function RotuloDeGrupo({ id, seccionNav, oculto }: { id: string; seccionNav: Nav
   )
 }
 
+/** Lo que hay sin leer en Soporte; con la barra plegada queda como un punto sobre el icono. */
+function SinLeer({ cuantos, plegada }: { cuantos: number; plegada: boolean }) {
+  if (!cuantos) return null
+  return (
+    <span className={cn('ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold tabular-nums text-white', plegada && 'lg:absolute lg:right-1 lg:top-1 lg:h-4 lg:min-w-4 lg:px-1 lg:text-[10px]')}>
+      {cuantos > 99 ? '99+' : cuantos}
+      <span className="sr-only"> sin leer</span>
+    </span>
+  )
+}
+
 /** El marco de las pantallas internas: con menu lateral para quien administra, sin el para quien opera (SPEC-57). */
 export default function AppShell(props: AppShellProps) {
   return sinMenuLateral(props.rol) ? <MarcoOperativo {...props} /> : <MarcoConMenu {...props} />
@@ -80,6 +95,7 @@ function MarcoConMenu({
   secciones,
   demostracion = false,
   usuarioDePrueba = false,
+  esDueno = false,
   modoAcceso,
   nombresSecciones,
   negocio,
@@ -90,6 +106,7 @@ function MarcoConMenu({
   const [sidebarColapsado, setSidebarColapsado] = useState(false)
   const [menuMovilAbierto, setMenuMovilAbierto] = useState(false)
   const { cerrandoSesion, cerrarSesion } = useCerrarSesion()
+  const sinLeer = useSoporteDelMarco(rol)
 
   useEffect(() => {
     setSidebarColapsado(localStorage.getItem(CLAVE_SIDEBAR) === 'true')
@@ -100,6 +117,7 @@ function MarcoConMenu({
   }, [pathname])
 
   useRedDeSeguridadDelDesplazamiento(pathname)
+  useCambioDeSede(esDueno)
 
   useEffect(() => {
     if (!menuMovilAbierto) return
@@ -116,7 +134,7 @@ function MarcoConMenu({
 
   const iniciales = (nombreUsuario || rolLabels[rol]).slice(0, 2).toUpperCase()
 
-  const seccionesNav = navDelUsuario({ rol, secciones, usuarioDePrueba, modoAcceso, nombresSecciones })
+  const seccionesNav = navDelUsuario({ rol, secciones, usuarioDePrueba, esDueno, modoAcceso, nombresSecciones })
   const hrefActivo = rutaActivaDe(
     rutaActiva ?? pathname,
     seccionesNav.flatMap((seccionNav) => seccionNav.items),
@@ -159,7 +177,7 @@ function MarcoConMenu({
 
                       El encogido responde en 110ms, no en los 150 genericos.
                     */
-                    'group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm',
+                    'group relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm',
                     /*
                       El color responde en el acto al pasar y al pulsar: la
                       curva de la casa es la misma que usa el resto del sistema,
@@ -211,6 +229,7 @@ function MarcoConMenu({
                     className={cn('shrink-0', activa ? 'text-brand-700' : 'text-slate-500 group-hover:text-slate-700')}
                   />
                   <span className={cn('whitespace-nowrap', sidebarColapsado && 'lg:hidden')}>{item.label}</span>
+                  {item.href === PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA ? <SinLeer cuantos={sinLeer} plegada={sidebarColapsado} /> : null}
                 </Link>
               )
             })}
@@ -265,23 +284,57 @@ function MarcoConMenu({
           <span className="block truncate text-xs text-slate-500">{rolLabels[rol]}</span>
         </span>
       </div>
+      {rol === 'PLATAFORMA' ? null : (
+        <Link
+          href={PAGINA_DE_SOPORTE}
+          aria-current={pathname === PAGINA_DE_SOPORTE ? 'page' : undefined}
+          title={sidebarColapsado ? 'Soporte técnico' : undefined}
+          className={cn(
+            'relative flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition active:scale-[.98]',
+            pathname === PAGINA_DE_SOPORTE ? 'bg-brand-50 font-semibold text-brand-900' : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+            sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
+          )}
+        >
+          <Headset size={18} weight={pathname === PAGINA_DE_SOPORTE ? 'fill' : 'regular'} className={cn('shrink-0', pathname === PAGINA_DE_SOPORTE ? 'text-brand-700' : 'text-slate-500')} />
+          <span className={cn(sidebarColapsado && 'lg:hidden')}>Soporte técnico</span>
+          <SinLeer cuantos={sinLeer} plegada={sidebarColapsado} />
+        </Link>
+      )}
       {botonSalir}
     </div>
   )
 
-  /** La institucion de la cuenta, como la "Organizacion" de Terram. */
-  const tarjetaInstitucion = negocio ? (
-    <div
-      className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')}
-      title={negocio}
-    >
+  const datosDeLaInstitucion = (
+    <>
       {/* El logo del negocio (SPEC-29, `GET /api/brand`); sin logo subido, el de fabrica. */}
       <Isotipo size={28} className="ring-1 ring-slate-200" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">Institución</span>
+        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">{esDueno ? 'Sede' : 'Institución'}</span>
         <span className="block truncate text-sm font-medium text-slate-900">{negocio}</span>
       </span>
-    </div>
+    </>
+  )
+
+  /** La institucion de la cuenta, como la "Organizacion" de Terram. Al dueño le abre «Mis sedes». */
+  const tarjetaInstitucion = negocio ? (
+    esDueno ? (
+      <Link
+        href={SECCION_MIS_SEDES}
+        className={cn(
+          'mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-500/20',
+          sidebarColapsado && 'lg:hidden',
+        )}
+        title={`${negocio}. Cambiar de sede`}
+      >
+        {datosDeLaInstitucion}
+        <CaretUpDown size={16} aria-hidden="true" className="shrink-0 text-slate-400" />
+        <span className="sr-only">Cambiar de sede</span>
+      </Link>
+    ) : (
+      <div className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')} title={negocio}>
+        {datosDeLaInstitucion}
+      </div>
+    )
   ) : negocio === undefined ? (
     <div aria-hidden="true" className={cn('mt-3 h-[52px] animate-pulse rounded-lg bg-slate-50', sidebarColapsado && 'lg:hidden')} />
   ) : null
@@ -301,8 +354,8 @@ function MarcoConMenu({
       <aside
         id="menu-lateral"
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[82vw] flex-col border-r border-slate-200 bg-white px-3 py-4 text-slate-900 shadow-2xl transition-transform duration-300 ease-out lg:hidden',
-          menuMovilAbierto ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[82vw] flex-col border-r border-slate-200 bg-white px-3 py-4 text-slate-900 transition-transform duration-300 ease-out lg:hidden',
+          menuMovilAbierto ? 'translate-x-0 shadow-2xl' : '-translate-x-full',
         )}
         aria-hidden={!menuMovilAbierto}
         inert={!menuMovilAbierto}
@@ -364,9 +417,19 @@ function MarcoConMenu({
             <MarcaTurnetix className="size-7 shrink-0" />
             <span className="truncate text-sm font-semibold">{title}</span>
           </div>
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white">
-            {iniciales}
-          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              href={rol === 'PLATAFORMA' ? PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA : PAGINA_DE_SOPORTE}
+              aria-label={sinLeer ? `Soporte técnico, ${sinLeer} sin leer` : 'Soporte técnico'}
+              className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"
+            >
+              <Headset size={21} aria-hidden="true" />
+              {sinLeer ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-600" /> : null}
+            </Link>
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-[11px] font-semibold text-white">
+              {iniciales}
+            </span>
+          </div>
         </div>
 
         <header>
@@ -413,6 +476,7 @@ function MarcoConMenu({
 
         <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">
           {veBloqueosDePin(rol, demostracion) ? <AvisoBloqueosDePin /> : null}
+          {veBloqueosDePin(rol, demostracion) ? <AvisoDelPlan /> : null}
           {veBloqueosDePin(rol, demostracion) ? <AvisoDelConector /> : null}
           {children}
         </div>

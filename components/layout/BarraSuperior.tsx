@@ -6,7 +6,8 @@
  * izquierda; quien entro y "Cerrar sesión" al final. Lo propio de cada pantalla
  * (pestañas, consultorio, si esta en vivo) va en la pagina, no aqui.
  */
-import { SignOut } from '@phosphor-icons/react/dist/ssr'
+import Link from 'next/link'
+import { Headset, SignOut } from '@phosphor-icons/react/dist/ssr'
 import { LogoTurnetix } from '@/components/brand/Turnetix'
 import { cn } from '@/lib/ui'
 import estilos from './barra-superior.module.css'
@@ -18,6 +19,7 @@ export default function BarraSuperior({
   detalle,
   alSalir,
   saliendo = false,
+  soporte,
 }: {
   institucion?: string | null
   iniciales: string
@@ -25,6 +27,8 @@ export default function BarraSuperior({
   detalle: string
   alSalir: () => void
   saliendo?: boolean
+  /** El boton «Soporte» y cuantas respuestas hay sin leer (SPEC-66). */
+  soporte?: { href: string; sinLeer: number; abierto: boolean }
 }) {
   return (
     <header className={estilos.barra}>
@@ -48,6 +52,27 @@ export default function BarraSuperior({
               <p className="truncate text-xs text-slate-500">{detalle}</p>
             </div>
           </div>
+          {soporte ? (
+            <Link
+              href={soporte.href}
+              aria-current={soporte.abierto ? 'page' : undefined}
+              aria-label={soporte.sinLeer ? `Soporte técnico, ${soporte.sinLeer} sin leer` : 'Soporte técnico'}
+              title="Soporte técnico"
+              className={cn(
+                estilos.salir,
+                'relative rounded-lg border text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                soporte.abierto ? 'border-brand-200 bg-brand-50 text-brand-800' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-200 hover:bg-brand-50 hover:text-brand-800',
+              )}
+            >
+              <Headset size={18} weight={soporte.abierto ? 'fill' : 'regular'} aria-hidden="true" />
+              <span className={estilos.textoSalir}>Soporte</span>
+              {soporte.sinLeer ? (
+                <span aria-hidden="true" className={cn(estilos.sinLeer, 'bg-red-600 text-white')}>
+                  {soporte.sinLeer > 9 ? '9+' : soporte.sinLeer}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           <button
             type="button"
             onClick={alSalir}

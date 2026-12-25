@@ -13,11 +13,12 @@ type ControlSegmentadoProps<V extends string> = {
   valor: V
   alElegir: (valor: V) => void
   etiqueta: string
+  className?: string
 }
 
-export function ControlSegmentado<V extends string>({ opciones, valor, alElegir, etiqueta }: ControlSegmentadoProps<V>) {
+export function ControlSegmentado<V extends string>({ opciones, valor, alElegir, etiqueta, className }: ControlSegmentadoProps<V>) {
   return (
-    <div role="radiogroup" aria-label={etiqueta} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/60 p-1">
+    <div role="radiogroup" aria-label={etiqueta} className={cn('inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-slate-200/60 p-1', className)}>
       {opciones.map((opcion) => {
         const activo = opcion.valor === valor
         return (

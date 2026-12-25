@@ -24,6 +24,8 @@
  * codigo esta en `/api/tv/app.js`, que aqui no se copia. Guardarla dejaria sin
  * arranque sin red a un equipo que usa la completa.
  *
+ * LOS AVISOS DE SOPORTE (SPEC-66) llegan aqui con la pagina cerrada: al final.
+ *
  * EL LOGO DEL NEGOCIO NO SE GUARDA: viene de Cloudinary, otro origen (SPEC-29).
  * Sin red, la pagina pone el de fabrica de `/img/`, que si esta guardado.
  */
@@ -127,4 +129,69 @@ async function recortar(cache) {
 async function limpiarCachesViejas() {
   const nombres = await caches.keys()
   await Promise.all(nombres.filter((nombre) => nombre.startsWith('turnos-tv-') && nombre !== CACHE_TV).map((nombre) => caches.delete(nombre)))
+}
+
+/* ---- Avisos de soporte (Web Push, SPEC-66) ---- */
+
+self.addEventListener('push', (evento) => evento.waitUntil(mostrarAviso(evento.data)))
+self.addEventListener('notificationclick', (evento) => {
+  evento.notification.close()
+  evento.waitUntil(abrirDesdeElAviso(evento.notification.data))
+})
+
+/**
+ * Si el panel esta a la vista no se repite: ahi ya sono la campana. Safari
+ * retira el permiso a quien recibe un aviso y no lo muestra, asi que alli sale
+ * siempre; el de prueba tambien, que se pide con el panel delante.
+ */
+async function mostrarAviso(datos) {
+  const aviso = leerAviso(datos)
+  const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const aLaVista = ventanas.some((v) => v.focused && new URL(v.url).pathname.startsWith('/plataforma'))
+  const agente = self.navigator.userAgent
+  const esSafari = /Safari/.test(agente) && !/Chrome|Chromium|Android/.test(agente)
+  if (aLaVista && !esSafari && aviso.tag !== 'prueba') return
+  await self.registration.showNotification(aviso.title, {
+    body: aviso.body,
+    tag: aviso.tag,
+    renotify: !aviso.silent,
+    silent: aviso.silent,
+    icon: '/img/turnetix-marca.png',
+    badge: '/img/turnetix-marca.png',
+    data: { url: aviso.url },
+  })
+}
+
+function leerAviso(datos) {
+  let leido = {}
+  try {
+    leido = datos.json()
+  } catch {
+    // Un aviso que no se entiende igual se muestra: algo paso en soporte.
+  }
+  return {
+    title: leido.title || 'Turnetix',
+    body: leido.body || 'Hay algo nuevo en Soporte.',
+    tag: leido.tag || 'soporte',
+    silent: leido.silent === true,
+    // Solo rutas de este mismo sitio.
+    url: typeof leido.url === 'string' && /^\/[^/\\]/.test(leido.url) ? leido.url : '/plataforma/soporte',
+  }
+}
+
+/** Se reusa la ventana del panel si ya esta abierta. */
+async function abrirDesdeElAviso(datos) {
+  const direccion = new URL((datos && datos.url) || '/plataforma/soporte', self.location.origin).href
+  const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const delPanel = ventanas.find((v) => new URL(v.url).pathname.startsWith('/plataforma'))
+  if (delPanel) {
+    try {
+      await delPanel.focus()
+      await delPanel.navigate(direccion)
+      return
+    } catch {
+      // Una ventana que este service worker no controla no se deja mover: se abre otra.
+    }
+  }
+  await self.clients.openWindow(direccion)
 }

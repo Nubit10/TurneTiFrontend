@@ -13,20 +13,17 @@
  * `stale_screen` y aqui solo se avisa y se recarga.
  */
 import { useEffect, useState } from 'react'
+import { useSoporteDelUsuario } from '@/components/soporte/useSoporteEnElMarco'
 import { pedir } from '@/lib/api/cliente'
+import { RUTA_SOPORTE_DEL_MEDICO } from '@/lib/contratos/soporte'
 import { RUTA_LLAMAR_SIGUIENTE, RUTA_SESION_DEL_MEDICO, rutaDelTicket } from '@/lib/contratos/consultorio-del-medico'
 import type { FilaDeLaAgendaDelMedico, TicketDelMedico } from '@/lib/contratos/consultorio-del-medico'
 import { cuerpoDeLlamado } from '@/lib/consultorio/escritorio'
 import { negocioDelIngreso, type NegocioDelMedico } from '@/lib/consultorio/pin-nuevo'
 import { nombreLegible } from '@/lib/consultorio/vista-del-medico'
 import { AvisoDeLectura, AvisoFueraDeUso, PreguntaAntesDeLlamar } from './PiezasDelConsultorio'
-import { useEscritorio, volverAlPin, type PeticionDelMedico } from './useEscritorio'
+import { salirDelConsultorio, useEscritorio, type PeticionDelMedico } from './useEscritorio'
 import { VistaDelMedico, type AccionesDelMedico } from './VistaDelMedico'
-
-async function salir() {
-  await pedir(RUTA_SESION_DEL_MEDICO, { method: 'DELETE', sinRedirigirAlLogin: true }).catch(() => {})
-  volverAlPin()
-}
 
 /** El negocio de la sesion del medico (logo y nombre), si el Backend lo trae. */
 function useNegocioDelMedico(): NegocioDelMedico | null {
@@ -54,6 +51,7 @@ const terminar = (t: TicketDelMedico): PeticionDelMedico => ({
 export default function ConsultorioClient() {
   const { escritorio, error, recargar, ocupado, enviar, pregunta, confirmar, cancelarPregunta, cierresPendientes, conexion } = useEscritorio()
   const negocio = useNegocioDelMedico()
+  const sinLeerDeSoporte = useSoporteDelUsuario(RUTA_SOPORTE_DEL_MEDICO)
 
   if (!escritorio) {
     return (
@@ -80,7 +78,7 @@ export default function ConsultorioClient() {
     })
 
   const acciones: AccionesDelMedico = {
-    salir: () => void salir(),
+    salir: () => void salirDelConsultorio(),
     repetir: () =>
       enAtencion &&
       void enviar({
@@ -131,6 +129,7 @@ export default function ConsultorioClient() {
         conexion={conexion}
         ocupado={ocupado}
         acciones={acciones}
+        sinLeerDeSoporte={sinLeerDeSoporte}
         avisos={
           <>
             {escritorio.outOfUse && <AvisoFueraDeUso texto={escritorio.outOfUse} />}

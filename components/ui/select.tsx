@@ -127,6 +127,9 @@ function textoDe(nodo: React.ReactNode): string {
   return ''
 }
 
+/** Al escribir con la lista abierta, «cor» encuentra «Córdoba»: casi nadie pone la tilde. */
+const paraBuscar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '')
+
 type PropsDeOpcion = { value?: string | number; disabled?: boolean; children?: React.ReactNode }
 
 /** Los `<option>` de los hijos, tambien dentro de fragmentos, listas y `<optgroup>`. */
@@ -212,7 +215,7 @@ export function SeleccionPropia({
       </SelectTrigger>
       <SelectContent className={claseDeLaLista}>
         {opciones.map((opcion) => (
-          <SelectItem key={opcion.valor} value={aRadix(opcion.valor)} disabled={opcion.deshabilitada}>
+          <SelectItem key={opcion.valor} value={aRadix(opcion.valor)} disabled={opcion.deshabilitada} textValue={paraBuscar(textoDe(opcion.etiqueta))}>
             {opcion.etiqueta}
           </SelectItem>
         ))}

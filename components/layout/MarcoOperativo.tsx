@@ -12,6 +12,7 @@ import { usePathname } from 'next/navigation'
 import { CaretDown } from '@phosphor-icons/react'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/ui'
+import { PAGINA_DE_SOPORTE, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
 import type { AppShellProps } from './AppShell'
 import BarraSuperior from './BarraSuperior'
 import { rutaActivaDe, useCerrarSesion, useRedDeSeguridadDelDesplazamiento } from './piezas-del-marco'
@@ -98,6 +99,9 @@ export default function MarcoOperativo({
   const items = navDeLaBarra({ rol, secciones, modoAcceso, nombresSecciones })
   const activa = rutaActivaDe(rutaActiva ?? pathname, items)
   const nombre = nombreUsuario || rolLabels[rol]
+  const sinLeer = useSoporteDelMarco(rol)
+  /** Soporte no es una de sus pantallas: hay que mostrarlas para poder volver. */
+  const enSoporte = pathname === PAGINA_DE_SOPORTE
 
   return (
     <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">
@@ -108,13 +112,14 @@ export default function MarcoOperativo({
         detalle={rolLabels[rol]}
         alSalir={() => void cerrarSesion()}
         saliendo={cerrandoSesion}
+        soporte={{ href: PAGINA_DE_SOPORTE, sinLeer, abierto: enSoporte }}
       />
       <h1 className="sr-only">{title}</h1>
       <p className="sr-only">{description}</p>
       <div className="mx-auto w-full max-w-[1520px] px-4 py-4 pb-10 md:px-7 md:py-5">
         {/* Con una sola pantalla no hay a donde ir: basta con su nombre. */}
         <div className="mb-4">
-          {items.length > 1 ? <Pantallas items={items} activa={activa} /> : <p aria-hidden="true" className="text-xl font-semibold tracking-[-0.01em] text-slate-900">{title}</p>}
+          {items.length > 1 || (enSoporte && items.length === 1) ? <Pantallas items={items} activa={activa} /> : <p aria-hidden="true" className="text-xl font-semibold tracking-[-0.01em] text-slate-900">{title}</p>}
         </div>
         {children}
       </div>

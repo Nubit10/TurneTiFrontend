@@ -68,6 +68,7 @@ export function VistaDelMedico({
   ocupado,
   acciones,
   avisos,
+  sinLeerDeSoporte,
 }: {
   escritorio: EscritorioDelBackend
   negocio: NegocioDelMedico | null
@@ -76,13 +77,14 @@ export function VistaDelMedico({
   acciones: AccionesDelMedico
   /** Fuera de uso, error de lectura, cierres sin red. */
   avisos?: ReactNode
+  sinLeerDeSoporte?: number
 }) {
   const ahora = useAhora()
   useAtajos(escritorio, ocupado, acciones)
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#F6F6F4' }}>
-      <CabeceraDelMedico escritorio={escritorio} negocio={negocio} alSalir={acciones.salir} />
+      <CabeceraDelMedico escritorio={escritorio} negocio={negocio} alSalir={acciones.salir} sinLeer={sinLeerDeSoporte} />
       <main className="mx-auto max-w-[1520px] space-y-4 px-4 py-4 md:px-7 md:py-5">
         <LugarDelMedico escritorio={escritorio} conexion={conexion} />
         {avisos}

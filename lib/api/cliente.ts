@@ -192,7 +192,7 @@ export async function pedirAudio(url: string, opciones?: OpcionesPedir): Promise
 export function subirConProgreso<T>(
   url: string,
   formulario: FormData,
-  opciones: { metodo?: 'POST' | 'PUT'; alAvanzar?: (fraccion: number) => void; signal?: AbortSignal } = {},
+  opciones: { metodo?: 'POST' | 'PUT'; alAvanzar?: (fraccion: number) => void; signal?: AbortSignal; sinRedirigirAlLogin?: boolean } = {},
 ): Promise<T> {
   return new Promise<T>((resolver, rechazar) => {
     const xhr = new XMLHttpRequest()
@@ -221,7 +221,7 @@ export function subirConProgreso<T>(
         cuerpo = SIN_JSON
       }
       if (xhr.status < 200 || xhr.status >= 300) {
-        irAlLoginSiCaducoLaSesion(xhr.status)
+        irAlLoginSiCaducoLaSesion(xhr.status, opciones.sinRedirigirAlLogin)
         rechazar(new ErrorApi(mensajeDeLaApi(cuerpo) ?? mensajePorEstado(xhr.status), xhr.status, cuerpo))
         return
       }

@@ -57,6 +57,12 @@ test('credenciales malas: se dice que son malas', async () => {
   assert.equal(await ingresarConCredenciales(CREDENCIALES, pedir), 'credenciales_invalidas')
 })
 
+test('institucion suspendida: se dice eso, y que no es la contrasena (SPEC-67)', async () => {
+  const { pedir } = servidor({ credenciales: urlDeError('CredentialsSignin', 'negocio_inactivo') })
+  assert.equal(await ingresarConCredenciales(CREDENCIALES, pedir), 'negocio_inactivo')
+  assert.match(MENSAJES_DE_INGRESO.negocio_inactivo, /suspendido.*no es tu contraseña/)
+})
+
 test('Backend caido: no se culpa a la contrasena', async () => {
   const { pedir } = servidor({ credenciales: urlDeError('CredentialsSignin', 'fuente_no_disponible') })
   assert.equal(await ingresarConCredenciales(CREDENCIALES, pedir), 'fuente_no_disponible')

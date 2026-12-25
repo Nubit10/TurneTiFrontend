@@ -135,6 +135,8 @@ export function leerRespuestaDeIngreso(cuerpo: unknown, ahora = Date.now()): Res
     secciones: secciones(datos.sections ?? datos.secciones),
     esDemostracion: datos.isDemo === true || datos.esDemostracion === true,
     negocio: nombreDelNegocio(cuerpo),
+    negocioId: typeof datos.businessId === 'string' ? datos.businessId : null,
+    esDueno: rol === 'ADMINISTRADOR' && datos.isOwner === true,
   }
   return { token, expiraEn, usuario: sesion }
 }

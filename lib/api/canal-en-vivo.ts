@@ -14,6 +14,7 @@
  * - 401 → `alNoAutorizado` y se detiene. 403 → `alProhibido` y se detiene.
  *   503 → espera el `Retry-After` (15 s). Otro fallo → espera creciente.
  * - `brand.changed` → `avisarLogoCambiado` (no llega a `alEvento`).
+ * - `support.changed` → `avisarSoporteCambiado` (SPEC-66; tampoco llega).
  * - `session.closed` (medico) o `screen.unlinked` (televisor) →
  *   `alSesionCerrada` y se detiene: sin sesion no hay a que volver.
  */
@@ -22,6 +23,7 @@ import { crearLectorSse } from '@/lib/tiempo-real/lector-sse'
 import { esperaTrasCanalLleno, interpretarMensajeDelCanal } from '@/lib/tiempo-real/mensajes'
 import { esperaDeReintento } from '@/lib/api/reintento'
 import { avisarLogoCambiado } from '@/lib/marca/aviso-logo'
+import { avisarSoporteCambiado } from '@/lib/soporte/aviso'
 
 /** Sin ningun mensaje (el latido llega cada 20 s) durante esto, la conexion esta muerta. */
 export const MS_SILENCIO_MAXIMO = 65_000
@@ -115,11 +117,16 @@ export function crearCanalDelBackend(manejo: ManejoDelCanalDelBackend): CanalDel
     if (mensaje.tipo === 'listo') {
       fallos = 0
       // Lo perdido no se pudo reenviar: el logo pudo cambiar entretanto (SPEC-29).
-      if (!mensaje.alDia) avisarLogoCambiado()
+      if (!mensaje.alDia) {
+        avisarLogoCambiado()
+        avisarSoporteCambiado()
+      }
       manejo.alListo(mensaje.alDia)
     } else if (mensaje.tipo === 'sesion-cerrada') {
       detener()
       manejo.alSesionCerrada?.()
+    } else if (mensaje.tipo === 'soporte') {
+      avisarSoporteCambiado(mensaje.aviso)
     } else if (mensaje.tipo === 'evento') {
       // El logo no es un dato de turnos: se repinta la imagen y nada mas (SPEC-29).
       if (mensaje.evento.tipo === 'marca.cambiada') avisarLogoCambiado(mensaje.evento.logo, mensaje.evento.nombre)

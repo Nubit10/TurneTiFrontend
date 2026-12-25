@@ -2,7 +2,7 @@
 
 /**
  * La barra de paginacion de las tablas: cuantos registros por pagina (10, 20
- * o 50) y los botones para moverse. La cuenta esta en `lib/paginacion`.
+ * o 50) y los botones para moverse. La cuenta esta en `lib/paginacion.ts`.
  *
  * Uso:
  *   const pagina = usePaginacion(filtrados, [busqueda, filtro])
@@ -126,4 +126,41 @@ export function Paginacion<T>({ cantidad, porPagina, actual, total, desde, hasta
       </div>
     </nav>
   )
+}
+
+/**
+ * Lo mismo cuando las paginas las da el servidor: `limit` y `offset` van en la
+ * consulta y, con el total que responde, `barra(total)` arma los botones.
+ */
+export function usePaginacionDelServidor(reinicio: readonly unknown[] = []) {
+  const [porPagina, setPorPagina] = useState<number>(TAMANOS_DE_PAGINA[1])
+  const [pagina, setPagina] = useState(1)
+  const clave = JSON.stringify(reinicio)
+  const [claveAnterior, setClaveAnterior] = useState(clave)
+  if (clave !== claveAnterior) {
+    setClaveAnterior(clave)
+    setPagina(1)
+  }
+  return {
+    limit: porPagina,
+    offset: (clave === claveAnterior ? pagina - 1 : 0) * porPagina,
+    barra: (cantidad: number): Paginado<never> => {
+      const total = Math.max(1, Math.ceil(cantidad / porPagina))
+      const actual = Math.min(pagina, total)
+      return {
+        visibles: [],
+        actual,
+        total,
+        desde: cantidad ? (actual - 1) * porPagina + 1 : 0,
+        hasta: Math.min(actual * porPagina, cantidad),
+        cantidad,
+        porPagina,
+        irA: setPagina,
+        cambiarPorPagina: (tamano) => {
+          setPorPagina(tamano)
+          setPagina(1)
+        },
+      }
+    },
+  }
 }

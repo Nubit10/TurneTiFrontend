@@ -1,7 +1,6 @@
 import type { Icon } from '@phosphor-icons/react'
 import {
   Buildings,
-  BuildingOffice,
   CalendarBlank,
   CalendarPlus,
   ChartBar,
@@ -12,14 +11,18 @@ import {
   Headset,
   Key,
   LockKey,
+  MapPinArea,
   Pulse,
+  Receipt,
   ShieldCheck,
   SlidersHorizontal,
+  SquaresFour,
   MonitorPlay,
   PlugsConnected,
   Stack,
   Stethoscope,
   Storefront,
+  Tag,
   Television,
   Ticket,
   User,
@@ -55,9 +58,15 @@ export const rolLabels: Record<RolUsuario, string> = {
  * no se pueden importar desde el servidor.
  */
 const iconos: Record<string, Icon> = {
-  '/plataforma/negocios': BuildingOffice,
+  '/plataforma': SquaresFour,
+  '/plataforma/clientes': Buildings,
+  '/plataforma/pagos': Receipt,
+  '/plataforma/planes': Tag,
+  '/plataforma/usuarios': Users,
+  '/plataforma/soporte': Headset,
   '/admin/turnos': Ticket,
   '/admin/citas': CalendarBlank,
+  '/admin/sedes': MapPinArea,
   '/admin/pines': Key,
   '/admin/equipos-bloqueados': LockKey,
   '/admin/reportes': FileText,
@@ -102,6 +111,7 @@ export type UsuarioDelMenu = {
   rol: RolUsuario
   secciones?: string[] | null
   usuarioDePrueba?: boolean
+  esDueno?: boolean
   modoAcceso?: ModoAccesoProfesional
   nombresSecciones?: NombresSecciones
 }
@@ -115,8 +125,8 @@ export type UsuarioDelMenu = {
  * quedan vacios no se devuelven.
  */
 export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
-  const { rol, secciones, usuarioDePrueba = false, modoAcceso, nombresSecciones } = usuario
-  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, usuarioDePrueba, modoAcceso), nombresSecciones)
+  const { rol, secciones, usuarioDePrueba = false, esDueno = false, modoAcceso, nombresSecciones } = usuario
+  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, usuarioDePrueba, modoAcceso, esDueno), nombresSecciones)
   return agruparSecciones(visibles).map(({ grupo, items }) => ({
     label: grupo,
     icon: iconosDeGrupo[grupo],

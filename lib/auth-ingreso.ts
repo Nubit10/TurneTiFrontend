@@ -27,6 +27,7 @@ export type ResultadoDeIngreso =
   | 'credenciales_invalidas'
   | 'cuenta_en_espera'
   | 'origen_en_espera'
+  | 'negocio_inactivo'
   | 'fuente_no_disponible'
   | 'servidor_ocupado'
   | 'sin_conexion'
@@ -57,6 +58,8 @@ export const MENSAJES_DE_INGRESO: Record<FalloDeIngreso, string> = {
     'Por seguridad, esta cuenta quedó en espera tras varios intentos fallidos. Espera unos minutos (como máximo 15) y vuelve a intentarlo, o pide a sistemas que la revise.',
   origen_en_espera:
     'Hay demasiados intentos de entrada desde esta red. Espera unos minutos y vuelve a intentarlo; si sigue pasando, avisa a sistemas.',
+  negocio_inactivo:
+    'El acceso de tu institución está suspendido. Pídele a su administrador que se comunique con Turnetix; no es tu contraseña.',
   fuente_no_disponible:
     'No se pudo verificar tu acceso: el servidor del sistema no responde. Avisa a soporte; no es tu contraseña.',
   servidor_ocupado:
@@ -116,6 +119,7 @@ const DESENLACE_POR_CODIGO = new Map<string, ResultadoDeIngreso>([
   ['fuente_no_disponible', 'fuente_no_disponible'],
   ['cuenta_en_espera', 'cuenta_en_espera'],
   ['origen_en_espera', 'origen_en_espera'],
+  ['negocio_inactivo', 'negocio_inactivo'],
 ])
 
 /**

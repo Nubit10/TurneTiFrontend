@@ -6,6 +6,8 @@
  *     200 -> RespuestaDeIngreso (traducida por `lib/backend/adaptador-ingreso.ts`:
  *            el Backend real responde en ingles y con roles ADMIN/OPERATOR)
  *     401 -> usuario o contrasena incorrectos
+ *     403 `{ code: 'business_inactive' }` -> la institucion esta suspendida o esa
+ *            sede apagada: no es la contrasena (SPEC-67)
  *     429 -> demasiados intentos fallidos: esperar hasta 15 minutos
  *     503 -> el servidor no responde
  *
@@ -34,6 +36,9 @@ export interface UsuarioDeLaSesion {
   esDemostracion: boolean
   /** Nombre del negocio de la cuenta (`business.name`); `null` = super administrador. */
   negocio: string | null
+  negocioId: string | null
+  /** El dueño de la institucion: ve «Mis sedes» y entra a todas (SPEC-68). */
+  esDueno: boolean
 }
 
 export interface RespuestaDeIngreso {

@@ -90,3 +90,67 @@ test('la cartelera completa se guarda para arrancar sin red; la liviana no la re
   pagina = () => Promise.reject(new TypeError('sin red'))
   assert.equal(await sw.pedir(TV, 'navigate'), 'completa')
 })
+
+// --- Avisos de soporte (SPEC-66) ---
+
+function conAvisos({ ventanas = [], agente = 'Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537.36' } = {}) {
+  const oyentes = {}
+  const hecho = { mostrados: [], abiertas: [] }
+  const self = {
+    location: new URL(ORIGEN),
+    navigator: { userAgent: agente },
+    addEventListener: (tipo, fn) => (oyentes[tipo] = fn),
+    registration: { showNotification: async (titulo, opciones) => void hecho.mostrados.push({ titulo, ...opciones }) },
+    clients: { matchAll: async () => ventanas, openWindow: async (url) => void hecho.abiertas.push(url) },
+  }
+  vm.runInNewContext(CODIGO, { self, caches: {}, URL, Promise, Boolean, Math })
+  const correr = async (tipo, evento) => {
+    let espera
+    oyentes[tipo]({ ...evento, waitUntil: (p) => (espera = p) })
+    await espera
+  }
+  return {
+    hecho,
+    push: (aviso) => correr('push', { data: { json: () => (typeof aviso === 'string' ? JSON.parse(aviso) : aviso) } }),
+    tocar: (url) => correr('notificationclick', { notification: { close() {}, data: { url } } }),
+  }
+}
+
+const TICKET = { title: 'Hospital de Chinú', body: 'Ana, admisionista: no hay sonido', url: '/plataforma/soporte?ticket=t1', tag: 't1' }
+
+test('un ticket nuevo sale como aviso del equipo', async () => {
+  const sw = conAvisos()
+  await sw.push(TICKET)
+  assert.equal(sw.hecho.mostrados[0].titulo, 'Hospital de Chinú')
+  assert.equal(sw.hecho.mostrados[0].data.url, '/plataforma/soporte?ticket=t1')
+})
+
+test('con el panel a la vista no se repite, salvo en Safari y en la prueba', async () => {
+  const ventanas = [{ focused: true, url: `${ORIGEN}/plataforma/clientes` }]
+  const chrome = conAvisos({ ventanas })
+  await chrome.push(TICKET)
+  assert.equal(chrome.hecho.mostrados.length, 0)
+  await chrome.push({ ...TICKET, tag: 'prueba' })
+  assert.equal(chrome.hecho.mostrados.length, 1)
+  const safari = conAvisos({ ventanas, agente: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Version/18.0 Safari/604.1' })
+  await safari.push(TICKET)
+  assert.equal(safari.hecho.mostrados.length, 1)
+})
+
+test('un aviso ilegible se muestra igual, y nunca lleva a otro sitio', async () => {
+  const sw = conAvisos()
+  await sw.push('{esto no es json')
+  await sw.push({ ...TICKET, url: 'https://otro.sitio/x' })
+  await sw.push({ ...TICKET, url: '//otro.sitio/x' })
+  assert.deepEqual(sw.hecho.mostrados.map((m) => m.data.url), ['/plataforma/soporte', '/plataforma/soporte', '/plataforma/soporte'])
+})
+
+test('al tocarlo se usa la ventana del panel; sin ella, se abre una', async () => {
+  const pasos = []
+  const abierta = { url: `${ORIGEN}/plataforma/clientes`, focus: async () => pasos.push('foco'), navigate: async (url) => pasos.push(url) }
+  await conAvisos({ ventanas: [abierta] }).tocar('/plataforma/soporte?ticket=t1')
+  assert.deepEqual(pasos, ['foco', `${ORIGEN}/plataforma/soporte?ticket=t1`])
+  const sin = conAvisos({ ventanas: [{ url: `${ORIGEN}/tv` }] })
+  await sin.tocar('/plataforma/soporte?ticket=t1')
+  assert.deepEqual(sin.hecho.abiertas, [`${ORIGEN}/plataforma/soporte?ticket=t1`])
+})

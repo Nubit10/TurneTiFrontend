@@ -52,6 +52,11 @@ export type SeccionSistema = {
    */
   soloUsuarioDePrueba?: boolean
   /**
+   * Solo la ve el DUEÑO DE LA INSTITUCION (SPEC-68, `isOwner` del Backend),
+   * por mucho que otro administrador la tenga en su lista. No se reparte.
+   */
+  soloDueno?: boolean
+  /**
    * Solo aparece con ESE modo de entrada de los medicos (ver
    * `accesoProfesionales`): con enlace se ven los enlaces, con PIN los PIN.
    */
@@ -104,20 +109,35 @@ export const SECCION_MODULOS_DE_ADMISIONES = '/admin/admisiones'
 /** La pantalla de la sala con llamados inventados (SPEC-62). */
 export const SECCION_SIMULACION = '/admin/simulacion'
 
-/** La unica pantalla del super administrador (SPEC-49). */
-export const SECCION_NEGOCIOS = '/plataforma/negocios'
+/** Las pantallas del super administrador, el dueño de Turnetix (SPEC-66, SPEC-67). */
+export const SECCION_RESUMEN = '/plataforma'
+export const SECCION_CLIENTES = '/plataforma/clientes'
+export const SECCION_PAGOS = '/plataforma/pagos'
+export const SECCION_PLANES = '/plataforma/planes'
+export const SECCION_CUENTAS = '/plataforma/usuarios'
+export const SECCION_SOPORTE = '/plataforma/soporte'
+
+/** Las sedes de la institucion, solo de su dueño (SPEC-68). */
+export const SECCION_MIS_SEDES = '/admin/sedes'
 
 export const secciones: SeccionSistema[] = [
   // --- Super administrador ---
-  // Administra los negocios (`/api/businesses`) y no pertenece a ninguno: no
-  // ve lo de un negocio, ni nadie de un negocio ve esto (`puedeVerSeccion`).
-  { href: SECCION_NEGOCIOS, label: 'Negocios', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  // Lleva los clientes de Turnetix (`/api/platform`) y no pertenece a ninguno:
+  // no ve lo de un negocio, ni nadie de un negocio ve esto (`puedeVerSeccion`).
+  { href: SECCION_RESUMEN, label: 'Resumen', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  { href: SECCION_CLIENTES, label: 'Clientes', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  { href: SECCION_PAGOS, label: 'Pagos', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  { href: SECCION_PLANES, label: 'Planes', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  { href: SECCION_CUENTAS, label: 'Usuarios', grupo: 'Plataforma', rol: 'PLATAFORMA' },
+  { href: SECCION_SOPORTE, label: 'Soporte', grupo: 'Plataforma', rol: 'PLATAFORMA' },
 
   // --- Administrador ---
   // El orden del catalogo es el del menu (pedido del hospital, nov. 2026). La
   // primera seccion es la entrada del administrador (`primeraRutaPermitida`).
   { href: '/admin/turnos', label: 'Turnos en curso', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve en vivo quién espera y quién está siendo atendido en cada consultorio.' },
   { href: '/admin/citas', label: 'Citas', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve las citas de todos los médicos, las agenda, las cambia y carga el archivo de la agenda.' },
+  // Va despues de lo del dia: la primera seccion es la entrada del administrador.
+  { href: SECCION_MIS_SEDES, label: 'Mis sedes', grupo: 'Operación', rol: 'ADMINISTRADOR', soloDueno: true },
   { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los servicios, sus programas y sus especialidades.' },
   { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los consultorios: su número, su servicio y su nombre en la pantalla.' },
   // Los modulos de admisiones con sus ventanillas y quien atiende cada una
@@ -271,9 +291,9 @@ export function seccionDelModo(href: string, modo?: ModoAccesoProfesional | stri
   return !seccion?.soloConAcceso || seccion.soloConAcceso === vigente
 }
 
-/** Las que se pueden repartir desde Usuarios: todas menos las del usuario de prueba, las del administrador y las del super administrador. */
+/** Las que se pueden repartir desde Usuarios: todas menos las del usuario de prueba, las del dueño, las del administrador y las del super administrador. */
 export const seccionesRepartibles: SeccionSistema[] = secciones.filter(
-  (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
+  (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloDueno && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
 )
 
 /** Secciones que le corresponden a un rol cuando no se le recorta el acceso. */
@@ -292,12 +312,14 @@ export function puedeVerSeccion(
   seccionesDelUsuario: string[] | null | undefined,
   href: string,
   usuarioDePrueba = false,
+  esDueno = false,
 ) {
   // El super administrador y las cuentas de un negocio no comparten ninguna
   // pantalla: el Backend le respondería 403 a uno en las del otro.
   const esDeLaPlataforma = secciones.some((seccion) => seccion.href === href && seccion.rol === 'PLATAFORMA')
   if ((rol === 'PLATAFORMA') !== esDeLaPlataforma) return false
   if (secciones.some((seccion) => seccion.href === href && seccion.soloUsuarioDePrueba)) return usuarioDePrueba && rol === 'ADMINISTRADOR'
+  if (secciones.some((seccion) => seccion.href === href && seccion.soloDueno)) return esDueno && rol === 'ADMINISTRADOR'
   // Va antes que la lista del usuario: una lista vieja que la incluya no basta.
   if (secciones.some((seccion) => seccion.href === href && seccion.soloAdministrador)) return rol === 'ADMINISTRADOR'
   if (seccionesDelUsuario) return seccionesDelUsuario.includes(href)
@@ -386,12 +408,13 @@ export function seccionesDelMenu(
   seccionesDelUsuario?: string[] | null,
   usuarioDePrueba = false,
   modoAcceso?: ModoAccesoProfesional,
+  esDueno = false,
 ): SeccionSistema[] {
   const usuario = { rol, secciones: seccionesDelUsuario }
   return secciones.filter(
     (seccion) =>
       !seccion.esAccion &&
-      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba) &&
+      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba, esDueno) &&
       seccionDelModo(seccion.href, modoAcceso) &&
       destinoEnAjustes(usuario, seccion.href) === null,
   )
