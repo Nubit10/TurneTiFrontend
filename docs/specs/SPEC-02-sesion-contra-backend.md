@@ -36,6 +36,8 @@ petición. Todo eso es del Backend.
 - [ ] T-02.3 Probar login, salida, inactividad y `401` contra el Backend real.
 - [ ] T-02.4 Si el Backend tiene refresh token, renovar en `jwt` antes de `expiraEn`.
 - [x] T-02.5 Quitar o dar un permiso cambia el menú sin volver a entrar (26-dic-2026).
+- [x] T-02.6 `VigiaDeInactividad` va en `AppShell`: estaba escrito, pero ninguna pantalla lo usaba, y la sesión
+  vencía 3 h después de entrar (6 h el administrador) aunque se estuviera trabajando (26-dic-2026).
 
 ## Criterios de aceptación
 

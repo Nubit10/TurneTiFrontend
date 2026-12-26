@@ -484,7 +484,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   seguía mostrando «Agenda de citas» hasta que volvía a entrar. Ahora cada pantalla lee los permisos del momento
   (`sesionAlDia`) y la que ya estaba abierta se actualiza al volver a ella o cuando el Backend niega algo. Las
   páginas nuevas que decidan con `rol` o `secciones` usan `sesionAlDia()`, no `auth()`. No pide nada al Backend.
-  1533 pruebas, build y navegador, en una copia de la base.
+  De paso (T-02.6), la sesión ya no se vence mientras se trabaja: las 3 h (6 h el administrador) se cuentan desde
+  el último toque, como decía la regla. 1533 pruebas, build y navegador, en una copia de la base.
 
 - 25-dic-2026 — SPEC-76 (pedido del dueño, con captura): Admisión va en dos pasos. En el primero, nombre y
   apellido; en el segundo, una tarjeta por sala con su piso y sus ventanillas, con lo que hace cada una, y

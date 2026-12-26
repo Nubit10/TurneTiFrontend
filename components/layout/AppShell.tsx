@@ -83,7 +83,12 @@ function SinLeer({ cuantos, plegada }: { cuantos: number; plegada: boolean }) {
 
 /** El marco de las pantallas internas: con menu lateral para quien administra, sin el para quien opera (SPEC-57). */
 export default function AppShell(props: AppShellProps) {
-  return sinMenuLateral(props.rol) ? <MarcoOperativo {...props} /> : <MarcoConMenu {...props} />
+  return (
+    <>
+      <VigiaDeInactividad />
+      {sinMenuLateral(props.rol) ? <MarcoOperativo {...props} /> : <MarcoConMenu {...props} />}
+    </>
+  )
 }
 
 function MarcoConMenu({
