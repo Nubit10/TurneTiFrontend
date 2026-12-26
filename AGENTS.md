@@ -480,6 +480,10 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 ## Registro
 
+- 26-dic-2026 — SPEC-75 (pedido del dueño, con captura): en Ventanillas, «Agregar función» deja de ser un texto suelto
+  y pasa a botón, del alto de los chips. Con funciones ya puestas, queda un «+» al lado para agregar o quitar.
+  No pide nada al Backend. Pruebas, build y navegador (1366 y 390).
+
 - 26-dic-2026 — SPEC-76 v2 (pedido del dueño): el portero confirma antes de registrar. Tocar la ventanilla ya no manda
   a la persona: sale un tercer paso con quién es y a dónde va, cada dato con «Cambiar», y solo «Confirmar» registra.
   En el celular y la tableta los botones quedan pegados abajo. Un doble toque no registra ni repite. En la tableta, la

@@ -40,6 +40,28 @@ import VentanaDeVentanilla from './VentanaDeVentanilla'
 
 const TELEVISORES = direccionDeSeccion('sala', 'televisores')
 
+/** Va en la fila de los chips, con su misma altura: con nombre si no hay ninguna función, y solo el «+» si ya hay. */
+function BotonDeFunciones({ ventanilla, alTocar }: { ventanilla: PuestoDeLaSala; alTocar: () => void }) {
+  const vacia = ventanilla.funciones.length === 0
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      aria-label={`${vacia ? 'Agregar función a' : 'Cambiar las funciones de'} ${ventanilla.nombre}`}
+      title={vacia ? undefined : 'Agregar o quitar funciones'}
+      className={cn(
+        // El borde invisible de `before` agranda la zona para el dedo sin agrandar el botón.
+        'relative inline-flex h-[26px] items-center justify-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-white text-[13px] font-semibold text-slate-600 transition-colors before:absolute before:-inset-2 before:content-[""]',
+        'hover:border-solid hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+        vacia ? 'pl-2 pr-3' : 'w-[26px]',
+      )}
+    >
+      <Plus size={12} weight="bold" aria-hidden />
+      {vacia ? 'Agregar función' : null}
+    </button>
+  )
+}
+
 type Ventana =
   | { tipo: 'ventanilla'; sala: Sala | null; ventanilla: PuestoDeLaSala | null }
   | { tipo: 'datos'; sala: Sala }
@@ -298,13 +320,10 @@ function TarjetaDeLaSala({
               <p className="text-[13px] text-tinta-suave">
                 N.º {v.numero} · {!v.activo ? 'Desactivada' : v.ocupadoPor ? `La está usando ${v.ocupadoPor}` : 'Libre ahora'}
               </p>
-              {v.funciones.length > 0 ? (
-                <ChipsDeFunciones funciones={v.funciones} className="mt-1.5" />
-              ) : v.activo && catalogo.lista !== null ? (
-                <button type="button" onClick={() => alEditar(v)} className="mt-1 text-[13px] font-semibold text-violet-700 hover:underline">
-                  Agregar función
-                </button>
-              ) : null}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+                <ChipsDeFunciones funciones={v.funciones} className="contents" />
+                {v.activo && catalogo.lista !== null ? <BotonDeFunciones ventanilla={v} alTocar={() => alEditar(v)} /> : null}
+              </div>
             </div>
             <div className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">{asignable && v.activo ? <Asignar ventanilla={v} personas={personas} alCambiar={alCambiar} /> : null}</div>
             <Menu etiqueta={`Más opciones de ${v.nombre}`}>
