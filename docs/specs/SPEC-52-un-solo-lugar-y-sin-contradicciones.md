@@ -1,5 +1,7 @@
 # SPEC-52 — Un solo lugar para cada cosa y pantallas que no se contradicen
 
+> Cambiada por la SPEC-73 (25-dic-2026): los consultorios ya no tienen sala.
+
 Estado: hecha y probada en local (22-dic-2026). Aprobada por el dueño por escrito ese día. Contrato:
 SPEC-46 del Backend (`isDesk` en `/offices`, `isAdmissions` en `/services` y los
 rechazos nuevos, que se muestran con su mensaje).

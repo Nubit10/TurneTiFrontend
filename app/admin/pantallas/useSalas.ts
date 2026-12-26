@@ -2,9 +2,9 @@
 
 /**
  * Los datos de la pestaña Televisores (SPEC-34, SPEC-43): `GET /rooms` (todo:
- * salas, sus consultorios, televisores, aparatos, PIN, diseño), el aviso de
- * consultorios sin televisor y el catalogo (servicios y consultorios) para
- * «Qué muestra» y «Agregar consultorios».
+ * salas, sus ventanillas, televisores, aparatos, PIN, diseño), el aviso de lo
+ * que no sale en ningun televisor y el catalogo (servicios y consultorios) para
+ * «Qué muestra».
  *
  * Se relee: al abrir, tras cada accion, cada 30 s con la pestaña a la vista
  * (el punto "En linea" no lo avisa el canal) y tras `screen.changed` (el canal
@@ -16,23 +16,17 @@ import { pedir } from '@/lib/api/cliente'
 import { useRecargaEnVivo } from '@/lib/hooks'
 import { pedirConsultorios, pedirServicios } from '@/lib/api/catalogos-del-backend'
 import { RUTA_CONSULTORIOS_SIN_TELEVISOR, RUTA_SALAS } from '@/lib/contratos/salas'
-import {
-  avisoDesdeElBackend,
-  salaDeCadaConsultorio,
-  salasDesdeElBackend,
-  type AvisoDeConsultoriosSinTelevisor,
-  type Sala,
-} from '@/lib/pantallas/salas-del-backend'
+import { consultoriosDelCatalogo, lugaresSinTelevisor, ventanillasDeLasSalas, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import { avisoDesdeElBackend, salasDesdeElBackend, type AvisoSinTelevisor, type Sala } from '@/lib/pantallas/salas-del-backend'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
-import type { ConsultorioElegible } from './SelectorDeConsultorios'
 
 export const MS_REFRESCO_DE_SALAS = 30_000
 
-const SIN_AVISO: AvisoDeConsultoriosSinTelevisor = { aplica: false, consultorios: [] }
+const SIN_AVISO: AvisoSinTelevisor = { aplica: false, lugares: [] }
 
 export interface CatalogoDeTelevisores {
   servicios: Servicio[]
-  /** `GET /offices?all=true`, con las ventanillas de admisiones (se quitan al elegir). */
+  /** `GET /offices?all=true`, con las ventanillas (se quitan: salen de sus salas). */
   consultorios: Modulo[]
 }
 
@@ -45,37 +39,17 @@ async function leerCatalogo(): Promise<CatalogoDeTelevisores> {
   return { servicios, consultorios }
 }
 
-/** Los consultorios que se pueden poner en una sala o un televisor: sin las ventanillas de admisiones, con su sala. */
-export function consultoriosElegibles(catalogo: CatalogoDeTelevisores, salas: readonly Sala[]): ConsultorioElegible[] {
-  const deAdmisiones = new Set(catalogo.servicios.filter((s) => s.esAdmisiones).map((s) => s.id))
-  const salaDe = salaDeCadaConsultorio(salas)
-  const nombreDeSala = new Map(salas.map((s) => [s.id, s.nombre]))
-  return catalogo.consultorios
-    .filter((c) => !c.esVentanilla && !(c.servicioId && deAdmisiones.has(c.servicioId)))
-    .map((c) => {
-      const sala = salaDe.get(c.id) ?? (c.salaId && nombreDeSala.has(c.salaId) ? { id: c.salaId, nombre: nombreDeSala.get(c.salaId) ?? '' } : null)
-      return {
-        id: c.id,
-        nombre: c.nombre,
-        numero: c.numero ?? null,
-        servicio: catalogo.servicios.find((s) => s.id === c.servicioId)?.nombre ?? null,
-        activo: c.activo,
-        sala,
-      }
-    })
-}
-
 /** A los que puede enviar una admisionista (SPEC-47): sin ventanillas ni servicios por orden de llegada (la API los rechaza). */
-export function consultoriosParaEnviar(catalogo: CatalogoDeTelevisores, salas: readonly Sala[]): ConsultorioElegible[] {
+export function consultoriosParaEnviar(catalogo: CatalogoDeTelevisores): LugarQueLlama[] {
   const porOrden = new Set(catalogo.servicios.filter((s) => s.modoFila === 'COMPARTIDA').map((s) => s.id))
   const fuera = new Set(catalogo.consultorios.filter((c) => c.servicioId && porOrden.has(c.servicioId)).map((c) => c.id))
-  return consultoriosElegibles(catalogo, salas).filter((c) => !fuera.has(c.id))
+  return consultoriosDelCatalogo(catalogo.consultorios, catalogo.servicios).filter((c) => !fuera.has(c.id))
 }
 
 export function useSalas() {
   const [estado, setEstado] = useState<EstadoDeSalas>({ tipo: 'cargando' })
   const [salas, setSalas] = useState<Sala[]>([])
-  const [aviso, setAviso] = useState<AvisoDeConsultoriosSinTelevisor>(SIN_AVISO)
+  const [aviso, setAviso] = useState<AvisoSinTelevisor>(SIN_AVISO)
   const [catalogo, setCatalogo] = useState<CatalogoDeTelevisores>(CATALOGO_VACIO)
   const vigente = useRef(0)
 
@@ -97,12 +71,11 @@ export function useSalas() {
     }
   }, [])
 
-  /** El catalogo se relee tras mover consultorios entre salas (cambia su `roomId`). */
   const recargarCatalogo = useCallback(async () => {
     try {
       setCatalogo(await leerCatalogo())
     } catch {
-      // Sin catalogo, «Elegir consultorios» dice que no hay; lo demas sigue.
+      // Sin catalogo, «Qué muestra» solo ofrece las ventanillas; lo demas sigue.
     }
   }, [])
 
@@ -136,7 +109,9 @@ export function useSalas() {
     setSalas(cambio)
   }, [])
 
-  const elegibles = useMemo(() => consultoriosElegibles(catalogo, salas), [catalogo, salas])
+  /** Todo lo que puede mostrar un televisor: los consultorios y las ventanillas del negocio. */
+  const lugares = useMemo(() => [...consultoriosDelCatalogo(catalogo.consultorios, catalogo.servicios), ...ventanillasDeLasSalas(salas)], [catalogo, salas])
+  const sinTelevisor = useMemo(() => new Set(lugaresSinTelevisor(lugares, salas).map((l) => l.id)), [lugares, salas])
 
-  return { estado, salas, aviso, catalogo, consultorios: elegibles, recargar, recargarCatalogo, cambiarSalas }
+  return { estado, salas, aviso, lugares, sinTelevisor, recargar, cambiarSalas }
 }

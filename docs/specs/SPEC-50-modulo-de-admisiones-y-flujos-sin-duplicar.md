@@ -1,5 +1,7 @@
 # SPEC-50 — Módulo de Admisiones y flujos sin duplicar
 
+> Cambiada por la SPEC-73 (25-dic-2026): los consultorios y las ventanillas se marcan uno por uno en el televisor.
+
 Estado: hecha y probada en local (22-dic-2026); falta que la API del 3010 pase a
 la fase 2. El dueño lo pidió por escrito el 22-dic-2026.
 Alcance: Ajustes > Sala, Televisores, Usuarios, Consultorios, el menú, la pantalla

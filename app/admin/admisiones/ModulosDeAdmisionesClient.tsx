@@ -7,7 +7,8 @@
  *
  * Un modulo es una sala con ventanillas (`desks` en la API) y en pantalla se
  * dice «sala», como en Televisores. Sus televisores se
- * vinculan en Televisores; aqui solo se avisa si ninguno muestra admisiones.
+ * vinculan en Televisores, y alli se marca que ventanillas muestra cada uno;
+ * aqui solo se dice en cuales sale cada una (SPEC-73).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -28,6 +29,7 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { rutaDelPuesto } from '@/lib/contratos/admisiones'
 import { rutaDeLaSala } from '@/lib/contratos/salas'
 import { pisosExistentes } from '@/lib/pantallas/diseno-del-televisor'
+import { nombreDelTelevisor, televisoresParaElegir, televisoresQueMuestran } from '@/lib/pantallas/que-muestra'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
@@ -47,7 +49,7 @@ type Ventana =
 type CambiarVentanilla = (ventanilla: PuestoDeLaSala, cuerpo: Record<string, unknown> | null, aviso: string) => Promise<void>
 
 /** Al quitar el modulo, la sala tambien se borra solo si no le queda nada mas. */
-const quedaVacia = (sala: Sala) => sala.televisores.length === 0 && sala.consultorios.length === 0
+const quedaVacia = (sala: Sala) => sala.televisores.length === 0
 
 export default function ModulosDeAdmisionesClient() {
   const { estado, salas, recargar } = useSalas()
@@ -156,6 +158,7 @@ export default function ModulosDeAdmisionesClient() {
           <TarjetaDelModulo
             key={sala.id}
             sala={sala}
+            salas={salas}
             personas={personas}
             asignable={asignable}
             alAgregar={() => setVentana({ tipo: 'ventanilla', sala, ventanilla: null })}
@@ -204,7 +207,7 @@ export default function ModulosDeAdmisionesClient() {
           ventana?.tipo === 'quitar-modulo'
             ? quedaVacia(ventana.sala)
               ? `Se borra la sala «${ventana.sala.nombre}» con sus ventanillas.`
-              : `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas, y la sala queda con sus televisores y consultorios.`
+              : `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas, y la sala queda con sus televisores.`
             : ''
         }
         confirmLabel="Quitar ventanillas"
@@ -216,6 +219,7 @@ export default function ModulosDeAdmisionesClient() {
 
 function TarjetaDelModulo({
   sala,
+  salas,
   personas,
   asignable,
   alAgregar,
@@ -225,6 +229,8 @@ function TarjetaDelModulo({
   alCambiar,
 }: {
   sala: Sala
+  /** Todas: una ventanilla puede salir en el televisor de otra sala. */
+  salas: readonly Sala[]
   personas: Personas
   asignable: boolean
   alAgregar: () => void
@@ -234,7 +240,11 @@ function TarjetaDelModulo({
   alCambiar: CambiarVentanilla
 }) {
   const activas = sala.puestos.filter((p) => p.activo)
-  const televisores = sala.televisores.filter((t) => t.admisiones && !t.publicidad)
+  const televisores = televisoresParaElegir(salas)
+  const saleEn = (ventanilla: PuestoDeLaSala) =>
+    televisoresQueMuestran([ventanilla.id], salas)
+      .map((t) => nombreDelTelevisor(t, televisores))
+      .join(', ')
   return (
     <section aria-label={sala.nombre} className="rounded-2xl border border-borde bg-superficie">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-borde px-5 py-4">
@@ -283,6 +293,12 @@ function TarjetaDelModulo({
               <p className="text-[13px] text-tinta-suave">
                 N.º {v.numero} · {!v.activo ? 'Desactivada' : v.ocupadoPor ? `La está usando ${v.ocupadoPor}` : 'Libre ahora'}
               </p>
+              {v.activo ? (
+                <p className={cn('mt-0.5 flex items-start gap-1.5 text-[13px]', saleEn(v) ? 'text-tinta-suave' : 'font-medium text-amber-800')}>
+                  <Television size={15} aria-hidden className="mt-0.5 shrink-0" />
+                  <span className="min-w-0 break-words">{saleEn(v) ? `Sale en ${saleEn(v)}` : 'No sale en ningún televisor'}</span>
+                </p>
+              ) : null}
             </div>
             <div className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">{asignable && v.activo ? <Asignar ventanilla={v} personas={personas} alCambiar={alCambiar} /> : null}</div>
             <Menu etiqueta={`Más opciones de ${v.nombre}`}>
@@ -329,11 +345,10 @@ function TarjetaDelModulo({
         ))}
       </ul>
 
-      <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-[13px]', televisores.length ? 'text-tinta-suave' : 'text-amber-800')}>
-        <Television size={16} aria-hidden />
-        {televisores.length ? `Sus llamados salen en: ${televisores.map((t) => t.nombre).join(', ')}.` : 'Ningún televisor muestra los llamados de estas ventanillas.'}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-[13px] text-tinta-suave">
+        {televisores.length ? 'Lo que muestra cada televisor se marca en Televisores.' : 'Todavía no hay ningún televisor que muestre turnos.'}
         <Link href={TELEVISORES} className="font-semibold text-brand-700 hover:underline">
-          {televisores.length ? 'Ver televisores' : 'Vincular un televisor'}
+          {televisores.length ? 'Ir a Televisores' : 'Vincular un televisor'}
         </Link>
       </p>
     </section>

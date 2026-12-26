@@ -432,7 +432,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
       const id = texto(o, ['id'])
       const nombre = texto(o, ['name'])
       if (!id || !nombre) return []
-      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), salaId: texto(o, ['roomId']), ...(o.isDesk === true ? { esVentanilla: true } : {}) }]
+      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), ...(o.isDesk === true ? { esVentanilla: true } : {}) }]
     })
 }
 
@@ -441,7 +441,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
  * campos. Al crear, lo vacio no se manda; al editar, `null` lo quita.
  */
 export function cuerpoDeConsultorio(
-  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null; activo?: boolean; salaId?: string | null },
+  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null; activo?: boolean; televisorIds?: readonly string[] },
   nuevo: boolean,
 ): Objeto {
   const cuerpo: Objeto = {}
@@ -449,9 +449,10 @@ export function cuerpoDeConsultorio(
   if (datos.nombre !== undefined) cuerpo.name = datos.nombre
   if (datos.servicioId !== undefined) cuerpo.serviceId = datos.servicioId
   if (datos.activo !== undefined) cuerpo.isActive = datos.activo
-  if (va(datos.salaId)) cuerpo.roomId = datos.salaId
   if (va(datos.numero)) cuerpo.number = datos.numero
   if (va(datos.nombreEnPantalla)) cuerpo.screenName = datos.nombreEnPantalla
+  // Solo al crear: despues se decide en cada televisor (SPEC-73).
+  if (nuevo && datos.televisorIds) cuerpo.screenIds = [...datos.televisorIds]
   return cuerpo
 }
 

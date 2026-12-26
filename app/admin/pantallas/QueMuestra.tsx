@@ -1,249 +1,155 @@
 'use client'
 
 /**
- * Qué muestra un televisor (SPEC-43, SPEC-47, SPEC-50): consultorios,
- * admisiones o las dos cosas.
+ * Qué muestra un televisor (SPEC-73): una sola lista con dos grupos,
+ * Consultorios y Ventanillas, que se marcan uno por uno o todos a la vez, estén
+ * en la sala que estén. Es la misma al vincularlo y al configurarlo.
  *
- *   - Al crearlo (`ElegirQueMuestra`): se elige de qué es con tres tarjetas,
- *     sin nada marcado de antemano.
- *   - Ya creado (`QueMuestra`): cada cosa con su interruptor, que se enciende y
- *     se apaga cuando se quiera. Solo no se guarda sin ninguna de las dos.
- *
- * Consultorios abre las tres opciones de siempre (los de su sala, elegirlos,
- * todos). Admisiones muestra las ventanillas de la sala.
+ * Puede quedar vacía: se avisa, pero no impide guardar.
  */
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { type ReactNode } from 'react'
-import { Buildings, CheckSquare, DoorOpen, Headset, SquaresFour, Stethoscope } from '@phosphor-icons/react'
-import { Interruptor } from '@/components/admin/Campos'
+import { Headset, Stethoscope, WarningCircle, type Icon } from '@phosphor-icons/react'
+import { Entrada } from '@/components/admin/Campos'
+import { Casilla } from '@/components/ui/casilla'
+import { cambiarLugares, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
 import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
+import { numeroDelNombre } from '@/lib/turnos/nombre-consultorio'
 import { cn } from '@/lib/ui'
-import { problemaDeLoQueMuestra, type LoQueMuestraElTelevisor, type Sala } from '@/lib/pantallas/salas-del-backend'
-import SelectorDeConsultorios, { type ConsultorioElegible } from './SelectorDeConsultorios'
 
-export interface LoQueMuestra {
-  muestra: LoQueMuestraElTelevisor
-  consultorioIds: string[]
-  admisiones: boolean
-  /** Lo que mostraba antes de apagar Consultorios; no se guarda en el servidor. */
-  anterior?: LoQueMuestraElTelevisor
+/** Desde este número de lugares sale el buscador. */
+const CON_BUSCADOR = 8
+
+const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
+
+interface Props {
+  lugares: readonly LugarQueLlama[]
+  /** Lo marcado. */
+  valor: readonly string[]
+  onChange: (lugarIds: string[]) => void
+  /** Los que ningún televisor muestra: llevan una marca para encontrarlos. */
+  sinTelevisor: ReadonlySet<string>
 }
 
-/** Lo que impide guardar; null = se puede. */
-export function problemaDe(valor: LoQueMuestra): string | null {
-  return problemaDeLoQueMuestra(valor.muestra, valor.consultorioIds, valor.admisiones)
-}
+export default function QueMuestra({ lugares, valor, onChange, sinTelevisor }: Props) {
+  const [busqueda, setBusqueda] = useState('')
+  const marcados = useMemo(() => new Set(valor), [valor])
+  const buscado = busqueda.trim()
+  const filtrados = useMemo(() => {
+    const q = sinTildes(buscado)
+    return q ? lugares.filter((l) => sinTildes(`${l.nombre} ${l.numero ?? ''} ${l.servicio ?? ''} ${l.sala ?? ''}`).includes(q)) : lugares
+  }, [lugares, buscado])
 
-interface Comunes {
-  /** La sala del televisor. */
-  sala: Pick<Sala, 'nombre' | 'consultorios' | 'puestos'> | null
-  consultorios: readonly ConsultorioElegible[]
-  /** «Cambiar los consultorios de la sala»; sin él no sale el enlace. */
-  alCambiarLosDeLaSala?: () => void
-}
-
-const OPCIONES = [
-  { valor: 'sala', titulo: 'Los de su sala', ayuda: 'También los que se agreguen después a la sala.', Icono: DoorOpen },
-  { valor: 'consultorios', titulo: 'Elegir consultorios', ayuda: 'Solo los que marques, estén en la sala que estén.', Icono: CheckSquare },
-  { valor: 'todo', titulo: 'Todos los del negocio', ayuda: 'También los que se creen después.', Icono: Buildings },
-] as const
-
-// --- Al crear el televisor --------------------------------------------------------------------
-
-const TIPOS = [
-  { titulo: 'Solo consultorios', ayuda: 'Los médicos llaman aquí.', Icono: Stethoscope, consultorios: true, admisiones: false },
-  { titulo: 'Solo ventanillas', ayuda: 'Las admisionistas llaman aquí.', Icono: Headset, consultorios: false, admisiones: true },
-  { titulo: 'Las dos cosas', ayuda: 'Consultorios y ventanillas.', Icono: SquaresFour, consultorios: true, admisiones: true },
-] as const
-
-/** `valor: null` = aún no se elige: no se puede crear. */
-export function ElegirQueMuestra({ valor, onChange, ...resto }: Comunes & { valor: LoQueMuestra | null; onChange: (valor: LoQueMuestra) => void }) {
-  const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
-  return (
-    <div className="space-y-4">
-      <div role="radiogroup" aria-label="Qué muestra el televisor" className="grid gap-2.5 sm:grid-cols-3">
-        {TIPOS.map((tipo) => {
-          const elegida = valor !== null && (valor.muestra !== 'ninguno') === tipo.consultorios && valor.admisiones === tipo.admisiones
-          return (
-            <TarjetaDeOpcion
-              key={tipo.titulo}
-              titulo={tipo.titulo}
-              ayuda={tipo.ayuda}
-              Icono={tipo.Icono}
-              elegida={elegida}
-              onClick={() =>
-                onChange({
-                  consultorioIds: valor?.consultorioIds ?? [],
-                  muestra: !tipo.consultorios ? 'ninguno' : valor && valor.muestra !== 'ninguno' ? valor.muestra : 'sala',
-                  admisiones: tipo.admisiones,
-                })
-              }
-            />
-          )
-        })}
-      </div>
-      <p className="text-[13px] leading-5 text-tinta-suave">Lo puedes cambiar cuando quieras.</p>
-      {valor && valor.muestra !== 'ninguno' ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
-      {valor?.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
-    </div>
-  )
-}
-
-// --- Ya creado --------------------------------------------------------------------------------
-
-export default function QueMuestra({ valor, onChange, ...resto }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void }) {
-  const conConsultorios = valor.muestra !== 'ninguno'
-  const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
+  const cambiar = (ids: readonly string[], marcar: boolean) => onChange(cambiarLugares(valor, ids, marcar, lugares))
+  const grupo = (esVentanilla: boolean) => ({
+    todos: lugares.filter((l) => l.esVentanilla === esVentanilla),
+    visibles: filtrados.filter((l) => l.esVentanilla === esVentanilla),
+  })
+  const comunes = { marcados, cambiar, sinTelevisor, buscando: buscado !== '' }
 
   return (
     <div className="space-y-4">
-      <Bloque
-        icono={<Stethoscope size={24} weight={conConsultorios ? 'fill' : 'regular'} aria-hidden />}
-        titulo="Consultorios"
-        ayuda="Las personas van directo al consultorio."
-        activo={conConsultorios}
-        onChange={(encender) => onChange(encender ? { ...valor, muestra: valor.anterior ?? 'sala' } : { ...valor, muestra: 'ninguno', anterior: valor.muestra })}
-      >
-        {conConsultorios ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
-      </Bloque>
-
-      <Bloque
-        icono={<Headset size={24} weight={valor.admisiones ? 'fill' : 'regular'} aria-hidden />}
-        titulo="Ventanillas"
-        ayuda="Las de su sala."
-        activo={valor.admisiones}
-        onChange={(admisiones) => onChange({ ...valor, admisiones })}
-      >
-        {valor.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
-      </Bloque>
-    </div>
-  )
-}
-
-// --- Piezas -----------------------------------------------------------------------------------
-
-function TarjetaDeOpcion({ titulo, ayuda, Icono, elegida, onClick }: { titulo: string; ayuda: string; Icono: typeof DoorOpen; elegida: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={elegida}
-      onClick={onClick}
-      className={cn(
-        'flex items-start gap-2.5 rounded-xl border-2 p-3 text-left transition-colors',
-        elegida ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50',
-      )}
-    >
-      <Icono size={20} weight={elegida ? 'fill' : 'regular'} className={cn('mt-0.5 shrink-0', elegida ? 'text-brand-700' : 'text-slate-500')} aria-hidden />
-      <span>
-        <span className="block text-sm font-semibold text-tinta">{titulo}</span>
-        <span className="mt-0.5 block text-xs leading-5 text-tinta-suave">{ayuda}</span>
-      </span>
-    </button>
-  )
-}
-
-function OpcionesDeConsultorios({ valor, onChange, sala, consultorios, alCambiarLosDeLaSala }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void }) {
-  const problema = problemaDe(valor)
-  return (
-    <div className="space-y-3">
-      <div role="radiogroup" aria-label="Qué consultorios muestra" className="grid gap-2.5 sm:grid-cols-3">
-        {OPCIONES.map((o) => (
-          <TarjetaDeOpcion key={o.valor} titulo={o.titulo} ayuda={o.ayuda} Icono={o.Icono} elegida={valor.muestra === o.valor} onClick={() => onChange({ ...valor, muestra: o.valor })} />
-        ))}
-      </div>
-      {valor.muestra === 'sala' ? <ConsultoriosDeSuSala sala={sala} alCambiar={alCambiarLosDeLaSala} /> : null}
-      {valor.muestra === 'consultorios' ? (
-        <>
-          <SelectorDeConsultorios consultorios={consultorios} elegidos={valor.consultorioIds} onChange={(consultorioIds) => onChange({ ...valor, consultorioIds })} />
-          {problema ? (
-            <p role="alert" className="text-sm font-medium text-red-600">
-              {problema}
-            </p>
-          ) : null}
-        </>
+      {valor.length === 0 ? (
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-5 text-amber-900">
+          <WarningCircle size={18} weight="fill" className="mt-px shrink-0 text-amber-600" aria-hidden />
+          Sin nada marcado, este televisor no muestra ningún llamado.
+        </p>
       ) : null}
+      {lugares.length >= CON_BUSCADOR ? (
+        <Entrada type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar por nombre, número, servicio o sala" aria-label="Buscar consultorio o ventanilla" />
+      ) : null}
+      {buscado && filtrados.length === 0 ? <p className="text-sm text-tinta-suave">Ningún consultorio ni ventanilla coincide con «{buscado}».</p> : null}
+      <Grupo titulo="Consultorios" cuales="todos" Icono={Stethoscope} {...grupo(false)} {...comunes} vacio="Todavía no hay consultorios." crear={{ texto: 'Crear consultorio', href: '/admin/modulos' }} />
+      <Grupo titulo="Ventanillas" cuales="todas" Icono={Headset} {...grupo(true)} {...comunes} vacio="Todavía no hay ventanillas." crear={{ texto: 'Crear ventanilla', href: SECCION_MODULOS_DE_ADMISIONES }} />
     </div>
   )
 }
 
-function NotaDeVentanillas({ ventanillas }: { ventanillas: readonly { nombre: string }[] }) {
-  if (ventanillas.length > 0) return <p className="text-sm text-slate-600">Llaman aquí: {enLista(ventanillas.map((v) => v.nombre))}.</p>
-  return (
-    <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-      Esta sala aún no tiene ventanillas: hasta que las crees en{' '}
-      <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold underline underline-offset-2">
-        Ventanillas
-      </Link>{' '}
-      no saldrá ninguno de sus llamados.
-    </p>
-  )
-}
-
-/** "Ventanilla 1, Ventanilla 2 y Caja"; si todas son "Ventanilla N", "Ventanilla 1, 2 y 3". */
-function enLista(nombres: string[]): string {
-  const numeros = nombres.map((n) => /^Ventanilla (\d+)$/.exec(n)?.[1])
-  const partes = nombres.length > 1 && numeros.every(Boolean) ? [`Ventanilla ${numeros[0]}`, ...(numeros.slice(1) as string[])] : nombres
-  return partes.length < 2 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
-}
-
-function Bloque({
-  icono,
+function Grupo({
   titulo,
-  ayuda,
-  activo,
-  onChange,
-  children,
+  cuales,
+  Icono,
+  todos,
+  visibles,
+  marcados,
+  cambiar,
+  sinTelevisor,
+  buscando,
+  vacio,
+  crear,
 }: {
-  icono: ReactNode
   titulo: string
-  ayuda: string
-  activo: boolean
-  onChange: (activo: boolean) => void
-  children?: ReactNode
+  /** «Marcar todos» o «Marcar todas». */
+  cuales: 'todos' | 'todas'
+  Icono: Icon
+  todos: readonly LugarQueLlama[]
+  visibles: readonly LugarQueLlama[]
+  marcados: ReadonlySet<string>
+  cambiar: (ids: readonly string[], marcar: boolean) => void
+  sinTelevisor: ReadonlySet<string>
+  buscando: boolean
+  vacio: string
+  crear: { texto: string; href: string }
 }) {
+  if (buscando && visibles.length === 0) return null
+  const cuantos = todos.filter((l) => marcados.has(l.id)).length
+  const estanTodos = visibles.length > 0 && visibles.every((l) => marcados.has(l.id))
   return (
-    <section aria-label={titulo} className={cn('rounded-2xl border bg-white transition-colors', activo ? 'border-brand-300' : 'border-borde')}>
-      <div className="flex items-center gap-3 px-4 py-3.5">
-        <span className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-xl', activo ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-400')}>{icono}</span>
-        <div className="min-w-0 flex-1">
-          <p className={cn('font-semibold', activo ? 'text-tinta' : 'text-slate-600')}>{titulo}</p>
-          <p className="text-[13px] leading-5 text-tinta-suave">{ayuda}</p>
-        </div>
-        <Interruptor activo={activo} onChange={onChange} etiqueta={`Mostrar ${titulo.toLowerCase()}`} />
+    <section aria-label={titulo} className="overflow-hidden rounded-xl border border-borde bg-white">
+      <div className="flex min-h-12 items-center gap-2 border-b border-borde bg-canvas py-1.5 pl-4 pr-2">
+        <Icono size={18} className="shrink-0 text-slate-500" aria-hidden />
+        <h4 className="min-w-0 flex-1 text-sm font-semibold text-tinta">
+          {titulo}
+          {todos.length ? (
+            <span className="ml-1.5 font-normal tabular-nums text-tinta-suave">
+              {cuantos} de {todos.length}
+            </span>
+          ) : null}
+        </h4>
+        {todos.length ? (
+          <button
+            type="button"
+            onClick={() => cambiar(visibles.map((l) => l.id), !estanTodos)}
+            className="min-h-9 shrink-0 rounded-lg px-3 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          >
+            {estanTodos ? `Quitar ${cuales}` : `Marcar ${cuales}`}
+          </button>
+        ) : null}
       </div>
-      {children ? <div className="border-t border-borde px-4 py-4">{children}</div> : null}
+      {todos.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-tinta-suave">
+          {vacio}{' '}
+          <Link href={crear.href} className="font-semibold text-brand-700 hover:underline">
+            {crear.texto}
+          </Link>
+        </p>
+      ) : (
+        <ul className="grid gap-2 p-3 sm:grid-cols-2">
+          {visibles.map((l) => (
+            <li key={l.id}>
+              <Lugar lugar={l} marcado={marcados.has(l.id)} suelto={sinTelevisor.has(l.id)} onChange={(marcar) => cambiar([l.id], marcar)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
 
-function ConsultoriosDeSuSala({ sala, alCambiar }: { sala: Comunes['sala']; alCambiar?: () => void }) {
-  const deLaSala = sala?.consultorios ?? []
+function Lugar({ lugar, marcado, suelto, onChange }: { lugar: LugarQueLlama; marcado: boolean; suelto: boolean; onChange: (marcar: boolean) => void }) {
+  const detalle = [
+    lugar.esVentanilla ? lugar.sala : lugar.servicio,
+    lugar.numero !== null && numeroDelNombre(lugar.nombre) !== lugar.numero ? `N.º ${lugar.numero}` : null,
+    lugar.activo ? null : 'Inactivo',
+  ].filter(Boolean)
   return (
-    <div className="rounded-xl border border-borde bg-canvas px-4 py-3">
-      {deLaSala.length === 0 ? (
-        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Esta sala aún no tiene consultorios: el televisor no mostrará sus turnos.
-        </p>
-      ) : (
-        <>
-          <p className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-400">Consultorios de {sala?.nombre ?? 'la sala'}</p>
-          <ul className="mt-2 flex flex-wrap gap-1.5">
-            {deLaSala.map((c) => (
-              <li key={c.id} className={cn('rounded-md bg-white px-2 py-1 text-xs text-slate-600 ring-1 ring-borde', !c.activo && 'text-slate-400')}>
-                {c.numero !== null ? <strong className="font-mono">{c.numero} · </strong> : null}
-                {c.nombre}
-                {c.servicio ? <span className="text-slate-400"> · {c.servicio}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {alCambiar ? (
-        <button type="button" onClick={alCambiar} className="mt-2 text-sm font-semibold text-brand-700 hover:underline">
-          Cambiar los consultorios de la sala
-        </button>
-      ) : null}
-    </div>
+    <label className="flex h-full min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 transition-colors hover:border-slate-300 hover:bg-slate-50 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+      <Casilla checked={marcado} onChange={(e) => onChange(e.target.checked)} aria-label={lugar.nombre} />
+      <span className="min-w-0 flex-1">
+        <span className={cn('block break-words text-sm font-medium leading-5', lugar.activo ? 'text-tinta' : 'text-slate-500')}>{lugar.nombre}</span>
+        {detalle.length ? <span className="block break-words text-xs leading-4 text-tinta-suave">{detalle.join(' · ')}</span> : null}
+      </span>
+      {suelto && !marcado ? <span className="shrink-0 rounded-md bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Sin televisor</span> : null}
+    </label>
   )
 }

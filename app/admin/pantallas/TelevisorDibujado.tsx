@@ -184,8 +184,8 @@ export function MarcoDeTelevisor({ children, className }: { children: React.Reac
 
 interface PropsDeTarjeta {
   televisor: TelevisorDeLaSala
-  /** "Consultorios y ventanillas" / "2 consultorios elegidos" / "Ventanillas". */
-  queMuestra: string[]
+  /** "5 consultorios y 2 ventanillas". */
+  queMuestra: string
   muestras: MuestrasDelContenido
   alAbrir: () => void
   alVincularAparato?: () => void
@@ -193,7 +193,6 @@ interface PropsDeTarjeta {
 
 /** El televisor en la lista de su sala. */
 export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, alAbrir, alVincularAparato }: PropsDeTarjeta) {
-  const texto = queMuestra.join(' · ')
   return (
     <div className="group flex h-full w-[252px] flex-col gap-2.5 rounded-2xl border border-borde bg-superficie p-3 shadow-sm transition hover:border-slate-300 hover:shadow-md">
       <button
@@ -223,9 +222,7 @@ export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, a
             <span className="truncate">Sin turnos · {resumenDelDiseno(televisor.diseno)}</span>
           </p>
         ) : (
-          <p className="mt-0.5 truncate text-xs text-tinta-suave" title={texto}>
-            Muestra: {texto}
-          </p>
+          <p className={cn('mt-0.5 text-xs', televisor.lugarIds.length ? 'text-tinta-suave' : 'font-medium text-amber-800')}>Muestra: {queMuestra.charAt(0).toLocaleLowerCase('es') + queMuestra.slice(1)}</p>
         )}
       </div>
       {!televisor.vinculado && alVincularAparato ? (

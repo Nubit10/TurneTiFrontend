@@ -80,7 +80,7 @@ test('Vincular televisor: el televisor creado y el aparato que se conecto', () =
   // SPEC-43: agregar un aparato lleva el nombre solo si se escribio.
   assert.deepEqual(cuerpoDeAgregarAparato('482193', '  '), { code: '482193' })
   assert.deepEqual(cuerpoDeAgregarAparato('482193', ' Pared sur '), { code: '482193', name: 'Pared sur' })
-  assert.deepEqual(cuerpoDeVincularEnLaSala('482193', ' TV 1 ', { show: 'room' }, 'Norte'), { code: '482193', name: 'TV 1', deviceName: 'Norte', show: 'room' })
+  assert.deepEqual(cuerpoDeVincularEnLaSala('482193', ' TV 1 ', { officeIds: ['o1'] }, 'Norte'), { code: '482193', name: 'TV 1', deviceName: 'Norte', officeIds: ['o1'] })
 })
 
 test('el emparejamiento no es una ruta con el token del televisor', () => {

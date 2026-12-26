@@ -24,7 +24,7 @@
  *
  * Ventanillas de admisiones (seccion `screens`; pantalla Ventanillas, SPEC-50):
  *   GET    /api/rooms                 cada sala trae `desks[]` y `admissionsWaiting`
- *   POST   /api/rooms/:id/desks       { number, name?, userId? } -> 201 { room }
+ *   POST   /api/rooms/:id/desks       { number, name?, userId?, screenIds? } -> 201 { room }
  *   PATCH  /api/desks/:id             { name?, number?, isActive?, roomId?, userId?: uuid | null } -> { room }
  *        `userId` (SPEC-44 del Backend) = la admisionista que la atiende: una persona, una
  *        ventanilla (asignarla la saca de la otra); null la suelta. 400 si no es una admisionista

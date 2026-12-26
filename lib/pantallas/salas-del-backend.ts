@@ -1,15 +1,14 @@
 /**
  * Las salas y sus televisores contra el Backend (SPEC-34, SPEC-43): traduce
- * `GET /rooms`, lo que muestra cada televisor, sus aparatos, los consultorios
- * de cada sala, la columna "Servicio", el diseño y el contenido de cada
- * televisor, y `screen` de la foto del televisor, entre el Backend (en ingles)
- * y los tipos en español del panel y de `/tv`.
+ * `GET /rooms`, sus aparatos, el diseño y el contenido de cada televisor, y
+ * `screen` de la foto del televisor, entre el Backend (en ingles) y los tipos
+ * en español del panel y de `/tv`. Lo que muestra cada uno, en `que-muestra.ts`.
  *
  * TypeScript puro: sin red ni React. Contrato: `lib/contratos/salas.ts`.
  * Pruebas en `tests/salas-del-backend.test.mjs`.
  */
 import { puestosDeLaSalaDesdeBackend, type PuestoDeLaSala } from '@/lib/admisiones/backend'
-import type { ContenidoDelBackend, DisenoDelBackend, LoQueMuestraElTelevisorDelBackend, RegionDelBackend } from '@/lib/contratos/salas'
+import type { ContenidoDelBackend, DisenoDelBackend, RegionDelBackend } from '@/lib/contratos/salas'
 import { CONTENIDO_DE_FABRICA, DISENO_DE_FABRICA, SECCIONES, esDePublicidad, type ContenidoDelTelevisor, type DisenoDelTelevisor, type Region } from './diseno-del-televisor'
 
 type Objeto = Record<string, unknown>
@@ -24,9 +23,6 @@ const fecha = (valor: unknown): string | null => {
 const numero = (valor: unknown): number | null => (typeof valor === 'number' && Number.isFinite(valor) ? valor : null)
 
 // --- Tipos del panel ----------------------------------------------------------------
-
-/** 'sala' = los consultorios de su sala (de fabrica); 'consultorios' = los elegidos; 'todo' = todos los del negocio; 'ninguno' = solo admisiones. */
-export type LoQueMuestraElTelevisor = 'sala' | 'consultorios' | 'todo' | 'ninguno'
 
 /** Un aparato fisico del televisor (hasta 3, SPEC-43). */
 export interface AparatoDelTelevisor {
@@ -51,11 +47,8 @@ export interface TelevisorDeLaSala {
   posicion: number
   /** Para dictarlo. null = televisor viejo migrado: "Crear PIN". */
   pin: string | null
-  muestra: LoQueMuestraElTelevisor
-  /** Solo con `muestra: 'consultorios'`. */
-  consultorioIds: string[]
-  /** Muestra las ventanillas de admisiones de su sala (SPEC-47; de fabrica, si). */
-  admisiones: boolean
+  /** Todo lo que muestra: consultorios y ventanillas (SPEC-73). */
+  lugarIds: string[]
   /** Del mas viejo al mas nuevo. */
   aparatos: AparatoDelTelevisor[]
   aparatosConectados: number
@@ -72,16 +65,6 @@ export interface TelevisorDeLaSala {
   creadoEn: string | null
 }
 
-/** Un consultorio de la sala (sin los puestos de admision). */
-export interface ConsultorioDeLaSala {
-  id: string
-  nombre: string
-  numero: number | null
-  servicioId: string | null
-  servicio: string | null
-  activo: boolean
-}
-
 export interface Sala {
   id: string
   nombre: string
@@ -89,74 +72,28 @@ export interface Sala {
   posicion: number
   creadaEn: string | null
   televisores: TelevisorDeLaSala[]
-  /** Los consultorios de la sala, por numero. */
-  consultorios: ConsultorioDeLaSala[]
   /** Puestos de admision (SPEC-39), por numero; los desactivados tambien. */
   puestos: PuestoDeLaSala[]
   /** Cuantas personas esperan hoy en admisiones de esta sala. */
   admisionesEsperando: number
 }
 
-export interface ConsultorioSinTelevisor {
+/** Un consultorio o una ventanilla que ningun televisor muestra. */
+export interface LugarSinTelevisor {
   id: string
   nombre: string
   numero: number | null
+  esVentanilla: boolean
   servicio: string | null
-  salaId: string | null
+  /** La sala de la ventanilla. */
+  sala: string | null
   medicoDeHoy: string | null
 }
 
 /** `aplica` = hay algun televisor con aparato conectado. */
-export interface AvisoDeConsultoriosSinTelevisor {
+export interface AvisoSinTelevisor {
   aplica: boolean
-  consultorios: ConsultorioSinTelevisor[]
-}
-
-// --- Lo que muestra ----------------------------------------------------------------------
-
-const MUESTRA_DEL_TELEVISOR_DESDE: Record<LoQueMuestraElTelevisorDelBackend, LoQueMuestraElTelevisor> = { room: 'sala', offices: 'consultorios', all: 'todo', none: 'ninguno' }
-const MUESTRA_DEL_TELEVISOR_HACIA: Record<LoQueMuestraElTelevisor, LoQueMuestraElTelevisorDelBackend> = { sala: 'room', consultorios: 'offices', todo: 'all', ninguno: 'none' }
-
-/** Lo que no se entiende = 'sala', el de fabrica. */
-export function loQueMuestraDesdeElBackend(valor: unknown): LoQueMuestraElTelevisor {
-  return typeof valor === 'string' && valor in MUESTRA_DEL_TELEVISOR_DESDE ? MUESTRA_DEL_TELEVISOR_DESDE[valor as LoQueMuestraElTelevisorDelBackend] : 'sala'
-}
-
-/** Lo que muestra el televisor, como va en el POST y en el PATCH: `officeIds` solo con 'consultorios'. */
-export function cuerpoDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[] = [], admisiones = true) {
-  const comun = { show: MUESTRA_DEL_TELEVISOR_HACIA[muestra], showAdmissions: admisiones }
-  return muestra === 'consultorios' ? { ...comun, officeIds: [...new Set(consultorioIds)] } : comun
-}
-
-export const NI_CONSULTORIOS_NI_ADMISIONES = 'El televisor tiene que mostrar consultorios, ventanillas o las dos cosas.'
-
-/** Lo que impide guardar; null = se puede. */
-export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consultorioIds: readonly string[], admisiones = true): string | null {
-  if (muestra === 'ninguno' && !admisiones) return NI_CONSULTORIOS_NI_ADMISIONES
-  return muestra === 'consultorios' && consultorioIds.length === 0 ? 'Elige al menos un consultorio, o cambia a «Los consultorios de su sala».' : null
-}
-
-/**
- * "Consultorios de la sala", "Ventanillas", "Consultorios y ventanillas",
- * "2 consultorios elegidos y ventanillas"... Dice siempre lo que el televisor
- * TIENE, aunque la sala aun no tenga consultorios o ventanillas: eso va entre
- * parentesis (SPEC-50).
- */
-export function loQueMuestraEnPalabras(
-  muestra: LoQueMuestraElTelevisor,
-  consultorioIds: readonly string[],
-  sala: { consultorios: readonly unknown[]; puestos: readonly { activo: boolean }[] } | null | undefined,
-  admisiones = true,
-): string {
-  const falta = [
-    ...(muestra === 'sala' && !sala?.consultorios.length ? ['consultorios'] : []),
-    ...(admisiones && !sala?.puestos.some((p) => p.activo) ? ['ventanillas'] : []),
-  ]
-  const nota = falta.length ? ` (la sala no tiene ${falta.join(' ni ')})` : ''
-  if (muestra === 'ninguno') return `Ventanillas${nota}`
-  const elegidos = consultorioIds.length === 1 ? '1 consultorio elegido' : `${consultorioIds.length} consultorios elegidos`
-  const cuales = { todo: 'Todos los consultorios', consultorios: elegidos, sala: admisiones ? 'Consultorios' : 'Consultorios de la sala' }[muestra]
-  return `${cuales}${admisiones ? ' y ventanillas' : ''}${nota}`
+  lugares: LugarSinTelevisor[]
 }
 
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */
@@ -205,30 +142,10 @@ function laMasReciente(fechas: (string | null)[]): string | null {
   return mejor
 }
 
-// --- Consultorios de la sala -----------------------------------------------------------------
-
-function consultorioDeLaSalaDesde(valor: unknown): ConsultorioDeLaSala | null {
-  if (!esObjeto(valor)) return null
-  const id = texto(valor.id)
-  const nombre = texto(valor.name)
-  if (!id || !nombre) return null
-  return { id, nombre, numero: entero(valor.number), servicioId: texto(valor.serviceId), servicio: texto(valor.serviceName), activo: valor.isActive !== false }
-}
+// --- Orden y grupos ---------------------------------------------------------------------
 
 const porNumero = (a: { numero: number | null; nombre: string }, b: { numero: number | null; nombre: string }) =>
   (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
-
-export function consultoriosDeLaSalaDesdeElBackend(valor: unknown): ConsultorioDeLaSala[] {
-  if (!Array.isArray(valor)) return []
-  return valor.map(consultorioDeLaSalaDesde).filter((c): c is ConsultorioDeLaSala => c !== null).sort(porNumero)
-}
-
-/** La sala de cada consultorio, segun `GET /rooms`. */
-export function salaDeCadaConsultorio(salas: readonly Pick<Sala, 'id' | 'nombre' | 'consultorios'>[]): Map<string, { id: string; nombre: string }> {
-  const mapa = new Map<string, { id: string; nombre: string }>()
-  for (const s of salas) for (const c of s.consultorios) mapa.set(c.id, { id: s.id, nombre: s.nombre })
-  return mapa
-}
 
 /** Agrupa por servicio (los sin servicio al final, "Sin servicio"), en el orden del nombre. */
 export function agruparPorServicio<T extends { servicio: string | null; numero: number | null; nombre: string }>(lista: readonly T[]): { servicio: string; consultorios: T[] }[] {
@@ -317,7 +234,6 @@ export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): Te
   const id = texto(valor.id)
   if (!id) return null
   const diseno = disenoDesdeElBackend(valor.layout)
-  const muestra = loQueMuestraDesdeElBackend(valor.show)
   const aparatos = aparatosDesdeElBackend(valor.devices)
   const conectados = entero(valor.connectedDevices) ?? aparatos.filter((a) => a.enLinea).length
   return {
@@ -326,9 +242,7 @@ export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): Te
     nombre: texto(valor.name) ?? 'Televisor sin nombre',
     posicion: entero(valor.position) ?? 0,
     pin: texto(valor.pin),
-    muestra,
-    consultorioIds: muestra === 'consultorios' ? ids(valor.officeIds) : [],
-    admisiones: valor.showAdmissions !== false,
+    lugarIds: ids(valor.officeIds),
     aparatos,
     aparatosConectados: Math.max(0, conectados),
     vinculado: aparatos.length > 0,
@@ -359,7 +273,6 @@ export function salaDesdeElBackend(valor: unknown): Sala | null {
     posicion: entero(valor.position) ?? 0,
     creadaEn: fecha(valor.createdAt),
     televisores: televisores.sort(porPosicion),
-    consultorios: consultoriosDeLaSalaDesdeElBackend(valor.offices),
     puestos: puestosDeLaSalaDesdeBackend(valor.desks),
     admisionesEsperando: Math.max(0, entero(valor.admissionsWaiting) ?? 0),
   }
@@ -384,19 +297,29 @@ export function televisorRespondido(respuesta: unknown): { televisor: TelevisorD
 }
 
 /** `GET /screens/uncovered-offices`. */
-export function avisoDesdeElBackend(respuesta: unknown): AvisoDeConsultoriosSinTelevisor {
-  if (!esObjeto(respuesta) || respuesta.applies !== true) return { aplica: false, consultorios: [] }
-  const consultorios = Array.isArray(respuesta.offices)
+export function avisoDesdeElBackend(respuesta: unknown): AvisoSinTelevisor {
+  if (!esObjeto(respuesta) || respuesta.applies !== true) return { aplica: false, lugares: [] }
+  const lugares = Array.isArray(respuesta.offices)
     ? respuesta.offices.flatMap((c) => {
         if (!esObjeto(c)) return []
         const id = texto(c.id)
         const nombre = texto(c.name)
         return id && nombre
-          ? [{ id, nombre, numero: entero(c.number), servicio: texto(c.serviceName), salaId: texto(c.roomId), medicoDeHoy: texto(c.doctorToday) }]
+          ? [
+              {
+                id,
+                nombre,
+                numero: entero(c.number),
+                esVentanilla: c.isDesk === true,
+                servicio: texto(c.serviceName),
+                sala: texto(c.roomName),
+                medicoDeHoy: texto(c.doctorToday),
+              },
+            ]
           : []
       })
     : []
-  return { aplica: true, consultorios: consultorios.sort(porNumero) }
+  return { aplica: true, lugares: lugares.sort((a, b) => Number(a.esVentanilla) - Number(b.esVentanilla) || porNumero(a, b)) }
 }
 
 // --- El televisor (`/tv`) ---------------------------------------------------------------------

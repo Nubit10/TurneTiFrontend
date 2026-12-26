@@ -24,8 +24,8 @@
  *   PUT  /api/professionals/:id/programs               { programIds }
  *   PUT  /api/professionals/:id/specialties            { specialtyIds }
  *   GET  /api/offices?all=true                         -> [consultorio]
- *   POST /api/offices                                  { name, serviceId, isActive?, number?, roomId?, screenName? } -> 201; si algo es invalido, no crea nada
- *   PATCH /api/offices/:id                             lo mismo, todo opcional; `screenName: null` lo quita; en una ventanilla de admision -> 400
+ *   POST /api/offices                                  { name, serviceId, isActive?, number?, screenName?, screenIds? } -> 201; si algo es invalido, no crea nada
+ *   PATCH /api/offices/:id                             lo mismo, todo opcional, sin `screenIds`; `screenName: null` lo quita; en una ventanilla de admision -> 400
  *
  * Un consultorio trae `screenName` (lo que ve y oye el paciente). Con el,
  * `label` y `effectiveNumber` son los del paciente: el personal usa `name`.

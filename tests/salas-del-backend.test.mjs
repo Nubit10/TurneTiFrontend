@@ -1,6 +1,6 @@
 // SPEC-34 y SPEC-43: las salas y sus televisores contra el Backend. `GET /rooms`,
-// lo que muestra, aparatos, consultorios de la sala, columna "Servicio", diseño, contenido, la foto del televisor y
-// el vinculo.
+// aparatos, diseño, contenido, la foto del televisor y el vinculo. Lo que
+// muestra cada uno, en `que-muestra.test.mjs`.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -9,13 +9,9 @@ const {
   aparatoRespondido,
   avisoDesdeElBackend,
   contenidoHaciaElBackend,
-  cuerpoDeLoQueMuestra,
   disenoDesdeElBackend,
   disenoHaciaElBackend,
-  loQueMuestraEnPalabras,
   pantallaDelTelevisorDesdeElBackend,
-  problemaDeLoQueMuestra,
-  salaDeCadaConsultorio,
   textoDeAparatos,
   televisorDeLaSalaDesdeElBackend,
   salaRespondida,
@@ -38,7 +34,6 @@ const TV = {
   name: 'TV pasillo',
   position: 1,
   pin: null,
-  show: 'offices',
   officeIds: ['o1', 'o3', ''],
   devices: [
     { id: 'd1', name: 'Pared norte', voice: true, linkedAt: '2026-12-10T21:05:00.000Z', connected: false, lastConnectionAt: '2026-12-10T21:05:02.000Z', appVersion: '1.4.0', agent: 'Chrome', ip: '190.1.2.3' },
@@ -61,11 +56,7 @@ const ROOMS = {
       floor: ' Piso 1 ',
       position: 0,
       createdAt: '2026-12-10T21:00:00.000Z',
-      screens: [TV, { id: 't1', name: 'TV entrada', position: 0, pin: '482', show: 'room', officeIds: ['o9'], devices: [], layout: null, media: null }],
-      offices: [
-        { id: 'o3', name: 'Consultorio 3', number: 3, serviceId: 's1', serviceName: 'Consulta externa', isActive: true },
-        { id: 'o1', name: 'Consultorio 1', number: 1, serviceId: 's1', serviceName: 'Consulta externa', isActive: false },
-      ],
+      screens: [TV, { id: 't1', name: 'TV entrada', position: 0, pin: '482', officeIds: [], devices: [], layout: null, media: null }],
       desks: [{ id: 'p1', name: 'Ventanilla 1', number: 1, isActive: true }],
     },
     { name: 'sin id' },
@@ -81,15 +72,13 @@ test('GET /rooms: salas y televisores en su orden, en español', () => {
   const [entrada, pasillo] = sala.televisores
   assert.equal(entrada.pin, '482')
   assert.equal(entrada.salaId, 'r1')
-  assert.equal(entrada.muestra, 'sala')
-  assert.deepEqual(entrada.consultorioIds, [], 'sin "Elegir consultorios", los ids no cuentan')
+  assert.deepEqual(entrada.lugarIds, [], 'una lista vacía es válida: no muestra a nadie')
   assert.equal(entrada.vinculado, false)
   assert.equal(textoDeAparatos(entrada), 'Sin dispositivos')
   assert.deepEqual(entrada.diseno, DISENO_DE_FABRICA, 'sin layout, el de fabrica')
   assert.deepEqual(entrada.contenido, { videoIds: null, imagenIds: null, segundosPorImagen: 8, videoSinSonido: true })
   assert.equal(pasillo.pin, null)
-  assert.equal(pasillo.muestra, 'consultorios')
-  assert.deepEqual(pasillo.consultorioIds, ['o1', 'o3'])
+  assert.deepEqual(pasillo.lugarIds, ['o1', 'o3'])
   assert.equal(pasillo.vinculado, true)
   assert.equal(pasillo.enLinea, true, 'uno de sus aparatos esta conectado')
   assert.equal(pasillo.ultimaConexion, '2026-12-11T08:00:00.000Z', 'la mas reciente de sus aparatos')
@@ -101,8 +90,6 @@ test('GET /rooms: salas y televisores en su orden, en español', () => {
     ],
   )
   assert.equal(textoDeAparatos(pasillo), '2 dispositivos · 1 conectado')
-  assert.deepEqual(sala.consultorios.map((c) => [c.id, c.numero, c.activo]), [['o1', 1, false], ['o3', 3, true]], 'por numero')
-  assert.deepEqual(salas[1].consultorios, [], 'sin `offices`, ninguno')
   assert.deepEqual(pasillo.diseno.turnos, { visible: true, x: 0, y: 0, w: 12, h: 8 })
   assert.deepEqual(pasillo.diseno.imagenes, { visible: false, x: 6, y: 8, w: 6, h: 4 })
   assert.deepEqual(pasillo.contenido, { videoIds: ['v1'], imagenIds: null, segundosPorImagen: 10, videoSinSonido: false })
@@ -128,37 +115,7 @@ test('diseño y contenido vuelven al Backend con las tres secciones', () => {
   })
 })
 
-test('lo que muestra y la columna "Servicio" de ida y vuelta', () => {
-  assert.deepEqual(cuerpoDeLoQueMuestra('sala', ['o1']), { show: 'room', showAdmissions: true }, 'officeIds solo con Elegir consultorios')
-  assert.deepEqual(cuerpoDeLoQueMuestra('todo'), { show: 'all', showAdmissions: true })
-  assert.deepEqual(cuerpoDeLoQueMuestra('consultorios', ['o1', 'o1', 'o2']), { show: 'offices', showAdmissions: true, officeIds: ['o1', 'o2'] })
-  assert.deepEqual(cuerpoDeLoQueMuestra('ninguno'), { show: 'none', showAdmissions: true })
-  assert.deepEqual(cuerpoDeLoQueMuestra('sala', [], false), { show: 'room', showAdmissions: false })
-  assert.match(problemaDeLoQueMuestra('ninguno', [], false), /consultorios, ventanillas o las dos/)
-  assert.equal(problemaDeLoQueMuestra('ninguno', [], true), null)
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', show: 'none' })?.muestra, 'ninguno')
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x' })?.admisiones, true, 'sin `showAdmissions`, con admisiones')
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', showAdmissions: false })?.admisiones, false)
-  assert.equal(problemaDeLoQueMuestra('consultorios', []) !== null, true)
-  assert.equal(problemaDeLoQueMuestra('sala', []), null)
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 'x', show: 'raro' })?.muestra, 'sala', 'lo que no se entiende = de fabrica')
-  const sala = { consultorios: [{}, {}, {}], puestos: [{ activo: true }] }
-  const sinVentanillas = { consultorios: [{}], puestos: [{ activo: false }] }
-  assert.equal(loQueMuestraEnPalabras('sala', [], sala), 'Consultorios y ventanillas')
-  assert.equal(loQueMuestraEnPalabras('sala', [], sala, false), 'Consultorios de la sala')
-  assert.equal(loQueMuestraEnPalabras('sala', [], sinVentanillas), 'Consultorios y ventanillas (la sala no tiene ventanillas)')
-  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }), 'Consultorios y ventanillas (la sala no tiene consultorios ni ventanillas)')
-  assert.equal(loQueMuestraEnPalabras('sala', [], { consultorios: [], puestos: [] }, false), 'Consultorios de la sala (la sala no tiene consultorios)')
-  assert.equal(loQueMuestraEnPalabras('ninguno', [], sala), 'Ventanillas')
-  assert.equal(loQueMuestraEnPalabras('ninguno', [], sinVentanillas), 'Ventanillas (la sala no tiene ventanillas)')
-  assert.equal(loQueMuestraEnPalabras('consultorios', ['a'], sala, false), '1 consultorio elegido')
-  assert.equal(loQueMuestraEnPalabras('consultorios', ['a', 'b'], sala), '2 consultorios elegidos y ventanillas')
-  assert.equal(loQueMuestraEnPalabras('todo', [], sala, false), 'Todos los consultorios')
-})
-
-test('consultorios: sala de cada uno y grupos por servicio', () => {
-  const salas = salasDesdeElBackend(ROOMS)
-  assert.deepEqual(salaDeCadaConsultorio(salas).get('o3'), { id: 'r1', nombre: 'Sala de espera' })
+test('grupos por servicio, sin servicio al final', () => {
   const grupos = agruparPorServicio([
     { id: 'b', nombre: 'Cons 2', numero: 2, servicio: 'Odontología' },
     { id: 'c', nombre: 'Caja', numero: null, servicio: null },
@@ -176,21 +133,21 @@ test('respuestas de una sala, un televisor, un aparato y el aviso de consultorio
   assert.equal(cambiado.aparato?.nombre, 'Sala B')
   assert.equal(cambiado.aparato?.conVoz, false)
   assert.equal(cambiado.televisor?.id, 't2')
-  assert.deepEqual(avisoDesdeElBackend({ applies: false, offices: [{ id: 'o', name: 'x' }] }), { aplica: false, consultorios: [] })
+  assert.deepEqual(avisoDesdeElBackend({ applies: false, offices: [{ id: 'o', name: 'x' }] }), { aplica: false, lugares: [] })
   assert.deepEqual(
     avisoDesdeElBackend({
       applies: true,
       offices: [
-        { id: 'o5', name: 'Consultorio 5', number: 5, serviceName: 'Odontología', roomId: null, doctorToday: 'ANA PEREZ' },
-        { id: 'o2', name: 'Consultorio 2', number: 2, serviceName: null, roomId: 'r1', doctorToday: null },
+        { id: 'o5', name: 'Consultorio 5', number: 5, serviceName: 'Odontología', isDesk: false, roomName: null, doctorToday: 'ANA PEREZ' },
+        { id: 'p2', name: 'Ventanilla 2', number: 2, serviceName: 'Admisiones', isDesk: true, roomName: 'Sala de espera', doctorToday: null },
         { id: '' },
       ],
     }),
     {
       aplica: true,
-      consultorios: [
-        { id: 'o2', nombre: 'Consultorio 2', numero: 2, servicio: null, salaId: 'r1', medicoDeHoy: null },
-        { id: 'o5', nombre: 'Consultorio 5', numero: 5, servicio: 'Odontología', salaId: null, medicoDeHoy: 'ANA PEREZ' },
+      lugares: [
+        { id: 'o5', nombre: 'Consultorio 5', numero: 5, esVentanilla: false, servicio: 'Odontología', sala: null, medicoDeHoy: 'ANA PEREZ' },
+        { id: 'p2', nombre: 'Ventanilla 2', numero: 2, esVentanilla: true, servicio: 'Admisiones', sala: 'Sala de espera', medicoDeHoy: null },
       ],
     },
   )

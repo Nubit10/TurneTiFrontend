@@ -2,21 +2,20 @@
 
 /**
  * La ventana de un consultorio: como se llama, que numero tiene
- * la puerta (si tiene), de que servicio es y en que sala esta. La sala se elige
- * al crearlo; despues se cambia en un solo lugar, Televisores (SPEC-52).
+ * la puerta (si tiene) y de que servicio es. Al crearlo se puede decir en que
+ * televisor sale; despues se cambia en un solo lugar, Televisores (SPEC-73).
  *
  * Lo que ve el paciente sale en este orden, el del Backend: el nombre en la
  * pantalla, el numero escrito, el que venga en el nombre, y si no, el nombre.
  * La muestra de la franja usa la misma regla que la cartelera
  * (`rotuloEnElTelevisor`), asi lo que se ve aqui es lo que ve el paciente.
  */
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Info, Television, WarningCircle } from '@phosphor-icons/react'
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
-import { ROTULO_DE_CAMPO } from '@/components/ui/estilos'
 import { HoyEnEsteConsultorio } from '@/components/admin/OcupacionDeConsultorios'
 import type { OcupanteDeConsultorio } from '@/lib/turnos/ocupacion-de-consultorios'
 import {
@@ -27,9 +26,10 @@ import {
   rotuloEnElTelevisor,
 } from '@/lib/turnos/nombre-consultorio'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
-import { direccionDeSeccion } from '@/lib/ajustes/secciones'
 import { NOMBRE_SIN_SERVICIO } from '@/lib/turnos/filtro-de-consultorios'
+import { televisoresDeEntrada, televisoresParaElegir } from '@/lib/pantallas/que-muestra'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
+import { ElegirTelevisores, SaleEn } from '@/app/admin/pantallas/EnQueTelevisorSale'
 
 export interface DatosDelConsultorio {
   nombre: string
@@ -38,8 +38,8 @@ export interface DatosDelConsultorio {
   numero: number | null
   /** Lo que ve el paciente en lugar del numero. */
   nombreEnPantalla?: string | null
-  /** Solo al crearlo, y si hay salas. */
-  salaId?: string | null
+  /** Solo al crearlo, y si hay televisores de donde elegir. Vacío = en ninguno. */
+  televisorIds?: string[]
 }
 
 interface Props {
@@ -68,7 +68,8 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   const elegibles = servicios.filter((s) => s.activo && !s.esAdmisiones)
   // Al crearlo hay que elegir el servicio (SPEC-54); si solo hay uno, ya viene puesto.
   const [servicioId, setServicioId] = useState(modulo ? (modulo.servicioId ?? '') : elegibles.length === 1 ? elegibles[0].id : '')
-  const [salaId, setSalaId] = useState(modulo?.salaId ?? '')
+  const televisores = useMemo(() => televisoresParaElegir(salas), [salas])
+  const [televisorIds, setTelevisorIds] = useState(() => televisoresDeEntrada(televisores))
 
   const delNombre = numeroDelNombre(nombre)
   const numeroVisible = numeroEscrito ?? (delNombre === null ? '' : String(delNombre))
@@ -78,7 +79,8 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   const nombreLeido = nombreEnPantallaDelFormulario(enPantalla)
   const errorDelNombre = 'error' in nombreLeido ? nombreLeido.error : null
   const nombreEnPantalla = 'nombre' in nombreLeido ? nombreLeido.nombre : null
-  const conSala = salas.length > 0
+  /** Sin salas a la vista (o sin permiso de verlas) no se dice nada de los televisores. */
+  const conSalas = salas.length > 0
 
   /** Se intento crear sin elegirlo: se dice junto al campo. */
   const [faltoElegir, setFaltoElegir] = useState(false)
@@ -105,7 +107,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
       setFaltoElegir(true)
       return document.getElementById(`${id}-servicio`)?.focus()
     }
-    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, nombreEnPantalla, ...(conSala && !modulo ? { salaId: salaId || null } : {}) })
+    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, nombreEnPantalla, ...(!modulo && televisores.length > 0 ? { televisorIds } : {}) })
   }
 
   return (
@@ -185,7 +187,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
         </div>
 
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Servicio" className={conSala ? undefined : 'sm:col-span-2'}>
+          <Campo etiqueta="Servicio" className={conSalas && modulo ? undefined : 'sm:col-span-2'}>
             <Seleccion
               id={`${id}-servicio`}
               value={servicioId}
@@ -221,29 +223,10 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
             ) : null}
           </Campo>
 
-          {conSala && modulo ? (
-            <div>
-              <p className={ROTULO_DE_CAMPO}>Sala de espera</p>
-              <p className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-700">
-                <span className="font-medium">{salas.find((s) => s.id === modulo.salaId)?.nombre ?? 'Sin sala'}</span>
-                <Link href={direccionDeSeccion('sala', 'televisores')} className="font-semibold text-brand-700 hover:underline">
-                  Cambiar en Televisores
-                </Link>
-              </p>
-            </div>
-          ) : conSala ? (
-            <Campo etiqueta="Sala de espera" ayuda={salaId ? 'Sus llamados salen en los televisores de esta sala.' : 'Sin sala, puede que no salga en ningún televisor.'}>
-              <Seleccion value={salaId} onChange={(e) => setSalaId(e.target.value)}>
-                <option value="">Sin sala</option>
-                {salas.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.piso ? `${s.piso} · ${s.nombre}` : s.nombre}
-                  </option>
-                ))}
-              </Seleccion>
-            </Campo>
-          ) : null}
+          {conSalas && modulo ? <SaleEn salas={salas} lugarId={modulo.id} /> : null}
         </div>
+
+        {modulo ? null : <ElegirTelevisores televisores={televisores} valor={televisorIds} onChange={setTelevisorIds} />}
 
         {/* Despues del servicio: el rotulo lo lleva. */}
         <EnElTelevisor nombre={nombre} numero={numero} nombreEnPantalla={nombreEnPantalla} servicioId={servicioId} servicios={servicios} sinElegir={modulo === null && !servicioId} repetido={repetido} />

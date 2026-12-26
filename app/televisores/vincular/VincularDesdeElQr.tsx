@@ -14,11 +14,12 @@ import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { pedir } from '@/lib/api/cliente'
 import { MAXIMO_DE_APARATOS, rutaAgregarAparato, rutaVincularEnLaSala } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, errorDelNombreDelTelevisor, siguienteNombreDeTelevisor } from '@/lib/pantallas/diseno-del-televisor'
-import { cuerpoDeLoQueMuestra, type Sala } from '@/lib/pantallas/salas-del-backend'
+import { cuerpoDeLoQueMuestra } from '@/lib/pantallas/que-muestra'
+import type { Sala } from '@/lib/pantallas/salas-del-backend'
 import { cuerpoDeAgregarAparato, cuerpoDeVincularEnLaSala, esCodigoCompleto, vinculacionRespondida, type AparatoVinculado } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
-import { CampoDelCodigo, VinculoHecho, errorDelVinculo, type ErrorDelVinculo } from '@/app/admin/pantallas/VincularTelevisor'
-import { ElegirQueMuestra, problemaDe, type LoQueMuestra } from '@/app/admin/pantallas/QueMuestra'
+import { CampoDelCodigo, TituloDeQueMuestra, VinculoHecho, errorDelVinculo, type ErrorDelVinculo } from '@/app/admin/pantallas/VincularTelevisor'
+import QueMuestra from '@/app/admin/pantallas/QueMuestra'
 import { useSalas } from '@/app/admin/pantallas/useSalas'
 
 const TELEVISORES_EN_AJUSTES = '/admin/ajustes?seccion=sala&parte=televisores'
@@ -26,8 +27,10 @@ const TELEVISORES_EN_AJUSTES = '/admin/ajustes?seccion=sala&parte=televisores'
 type Camino = 'nuevo' | 'existente'
 
 export default function VincularDesdeElQr({ codigoInicial }: { codigoInicial: string }) {
-  const { estado, salas, consultorios } = useSalas()
-  const [muestra, setMuestra] = useState<LoQueMuestra | null>(null)
+  const { estado, salas, lugares, sinTelevisor } = useSalas()
+  /** null = sin tocar: van marcados los que ningún televisor muestra. */
+  const [elegidos, setElegidos] = useState<string[] | null>(null)
+  const lugarIds = elegidos ?? [...sinTelevisor]
   const [codigo, setCodigo] = useState(codigoInicial)
   const [camino, setCamino] = useState<Camino>('nuevo')
   const [salaId, setSalaId] = useState('')
@@ -42,17 +45,17 @@ export default function VincularDesdeElQr({ codigoInicial }: { codigoInicial: st
   const televisores = salas.flatMap((s) => s.televisores.map((t) => ({ t, sala: s })))
   const elegido = televisores.find((x) => x.t.id === televisorId) ?? null
   const problemaDelNombre = camino === 'nuevo' ? errorDelNombreDelTelevisor(nombre) : null
-  const listo = esCodigoCompleto(codigo) && (camino === 'nuevo' ? Boolean(sala) && !problemaDelNombre && muestra !== null && !problemaDe(muestra) : Boolean(elegido) && (elegido?.t.aparatos.length ?? 0) < MAXIMO_DE_APARATOS)
+  const listo = esCodigoCompleto(codigo) && (camino === 'nuevo' ? Boolean(sala) && !problemaDelNombre : Boolean(elegido) && (elegido?.t.aparatos.length ?? 0) < MAXIMO_DE_APARATOS)
 
   async function vincular() {
     if (!listo) return
     setEnviando(true)
     setError(null)
     try {
-      if (camino === 'nuevo' && sala && muestra) {
+      if (camino === 'nuevo' && sala) {
         const respuesta = await pedir<unknown>(rutaVincularEnLaSala(sala.id), {
           method: 'POST',
-          body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(muestra.muestra, muestra.consultorioIds, muestra.admisiones))),
+          body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(lugarIds))),
         })
         const { televisor, aparato } = vinculacionRespondida(respuesta)
         setHecho({ nombre: televisor?.nombre ?? nombre.trim(), sala: sala.nombre, aparato })
@@ -158,8 +161,8 @@ export default function VincularDesdeElQr({ codigoInicial }: { codigoInicial: st
                   ) : null}
                 </Campo>
                 <div>
-                  <p className="mb-2 text-[13px] font-medium text-slate-700">¿Qué muestra?</p>
-                  <ElegirQueMuestra valor={muestra} onChange={setMuestra} sala={sala ?? null} consultorios={consultorios} />
+                  <TituloDeQueMuestra sinTocar={elegidos === null && lugarIds.length > 0} />
+                  <QueMuestra lugares={lugares} valor={lugarIds} onChange={setElegidos} sinTelevisor={sinTelevisor} />
                 </div>
               </div>
             ) : (

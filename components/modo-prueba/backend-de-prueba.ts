@@ -25,7 +25,7 @@ type Objeto = Record<string, unknown>
 const CLAVE_DE_LOS_DATOS = 'turnos-modo-prueba-datos'
 const CLAVE_DEL_TELEVISOR = 'turnos-modo-prueba-televisor'
 /** Sube si cambia la forma de los datos: los guardados de antes se descartan. */
-const VERSION_DE_LOS_DATOS = 7
+const VERSION_DE_LOS_DATOS = 8
 
 const ahora = () => new Date().toISOString()
 const region = (visible: boolean, x: number, y: number, w: number, h: number) => ({ visible, x, y, w, h })
@@ -43,10 +43,8 @@ function televisor(id: string, roomId: string, name: string, position: number, e
     name,
     position,
     pin: pinNuevo(),
-    // SPEC-43: lo que muestra y sus aparatos (hasta 3).
-    show: 'room',
+    // Los consultorios y las ventanillas que muestra (SPEC-73), y sus aparatos (hasta 3).
     officeIds: [],
-    showAdmissions: true,
     devices: [],
     connectedDevices: 0,
     presentation: null,
@@ -101,6 +99,7 @@ function datosDeFabrica() {
         desks: [1, 2, 3].map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null, assignedTo: null })) as Objeto[],
         screens: [
           televisor('tv-1', 'sala-1', 'Televisor 1', 0, {
+            officeIds: NUMEROS.slice(0, 8).map((n) => `cons-${n}`),
             devices: [
               { id: 'dev-1', name: 'TV de la entrada', voice: true, linkedAt: ahora(), connected: true, lastConnectionAt: ahora(), appVersion: '2.4.0', agent: 'Chrome en Android TV', ip: '190.25.14.7' },
               { id: 'dev-2', name: 'TV del pasillo', voice: false, linkedAt: ahora(), connected: false, lastConnectionAt: new Date(Date.now() - 40 * 60_000).toISOString(), appVersion: '2.4.0', agent: 'TurnosTV/2.4.0 Android 11', ip: '190.25.14.9' },
@@ -108,6 +107,7 @@ function datosDeFabrica() {
             connectedDevices: 1,
           }),
           televisor('tv-2', 'sala-1', 'Televisor 2', 1, {
+            officeIds: ['cons-12', 'cons-13', 'cons-14', 'ven-1', 'ven-2'],
             media: { videoIds: [], imageIds: ['img-2', 'img-3'], slideSeconds: 10, videoMuted: true },
             layout: { queue: region(true, 0, 0, 8, 12), video: region(true, 8, 0, 4, 6), images: region(true, 8, 6, 4, 6) },
           }),
@@ -149,16 +149,15 @@ function datosDeFabrica() {
     logo: null as Objeto | null,
     coleccion: {
       services: SERVICIOS as Objeto[],
-      // Del 1 al 8 en la sala 1, del 12 al 14 en la 2; el 9, 10 y 11 sin sala (salen en el aviso).
+      // Ningun televisor muestra el 9, el 10, el 11 ni la ventanilla 3: salen en el aviso.
       offices: NUMEROS.map((n) => ({
         id: `cons-${n}`,
         // El 5 llega de la agenda con otro nombre y se muestra como «Obstetricia» (SPEC-07, T-07.15).
-        name: n === 5 ? 'CONS 05 - OBSTETRICIA' : `Consultorio ${n}`,
+        name: n === 5 ? 'CONS 05 - OBSTETRICIA' : n === 11 ? 'CONS 11 - CRECIMIENTO Y DESARROLLO DE LA PRIMERA INFANCIA' : `Consultorio ${n}`,
         number: n === 5 ? null : n,
         screenName: n === 5 ? 'Obstetricia' : null,
         serviceId: n > 11 ? 'srv-2' : 'srv-1',
         isActive: true,
-        roomId: n <= 8 ? 'sala-1' : n >= 12 ? 'sala-2' : null,
       })) as Objeto[],
       professionals: NUMEROS.map((n) => ({
         id: `med-${n}`,
@@ -283,42 +282,22 @@ function nombreOcupado(salaId: string, nombre: string, salvo?: string) {
   return sala?.screens.some((t) => t.id !== salvo && String(t.name).toLowerCase() === nombre.toLowerCase())
 }
 
-/** La sala como la da `GET /rooms` (SPEC-43): con sus consultorios. */
-function salaConConsultorios(sala: Objeto | undefined): Objeto | undefined {
-  if (!sala) return sala
-  const offices = datos.coleccion.offices
-    .filter((o) => o.roomId === sala.id)
-    .map((o) => ({
-      id: o.id,
-      name: o.name,
-      number: o.number ?? null,
-      serviceId: o.serviceId ?? null,
-      serviceName: datos.coleccion.services.find((x) => x.id === o.serviceId)?.name ?? null,
-      isActive: o.isActive !== false,
-    }))
-  return { ...sala, offices }
-}
-const salasConConsultorios = () => datos.salas.map((s) => salaConConsultorios(s))
-
 /** Lo que muestra, como lo revisa el servidor: 400 con el texto, o null. */
-function revisarLoQueMuestra(t: Objeto | null, cuerpo: Objeto): string | null {
-  if ('showAll' in cuerpo || 'coverage' in cuerpo) return '"showAll" y "coverage" ya no existen: usa "show".'
-  const show = (cuerpo.show as string | undefined) ?? (t?.show as string | undefined) ?? 'room'
-  if (!['room', 'offices', 'all', 'none'].includes(show)) return '"show" debe ser room, offices, all o none.'
-  if (show === 'none' && (cuerpo.showAdmissions ?? t?.showAdmissions ?? true) === false) return 'El televisor tiene que mostrar consultorios, admisiones o las dos cosas.'
-  if ('officeIds' in cuerpo && show !== 'offices') return '"officeIds" solo va con "Elegir consultorios".'
-  if (show === 'offices') {
-    const ids = (cuerpo.officeIds as string[] | undefined) ?? (t?.show === 'offices' ? (t.officeIds as string[]) : undefined)
-    if (!ids || ids.length === 0) return 'Elige al menos un consultorio para este televisor.'
-  }
-  return null
+function revisarLoQueMuestra(cuerpo: Objeto): string | null {
+  if ('show' in cuerpo || 'showAdmissions' in cuerpo) return 'property show should not exist'
+  const conocidos = new Set([...datos.coleccion.offices, ...datos.salas.flatMap((s) => s.desks)].map((o) => String(o.id)))
+  return ((cuerpo.officeIds as string[] | undefined) ?? []).every((id) => conocidos.has(id)) ? null : 'Un consultorio o una ventanilla de la lista no existe.'
 }
 
 function aplicarLoQueMuestra(t: Objeto, cuerpo: Objeto) {
-  if (cuerpo.show) t.show = cuerpo.show
-  if (typeof cuerpo.showAdmissions === 'boolean') t.showAdmissions = cuerpo.showAdmissions
-  if (t.show !== 'offices') t.officeIds = []
-  else if (cuerpo.officeIds) t.officeIds = [...new Set(cuerpo.officeIds as string[])]
+  if (cuerpo.officeIds) t.officeIds = [...new Set(cuerpo.officeIds as string[])]
+}
+
+/** Lo recien creado: en los televisores pedidos o, sin decirlo, en el unico que muestre turnos. */
+function mostrarEn(id: string, screenIds: unknown) {
+  const conTurnos = todosLosTelevisores().filter((t) => (t.layout as { queue: { visible: boolean } }).queue.visible)
+  const elegidos = Array.isArray(screenIds) ? conTurnos.filter((t) => screenIds.includes(t.id)) : conTurnos.length === 1 ? conTurnos : []
+  for (const t of elegidos) t.officeIds = [...(t.officeIds as string[]), id]
 }
 
 /** Agrega un aparato (400 con 3 o nombre repetido); devuelve el aparato o el texto del error. */
@@ -546,27 +525,25 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     return responder({ ...fotoDeLaCartelera(), screen: pantallaDelTelevisor(t) })
   }
   if (ruta === '/api/screens/app-version') return error(404, 'Sin app en el modo de prueba.')
-  // SPEC-43: los consultorios que ningun televisor muestra.
+  // Los consultorios y las ventanillas que ningun televisor muestra (SPEC-43 y SPEC-73).
   if (ruta === '/api/screens/uncovered-offices') {
     const televisores = todosLosTelevisores()
-    const cubiertos = new Set<string>()
-    for (const t of televisores) {
-      if (t.show === 'all') datos.coleccion.offices.forEach((o) => cubiertos.add(String(o.id)))
-      else if (t.show === 'offices') (t.officeIds as string[]).forEach((id) => cubiertos.add(id))
-      else if (t.show !== 'none') datos.coleccion.offices.filter((o) => o.roomId === t.roomId).forEach((o) => cubiertos.add(String(o.id)))
-    }
+    const cubiertos = new Set(televisores.filter((t) => (t.layout as { queue: { visible: boolean } }).queue.visible).flatMap((t) => t.officeIds as string[]))
+    const suelto = (o: Objeto) => o.isActive !== false && !cubiertos.has(String(o.id))
     return responder({
       applies: televisores.some((t) => (t.devices as Objeto[]).length > 0),
-      offices: datos.coleccion.offices
-        .filter((o) => o.isActive !== false && !cubiertos.has(String(o.id)))
-        .map((o) => ({
+      offices: [
+        ...datos.coleccion.offices.filter(suelto).map((o) => ({
           id: o.id,
           name: o.name,
           number: o.number ?? null,
           serviceName: datos.coleccion.services.find((x) => x.id === o.serviceId)?.name ?? null,
-          roomId: o.roomId ?? null,
+          isDesk: false,
+          roomName: null,
           doctorToday: datos.coleccion.professionals.find((p) => p.officeId === o.id)?.name ?? null,
         })),
+        ...datos.salas.flatMap((s) => s.desks.filter(suelto).map((d) => ({ id: d.id, name: d.name, number: d.number, serviceName: 'Admisiones', isDesk: true, roomName: s.name, doctorToday: null }))),
+      ],
     })
   }
   if ((m = ruta.match(/^\/api\/screen-devices\/([^/]+)$/))) {
@@ -588,19 +565,6 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     guardar()
     return responder({ device: a, screen: t })
   }
-  if ((m = ruta.match(/^\/api\/rooms\/([^/]+)\/offices$/))) {
-    const sala = datos.salas.find((s) => s.id === m![1])
-    if (!sala) return error(404, 'La sala no existe.')
-    const ids = (cuerpo.officeIds as string[]) ?? []
-    const puestos = new Set(datos.salas.flatMap((s) => s.desks.map((d) => d.id)))
-    if (ids.some((id) => puestos.has(id))) return error(400, 'Una ventanilla de admisiones no se pone en la sala así.')
-    for (const o of datos.coleccion.offices) {
-      if (ids.includes(String(o.id))) o.roomId = sala.id
-      else if (o.roomId === sala.id) o.roomId = null
-    }
-    guardar()
-    return responder({ room: salaConConsultorios(sala) })
-  }
 
   // Ventanillas de admisiones de una sala.
   if ((m = ruta.match(/^\/api\/rooms\/([^/]+)\/desks$/))) {
@@ -608,21 +572,25 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     if (!sala) return error(404, 'La sala no existe.')
     const n = Number(cuerpo.number)
     if (sala.desks.some((d) => d.isActive && d.number === n)) return error(400, `Ya hay una ventanilla ${n} en esta sala.`)
-    sala.desks.push({ id: nuevoId('ven'), name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null, assignedTo: null })
+    const id = nuevoId('ven')
+    sala.desks.push({ id, name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null, assignedTo: null })
+    mostrarEn(id, cuerpo.screenIds)
     guardar()
-    return responder({ room: salaConConsultorios(sala) }, 201)
+    return responder({ room: sala }, 201)
   }
   if ((m = ruta.match(/^\/api\/desks\/([^/]+)$/))) {
     const sala = datos.salas.find((s) => s.desks.some((d) => d.id === m![1]))
     if (!sala) return error(404, 'La ventanilla no existe.')
-    if (metodo === 'DELETE') sala.desks = sala.desks.filter((d) => d.id !== m![1])
-    else Object.assign(sala.desks.find((d) => d.id === m![1]) as Objeto, cuerpo)
+    if (metodo === 'DELETE') {
+      sala.desks = sala.desks.filter((d) => d.id !== m![1])
+      for (const t of todosLosTelevisores()) t.officeIds = (t.officeIds as string[]).filter((id) => id !== m![1])
+    } else Object.assign(sala.desks.find((d) => d.id === m![1]) as Objeto, cuerpo)
     guardar()
-    return responder({ room: salaConConsultorios(sala) })
+    return responder({ room: sala })
   }
 
   // Salas y televisores (SPEC-34).
-  if (ruta === '/api/rooms' && metodo === 'GET') return responder({ rooms: salasConConsultorios() })
+  if (ruta === '/api/rooms' && metodo === 'GET') return responder({ rooms: datos.salas })
   if (ruta === '/api/rooms' && metodo === 'POST') {
     const sala = { id: nuevoId('sala'), name: String(cuerpo.name), floor: (cuerpo.floor as string) ?? null, position: datos.salas.length, createdAt: ahora(), desks: [] as Objeto[], screens: [] as Objeto[] }
     datos.salas.push(sala)
@@ -634,7 +602,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     datos.salas.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
     ordenar()
     guardar()
-    return responder({ rooms: salasConConsultorios() })
+    return responder({ rooms: datos.salas })
   }
   if ((m = ruta.match(/^\/api\/rooms\/([^/]+)\/screens\/order$/))) {
     const sala = datos.salas.find((s) => s.id === m![1])
@@ -655,7 +623,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     if (!sala) return error(404, 'La sala no existe.')
     if (nombreOcupado(sala.id, String(cuerpo.name))) return error(400, `Ya hay un televisor llamado "${cuerpo.name}" en esta sala.`)
     if (!codigoDePrueba(cuerpo.code)) return error(400, CODIGO_MALO)
-    const problema = revisarLoQueMuestra(null, cuerpo)
+    const problema = revisarLoQueMuestra(cuerpo)
     if (problema) return error(400, problema)
     const nuevo = televisor(nuevoId('tv'), sala.id, String(cuerpo.name), sala.screens.length)
     aplicarLoQueMuestra(nuevo, cuerpo)
@@ -677,7 +645,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     const sala = datos.salas.find((s) => s.id === m![1])
     if (!sala) return error(404, 'La sala no existe.')
     if (nombreOcupado(sala.id, String(cuerpo.name))) return error(400, `Ya hay un televisor llamado "${cuerpo.name}" en esta sala.`)
-    const problema = revisarLoQueMuestra(null, cuerpo)
+    const problema = revisarLoQueMuestra(cuerpo)
     if (problema) return error(400, problema)
     const nuevo = televisor(nuevoId('tv'), sala.id, String(cuerpo.name), sala.screens.length)
     aplicarLoQueMuestra(nuevo, cuerpo)
@@ -698,7 +666,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
       if (cuerpo.media) t.media = structuredClone(cuerpo.media)
     }
     guardar()
-    return responder({ room: salaConConsultorios(sala) })
+    return responder({ room: sala })
   }
   if ((m = ruta.match(/^\/api\/rooms\/([^/]+)$/))) {
     const i = datos.salas.findIndex((s) => s.id === m![1])
@@ -712,7 +680,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     }
     Object.assign(datos.salas[i], { name: cuerpo.name ?? datos.salas[i].name, floor: 'floor' in cuerpo ? cuerpo.floor : datos.salas[i].floor })
     guardar()
-    return responder({ room: salaConConsultorios(datos.salas[i]) })
+    return responder({ room: datos.salas[i] })
   }
   if ((m = ruta.match(/^\/api\/screens\/([^/]+)\/(display|pin|unlink)$/))) {
     const t = buscarTelevisor(m[1])
@@ -744,7 +712,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
       datos.salas.find((s) => s.id === cuerpo.roomId)?.screens.push(t)
       ordenar()
     }
-    const problema = revisarLoQueMuestra(t, cuerpo)
+    const problema = revisarLoQueMuestra(cuerpo)
     if (problema) return error(400, problema)
     aplicarLoQueMuestra(t, cuerpo)
     for (const campo of ['name', 'presentation'] as const) if (campo in cuerpo) t[campo] = cuerpo[campo]
@@ -802,8 +770,10 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
   const coleccion = COLECCIONES[ruta]
   if (coleccion) {
     if (metodo === 'POST') {
-      const nuevo = { id: nuevoId(coleccion), isActive: true, ...cuerpo }
+      const { screenIds, ...resto } = cuerpo
+      const nuevo = { id: nuevoId(coleccion), isActive: true, ...resto }
       datos.coleccion[coleccion].push(nuevo)
+      if (coleccion === 'offices') mostrarEn(nuevo.id, screenIds)
       guardar()
       return responder(nuevo, 201)
     }

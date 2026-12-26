@@ -173,7 +173,6 @@
   "PATCH /api/rooms/*",
   "POST /api/rooms/*/desks",
   "PUT /api/rooms/*/display",
-  "PUT /api/rooms/*/offices",
   "POST /api/rooms/*/screens",
   "PUT /api/rooms/*/screens/order",
   "POST /api/rooms/*/screens/pair",

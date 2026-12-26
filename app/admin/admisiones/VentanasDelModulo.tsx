@@ -2,13 +2,14 @@
 
 /**
  * Las ventanas de Ventanillas (SPEC-50): crear un modulo (la sala, sus
- * ventanillas y quien atiende cada una) y agregar o editar una ventanilla.
+ * ventanillas y quien atiende cada una) y agregar o editar una ventanilla. Al
+ * crearlas se puede decir en que televisor salen (SPEC-73).
  *
  * Crear un modulo son varias peticiones: la sala y despues cada ventanilla. Si
  * una falla, la ventana queda abierta con lo que falta: lo ya creado no se
  * repite al reintentar.
  */
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Plus, Trash } from '@phosphor-icons/react'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { Button } from '@/components/ui/Button'
@@ -21,7 +22,9 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { rutaDePuestosDeLaSala, rutaDelPuesto } from '@/lib/contratos/admisiones'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DE_SALA, MAXIMO_PISO, errorDelNombreDeSala, pisosExistentes } from '@/lib/pantallas/diseno-del-televisor'
+import { televisoresDeEntrada, televisoresParaElegir } from '@/lib/pantallas/que-muestra'
 import { salaRespondida, type Sala } from '@/lib/pantallas/salas-del-backend'
+import { ElegirTelevisores, SaleEn } from '@/app/admin/pantallas/EnQueTelevisorSale'
 import QuienAtiende, { type Personas } from './QuienAtiende'
 
 const SALA_NUEVA = ''
@@ -50,6 +53,8 @@ export function VentanaNuevoModulo({
   const [filas, setFilas] = useState<BorradorDeVentanilla[]>(() => [{ clave: 0, numero: String(siguienteNumeroDelNegocio(salas)), nombre: '', usuarioId: '' }])
   const [error, setError] = useState<{ texto: string; clave: number | null } | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const televisores = useMemo(() => televisoresParaElegir(salas), [salas])
+  const [televisorIds, setTelevisorIds] = useState(() => televisoresDeEntrada(televisores))
   /** Lo que ya quedo creado si algo fallo: la sala no se crea dos veces. */
   const [creada, setCreada] = useState<{ id: string; nombre: string } | null>(null)
 
@@ -85,7 +90,7 @@ export function VentanaNuevoModulo({
       }
       for (const fila of filas) {
         enCurso = fila.clave
-        await pedir<unknown>(rutaDePuestosDeLaSala(sala.id), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva(fila)) })
+        await pedir<unknown>(rutaDePuestosDeLaSala(sala.id), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva(fila, televisores.length ? televisorIds : undefined)) })
         setCreada(sala)
         // La ultima se queda a la vista hasta que se cierre la ventana.
         if (fila !== filas[filas.length - 1]) setFilas((actuales) => actuales.filter((f) => f.clave !== fila.clave))
@@ -210,6 +215,8 @@ export function VentanaNuevoModulo({
           </Button>
         </fieldset>
 
+        <ElegirTelevisores televisores={televisores} valor={televisorIds} onChange={setTelevisorIds} varios={filas.length > 1} />
+
         {error && error.clave === null ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
             {error.texto}
@@ -242,6 +249,8 @@ export function VentanaDeVentanilla({
   const [numero, setNumero] = useState(() => String(ventanilla?.numero ?? siguienteNumeroDelNegocio(salas)))
   const [nombre, setNombre] = useState(ventanilla?.nombre ?? '')
   const [usuarioId, setUsuarioId] = useState('')
+  const televisores = useMemo(() => televisoresParaElegir(salas), [salas])
+  const [televisorIds, setTelevisorIds] = useState(() => televisoresDeEntrada(televisores))
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const problema = problemaDeLaVentanilla({ numero }) ?? (ventanilla && !nombre.trim() ? 'Escribe el nombre.' : null)
@@ -258,7 +267,7 @@ export function VentanaDeVentanilla({
         }
         if (Object.keys(cuerpo).length) await pedir<unknown>(rutaDelPuesto(ventanilla.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
       } else {
-        await pedir<unknown>(rutaDePuestosDeLaSala(sala.id), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva({ numero, nombre, usuarioId })) })
+        await pedir<unknown>(rutaDePuestosDeLaSala(sala.id), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva({ numero, nombre, usuarioId }, televisores.length ? televisorIds : undefined)) })
       }
       toast.success(ventanilla ? 'Ventanilla guardada' : 'Ventanilla creada', sala.nombre)
       onClose()
@@ -307,6 +316,7 @@ export function VentanaDeVentanilla({
             <QuienAtiende personas={personas} valor={usuarioId} onChange={setUsuarioId} etiqueta="Quién atiende la ventanilla" />
           </Campo>
         ) : null}
+        {ventanilla ? <SaleEn salas={salas} lugarId={ventanilla.id} /> : <ElegirTelevisores televisores={televisores} valor={televisorIds} onChange={setTelevisorIds} />}
         {problema || error ? (
           <p role="alert" className="text-sm font-medium text-red-600">
             {problema ?? error}

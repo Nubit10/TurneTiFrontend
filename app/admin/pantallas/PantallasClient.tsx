@@ -26,8 +26,8 @@ import { RUTA_ORDEN_DE_SALAS, rutaDeLaSala, rutaDelDisenoDeLaSala, rutaDelOrdenD
 import { PLANTILLAS, agruparPorPiso, moverEnLista, pisosExistentes, type DisenoDelTelevisor } from '@/lib/pantallas/diseno-del-televisor'
 import { disenoHaciaElBackend, salasDesdeElBackend, type Sala, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
-import AvisoDeConsultoriosSinTelevisor from './AvisoDeConsultoriosSinTelevisor'
-import { VentanaConsultoriosDeLaSala } from './ConsultoriosDeLaSala'
+import { televisoresParaElegir } from '@/lib/pantallas/que-muestra'
+import AvisoSinTelevisor from './AvisoSinTelevisor'
 import EditorDelTelevisor from './EditorDelTelevisor'
 import TarjetaDeSala, { type Arrastrado } from './TarjetaDeSala'
 import { PantallaEnMiniatura } from './TelevisorDibujado'
@@ -40,7 +40,6 @@ type Ventana =
   | { tipo: 'sala'; sala: Sala | null }
   | { tipo: 'vincular-televisor'; sala: Sala }
   | { tipo: 'agregar-aparato'; televisor: TelevisorDeLaSala }
-  | { tipo: 'consultorios-de-sala'; sala: Sala }
   | { tipo: 'borrar-sala'; sala: Sala }
   | { tipo: 'diseno-de-sala'; sala: Sala }
   | { tipo: 'nombre-al-mover'; televisor: TelevisorDeLaSala; destino: Sala; mensaje: string }
@@ -49,21 +48,17 @@ type Ventana =
 const esNombreOcupado = (error: unknown) => error instanceof ErrorApi && error.status === 400 && /Ya hay un televisor llamado/i.test(error.message)
 
 export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio: string }) {
-  const { estado, salas, aviso, catalogo, consultorios, recargar, recargarCatalogo, cambiarSalas } = useSalas()
+  const { estado, salas, aviso, lugares, sinTelevisor, recargar, cambiarSalas } = useSalas()
   const galeria = useGaleria()
   const [ventana, setVentana] = useState<Ventana>(null)
-  const [abierto, setAbierto] = useState<string | null>(null)
+  /** El televisor abierto y la parte con la que abre. */
+  const [abierto, setAbierto] = useState<{ id: string; en?: 'muestra' } | null>(null)
   const [arrastrado, setArrastrado] = useState<Arrastrado | null>(null)
   const [actualizando, setActualizando] = useState(false)
 
-  /** Tras mover consultorios: cambian las salas y el `roomId` de cada consultorio. */
-  const trasCambiarConsultorios = async () => {
-    await Promise.all([recargar(), recargarCatalogo()])
-  }
-  const irALaSala = (salaId: string) => document.getElementById(`sala-${salaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const pisos = agruparPorPiso(salas)
   const conEncabezados = pisos.some((p) => p.piso !== null)
-  const televisorAbierto = abierto ? salas.flatMap((s) => s.televisores).find((t) => t.id === abierto) ?? null : null
+  const televisorAbierto = abierto ? salas.flatMap((s) => s.televisores).find((t) => t.id === abierto.id) ?? null : null
   const salaDe = (t: TelevisorDeLaSala) => salas.find((s) => s.id === t.salaId)
 
   const fallo = (titulo: string) => (error: unknown) => {
@@ -206,7 +201,7 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
 
       <ResumenDeTelevisores salas={salas} />
 
-      <AvisoDeConsultoriosSinTelevisor consultorios={aviso.aplica ? aviso.consultorios : []} salas={salas} alIrALaSala={irALaSala} />
+      <AvisoSinTelevisor lugares={aviso.aplica ? aviso.lugares : []} televisores={televisoresParaElegir(salas)} alAbrirTelevisor={(id) => setAbierto({ id, en: 'muestra' })} />
 
       {salas.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-slate-300 px-6 py-12 text-center">
@@ -233,6 +228,7 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
               <TarjetaDeSala
                 key={sala.id}
                 sala={sala}
+                lugares={lugares}
                 galeria={galeria.galeria?.elementos ?? null}
                 arrastrado={arrastrado}
                 setArrastrado={setArrastrado}
@@ -242,10 +238,9 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
                 alBorrar={() => setVentana({ tipo: 'borrar-sala', sala })}
                 alAplicarDiseno={() => setVentana({ tipo: 'diseno-de-sala', sala })}
                 alVincularTelevisor={() => setVentana({ tipo: 'vincular-televisor', sala })}
-                alAbrirTelevisor={(t) => setAbierto(t.id)}
+                alAbrirTelevisor={(t) => setAbierto({ id: t.id })}
+                alCambiarQueMuestra={(t) => setAbierto({ id: t.id, en: 'muestra' })}
                 alVincularAparato={(t) => setVentana({ tipo: 'agregar-aparato', televisor: t })}
-                alAgregarConsultorios={() => setVentana({ tipo: 'consultorios-de-sala', sala })}
-                alCambiarConsultorios={trasCambiarConsultorios}
               />
             ))}
           </div>
@@ -268,7 +263,7 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
       ) : null}
 
       {ventana?.tipo === 'vincular-televisor' ? (
-        <VentanaVincularTelevisor sala={ventana.sala} consultorios={consultorios} onClose={() => setVentana(null)} alVincular={() => void recargar()} />
+        <VentanaVincularTelevisor sala={ventana.sala} lugares={lugares} sinTelevisor={sinTelevisor} onClose={() => setVentana(null)} alVincular={() => void recargar()} />
       ) : null}
 
       {ventana?.tipo === 'agregar-aparato' ? (
@@ -277,18 +272,6 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           sala={salaDe(ventana.televisor)?.nombre ?? ''}
           onClose={() => setVentana(null)}
           alAgregar={() => void recargar()}
-        />
-      ) : null}
-
-      {ventana?.tipo === 'consultorios-de-sala' ? (
-        <VentanaConsultoriosDeLaSala
-          sala={salas.find((s) => s.id === ventana.sala.id) ?? ventana.sala}
-          consultorios={consultorios}
-          onClose={() => setVentana(null)}
-          alGuardar={async () => {
-            setVentana(null)
-            await trasCambiarConsultorios()
-          }}
         />
       ) : null}
 
@@ -323,12 +306,10 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           key={televisorAbierto.id}
           televisor={televisorAbierto}
           salas={salas}
-          consultorios={consultorios}
+          lugares={lugares}
+          sinTelevisor={sinTelevisor}
+          abrirEn={abierto?.en}
           codigoDelNegocio={codigoDelNegocio}
-          alCambiarLosDeLaSala={(salaId) => {
-            const sala = salas.find((s) => s.id === salaId)
-            if (sala) setVentana({ tipo: 'consultorios-de-sala', sala })
-          }}
           galeria={galeria}
           onClose={() => setAbierto(null)}
           recargar={recargar}

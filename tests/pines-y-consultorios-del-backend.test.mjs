@@ -56,18 +56,21 @@ test('PIN: el sorteo devuelve el PIN', () => {
   assert.equal(pinSorteadoDesdeBackend(null), null)
 })
 
-test('Consultorio: el alta va en una sola peticion, con numero, sala y nombre en la pantalla', () => {
-  const datos = { nombre: 'CONS 12', servicioId: 's-1', numero: 21, salaId: 'r-1', nombreEnPantalla: 'Rayos X', activo: true }
+test('Consultorio: el alta va en una sola peticion, con numero, televisores y nombre en la pantalla', () => {
+  const datos = { nombre: 'CONS 12', servicioId: 's-1', numero: 21, televisorIds: ['t-1'], nombreEnPantalla: 'Rayos X', activo: true }
   assert.deepEqual(cuerpoDeConsultorio(datos, true), {
     name: 'CONS 12',
     serviceId: 's-1',
     isActive: true,
-    roomId: 'r-1',
     number: 21,
     screenName: 'Rayos X',
+    screenIds: ['t-1'],
   })
+  // Elegir ninguno se dice; al editar, el televisor no va: se cambia en Televisores (SPEC-73).
+  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 12', televisorIds: [] }, true).screenIds, [])
+  assert.equal('screenIds' in cuerpoDeConsultorio({ nombre: 'CONS 12', televisorIds: ['t-1'] }, false), false)
   // Lo que se deja vacio no se manda.
-  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 01', servicioId: null, numero: null, salaId: null, nombreEnPantalla: null }, true), {
+  assert.deepEqual(cuerpoDeConsultorio({ nombre: 'CONS 01', servicioId: null, numero: null, nombreEnPantalla: null }, true), {
     name: 'CONS 01',
     serviceId: null,
   })

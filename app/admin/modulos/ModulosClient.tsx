@@ -53,7 +53,7 @@ const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consul
 export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
   const [todos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
-  // Las salas (SPEC-43): se elige al crear; despues se cambia en Televisores (SPEC-52).
+  // Con sus televisores: al crear se elige en cual sale; despues, en Televisores (SPEC-73).
   const [salas, setSalas] = useState<Sala[]>([])
   // Las ventanillas de admisiones se manejan solo en Ventanillas (SPEC-50).
   const modulos = useMemo(() => todos.filter((m) => !m.esVentanilla), [todos])
@@ -165,7 +165,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
     setAbierto(true)
   }
 
-  async function guardar({ salaId: sala, nombreEnPantalla, ...datos }: DatosDelConsultorio) {
+  async function guardar({ televisorIds, nombreEnPantalla, ...datos }: DatosDelConsultorio) {
     setGuardando(true)
     try {
       if (editando) {
@@ -179,7 +179,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         // Todo en una peticion: si algo es invalido, no se crea nada.
         await pedir(RUTA_CONSULTORIOS, {
           method: 'POST',
-          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, nombreEnPantalla, salaId: sala, activo: true }, true)),
+          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, nombreEnPantalla, televisorIds, activo: true }, true)),
         })
         toast.success('Consultorio creado', datos.nombre)
       }

@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-73 Una sola lista por televisor: consultorios y ventanillas | hecha y probada en local; necesita la SPEC-61 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-72 Tickets con institución y rol, alta de una institución en dos pasos y «Mi plan» | hecha y probada en local; necesita la SPEC-60 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-71 El chat del soporte en vivo: escribiendo, en línea y saludo automático | hecha y probada en local; necesita la SPEC-59 del Backend (el 3010 ya la tiene) |
 | SPEC-70 El dueño fija el horario del soporte y los días que cierra; fuera de servicio se ve cerrado | hecha y probada en local; necesita la SPEC-58 del Backend, v2 (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
@@ -230,8 +231,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - T-34.9 Prueba en un TV vinculado por el túnel: videos e imágenes llenan
   su sección sin franjas en varios tamaños; cambiar el diseño sin reiniciar
   el video. **Falta:** la contraseña de `admin`.
-- T-43.5 Prueba de SPEC-43 por el túnel (pasos 1-7 de la guía del Backend:
-  sala con 2 consultorios y televisor en «Los consultorios de su sala», 2
+- T-43.5 Prueba de SPEC-43 por el túnel (pasos 1-7 de la guía del Backend;
+  lo que muestra cada televisor cambió con la SPEC-73: televisor con 2 consultorios, 2
   aparatos «2 aparatos · 2 conectados», 3.er consultorio sin recargar, «Con
   voz» apagado en uno y «Probar en los TV», desvincular uno, «Elegir
   consultorios» y «Todo el negocio», 4.º aparato rechazado). **Falta:** la
@@ -476,12 +477,19 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 ## Registro
 
+- 25-dic-2026 — SPEC-73 (pedido del dueño, con capturas), con la SPEC-61 del Backend: **cada televisor tiene una
+  sola lista** con los consultorios y las ventanillas que muestra, marcados uno por uno o con «Marcar todos».
+  Desaparecen «Consultorios de esta sala» y «Los de su sala»; la tarjeta de la sala dice qué muestra cada
+  televisor. Al crear un consultorio o una ventanilla se puede elegir en qué televisor sale, sin obligar; al
+  editarlo se ve dónde sale. El aviso «Sin televisor» incluye las ventanillas. Los televisores que había
+  muestran lo mismo que antes. **El Backend nuevo exige correr su `scripts/sql/spec61-…` antes de arrancar.**
+  1520 pruebas, build, navegador (1366 y 390) y la API en una copia de la base.
+
 - 25-dic-2026 — SPEC-50 v2 (pedido del dueño, con capturas): lo que muestra un televisor ya no queda
   bloqueado. En «Qué muestra», consultorios y ventanillas se encienden y se apagan cuando se quiera; solo no
   se guarda con las dos cosas apagadas, y «Copiar de otro televisor» copia todo. Necesita la SPEC-44 v2 del
   Backend (el 3010 ya la tiene); con uno anterior, agregar lo que faltaba da su mensaje de error. 1515
-  pruebas, build, navegador y la API en una copia de la base. Pendiente de decidir con el dueño: unir en el
-  televisor la gestión de consultorios y ventanillas, que hoy está repartida entre la sala y el televisor.
+  pruebas, build, navegador y la API en una copia de la base.
 
 - 25-dic-2026 — SPEC-59 T-59.9 (pedido del dueño, con capturas): en Ajustes, Sala de espera es una sola
   fila, porque las tres vistas ya van como pestañas adentro; y Cartelera queda con Fondo y Logo, sin

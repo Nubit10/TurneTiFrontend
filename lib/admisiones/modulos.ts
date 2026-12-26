@@ -69,11 +69,12 @@ export function problemaDeLaVentanilla(b: Pick<BorradorDeVentanilla, 'numero'>, 
   return otros.some((o) => Number(o) === n) ? `El número ${n} está repetido.` : null
 }
 
-/** El cuerpo de `POST /rooms/:id/desks`; `userId` solo si se eligio a alguien. */
-export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId'>): Record<string, unknown> {
+/** El cuerpo de `POST /rooms/:id/desks`; `userId` solo si se eligio a alguien, y `screenIds` si se pregunto en que televisor sale. */
+export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId'>, televisorIds?: readonly string[]): Record<string, unknown> {
   return {
     number: Number(b.numero),
     ...(b.nombre.trim() ? { name: b.nombre.trim() } : {}),
     ...(b.usuarioId ? { userId: b.usuarioId } : {}),
+    ...(televisorIds ? { screenIds: [...televisorIds] } : {}),
   }
 }

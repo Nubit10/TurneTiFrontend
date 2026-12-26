@@ -23,7 +23,8 @@ import { Campo, Entrada } from '@/components/admin/Campos'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { MAXIMO_DE_APARATOS, rutaAgregarAparato, rutaVincularEnLaSala } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, errorDelNombreDelTelevisor, siguienteNombreDeTelevisor } from '@/lib/pantallas/diseno-del-televisor'
-import { cuerpoDeLoQueMuestra, type Sala, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { cuerpoDeLoQueMuestra, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import type { Sala, TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
 import {
   DIGITOS_DEL_CODIGO,
   cuerpoDeAgregarAparato,
@@ -36,8 +37,7 @@ import {
   type AparatoVinculado,
 } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
-import { ElegirQueMuestra, problemaDe, type LoQueMuestra } from './QueMuestra'
-import type { ConsultorioElegible } from './SelectorDeConsultorios'
+import QueMuestra from './QueMuestra'
 
 // --- El campo del codigo --------------------------------------------------------------------
 
@@ -194,39 +194,55 @@ export function VinculoHecho({ nombre, sala, aparato }: { nombre: string; sala: 
   )
 }
 
+/** «¿Qué muestra?» de un televisor nuevo, y por qué ya vienen algunos marcados. */
+export function TituloDeQueMuestra({ sinTocar }: { sinTocar: boolean }) {
+  return (
+    <div className="mb-2">
+      <p className="text-[13px] font-medium text-slate-700">¿Qué muestra?</p>
+      <p className="text-xs leading-5 text-slate-500">
+        {sinTocar ? 'Ya marcamos lo que todavía no sale en ningún televisor. Cámbialo si quieres.' : 'Marca los consultorios y las ventanillas cuyos llamados salen aquí. Lo puedes cambiar cuando quieras.'}
+      </p>
+    </div>
+  )
+}
+
 // --- Vincular un televisor nuevo en una sala ------------------------------------------------
 
 export function VentanaVincularTelevisor({
   sala,
-  consultorios,
+  lugares,
+  sinTelevisor,
   codigoInicial = '',
   onClose,
   alVincular,
 }: {
   sala: Sala
-  consultorios: readonly ConsultorioElegible[]
+  lugares: readonly LugarQueLlama[]
+  sinTelevisor: ReadonlySet<string>
   codigoInicial?: string
   onClose: () => void
   alVincular: (televisor: TelevisorDeLaSala | null) => void
 }) {
   const [codigo, setCodigo] = useState(codigoInicial)
   const [nombre, setNombre] = useState(() => siguienteNombreDeTelevisor(sala.televisores.map((t) => t.nombre)))
-  const [muestra, setMuestra] = useState<LoQueMuestra | null>(null)
+  /** null = sin tocar: van marcados los que ningún televisor muestra. */
+  const [elegidos, setElegidos] = useState<string[] | null>(null)
+  const lugarIds = elegidos ?? [...sinTelevisor]
   const [nombreDelAparato, setNombreDelAparato] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<ErrorDelVinculo | null>(null)
   const [hecho, setHecho] = useState<{ televisor: TelevisorDeLaSala | null; aparato: AparatoVinculado } | null>(null)
   const id = useId()
-  const listo = esCodigoCompleto(codigo) && !errorDelNombreDelTelevisor(nombre) && muestra !== null && !problemaDe(muestra)
+  const listo = esCodigoCompleto(codigo) && !errorDelNombreDelTelevisor(nombre)
 
   async function vincular() {
-    if (!listo || !muestra) return
+    if (!listo) return
     setEnviando(true)
     setError(null)
     try {
       const respuesta = await pedir<unknown>(rutaVincularEnLaSala(sala.id), {
         method: 'POST',
-        body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(muestra.muestra, muestra.consultorioIds, muestra.admisiones), nombreDelAparato)),
+        body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(lugarIds), nombreDelAparato)),
       })
       const { televisor, aparato } = vinculacionRespondida(respuesta)
       setHecho({ televisor, aparato })
@@ -319,8 +335,8 @@ export function VentanaVincularTelevisor({
           error={error?.campo === 'aparato' ? error.texto : null}
         />
         <div>
-          <p className="mb-2 text-[13px] font-medium text-slate-700">¿Qué muestra?</p>
-          <ElegirQueMuestra valor={muestra} onChange={setMuestra} sala={sala} consultorios={consultorios} />
+          <TituloDeQueMuestra sinTocar={elegidos === null && lugarIds.length > 0} />
+          <QueMuestra lugares={lugares} valor={lugarIds} onChange={setElegidos} sinTelevisor={sinTelevisor} />
         </div>
         {error?.campo === 'general' ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">

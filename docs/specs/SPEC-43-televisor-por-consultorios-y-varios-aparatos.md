@@ -1,5 +1,7 @@
 # SPEC-43 — El televisor muestra consultorios y tiene varios aparatos
 
+> Cambiada por la SPEC-73 (25-dic-2026): cada televisor tiene una sola lista; ya no hay «Los de su sala».
+
 > Backend: SPEC-38 (`docs/specs/SPEC-38-televisor-por-consultorios-y-varios-aparatos.md`
 > del Backend), implementada y verificada. Cambia lo de SPEC-34 y SPEC-40 en
 > dos puntos: **qué muestra** cada televisor y la **vinculación**. Lo demás

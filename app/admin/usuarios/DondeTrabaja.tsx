@@ -16,7 +16,7 @@ import Link from 'next/link'
 import { Stethoscope, Storefront } from '@phosphor-icons/react/dist/ssr'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { Casilla, Opcion } from '@/components/ui/casilla'
-import type { ConsultorioElegible } from '@/app/admin/pantallas/SelectorDeConsultorios'
+import type { LugarQueLlama } from '@/lib/pantallas/que-muestra'
 import { agruparPorServicio, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { numeroDelNombre } from '@/lib/turnos/nombre-consultorio'
@@ -274,7 +274,7 @@ export function ConsultoriosParaEnviar({
   onChange,
 }: {
   /** null = todavia no cargan. */
-  consultorios: readonly ConsultorioElegible[] | null
+  consultorios: readonly LugarQueLlama[] | null
   error: string | null
   elegidos: readonly string[]
   onChange: (ids: string[]) => void

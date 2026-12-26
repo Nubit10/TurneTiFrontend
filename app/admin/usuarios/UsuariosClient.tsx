@@ -210,7 +210,7 @@ export default function UsuariosClient({
   const pasos = soloLaCuenta ? ['Cuenta'] : formulario.rol === 'PORTERO' ? ['Rol y cuenta', 'Salas'] : ['Rol y cuenta', 'Dónde atiende', 'Permisos']
   /** Una cuenta nueva pasa por todos los pasos antes de crearse; una que se edita se guarda desde cualquiera. */
   const faltaUnPaso = !editando && paso < pasos.length
-  const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo, salas ?? []) : null), [catalogo, salas])
+  const destinos = useMemo(() => (catalogo ? consultoriosParaEnviar(catalogo) : null), [catalogo])
 
   const cargar = useCallback(async () => {
     try {

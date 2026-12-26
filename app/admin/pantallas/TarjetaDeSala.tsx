@@ -11,23 +11,23 @@
  * fondo de una sala para ir al final.
  */
 import { useState, type DragEvent } from 'react'
-import Link from 'next/link'
-import { DotsSixVertical, DotsThree, Headset, PencilSimple, Plus, Stack, Trash } from '@phosphor-icons/react'
+import { DotsSixVertical, DotsThree, PencilSimple, Plus, Stack, Trash } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { cn } from '@/lib/ui'
-import { loQueMuestraEnPalabras, type Sala, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { NO_MUESTRA_NADA, loQueMuestraEnPalabras, nombresDeLosLugares, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import type { Sala, TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
 import type { ElementoDeGaleria } from '@/lib/galeria/backend'
 import TarjetaDelTelevisor, { muestrasDe } from './TelevisorDibujado'
-import ConsultoriosDeLaSala from './ConsultoriosDeLaSala'
 
 /** Lo que viaja al arrastrar. */
 export type Arrastrado = { tipo: 'sala'; salaId: string } | { tipo: 'televisor'; televisorId: string; salaId: string }
 
 interface Props {
   sala: Sala
+  /** Los consultorios y las ventanillas del negocio, para decir qué muestra cada televisor. */
+  lugares: readonly LugarQueLlama[]
   /** La galeria del negocio, para la vista previa de cada televisor (null = cargando). */
   galeria: ElementoDeGaleria[] | null
   arrastrado: Arrastrado | null
@@ -43,10 +43,8 @@ interface Props {
   alAbrirTelevisor: (t: TelevisorDeLaSala) => void
   /** Un televisor sin aparato (o «Cambiar aparato»): le conecta el del codigo. */
   alVincularAparato: (t: TelevisorDeLaSala) => void
-  /** «Agregar consultorios» de la sala (SPEC-43). */
-  alAgregarConsultorios: () => void
-  /** Se quito un consultorio de la sala: relee. */
-  alCambiarConsultorios: () => void | Promise<void>
+  /** Abre «Qué muestra» de ese televisor. */
+  alCambiarQueMuestra: (t: TelevisorDeLaSala) => void
 }
 
 export default function TarjetaDeSala(props: Props) {
@@ -54,7 +52,6 @@ export default function TarjetaDeSala(props: Props) {
   const [encima, setEncima] = useState(false)
   const enLinea = sala.televisores.filter((t) => t.enLinea).length
   const cuantos = sala.televisores.length
-  const ventanillas = sala.puestos.filter((p) => p.activo)
 
   const aceptar = (e: DragEvent) => {
     if (!arrastrado) return
@@ -155,19 +152,48 @@ export default function TarjetaDeSala(props: Props) {
           </button>
         </li>
       </ul>
-      <ConsultoriosDeLaSala sala={sala} alAgregar={props.alAgregarConsultorios} alCambiar={props.alCambiarConsultorios} />
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-sm text-tinta-suave">
-        <Headset size={18} className="text-slate-500" aria-hidden />
-        {ventanillas.length ? `Ventanillas: ${ventanillas.map((v) => v.nombre).join(', ')}.` : 'Sin ventanillas.'}
-        <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
-          {ventanillas.length ? 'Ver en Ventanillas' : 'Crearlas en Ventanillas'}
-        </Link>
-      </p>
+      {cuantos > 0 ? <QueMuestraCadaUno televisores={sala.televisores} lugares={props.lugares} alCambiar={props.alCambiarQueMuestra} /> : null}
     </section>
   )
 }
 
-function TelevisorArrastrable({ televisor, sala, galeria, arrastrado, setArrastrado, alSoltarTelevisor, alAbrirTelevisor, alVincularAparato }: Props & { televisor: TelevisorDeLaSala }) {
+/** Solo informa: lo que muestra se decide en cada televisor (SPEC-73). */
+function QueMuestraCadaUno({ televisores, lugares, alCambiar }: { televisores: readonly TelevisorDeLaSala[]; lugares: readonly LugarQueLlama[]; alCambiar: (t: TelevisorDeLaSala) => void }) {
+  return (
+    <section aria-label="Qué muestra cada televisor" className="border-t border-borde px-5 py-4">
+      <h4 className="text-sm font-semibold text-tinta">Qué muestra cada televisor</h4>
+      <ul className="mt-1 divide-y divide-borde">
+        {televisores.map((t) => {
+          const suyos = new Set(t.lugarIds)
+          const nombres = nombresDeLosLugares(lugares.filter((l) => suyos.has(l.id)))
+          // Con el catálogo aún sin cargar se dicen las cantidades, no una lista a medias.
+          const completo = lugares.filter((l) => suyos.has(l.id)).length === suyos.size
+          const texto = t.publicidad ? 'Solo publicidad: no muestra turnos.' : suyos.size === 0 ? `${NO_MUESTRA_NADA}.` : completo ? nombres.join(' · ') : loQueMuestraEnPalabras(t.lugarIds, lugares)
+          return (
+            <li key={t.id} className="flex items-start gap-3 py-2 text-sm">
+              <p className="min-w-0 flex-1 break-words leading-6 sm:flex sm:gap-3">
+                <span className="block font-semibold text-tinta sm:w-44 sm:shrink-0">{t.nombre}</span>
+                <span className={cn('block min-w-0', !t.publicidad && suyos.size === 0 ? 'text-amber-800' : 'text-slate-600')}>{texto}</span>
+              </p>
+              {t.publicidad ? null : (
+                <button
+                  type="button"
+                  onClick={() => alCambiar(t)}
+                  aria-label={`Cambiar lo que muestra ${t.nombre}`}
+                  className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-semibold text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                >
+                  Cambiar
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function TelevisorArrastrable({ televisor, sala, lugares, galeria, arrastrado, setArrastrado, alSoltarTelevisor, alAbrirTelevisor, alVincularAparato }: Props & { televisor: TelevisorDeLaSala }) {
   const [encima, setEncima] = useState(false)
   const esEste = arrastrado?.tipo === 'televisor' && arrastrado.televisorId === televisor.id
   return (
@@ -198,7 +224,7 @@ function TelevisorArrastrable({ televisor, sala, galeria, arrastrado, setArrastr
     >
       <TarjetaDelTelevisor
         televisor={televisor}
-        queMuestra={[loQueMuestraEnPalabras(televisor.muestra, televisor.consultorioIds, sala, televisor.admisiones)]}
+        queMuestra={loQueMuestraEnPalabras(televisor.lugarIds, lugares)}
         muestras={muestrasDe(televisor.contenido, galeria)}
         alAbrir={() => alAbrirTelevisor(televisor)}
         alVincularAparato={() => alVincularAparato(televisor)}

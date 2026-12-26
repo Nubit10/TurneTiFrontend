@@ -203,6 +203,9 @@ test('modulos: quien atiende cada ventanilla, los numeros del negocio y el cuerp
   for (const numero of ['', '0', '1.5', '1000']) assert.ok(m.problemaDeLaVentanilla({ numero }))
   assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' ', usuarioId: '' }), { number: 3 })
   assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' Caja ', usuarioId: 'u1' }), { number: 3, name: 'Caja', userId: 'u1' })
+  // Sin televisores de donde elegir no se manda nada; elegir ninguno si se dice (SPEC-73).
+  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: '', usuarioId: '' }, ['t1']), { number: 3, screenIds: ['t1'] })
+  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: '', usuarioId: '' }, []), { number: 3, screenIds: [] })
 })
 
 test('admissions.changed llega como admisiones.cambiadas y filtra por sala', () => {

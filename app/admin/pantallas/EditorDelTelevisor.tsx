@@ -47,11 +47,10 @@ import {
   type ContenidoDelTelevisor,
   type DisenoDelTelevisor,
 } from '@/lib/pantallas/diseno-del-televisor'
+import { cuerpoDeLoQueMuestra, loQueMuestraEnPalabras, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
 import {
   contenidoHaciaElBackend,
-  cuerpoDeLoQueMuestra,
   disenoHaciaElBackend,
-  loQueMuestraEnPalabras,
   textoDeAparatos,
   televisorRespondido,
   type Sala,
@@ -60,8 +59,7 @@ import {
 import { cn } from '@/lib/ui'
 import AparatosDelTelevisor from './AparatosDelTelevisor'
 import EditorDelDiseno from './EditorDelDiseno'
-import QueMuestra, { problemaDe, type LoQueMuestra } from './QueMuestra'
-import type { ConsultorioElegible } from './SelectorDeConsultorios'
+import QueMuestra from './QueMuestra'
 import SelectorDeContenido from './SelectorDeContenido'
 import { EstadoDelTelevisor, EtiquetaDePublicidad, MarcoDeTelevisor, PantallaEnMiniatura, muestrasDe } from './TelevisorDibujado'
 import VistaPreviaEnElTelevisor from './VistaPreviaEnElTelevisor'
@@ -86,7 +84,7 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
   {
     nombre: 'Turnos',
     pestanas: [
-      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Enciende consultorios, ventanillas o las dos cosas. Lo puedes cambiar cuando quieras.' },
+      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué muestra', descripcion: 'Marca los consultorios y las ventanillas cuyos llamados salen en este televisor.' },
     ],
   },
   {
@@ -104,7 +102,8 @@ const NOMBRE_DE_PESTANA = Object.fromEntries(PESTANAS.map((p) => [p.id, p.etique
 interface Borradores {
   nombre: string
   salaId: string
-  muestra: LoQueMuestra
+  /** Lo que muestra: consultorios y ventanillas. */
+  lugarIds: string[]
   diseno: DisenoDelTelevisor
   contenido: ContenidoDelTelevisor
 }
@@ -112,19 +111,20 @@ interface Borradores {
 const borradoresDe = (t: TelevisorDeLaSala): Borradores => ({
   nombre: t.nombre,
   salaId: t.salaId,
-  muestra: { muestra: t.muestra, consultorioIds: [...t.consultorioIds], admisiones: t.admisiones },
+  lugarIds: [...t.lugarIds],
   diseno: copiarDiseno(t.diseno),
   contenido: { ...t.contenido },
 })
 
-const firmaDeMuestra = (m: LoQueMuestra) => JSON.stringify([m.admisiones, m.muestra === 'consultorios' ? [...m.consultorioIds].sort() : m.muestra])
+/** Sin el orden: marcar y desmarcar no cuenta como cambio. */
+const firmaDeMuestra = (lugarIds: readonly string[]) => JSON.stringify([...lugarIds].sort())
 
 /** Que pestañas tienen cambios sin guardar. */
 function pestanasSucias(b: Borradores, t: TelevisorDeLaSala): Set<IdDePestana> {
   const base = borradoresDe(t)
   const sucias = new Set<IdDePestana>()
   if (b.nombre.trim() !== base.nombre || b.salaId !== base.salaId) sucias.add('general')
-  if (firmaDeMuestra(b.muestra) !== firmaDeMuestra(base.muestra)) sucias.add('muestra')
+  if (firmaDeMuestra(b.lugarIds) !== firmaDeMuestra(base.lugarIds)) sucias.add('muestra')
   if (!mismosDisenos(b.diseno, base.diseno)) sucias.add('diseno')
   if (!mismosContenidos(b.contenido, base.contenido)) sucias.add('contenido')
   return sucias
@@ -135,8 +135,6 @@ function problemasPorPestana(b: Borradores): Partial<Record<IdDePestana, string>
   const problemas: Partial<Record<IdDePestana, string>> = {}
   const nombre = errorDelNombreDelTelevisor(b.nombre)
   if (nombre) problemas.general = nombre
-  const muestra = problemaDe(b.muestra)
-  if (muestra && !esDePublicidad(b.diseno)) problemas.muestra = muestra
   const diseno = problemasDelDiseno(b.diseno)[0]
   if (diseno) problemas.diseno = diseno.mensaje
   const contenido = problemaDelContenido(b.contenido)
@@ -149,9 +147,7 @@ function conBorradores(t: TelevisorDeLaSala, b: Borradores, pestanas: Set<IdDePe
   return {
     ...t,
     ...(pestanas.has('general') ? { nombre: b.nombre.trim(), salaId: b.salaId } : {}),
-    ...(pestanas.has('muestra') 
-      ? { muestra: b.muestra.muestra, consultorioIds: b.muestra.muestra === 'consultorios' ? [...b.muestra.consultorioIds] : [], admisiones: b.muestra.admisiones }
-      : {}),
+    ...(pestanas.has('muestra') ? { lugarIds: [...b.lugarIds] } : {}),
     ...(pestanas.has('diseno') ? { diseno: copiarDiseno(b.diseno), publicidad: esDePublicidad(b.diseno) } : {}),
     ...(pestanas.has('contenido') ? { contenido: { ...b.contenido } } : {}),
   }
@@ -170,11 +166,12 @@ const firmaDelTelevisor = (t: TelevisorDeLaSala) => {
 interface Props {
   televisor: TelevisorDeLaSala
   salas: Sala[]
-  /** Los consultorios que se pueden elegir (sin las ventanillas de admisiones). */
-  consultorios: readonly ConsultorioElegible[]
+  /** Los consultorios y las ventanillas que se pueden marcar. */
+  lugares: readonly LugarQueLlama[]
+  sinTelevisor: ReadonlySet<string>
+  /** La parte con la que abre; por defecto, Diseño. */
+  abrirEn?: IdDePestana
   codigoDelNegocio: string
-  /** «Cambiar los consultorios de la sala» desde «Qué muestra». */
-  alCambiarLosDeLaSala: (salaId: string) => void
   galeria: ReturnType<typeof useGaleria>
   onClose: () => void
   /** Tras guardar algo: relee las salas. */
@@ -184,14 +181,15 @@ interface Props {
 export default function EditorDelTelevisor({
   televisor: recibido,
   salas,
-  consultorios,
+  lugares,
+  sinTelevisor,
+  abrirEn = 'diseno',
   codigoDelNegocio,
   galeria,
   onClose,
   recargar,
-  alCambiarLosDeLaSala,
 }: Props) {
-  const [pestana, setPestana] = useState<IdDePestana>('diseno')
+  const [pestana, setPestana] = useState<IdDePestana>(abrirEn)
   // `base` = lo guardado que conoce el editor; los borradores se comparan con el.
   const [base, setBase] = useState(recibido)
   const [borradores, setBorradores] = useState(() => borradoresDe(recibido))
@@ -230,8 +228,6 @@ export default function EditorDelTelevisor({
   }
   const sala = salas.find((s) => s.id === base.salaId)
   const nombreDeLaSala = sala?.nombre ?? ''
-  /** La elegida en «Nombre y sala», aunque no se haya guardado: de ella salen los consultorios y las ventanillas (SPEC-52). */
-  const salaElegida = salas.find((s) => s.id === borradores.salaId) ?? sala
   const elementos = galeria.galeria?.elementos ?? null
   const todosLosTelevisores = salas.flatMap((s) => s.televisores.map((t) => (t.id === base.id ? conBorradores(base, borradores, sucias) : t)))
 
@@ -243,7 +239,7 @@ export default function EditorDelTelevisor({
     setBorradores((actuales) => ({
       nombre: guardadas.has('general') ? nuevos.nombre : actuales.nombre,
       salaId: guardadas.has('general') ? nuevos.salaId : actuales.salaId,
-      muestra: guardadas.has('muestra') ? nuevos.muestra : actuales.muestra,
+      lugarIds: guardadas.has('muestra') ? nuevos.lugarIds : actuales.lugarIds,
       diseno: guardadas.has('diseno') ? nuevos.diseno : actuales.diseno,
       contenido: guardadas.has('contenido') ? nuevos.contenido : actuales.contenido,
     }))
@@ -261,7 +257,7 @@ export default function EditorDelTelevisor({
           if (borradores.nombre.trim() !== base.nombre) cuerpo.name = borradores.nombre.trim()
           if (borradores.salaId !== base.salaId) cuerpo.roomId = borradores.salaId
         }
-        if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.muestra.muestra, borradores.muestra.consultorioIds, borradores.muestra.admisiones))
+        if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.lugarIds))
         const respuesta = await pedir<unknown>(rutaDelTelevisor(base.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         actual = televisorRespondido(respuesta).televisor ?? conBorradores(actual, borradores, datos)
         adoptar(actual, datos)
@@ -322,7 +318,7 @@ export default function EditorDelTelevisor({
     else onClose()
   }
 
-  const queMuestra = loQueMuestraEnPalabras(borradores.muestra.muestra, borradores.muestra.consultorioIds, salaElegida, borradores.muestra.admisiones)
+  const queMuestra = loQueMuestraEnPalabras(borradores.lugarIds, lugares)
   const muestras = muestrasDe(borradores.contenido, elementos)
   const enSala = sala?.televisores.length ?? 1
   const encontrada = PESTANAS.find((p) => p.id === pestana) ?? PESTANAS[0]
@@ -414,7 +410,7 @@ export default function EditorDelTelevisor({
                 otros={otrosTelevisores}
                 alElegir={(elegido) => {
                   if (pestana === 'muestra') {
-                    setBorradores((b) => ({ ...b, muestra: borradoresDe(elegido).muestra }))
+                    setBorradores((b) => ({ ...b, lugarIds: borradoresDe(elegido).lugarIds }))
                     toast.info('Copiado', `Lo que muestra ${elegido.nombre}. Revísalo y pulsa «Guardar cambios».`)
                   } else if (pestana === 'contenido') {
                     setBorradores((b) => ({ ...b, contenido: contenidoCopiadoDe(elegido.contenido) }))
@@ -460,11 +456,10 @@ export default function EditorDelTelevisor({
             {pestana === 'muestra' ? (
               <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
                 <QueMuestra
-                  valor={borradores.muestra}
-                  onChange={(muestra) => setBorradores((b) => ({ ...b, muestra }))}
-                  sala={salaElegida ?? null}
-                  consultorios={consultorios}
-                  alCambiarLosDeLaSala={salaElegida ? () => alCambiarLosDeLaSala(salaElegida.id) : undefined}
+                  lugares={lugares}
+                  valor={borradores.lugarIds}
+                  onChange={(lugarIds) => setBorradores((b) => ({ ...b, lugarIds }))}
+                  sinTelevisor={sinTelevisor}
                 />
               </fieldset>
             ) : null}

@@ -79,8 +79,6 @@ export interface Modulo {
    * null = sale el numero o el nombre. El personal sigue viendo `nombre`.
    */
   nombreEnPantalla?: string | null
-  /** Sala del consultorio (SPEC-43); null = sin sala. */
-  salaId?: string | null
   /** Es una ventanilla de admisiones (SPEC-52): se maneja solo en Ventanillas. */
   esVentanilla?: boolean
 }
