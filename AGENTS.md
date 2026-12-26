@@ -479,11 +479,11 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 - 25-dic-2026 — SPEC-73 (pedido del dueño, con capturas), con la SPEC-61 del Backend: **cada televisor tiene una
   sola lista** con los consultorios y las ventanillas que muestra, marcados uno por uno o con «Marcar todos».
-  Desaparecen «Consultorios de esta sala» y «Los de su sala»; la tarjeta de la sala dice qué muestra cada
-  televisor. Al crear un consultorio o una ventanilla se puede elegir en qué televisor sale, sin obligar; al
+  Desaparecen «Consultorios de esta sala» y «Los de su sala»; cada televisor dice en su
+  tarjeta cuántos muestra. Al crear un consultorio o una ventanilla se puede elegir en qué televisor sale, sin obligar; al
   editarlo se ve dónde sale. El aviso «Sin televisor» incluye las ventanillas. Los televisores que había
   muestran lo mismo que antes. **El Backend nuevo exige correr su `scripts/sql/spec61-…` antes de arrancar.**
-  1520 pruebas, build, navegador (1366 y 390) y la API en una copia de la base.
+  1519 pruebas, build, navegador (1366 y 390) y la API en una copia de la base.
 
 - 25-dic-2026 — SPEC-50 v2 (pedido del dueño, con capturas): lo que muestra un televisor ya no queda
   bloqueado. En «Qué muestra», consultorios y ventanillas se encienden y se apagan cuando se quiera; solo no

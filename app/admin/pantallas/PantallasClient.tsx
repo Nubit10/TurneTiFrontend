@@ -239,7 +239,6 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
                 alAplicarDiseno={() => setVentana({ tipo: 'diseno-de-sala', sala })}
                 alVincularTelevisor={() => setVentana({ tipo: 'vincular-televisor', sala })}
                 alAbrirTelevisor={(t) => setAbierto({ id: t.id })}
-                alCambiarQueMuestra={(t) => setAbierto({ id: t.id, en: 'muestra' })}
                 alVincularAparato={(t) => setVentana({ tipo: 'agregar-aparato', televisor: t })}
               />
             ))}

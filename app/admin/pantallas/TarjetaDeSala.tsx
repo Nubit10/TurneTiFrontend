@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/ui'
-import { NO_MUESTRA_NADA, loQueMuestraEnPalabras, nombresDeLosLugares, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import { loQueMuestraEnPalabras, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
 import type { Sala, TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
 import type { ElementoDeGaleria } from '@/lib/galeria/backend'
 import TarjetaDelTelevisor, { muestrasDe } from './TelevisorDibujado'
@@ -43,8 +43,6 @@ interface Props {
   alAbrirTelevisor: (t: TelevisorDeLaSala) => void
   /** Un televisor sin aparato (o «Cambiar aparato»): le conecta el del codigo. */
   alVincularAparato: (t: TelevisorDeLaSala) => void
-  /** Abre «Qué muestra» de ese televisor. */
-  alCambiarQueMuestra: (t: TelevisorDeLaSala) => void
 }
 
 export default function TarjetaDeSala(props: Props) {
@@ -151,43 +149,6 @@ export default function TarjetaDeSala(props: Props) {
             <span className="max-w-[200px] text-center text-xs font-medium text-slate-500">Con el código que muestra el televisor</span>
           </button>
         </li>
-      </ul>
-      {cuantos > 0 ? <QueMuestraCadaUno televisores={sala.televisores} lugares={props.lugares} alCambiar={props.alCambiarQueMuestra} /> : null}
-    </section>
-  )
-}
-
-/** Solo informa: lo que muestra se decide en cada televisor (SPEC-73). */
-function QueMuestraCadaUno({ televisores, lugares, alCambiar }: { televisores: readonly TelevisorDeLaSala[]; lugares: readonly LugarQueLlama[]; alCambiar: (t: TelevisorDeLaSala) => void }) {
-  return (
-    <section aria-label="Qué muestra cada televisor" className="border-t border-borde px-5 py-4">
-      <h4 className="text-sm font-semibold text-tinta">Qué muestra cada televisor</h4>
-      <ul className="mt-1 divide-y divide-borde">
-        {televisores.map((t) => {
-          const suyos = new Set(t.lugarIds)
-          const nombres = nombresDeLosLugares(lugares.filter((l) => suyos.has(l.id)))
-          // Con el catálogo aún sin cargar se dicen las cantidades, no una lista a medias.
-          const completo = lugares.filter((l) => suyos.has(l.id)).length === suyos.size
-          const texto = t.publicidad ? 'Solo publicidad: no muestra turnos.' : suyos.size === 0 ? `${NO_MUESTRA_NADA}.` : completo ? nombres.join(' · ') : loQueMuestraEnPalabras(t.lugarIds, lugares)
-          return (
-            <li key={t.id} className="flex items-start gap-3 py-2 text-sm">
-              <p className="min-w-0 flex-1 break-words leading-6 sm:flex sm:gap-3">
-                <span className="block font-semibold text-tinta sm:w-44 sm:shrink-0">{t.nombre}</span>
-                <span className={cn('block min-w-0', !t.publicidad && suyos.size === 0 ? 'text-amber-800' : 'text-slate-600')}>{texto}</span>
-              </p>
-              {t.publicidad ? null : (
-                <button
-                  type="button"
-                  onClick={() => alCambiar(t)}
-                  aria-label={`Cambiar lo que muestra ${t.nombre}`}
-                  className="-my-1 min-h-9 shrink-0 rounded-lg px-2.5 font-semibold text-brand-700 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  Cambiar
-                </button>
-              )}
-            </li>
-          )
-        })}
       </ul>
     </section>
   )

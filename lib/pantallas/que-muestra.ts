@@ -91,32 +91,6 @@ export function loQueMuestraEnPalabras(lugarIds: readonly string[], lugares: rea
   return partes.join(' y ') || NO_MUESTRA_NADA
 }
 
-const enLista = (partes: readonly string[]): string => (partes.length < 2 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`)
-
-/**
- * Los nombres completos, sin repetir la palabra: ["Consultorios 1, 2 y 3",
- * "CONS 05 - OBSTETRICIA", "Ventanilla 1"]. En el orden de la lista.
- */
-export function nombresDeLosLugares(lugares: readonly Pick<LugarQueLlama, 'nombre'>[]): string[] {
-  const grupos: { palabra: string; numeros: string[] }[] = []
-  const salida: (string | { palabra: string; numeros: string[] })[] = []
-  for (const { nombre } of lugares) {
-    const [, palabra, numero] = /^(Consultorio|Ventanilla) (\d+)$/.exec(nombre.trim()) ?? []
-    if (!palabra) {
-      salida.push(nombre)
-      continue
-    }
-    const grupo = grupos.find((g) => g.palabra === palabra)
-    if (grupo) grupo.numeros.push(numero)
-    else {
-      const nuevo = { palabra, numeros: [numero] }
-      grupos.push(nuevo)
-      salida.push(nuevo)
-    }
-  }
-  return salida.map((x) => (typeof x === 'string' ? x : `${x.palabra}${x.numeros.length > 1 ? 's' : ''} ${enLista(x.numeros)}`))
-}
-
 // --- Que televisor muestra que --------------------------------------------------------------
 
 export interface TelevisorParaElegir {

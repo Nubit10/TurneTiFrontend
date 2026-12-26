@@ -17,7 +17,9 @@ Contrato con el Backend: cambia; necesita su SPEC-61.
 **En el televisor, una sola lista.** «Qué muestra» tiene dos grupos, Consultorios y Ventanillas. Cada uno se
 marca con un toque; «Marcar todos» por grupo y un buscador desde 8. Los nombres van completos.
 
-**En la sala, solo información.** Cada televisor dice qué muestra. Desaparecen «Consultorios de esta sala» y
+**En la sala, solo información.** Cada televisor dice en su tarjeta cuántos consultorios y ventanillas muestra.
+La lista «Qué muestra cada televisor», debajo de los televisores, se quitó el mismo día: al dueño no le pareció
+intuitiva y repetía lo de la tarjeta. Desaparecen «Consultorios de esta sala» y
 su ventana.
 
 **Al vincular un televisor nuevo** vienen marcados los que todavía no salen en ninguno; se pueden cambiar.

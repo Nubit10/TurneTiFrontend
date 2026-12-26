@@ -9,7 +9,6 @@ const {
   loQueMuestraEnPalabras,
   lugaresSinTelevisor,
   nombreDelTelevisor,
-  nombresDeLosLugares,
   televisoresDeEntrada,
   televisoresParaElegir,
   televisoresQueMuestran,
@@ -57,13 +56,6 @@ test('lo que muestra, en palabras', () => {
   assert.equal(loQueMuestraEnPalabras(['p1', 'p2'], LUGARES), '2 ventanillas')
   assert.equal(loQueMuestraEnPalabras([], LUGARES), 'Ningún consultorio ni ventanilla')
   assert.equal(loQueMuestraEnPalabras(['c1', 'p1'], ventanillasDeLasSalas(SALAS)), '1 consultorio y 1 ventanilla', 'sin el catalogo cargado')
-})
-
-test('los nombres completos, sin repetir la palabra', () => {
-  assert.deepEqual(nombresDeLosLugares(LUGARES), ['Consultorios 1 y 2', 'CONS 03 - OBSTETRICIA', 'Ventanillas 1 y 2'])
-  assert.deepEqual(nombresDeLosLugares([{ nombre: 'Consultorio 1' }, { nombre: 'Consultorio 2' }, { nombre: 'Consultorio 3' }]), ['Consultorios 1, 2 y 3'])
-  assert.deepEqual(nombresDeLosLugares([{ nombre: 'Ventanilla 4' }]), ['Ventanilla 4'])
-  assert.deepEqual(nombresDeLosLugares([]), [])
 })
 
 test('en que televisor sale cada uno; los de publicidad no cuentan', () => {
