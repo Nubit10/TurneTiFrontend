@@ -1,7 +1,7 @@
 # Turnetix en producción
 
-**Instalar, encender y actualizar: [vps-demo-cliqcut.md](vps-demo-cliqcut.md)**, paso a paso y con todos los
-comandos. Sirve también para una VPS vacía: solo cambie el dominio. Aquí está lo que explica esa
+**Instalar, encender y actualizar: [vps-demo-cliqcut.md](vps-demo-cliqcut.md)**, con un solo comando.
+Para otro dominio: `DOMINIO=su-dominio.com bash deploy/instalar.sh`. Aquí está lo que explica esa
 instalación y lo que se hace de vez en cuando. Los televisores: [app-televisor.md](app-televisor.md).
 
 ```
@@ -10,7 +10,11 @@ internet ── nginx (443, HTTPS) ──► Frontend 127.0.0.1:3100 ──► A
 ```
 
 Solo nginx se ve desde afuera. Si algo entra a la API o al Frontend sin pasar por él, los límites por IP no
-sirven. En los comandos, `$FRONT` y `$BACK` son las carpetas: `source /root/turnetix.rutas`.
+sirven. En los comandos, `$FRONT` y `$BACK` son las carpetas:
+
+```bash
+BACK=/home/Turnetix/TurneTixBackend FRONT=/home/Turnetix/TurneTiFrontend
+```
 
 **HSTS, al final.** Cuando todos entren bien por HTTPS, incluidos los televisores, agregue `TURNOS_HSTS=1` a
 `$FRONT/.env.local` y corra `bash "$FRONT/deploy/actualizar.sh"`. No se puede deshacer desde el servidor.
@@ -27,16 +31,18 @@ Lleva **todo**: clientes, usuarios, contraseñas y datos de prueba. Para empezar
    scp turnetix.dump root@IP-DE-LA-VPS:/tmp/
    ```
 
-2. En la VPS, en el paso 5 de la guía, en lugar del comando que usa `esquema-inicial.sql`:
+2. En la VPS, ya instalada, reemplaza lo que haya en la base:
 
    ```bash
-   PGPASSWORD=$CLAVE_DB pg_restore --no-owner --no-privileges --exit-on-error -h 127.0.0.1 -p "$PUERTO_DB" -U turnetix -d turnetix /tmp/turnetix.dump
+   BACK=/home/Turnetix/TurneTixBackend
+   pm2 stop turnetix-api
+   PGPASSWORD=$(sed -n 's/^DB_PASSWORD=//p' "$BACK/.env") pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error -h 127.0.0.1 -p "$(sed -n 's/^DB_PORT=//p' "$BACK/.env")" -U turnetix -d turnetix /tmp/turnetix.dump
    rm /tmp/turnetix.dump
    ```
 
-3. En el paso 6, `SECRETS_KEY` debe ser la **misma** del `.env` de su PC (si allá está vacía, su
+3. En `$BACK/.env`, `SECRETS_KEY` debe ser la **misma** del `.env` de su PC (si allá está vacía, su
    `JWT_SECRET`). Con otra, los PIN de los médicos y las llaves de las integraciones dejan de servir.
-4. No se crea otro super administrador: sigue el de su PC, con su contraseña. Cambie las contraseñas de
+4. Encienda con `pm2 restart turnetix-api`. No se crea otro super administrador: sigue el de su PC, con su contraseña. Cambie las contraseñas de
    prueba antes de abrirlo al público.
 
 ## Volver a una copia
@@ -45,7 +51,7 @@ Reemplaza todo lo que hay por lo de esa copia. Hágalo solo si está seguro de c
 
 ```bash
 ls -lh /var/backups/turnetix
-source /root/turnetix.rutas
+BACK=/home/Turnetix/TurneTixBackend
 pm2 stop turnetix-api
 bash "$BACK/deploy/respaldar.sh"
 clave=$(sed -n 's/^DB_PASSWORD=//p' "$BACK/.env")

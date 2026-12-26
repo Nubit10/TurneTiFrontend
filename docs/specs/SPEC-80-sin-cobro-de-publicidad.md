@@ -21,4 +21,6 @@ Contrato con el Backend: su SPEC-66 (sin `adsPrice` ni `hasAds`). Las dos se pub
       nombre de Auth.js, con todos los subdominios.
 - [x] T-80.6 En esa VPS ya funciona el turnero de un solo cliente con los nombres `turnos`: lo de Turnetix pasa a
       `turnetix` (nginx, PM2, carpetas, base) para no pisarlo.
+- [x] T-80.7 Un solo comando, `deploy/instalar.sh` del Backend, probado en un Ubuntu 24.04 con otro sistema en nginx,
+      PM2 y PostgreSQL, que quedó intacto.
 - [ ] T-80.4 Correr la guía en la VPS, con `nginx -t` (T-69.8).

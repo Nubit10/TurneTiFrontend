@@ -110,7 +110,7 @@ no instala uno menor encima del que ya está.
 
 ## 4. Publicar la APK y crear el código de Downloader
 
-Desde la VPS, después de `source /root/turnetix.rutas`, con un solo comando (y al final `pm2 restart turnetix-api`). Hacen falta dos datos **del Backend**, porque
+Desde la VPS, después de `BACK=/home/Turnetix/TurneTixBackend FRONT=/home/Turnetix/TurneTiFrontend`, con un solo comando (y al final `pm2 restart turnetix-api`). Hacen falta dos datos **del Backend**, porque
 es él quien les dice a los televisores qué versión hay: la ruta de su `.env` y el
 nombre de su servicio.
 

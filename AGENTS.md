@@ -484,7 +484,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 ## Registro
 
 - 26-dic-2026 — SPEC-80 T-80.5 (pedido del dueño): la primera VPS es `demo.cliqcut.com`, donde ya vive CliqCut. Guía en
-  `docs/vps-demo-cliqcut.md` (puertos 3100 y 3010, Node aparte en `/opt/node24`, PM2) y `deploy/configurar-nginx.sh`. **Ahí ya corre el turnero de
+  `docs/vps-demo-cliqcut.md` (puertos 3100 y 3010, Node 24, PM2), que se instala con `deploy/instalar.sh` del Backend. **Ahí ya corre el turnero de
   un solo cliente con el nombre `turnos` (nginx y PM2), además de Grafana y CliqCut: no se tocan.** Por eso todo lo de
   Turnetix se llama `turnetix…`; se quitaron los servicios de systemd. La cookie
   de la sesión pasa a llamarse `turnetix.session-token`: con el nombre de Auth.js chocaba con la que CliqCut comparte con

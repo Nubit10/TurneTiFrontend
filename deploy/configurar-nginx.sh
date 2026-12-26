@@ -86,7 +86,12 @@ echo "==> Comprobacion"
 BIEN=1
 probar() {
   local codigo
-  codigo=$(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$2" || true)
+  # nginx tarda un momento en tomar la configuracion nueva.
+  for _ in 1 2 3 4 5; do
+    codigo=$(curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$2" || true)
+    [ "$codigo" != "$3" ] || break
+    sleep 2
+  done
   if [ "$codigo" = "$3" ]; then echo "  bien   $1"; else echo "  FALLA  $1: respondio $codigo y se esperaba $3"; BIEN=0; fi
 }
 probar "API encendida"                 "http://127.0.0.1:$PUERTO_API/api/v1/integration/spec" 200
