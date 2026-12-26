@@ -10,7 +10,7 @@
 import 'server-only'
 import { headers } from 'next/headers'
 import { getToken } from 'next-auth/jwt'
-import { useSecureAuthCookies } from '@/lib/auth-cookies'
+import { COOKIE_DE_LA_SESION, useSecureAuthCookies } from '@/lib/auth-cookies'
 import { CABECERA_SIN_AVISO_NGROK, MS_ESPERA_BACKEND, rutaEnElBackend } from './config'
 
 /** El Backend contesto con un error HTTP. Conserva el codigo y el cuerpo. */
@@ -48,6 +48,7 @@ export async function tokenDeLaSesion(): Promise<string | null> {
     req: { headers: await headers() },
     secret: process.env.NEXTAUTH_SECRET,
     secureCookie: useSecureAuthCookies,
+    cookieName: COOKIE_DE_LA_SESION,
   })
   return typeof token?.accessToken === 'string' ? token.accessToken : null
 }

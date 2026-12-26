@@ -483,6 +483,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 ## Registro
 
+- 26-dic-2026 — SPEC-80 T-80.5 (pedido del dueño): la primera VPS es `demo.cliqcut.com`, donde ya vive CliqCut. Guía en
+  `docs/vps-demo-cliqcut.md` (puertos 3100 y 3010, Node aparte en `/opt/node24`) y `deploy/configurar-nginx.sh`. La cookie
+  de la sesión pasa a llamarse `turnetix.session-token`: con el nombre de Auth.js chocaba con la que CliqCut comparte con
+  sus subdominios. Al actualizar, todos entran una vez más. En el Backend, `deploy/superadmin.sh` pone las credenciales del
+  superadministrador. 1557 pruebas, build e ingreso real con las dos cookies. Falta correrla en la VPS.
+
 - 26-dic-2026 — SPEC-80 (pedido del dueño, con captura), con la SPEC-66 del Backend: la publicidad en los televisores no
   se cobra ni sale en los planes, el cotizador, las fichas, «Mi plan» o el PDF. Guía nueva para la VPS en
   `docs/despliegue.md`, con los dos proyectos, la base, las voces, HTTPS y copias. **El Backend nuevo exige correr su

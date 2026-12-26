@@ -16,4 +16,7 @@ Contrato con el Backend: su SPEC-66 (sin `adsPrice` ni `hasAds`). Las dos se pub
 - [x] T-80.1 Quitar el cobro de las pantallas, la cuenta y el PDF.
 - [x] T-80.2 Pruebas, build y navegador (1366), contra una instalación de ensayo en modo producción.
 - [x] T-80.3 Guía de la VPS; nginx deja renovar el certificado sin apagarse.
+- [x] T-80.5 Primera VPS: `demo.cliqcut.com`, junto a CliqCut (pedido del dueño). `docs/vps-demo-cliqcut.md` y
+      `deploy/configurar-nginx.sh`. La sesión usa su propia cookie (`COOKIE_DE_LA_SESION`): CliqCut comparte la suya, con el
+      nombre de Auth.js, con todos los subdominios.
 - [ ] T-80.4 Correr la guía en la VPS, con `nginx -t` (T-69.8).

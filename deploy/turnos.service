@@ -14,7 +14,10 @@ Group=turnos
 WorkingDirectory=/srv/turnos
 EnvironmentFile=/srv/turnos/.env.local
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/npm run start
+Environment=TZ=America/Bogota
+# Si la VPS tiene otro Node para otro sistema, el de Turnetix va en /opt/node24.
+Environment=PATH=/opt/node24/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env npm run start
 Restart=always
 # Una pausa entre reinicios: si algo falla al arrancar, no martillar la base.
 RestartSec=5

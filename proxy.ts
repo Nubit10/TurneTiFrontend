@@ -51,7 +51,7 @@
  */
 import { NextResponse, type NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
-import { useSecureAuthCookies } from '@/lib/auth-cookies'
+import { COOKIE_DE_LA_SESION, useSecureAuthCookies } from '@/lib/auth-cookies'
 import { CABECERA_SIN_AVISO_NGROK, rutaEnElBackend } from '@/lib/backend/config'
 import { respaldoDeRutaPendiente } from '@/lib/backend/rutas-pendientes'
 import { RUTA_CAMBIAR_MI_CONTRASENA, RUTA_CONTRASENA_BACKEND } from '@/lib/contratos/autenticacion'
@@ -207,7 +207,12 @@ async function reenviarAlBackend(request: NextRequest) {
 }
 
 async function tokenDelPersonal(request: NextRequest) {
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, secureCookie: useSecureAuthCookies })
+  const token = await getToken({
+    req: request,
+    secret: process.env.NEXTAUTH_SECRET,
+    secureCookie: useSecureAuthCookies,
+    cookieName: COOKIE_DE_LA_SESION,
+  })
   return typeof token?.accessToken === 'string' ? token.accessToken : undefined
 }
 

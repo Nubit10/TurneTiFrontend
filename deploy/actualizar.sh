@@ -14,7 +14,7 @@ RAMA=${1:-main}
 [ "$(id -u)" -eq 0 ] || { echo "Ejecute como root (o con sudo)."; exit 1; }
 
 como_turnos() {
-  sudo -u turnos bash -c "cd '$APP' && set -a && . '$ENTORNO' && set +a && $*"
+  sudo -H -u turnos bash -c "export PATH=/opt/node24/bin:\$PATH; cd '$APP' && set -a && . '$ENTORNO' && set +a && $*"
 }
 
 echo "==> Codigo"

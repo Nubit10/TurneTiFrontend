@@ -4,6 +4,9 @@ Instala los dos proyectos (Backend y Frontend), la base, las voces y el HTTPS en
 servidor **nuevo**. Los comandos van en orden y se copian tal cual. Los televisores, después,
 en [app-televisor.md](app-televisor.md).
 
+**¿La VPS ya tiene otro sistema, como la de CliqCut?** No use esta guía: siga
+[vps-demo-cliqcut.md](vps-demo-cliqcut.md).
+
 ## Cómo queda
 
 ```
@@ -248,27 +251,18 @@ repita `npm run build`.
 
 ## 8. El HTTPS y nginx
 
-El dominio ya debe apuntar a la VPS. Primero el certificado; pide un correo y aceptar sus términos:
+El dominio ya debe apuntar a la VPS. El script lee el dominio y los puertos de los `.env`, saca el
+certificado (pide un correo y aceptar sus términos), crea el sitio y comprueba que todo se comunique:
 
 ```bash
-certbot certonly --webroot -w /var/www/html -d $DOMINIO --deploy-hook "systemctl reload nginx"
-```
-
-Después, el sitio:
-
-```bash
-cp /srv/turnos/deploy/nginx/turnos-proxy.conf /etc/nginx/snippets/
-sed "s/DOMINIO-DEL-SISTEMA/$DOMINIO/g" /srv/turnos/deploy/nginx/turnos.conf > /etc/nginx/sites-available/turnos
-ln -sf /etc/nginx/sites-available/turnos /etc/nginx/sites-enabled/turnos
 rm -f /etc/nginx/sites-enabled/default
 sed -i 's/worker_connections .*/worker_connections 8192;/' /etc/nginx/nginx.conf
 grep -q worker_rlimit_nofile /etc/nginx/nginx.conf || sed -i '1i worker_rlimit_nofile 20000;' /etc/nginx/nginx.conf
-nginx -t && systemctl reload nginx
+bash /srv/turnos/deploy/configurar-nginx.sh
 certbot renew --dry-run
 ```
 
-`nginx -t` debe decir `test is successful`, y el último comando, que la renovación de prueba salió
-bien. El certificado se renueva solo.
+Deben salir seis líneas que digan `bien`. El certificado se renueva solo.
 
 ## 9. Copias de seguridad
 
@@ -299,6 +293,9 @@ grep SEED_SUPER_ADMIN_PASSWORD /srv/turnos-api/.env
    ```bash
    sed -i 's/^SEED_SUPER_ADMIN_PASSWORD=.*/SEED_SUPER_ADMIN_PASSWORD=/' /srv/turnos-api/.env
    ```
+
+   Para volver a poner usuario y contraseña cuando haga falta: `deploy/superadmin.sh` del Backend, con sus
+   instrucciones adentro.
 
 3. En Planes, revise los precios.
 4. En Clientes → «Nuevo cliente», cree la primera institución.

@@ -7,7 +7,17 @@
  */
 export const useSecureAuthCookies = process.env.NODE_ENV === 'production'
 
+/**
+ * Nombre propio, y no el de Auth.js: CliqCut comparte su sesion con todos los
+ * subdominios de cliqcut.com con el nombre de fabrica. En demo.cliqcut.com el
+ * navegador manda las dos, y Turnetix leia la ajena y pedia entrar otra vez.
+ */
+export const COOKIE_DE_LA_SESION = useSecureAuthCookies ? '__Secure-turnetix.session-token' : 'turnetix.session-token'
+
 const sessionCookieBases = [
+  'turnetix.session-token',
+  '__Secure-turnetix.session-token',
+  // Las de antes: se siguen borrando al salir.
   'authjs.session-token',
   '__Secure-authjs.session-token',
   'next-auth.session-token',

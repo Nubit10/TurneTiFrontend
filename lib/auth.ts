@@ -23,7 +23,7 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import type { JWT } from 'next-auth/jwt'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import { loginSchema } from '@/lib/validators/auth'
-import { useSecureAuthCookies } from './auth-cookies'
+import { COOKIE_DE_LA_SESION, useSecureAuthCookies } from './auth-cookies'
 import {
   TOPE_ABSOLUTO_MS,
   inactividadDelRol,
@@ -175,6 +175,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
   secret: process.env.NEXTAUTH_SECRET,
   trustHost: true,
   useSecureCookies: useSecureAuthCookies,
+  cookies: { sessionToken: { name: COOKIE_DE_LA_SESION } },
   session: { strategy: 'jwt', maxAge: duracionSesionSegundos },
   pages: { signIn: '/auth/login' },
   events: {
