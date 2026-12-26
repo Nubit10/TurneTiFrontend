@@ -1,35 +1,34 @@
 #!/usr/bin/env bash
-# Trae la ultima version del codigo y la pone en marcha. Como root:
-#   bash /srv/turnos/deploy/actualizar.sh
+# Trae la ultima version del Frontend de Turnetix y la pone en marcha:
+#   bash deploy/actualizar.sh
 #
-# Solo el Frontend: no hay base de datos ni migraciones aqui (las tiene el
-# Backend externo, ver TURNOS_API_URL). Los televisores y pantallas se
-# reconectan solos en unos segundos tras el reinicio.
+# Solo reinicia `turnetix-web`. Los televisores se reconectan solos en segundos.
 set -euo pipefail
 
-APP=/srv/turnos
-ENTORNO="$APP/.env.local"
-RAMA=${1:-main}
+# Dentro de una funcion: `git pull` puede cambiar este mismo archivo mientras corre.
+principal() {
+  cd "$(dirname "$(readlink -f "$0")")/.."
+  export PATH="/opt/node24/bin:$PATH"
 
-[ "$(id -u)" -eq 0 ] || { echo "Ejecute como root (o con sudo)."; exit 1; }
+  echo "==> Codigo"
+  git pull --ff-only
+  echo "==> Dependencias y compilacion"
+  nice -n 19 npm ci --no-audit --no-fund
+  nice -n 19 npm run build
+  echo "==> Reinicio"
+  pm2 startOrRestart deploy/pm2.config.cjs --update-env
 
-como_turnos() {
-  sudo -H -u turnos bash -c "export PATH=/opt/node24/bin:\$PATH; cd '$APP' && set -a && . '$ENTORNO' && set +a && $*"
+  local puerto
+  puerto=$(sed -n 's/^PORT=//p' .env.local | tail -n 1 | tr -d "\"'\r ")
+  for _ in $(seq 1 30); do
+    if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$puerto/auth/login"; then
+      echo "Listo: el Frontend esta en marcha."
+      return
+    fi
+    sleep 1
+  done
+  echo "El Frontend no contesta. Revise: pm2 logs turnetix-web --lines 50"
+  return 1
 }
-
-echo "==> Codigo"
-sudo -u turnos git -C "$APP" pull --ff-only origin "$RAMA"
-
-echo "==> Dependencias y compilacion"
-como_turnos "npm ci --no-audit --no-fund"
-como_turnos "npm run build"
-
-echo "==> Reinicio"
-install -m 644 "$APP/deploy/turnos.service" /etc/systemd/system/turnos.service
-systemctl daemon-reload
-systemctl restart turnos
-sleep 3
-systemctl is-active --quiet turnos && echo "Listo: el servicio esta en marcha." || {
-  echo "El servicio no arranco. Revise: journalctl -u turnos -n 50"
-  exit 1
-}
+principal "$@"
+exit

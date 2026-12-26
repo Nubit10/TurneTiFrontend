@@ -368,7 +368,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 ### Pendientes
 - Logo, fotos y videos: el Backend de este equipo no los recibe porque `CLOUDINARY_*` está vacío en su
   `.env` (SPEC-29). Lo pone el dueño; luego, reiniciar el 3010.
-- SPEC-69 T-69.8 y T-69.9: probar `deploy/nginx/turnos.conf` con `nginx -t` en la VPS (aquí no hay
+- SPEC-69 T-69.8 y T-69.9: probar `deploy/nginx/turnetix.conf` con `nginx -t` en la VPS (aquí no hay
   nginx) y ver un televisor real en vertical. La lista para salir a internet: `docs/despliegue.md`.
 - SPEC-67 T-67.6, SPEC-68 T-68.5 y SPEC-72: que el dueño revise su panel, el alta en dos pasos, «Mis sedes» y «Mi plan».
 - SPEC-66 T-66.9 y SPEC-70 T-70.5: un aviso real en el celular del dueño, con HTTPS y el dominio definitivo.
@@ -414,7 +414,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - T-04.0 Resolver D-1 (paleta), D-2 (íconos), D-3 (Tailwind 4) de SPEC-04.
 - T-04.1 … T-04.6 Migración visual por fases (SPEC-04).
 - T-02.4 Refresh token, si el Backend lo ofrece.
-- Despliegue: correr `docs/despliegue.md` en la VPS (SPEC-80 T-80.4).
+- Despliegue: correr `docs/vps-demo-cliqcut.md` en la VPS (SPEC-80 T-80.4).
 
 ### En progreso
 - T-03.2 Quitar las rutas del monolito en español (`/api/turnos/*`,
@@ -484,7 +484,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 ## Registro
 
 - 26-dic-2026 — SPEC-80 T-80.5 (pedido del dueño): la primera VPS es `demo.cliqcut.com`, donde ya vive CliqCut. Guía en
-  `docs/vps-demo-cliqcut.md` (puertos 3100 y 3010, Node aparte en `/opt/node24`) y `deploy/configurar-nginx.sh`. La cookie
+  `docs/vps-demo-cliqcut.md` (puertos 3100 y 3010, Node aparte en `/opt/node24`, PM2) y `deploy/configurar-nginx.sh`. **Ahí ya corre el turnero de
+  un solo cliente con el nombre `turnos` (nginx y PM2), además de Grafana y CliqCut: no se tocan.** Por eso todo lo de
+  Turnetix se llama `turnetix…`; se quitaron los servicios de systemd. La cookie
   de la sesión pasa a llamarse `turnetix.session-token`: con el nombre de Auth.js chocaba con la que CliqCut comparte con
   sus subdominios. Al actualizar, todos entran una vez más. En el Backend, `deploy/superadmin.sh` pone las credenciales del
   superadministrador. 1557 pruebas, build e ingreso real con las dos cookies. Falta correrla en la VPS.

@@ -1,36 +1,59 @@
 # Turnetix en demo.cliqcut.com
 
-Para la VPS donde ya vive CliqCut (nginx y PM2). Turnetix queda al lado, con sus propios puertos, su
-propio Node y su propia base; **a CliqCut no se le cambia nada**. Para una VPS vacía:
-[despliegue.md](despliegue.md).
+Instala Turnetix en la VPS donde ya funcionan otros sistemas, sin tocarlos:
 
-```
-demo.cliqcut.com ── nginx ──► Frontend 127.0.0.1:3100 ──► API 127.0.0.1:3010 ──► PostgreSQL
-```
+| Sistema | Puerto | nginx | PM2 |
+| --- | --- | --- | --- |
+| Turnero de un solo cliente (`turnossanrafael.com`) | 3000 | `turnos` | `turnos` |
+| Grafana | 3001 | `grafana` | — |
+| CliqCut | 3002 | `cliqcut-web` | el suyo |
+| **Turnetix, Frontend** | **3100** | **`turnetix`** | **`turnetix-web`** |
+| **Turnetix, Backend** | **3010** | (el mismo) | **`turnetix-api`** |
 
-Todo se corre como `root`, en orden y **en la misma ventana**. Cada bloque se copia completo.
+Todo se corre como `root`, en orden. **Nunca use `pm2 restart all`, `pm2 delete all`, `pm2 kill` ni
+`apt-get upgrade`**: afectan a los otros sistemas.
 
-## 1. Mirar antes de instalar
+## 1. Encontrar los dos proyectos
 
-```bash
-free -h; df -h /; node -v; ss -ltnp | grep -E ':(3010|3100|5432) '
-```
-
-- Hacen falta unos 2 GB de memoria libre (columna `available`) y 6 GB de disco.
-- Si sale una línea con `:3010` o `:3100`, ese puerto está ocupado: use otro número en el paso 4.
-- Si sale `:5432`, ya hay un PostgreSQL. Si es de Docker, pregunte antes de seguir.
-
-## 2. Programas
-
-No corra `apt-get upgrade`: podría reiniciar cosas de CliqCut.
+Busca dónde quedaron y lo guarda para los demás pasos:
 
 ```bash
+buscar() { find /home /root /srv /opt /var/www -maxdepth 5 -path '*/.git/config' -exec grep -liE "$1" {} + 2>/dev/null | head -n 1 | sed 's|/.git/config$||'; }
+printf 'FRONT="%s"\nBACK="%s"\nexport PATH=/opt/node24/bin:$PATH\n' "$(buscar 'Nubit10/TurneTiFrontend')" "$(buscar 'Nubit10/TurneTixBackend')" > /root/turnetix.rutas
+cat /root/turnetix.rutas
+```
+
+`FRONT` y `BACK` deben traer cada uno su carpeta. Si alguna sale vacía, escríbala con
+`nano /root/turnetix.rutas`.
+
+**Si cierra la ventana, al volver corra primero:** `source /root/turnetix.rutas`
+
+## 2. Revisar puertos y memoria
+
+```bash
+ss -ltnp | grep -E ':(3010|3100) ' && echo "OCUPADO: no siga" || echo "Puertos libres"
+free -h; df -h /; pm2 ls
+```
+
+Debe decir `Puertos libres`. Hacen falta unos 2 GB de memoria en `available` y 6 GB de disco: compilar
+sin memoria puede tumbar a los otros sistemas.
+
+## 3. Instalar lo que falte
+
+Cada línea instala solo si no está, y no reinicia nada de lo que ya corre:
+
+```bash
+export NEEDRESTART_MODE=l
 apt-get update
-apt-get install -y git ffmpeg postgresql openssl nano curl xz-utils
-command -v certbot || apt-get install -y certbot
+apt-get install -y --no-upgrade git curl xz-utils openssl nano ffmpeg
+command -v certbot >/dev/null || apt-get install -y certbot
+pg_lsclusters -h 2>/dev/null | grep -q online || apt-get install -y postgresql
+pg_lsclusters
 ```
 
-Node 24, aparte del que usa CliqCut:
+La última línea debe mostrar un PostgreSQL `online`.
+
+Node 24 en su propia carpeta. Los otros sistemas siguen con el suyo:
 
 ```bash
 mkdir -p /opt/node24 /tmp/node24 && cd /tmp/node24
@@ -41,7 +64,7 @@ grep " $ARCHIVO\$" SHASUMS256.txt | sha256sum -c && tar -xJf "$ARCHIVO" -C /opt/
 /opt/node24/bin/node -v
 ```
 
-Debe terminar en `OK` (o `La suma coincide`) y luego decir `v24`.
+Debe decir `v24` y algo más.
 
 Memoria de respaldo, solo si no hay:
 
@@ -49,64 +72,42 @@ Memoria de respaldo, solo si no hay:
 swapon --show | grep -q . || { fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; }
 ```
 
-El usuario y las carpetas de Turnetix:
+## 4. Traer la última versión
 
 ```bash
-id turnos >/dev/null 2>&1 || adduser --disabled-password --gecos "" turnos
-install -d -o turnos -g turnos /srv/turnos /srv/turnos-api /srv/turnos-descargas
-install -d -o turnos -g turnos -m 700 /srv/turnos-archivos
+source /root/turnetix.rutas
+git -C "$BACK" pull --ff-only
+git -C "$FRONT" pull --ff-only
+ls "$BACK/deploy/pm2.config.cjs" "$FRONT/deploy/pm2.config.cjs"
 ```
 
-## 3. Bajar los dos proyectos
+Deben salir los dos archivos, sin error.
+
+## 5. Crear la base de datos
+
+**Una sola vez.** Crea una base nueva llamada `turnetix`, con su propio usuario. No toca las que haya.
 
 ```bash
-sudo -H -u turnos bash -c '
-mkdir -p ~/.ssh && chmod 700 ~/.ssh
-ssh-keygen -q -t ed25519 -N "" -C vps-backend  -f ~/.ssh/backend
-ssh-keygen -q -t ed25519 -N "" -C vps-frontend -f ~/.ssh/frontend
-cat > ~/.ssh/config <<FIN
-Host github-backend
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/backend
-  IdentitiesOnly yes
-Host github-frontend
-  HostName github.com
-  User git
-  IdentityFile ~/.ssh/frontend
-  IdentitiesOnly yes
-FIN
-chmod 600 ~/.ssh/config
-echo "--- BACKEND";  cat ~/.ssh/backend.pub
-echo "--- FRONTEND"; cat ~/.ssh/frontend.pub'
-```
-
-En GitHub, en cada repositorio: Settings → Deploy keys → Add deploy key, **sin** «Allow write access».
-La línea de BACKEND va en `TurneTixBackend` y la de FRONTEND en `TurneTiFrontend`. Después (si pregunta
-por `github.com`, responda `yes`):
-
-```bash
+source /root/turnetix.rutas
 cd /tmp
-sudo -H -u turnos git clone git@github-backend:Nubit10/TurneTixBackend.git /srv/turnos-api
-sudo -H -u turnos git clone git@github-frontend:Nubit10/TurneTiFrontend.git /srv/turnos
-```
-
-## 4. La base y las variables
-
-**Solo la primera vez**: crea claves nuevas. La base:
-
-```bash
 CLAVE_DB=$(openssl rand -hex 24)
-cd /tmp
+PUERTO_DB=$(sudo -u postgres psql -Atc 'show port')
 sudo -u postgres psql -c "CREATE ROLE turnetix LOGIN PASSWORD '$CLAVE_DB'"
 sudo -u postgres createdb -O turnetix -T template0 -E UTF8 --locale=C.UTF-8 --locale-provider=icu --icu-locale=es-CO turnetix
-PGPASSWORD=$CLAVE_DB psql -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U turnetix -d turnetix -f /srv/turnos-api/scripts/sql/esquema-inicial.sql
+PGPASSWORD=$CLAVE_DB psql -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p "$PUERTO_DB" -U turnetix -d turnetix -f "$BACK/scripts/sql/esquema-inicial.sql"
+PGPASSWORD=$CLAVE_DB psql -h 127.0.0.1 -p "$PUERTO_DB" -U turnetix -d turnetix -Atc "select count(*) || ' tablas' from information_schema.tables where table_schema = 'public'"
 ```
 
-El `.env` del Backend:
+Debe decir `47 tablas`, sin ningún `ERROR`. Si sale un error, pare ahí.
+
+## 6. Las variables de entorno
+
+**En la misma ventana del paso 5**, porque usa la clave de la base. Si un archivo ya existe, no lo toca.
+
+Backend:
 
 ```bash
-cat > /srv/turnos-api/.env <<FIN
+[ -e "$BACK/.env" ] && echo "YA EXISTE $BACK/.env: no se toco" || cat > "$BACK/.env" <<FIN
 STAGE=prod
 PORT=3010
 HOST=127.0.0.1
@@ -114,16 +115,17 @@ TRUST_PROXY=1
 CORS_ORIGINS=https://demo.cliqcut.com
 
 DB_HOST=127.0.0.1
-DB_PORT=5432
+DB_PORT=$PUERTO_DB
 DB_NAME=turnetix
 DB_USERNAME=turnetix
 DB_PASSWORD=$CLAVE_DB
+DB_POOL=10
 
 JWT_SECRET=$(openssl rand -hex 32)
 JWT_EXPIRES_IN=2h
 SECRETS_KEY=$(openssl rand -hex 32)
 
-SUPPORT_FILES_DIR=/srv/turnos-archivos
+SUPPORT_FILES_DIR=/srv/turnetix-archivos
 
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
@@ -131,122 +133,131 @@ CLOUDINARY_API_SECRET=
 FIN
 ```
 
-El `.env.local` del Frontend:
+Frontend:
 
 ```bash
-cat > /srv/turnos/.env.local <<FIN
+[ -e "$FRONT/.env.local" ] && echo "YA EXISTE $FRONT/.env.local: no se toco" || cat > "$FRONT/.env.local" <<FIN
 PORT=3100
 TURNOS_API_URL=http://127.0.0.1:3010
 NEXTAUTH_URL=https://demo.cliqcut.com
 NEXT_PUBLIC_BASE_URL=https://demo.cliqcut.com
 NEXTAUTH_SECRET=$(openssl rand -hex 32)
 FIN
-chown turnos:turnos /srv/turnos-api/.env /srv/turnos/.env.local
-chmod 600 /srv/turnos-api/.env /srv/turnos/.env.local
+chmod 600 "$BACK/.env" "$FRONT/.env.local"
+mkdir -p -m 700 /srv/turnetix-archivos
 ```
 
-### Qué es cada variable
+Si dice `YA EXISTE`, ese archivo no tiene la clave nueva de la base: ábralo con `nano` y ponga los
+valores de arriba (`echo $CLAVE_DB` y `echo $PUERTO_DB` los muestran).
 
-| Backend (`/srv/turnos-api/.env`) | Valor |
-| --- | --- |
-| `STAGE` | `prod` |
-| `PORT` | `3010`. Si cambia, cambia también `TURNOS_API_URL` |
-| `HOST` | `127.0.0.1`: solo se entra por nginx |
-| `TRUST_PROXY` | `1`: para ver la IP de cada quien |
-| `CORS_ORIGINS` | `https://demo.cliqcut.com` |
-| `DB_*` | La base del primer bloque |
-| `JWT_SECRET` | Al azar, 32 letras o más |
-| `SECRETS_KEY` | Al azar. **Guarde una copia y no la cambie nunca**: cifra los PIN y las llaves |
-| `SUPPORT_FILES_DIR` | `/srv/turnos-archivos` |
-| `CLOUDINARY_*` | **Las pone usted.** Sin ellas no se suben logo, fotos ni videos |
-| `SEED_SUPER_ADMIN_*` | No se ponen: las credenciales van en el script del paso 6 |
-
-| Frontend (`/srv/turnos/.env.local`) | Valor |
-| --- | --- |
-| `PORT` | `3100`: el 3000 es el de fábrica de CliqCut |
-| `TURNOS_API_URL` | `http://127.0.0.1:3010`: así encuentra al Backend |
-| `NEXTAUTH_URL` | `https://demo.cliqcut.com`, sin nada después |
-| `NEXT_PUBLIC_BASE_URL` | La misma. Si cambia, hay que compilar otra vez |
-| `NEXTAUTH_SECRET` | Al azar. **No use el de CliqCut** |
-
-Cloudinary (se guarda con Ctrl+O, Enter y Ctrl+X):
+Las tres de Cloudinary las pone usted; sin ellas todo funciona, menos subir logo, fotos y videos:
 
 ```bash
-nano /srv/turnos-api/.env
+nano "$BACK/.env"
 ```
 
-## 5. Compilar, las voces y encender
+**Guarde fuera de la VPS una copia de `SECRETS_KEY` y no la cambie nunca**: cifra los PIN de los médicos.
 
-Tarda varios minutos; las voces bajan unos 400 MB.
+## 7. Compilar
+
+El Backend y las voces (bajan unos 400 MB). `nice` deja la prioridad a los otros sistemas:
 
 ```bash
-sudo -H -u turnos bash -c 'export PATH=/opt/node24/bin:$PATH; cd /srv/turnos-api && npm ci --no-audit --no-fund && npm run build && npm run voz:instalar && npm run voz:probar'
+source /root/turnetix.rutas
+cd "$BACK" && nice -n 19 npm ci --no-audit --no-fund && nice -n 19 npm run build && npm run voz:instalar && npm run voz:probar
 ```
 
+El Frontend:
+
 ```bash
-sudo -H -u turnos bash -c 'export PATH=/opt/node24/bin:$PATH; cd /srv/turnos && npm ci --no-audit --no-fund && npm run build'
+cd "$FRONT" && nice -n 19 npm ci --no-audit --no-fund && nice -n 19 npm run build
 ```
 
+Los dos deben terminar sin `ERROR`.
+
+## 8. Encender con PM2
+
 ```bash
-install -m 644 /srv/turnos-api/deploy/turnos-api.service /srv/turnos/deploy/turnos.service /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now turnos-api turnos
-sleep 10; systemctl is-active turnos-api turnos
+pm2 start "$BACK/deploy/pm2.config.cjs"
+pm2 start "$FRONT/deploy/pm2.config.cjs"
+sleep 10; pm2 ls
+curl -s -o /dev/null -w "Backend %{http_code}\n" http://127.0.0.1:3010/api/v1/integration/spec
+curl -s -o /dev/null -w "Frontend %{http_code}\n" http://127.0.0.1:3100/auth/login
 ```
 
-Debe decir `active` dos veces.
-
-## 6. Las credenciales del superadministrador
-
-Se copia el script fuera del código, para que la contraseña nunca llegue a GitHub:
+`turnetix-api` y `turnetix-web` deben estar `online`, y las dos respuestas ser `200`. Revise en la lista
+que los otros sistemas también sigan `online`, y guarde para que arranquen solos con la VPS:
 
 ```bash
-cp /srv/turnos-api/deploy/superadmin.sh /root/superadmin.sh && chmod 700 /root/superadmin.sh
+pm2 save
+systemctl is-enabled pm2-root
+```
+
+Si el último no dice `enabled`, corra `pm2 startup` y después `pm2 save`.
+
+## 9. Las credenciales del superadministrador
+
+```bash
+sed "s|^BACKEND=.*|BACKEND='$BACK'|" "$BACK/deploy/superadmin.sh" > /root/superadmin.sh
+chmod 700 /root/superadmin.sh
 nano /root/superadmin.sh
 ```
 
-Cambie `USUARIO`, `CLAVE` y `NOMBRE`, guarde y córralo:
+Cambie `USUARIO`, `CLAVE` y `NOMBRE`, guarde (Ctrl+O, Enter, Ctrl+X) y córralo:
 
 ```bash
 bash /root/superadmin.sh
 ```
 
-Para cambiarlas otro día, se repiten el `nano` y el `bash`. Cada vez quedan las que diga el archivo y se
-cierran las sesiones abiertas con las anteriores. Clientes, pagos y tickets no se tocan.
+Para cambiarlas otro día, solo `nano /root/superadmin.sh` y `bash /root/superadmin.sh`.
 
-## 7. nginx y el HTTPS
-
-```bash
-bash /srv/turnos/deploy/configurar-nginx.sh
-```
-
-Toma el dominio y los puertos de los `.env`, saca el certificado de `demo.cliqcut.com`, crea su sitio y
-comprueba que el Frontend y el Backend se comuniquen. No toca los sitios de CliqCut; si nginx no acepta
-algo, lo deja como estaba. Al final deben salir seis líneas que digan `bien`.
-
-Se entra en **https://demo.cliqcut.com/auth/login**. Compruebe también que `https://cliqcut.com` abra igual
-que siempre.
-
-## 8. Copias de seguridad
+## 10. nginx y HTTPS
 
 ```bash
-echo '0 2 * * * root bash /srv/turnos-api/deploy/respaldar.sh >> /var/log/turnetix-respaldo.log 2>&1' > /etc/cron.d/turnetix
-bash /srv/turnos-api/deploy/respaldar.sh
+bash "$FRONT/deploy/configurar-nginx.sh" "$BACK"
 ```
 
-## Actualizar después
+Crea **solo** el sitio `turnetix`, saca el certificado de `demo.cliqcut.com` y comprueba que el Frontend y
+el Backend se comuniquen. Si nginx no acepta algo, lo deja como estaba. Deben salir seis líneas que digan
+`bien`.
+
+Al final, que todo siga en pie:
 
 ```bash
-bash /srv/turnos-api/deploy/actualizar.sh
-bash /srv/turnos/deploy/actualizar.sh
+for d in demo.cliqcut.com/auth/login cliqcut.com turnossanrafael.com; do curl -s -o /dev/null -w "$d %{http_code}\n" "https://$d"; done
 ```
+
+Se entra en **https://demo.cliqcut.com/auth/login**.
+
+## 11. Copia de seguridad cada noche
+
+```bash
+echo "0 2 * * * root bash $BACK/deploy/respaldar.sh >> /var/log/turnetix-respaldo.log 2>&1" > /etc/cron.d/turnetix
+bash "$BACK/deploy/respaldar.sh"
+```
+
+## Actualizar a una versión nueva
+
+```bash
+source /root/turnetix.rutas
+bash "$BACK/deploy/actualizar.sh"
+bash "$FRONT/deploy/actualizar.sh"
+```
+
+Si la versión trae cambios en la base, se le dicen al primero sus archivos de `scripts/sql`, en orden:
+`bash "$BACK/deploy/actualizar.sh" spec67-ejemplo.sql`.
 
 ## Si algo falla
 
-```bash
-journalctl -u turnos-api -n 50 --no-pager
-journalctl -u turnos -n 50 --no-pager
-nginx -t
-```
+| Se ve | Qué mirar |
+| --- | --- |
+| `turnetix-api` en `errored` | `pm2 logs turnetix-api --lines 50 --nostream` |
+| `turnetix-web` en `errored` | `pm2 logs turnetix-web --lines 50 --nostream` |
+| 502 al abrir el dominio | `pm2 ls`: el Frontend está apagado |
+| «Sin conexión con el servidor» | El Backend está apagado, o `TURNOS_API_URL` está mal |
+| Se cambió un `.env` | `pm2 restart turnetix-api` o `pm2 restart turnetix-web` |
+| nginx da error | `nginx -t` |
 
-Otros casos, volver a una copia y llevar los datos de su PC: [despliegue.md](despliegue.md).
+Quitar Turnetix de nginx sin tocar lo demás: `rm /etc/nginx/sites-enabled/turnetix && systemctl reload nginx`.
+
+Llevar los datos de su PC, volver a una copia y los límites: [despliegue.md](despliegue.md).

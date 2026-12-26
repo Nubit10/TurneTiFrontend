@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # Pone a Turnetix en nginx, con su certificado HTTPS. Como root:
-#   bash /srv/turnos/deploy/configurar-nginx.sh
+#   bash deploy/configurar-nginx.sh /carpeta/del/Backend
 #
 # El dominio y los puertos salen de los .env, para no escribirlos dos veces:
-#   /srv/turnos/.env.local   NEXTAUTH_URL (dominio) y PORT (Frontend)
-#   /srv/turnos-api/.env     PORT (API)
+# NEXTAUTH_URL y PORT del .env.local del Frontend, y PORT del .env del Backend.
 #
-# Se puede repetir. No toca los demas sitios de la VPS, y si nginx no acepta la
-# configuracion nueva, deja la que habia.
+# Solo escribe dos archivos, los dos de Turnetix: sites-available/turnetix y
+# snippets/turnetix-proxy.conf. No toca los demas sitios de la VPS. Se puede repetir,
+# y si nginx no acepta la configuracion nueva, deja la que habia.
 set -euo pipefail
 
-FRONTEND=/srv/turnos
+FRONTEND=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 ENTORNO="$FRONTEND/.env.local"
-ENTORNO_API=/srv/turnos-api/.env
-SITIO=/etc/nginx/sites-available/turnos
-ACTIVO=/etc/nginx/sites-enabled/turnos
-FRAGMENTO=/etc/nginx/snippets/turnos-proxy.conf
+ENTORNO_API="${1:-}/.env"
+SITIO=/etc/nginx/sites-available/turnetix
+ACTIVO=/etc/nginx/sites-enabled/turnetix
+FRAGMENTO=/etc/nginx/snippets/turnetix-proxy.conf
 WEB=/var/www/html
 
 fallar() { echo "$*"; exit 1; }
@@ -23,15 +23,15 @@ fallar() { echo "$*"; exit 1; }
 command -v nginx >/dev/null || fallar "Falta nginx: apt-get install -y nginx"
 command -v certbot >/dev/null || fallar "Falta certbot: apt-get install -y certbot"
 [ -f "$ENTORNO" ] || fallar "No existe $ENTORNO"
-[ -f "$ENTORNO_API" ] || fallar "No existe $ENTORNO_API"
+[ -f "$ENTORNO_API" ] || fallar "No existe $ENTORNO_API. Uso: bash $0 /carpeta/del/Backend"
 
 valor() { sed -n "s/^$2=//p" "$1" | tail -n 1 | tr -d "\"'\r "; }
 
 DOMINIO=$(valor "$ENTORNO" NEXTAUTH_URL)
 [[ "$DOMINIO" =~ ^https://[A-Za-z0-9.-]+$ ]] || fallar "NEXTAUTH_URL debe ser https://SU-DOMINIO, sin nada despues, en $ENTORNO"
 DOMINIO=${DOMINIO#https://}
-PUERTO=$(valor "$ENTORNO" PORT); PUERTO=${PUERTO:-3000}
-PUERTO_API=$(valor "$ENTORNO_API" PORT); PUERTO_API=${PUERTO_API:-3010}
+PUERTO=$(valor "$ENTORNO" PORT); PUERTO=${PUERTO:-falta}
+PUERTO_API=$(valor "$ENTORNO_API" PORT); PUERTO_API=${PUERTO_API:-falta}
 [[ "$PUERTO" =~ ^[0-9]+$ && "$PUERTO_API" =~ ^[0-9]+$ ]] || fallar "PORT debe ser un numero en los dos .env"
 [ "$PUERTO" != "$PUERTO_API" ] || fallar "El Frontend y la API no pueden usar el mismo puerto ($PUERTO)."
 
@@ -75,11 +75,11 @@ FIN
 fi
 
 echo "==> nginx: $DOMINIO -> Frontend $PUERTO, API $PUERTO_API"
-install -m 644 "$FRONTEND/deploy/nginx/turnos-proxy.conf" "$FRAGMENTO"
+install -m 644 "$FRONTEND/deploy/nginx/turnetix-proxy.conf" "$FRAGMENTO"
 sed -e "s/DOMINIO-DEL-SISTEMA/$DOMINIO/g" \
     -e "s/127\.0\.0\.1:3000;/127.0.0.1:$PUERTO;/" \
     -e "s/127\.0\.0\.1:3010;/127.0.0.1:$PUERTO_API;/" \
-    "$FRONTEND/deploy/nginx/turnos.conf" > "$SITIO"
+    "$FRONTEND/deploy/nginx/turnetix.conf" > "$SITIO"
 activar
 
 echo "==> Comprobacion"
@@ -95,4 +95,4 @@ probar "Pagina por el dominio"         "https://$DOMINIO/auth/login" 200
 probar "El Frontend llega a la API"    "https://$DOMINIO/api/screens/app-version" 200
 probar "Integraciones directo a la API" "https://$DOMINIO/api/v1/integration/spec" 200
 probar "La descripcion interna no se publica"  "https://$DOMINIO/api/docs" 404
-[ "$BIEN" = 1 ] && echo "Listo: https://$DOMINIO" || fallar "Revise: journalctl -u turnos -n 50   y   journalctl -u turnos-api -n 50"
+[ "$BIEN" = 1 ] && echo "Listo: https://$DOMINIO" || fallar "Revise: pm2 logs turnetix-web   y   pm2 logs turnetix-api"

@@ -106,7 +106,7 @@ function abrirLaCartelera(request: NextRequest) {
 /**
  * Un cuerpo que no cabe, o un archivo de alguien sin sesion, no pasa de aqui.
  * Next lo sigue leyendo mientras llega: quien corta la conexion es nginx, con los
- * mismos topes (`deploy/nginx/turnos.conf`).
+ * mismos topes (`deploy/nginx/turnetix.conf`).
  */
 async function rechazarPorElCuerpo(request: NextRequest) {
   if (!esMetodoQueCambiaEstado(request.method)) return null

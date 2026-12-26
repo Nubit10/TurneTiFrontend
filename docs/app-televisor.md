@@ -54,16 +54,16 @@ Televisor
 
 ## 1. En el servidor (una vez)
 
-1. La carpeta de la APK: `sudo mkdir -p /srv/turnos-descargas`.
+1. La carpeta de la APK: `sudo mkdir -p /srv/turnetix-descargas`.
 2. En nginx, la `location` de `/descargas/turnos-tv.apk` (está en
-   `deploy/nginx/turnos.conf`).
+   `deploy/nginx/turnetix.conf`).
 3. En nginx, el canal en vivo del televisor sin búfer; con él, los llamados
    llegarían tarde y de golpe:
 
    ```nginx
    location = /api/screens/stream {
-       limit_conn turnos_conn_canal 400;
-       include snippets/turnos-proxy.conf;
+       limit_conn turnetix_conn_canal 400;
+       include snippets/turnetix-proxy.conf;
        proxy_buffering off;
        proxy_cache off;
        proxy_read_timeout 90s;
@@ -110,15 +110,15 @@ no instala uno menor encima del que ya está.
 
 ## 4. Publicar la APK y crear el código de Downloader
 
-Desde la VPS, con un solo comando. Hacen falta dos datos **del Backend**, porque
+Desde la VPS, después de `source /root/turnetix.rutas`, con un solo comando (y al final `pm2 restart turnetix-api`). Hacen falta dos datos **del Backend**, porque
 es él quien les dice a los televisores qué versión hay: la ruta de su `.env` y el
 nombre de su servicio.
 
 ```sh
 # La última APK firmada del GitHub Release:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api
+sudo bash "$FRONT"/deploy/actualizar-apk.sh "$BACK/.env" turnetix-api
 # Una en concreto:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api tv-107
+sudo bash "$FRONT"/deploy/actualizar-apk.sh "$BACK/.env" turnetix-api tv-107
 ```
 
 El script deja la APK en su sitio, anota `SCREEN_APK_VERSION_CODE`,
@@ -127,7 +127,7 @@ comprueba que `https://SU-DOMINIO/api/screens/app-version` ya anuncie la versió
 Con PM2 u otro, avisa de que falta reiniciar. Los `TURNOS_APK_*` del `.env.local`
 del Frontend ya no se usan: se pueden borrar.
 
-- **Repositorio:** el del `origin` de `/srv/turnos`, u otro con
+- **Repositorio:** el del `origin` del Frontend, u otro con
   `TURNOS_REPO=dueño/repo`.
 - **Repositorio privado:** un token de SOLO LECTURA (fine-grained, «Contents:
   Read»), nunca escrito en el repositorio. Se teclea sin que se vea ni quede en el
@@ -135,14 +135,14 @@ del Frontend ya no se usan: se pueden borrar.
 
   ```sh
   read -rs TURNOS_GITHUB_TOKEN; export TURNOS_GITHUB_TOKEN
-  sudo --preserve-env=TURNOS_GITHUB_TOKEN bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api
+  sudo --preserve-env=TURNOS_GITHUB_TOKEN bash "$FRONT"/deploy/actualizar-apk.sh "$BACK/.env" turnetix-api
   unset TURNOS_GITHUB_TOKEN
   ```
 
 - **A mano**, con un archivo ya descargado:
 
   ```sh
-  sudo bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 /srv/turnos-api/.env turnos-api
+  sudo bash "$FRONT"/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 "$BACK/.env" turnetix-api
   ```
 
 La dirección es siempre `https://SU-DOMINIO/descargas/turnos-tv.apk`. **El código

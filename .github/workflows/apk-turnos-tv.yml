@@ -183,5 +183,5 @@ jobs:
           [ "$FIRMA" = "firmada" ] || PRUEBA="--prerelease"
           gh release create "tv-$CODIGO_VERSION" publicar/turnos-tv.apk publicar/turnos-tv.json \
             --title "Turnetix TV $VERSION" \
-            --notes "APK del televisor, versionCode $CODIGO_VERSION, firma $FIRMA. En la VPS: sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>" \
+            --notes "APK del televisor, versionCode $CODIGO_VERSION, firma $FIRMA. En la VPS, en la carpeta del Frontend: sudo bash deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>" \
             --target "$GITHUB_SHA" $PRUEBA

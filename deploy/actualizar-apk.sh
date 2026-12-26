@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica en la VPS la ultima APK de Turnetix TV compilada por GitHub Actions,
 # con UN SOLO COMANDO. Como root:
-#   sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>           (la ultima firmada)
-#   sudo bash /srv/turnos/deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend> tv-107    (una en concreto)
+#   sudo bash deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend>           (la ultima firmada)
+#   sudo bash deploy/actualizar-apk.sh <.env del Backend> <servicio del Backend> tv-107    (una en concreto)
 #
 # Baja turnos-tv.apk y turnos-tv.json del GitHub Release y se los pasa a
 # deploy/publicar-apk.sh, que la deja en la direccion fija de Downloader
@@ -11,7 +11,7 @@
 #
 # Variables de entorno (NUNCA escritas en el repositorio):
 #   TURNOS_REPO          dueño/repositorio en GitHub. Por defecto, el del
-#                        "origin" de /srv/turnos.
+#                        "origin" de esta carpeta.
 #   TURNOS_GITHUB_TOKEN  solo si el repositorio es privado: un token de solo
 #                        lectura (fine-grained, permiso "Contents: Read").
 #                        Sin escribirlo en la linea de comandos (queda en el
@@ -20,7 +20,7 @@
 #                          sudo --preserve-env=TURNOS_GITHUB_TOKEN bash actualizar-apk.sh <.env del Backend> <servicio del Backend>
 set -euo pipefail
 
-APP=/srv/turnos
+APP=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 ENTORNO_BACKEND=${1:-}
 SERVICIO_BACKEND=${2:-}
 ETIQUETA=${3:-latest}

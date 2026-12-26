@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publica una APK nueva de Turnetix TV en la VPS. Como root:
-#   bash /srv/turnos/deploy/publicar-apk.sh <archivo.apk> <versionCode> <version> <.env del Backend> <servicio del Backend>
+#   bash deploy/publicar-apk.sh <archivo.apk> <versionCode> <version> <.env del Backend> <servicio del Backend>
 # Por ejemplo:
-#   bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 /srv/backend/.env backend
+#   bash deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 /srv/backend/.env backend
 #
 #   - la deja en https://DOMINIO/descargas/turnos-tv.apk (direccion fija: el
 #     codigo de Downloader no cambia);
@@ -25,8 +25,8 @@ VERSION=${3:-}
 ENTORNO_BACKEND=${4:-}
 SERVICIO_BACKEND=${5:-}
 # El del Frontend: de aqui solo se lee el dominio publico.
-ENTORNO_FRONTEND=/srv/turnos/.env.local
-DESTINO=/srv/turnos-descargas/turnos-tv.apk
+ENTORNO_FRONTEND="$(dirname "$(readlink -f "$0")")/../.env.local"
+DESTINO=/srv/turnetix-descargas/turnos-tv.apk
 
 [ "$(id -u)" -eq 0 ] || { echo "Ejecute como root (o con sudo)."; exit 1; }
 [ -f "$APK" ] && [[ "$CODIGO" =~ ^[0-9]+$ ]] && [[ "$VERSION" =~ ^[0-9A-Za-z.+-]+$ ]] \
@@ -55,6 +55,7 @@ if [ -n "$ACTUAL" ] && [ "$CODIGO" -lt "$ACTUAL" ]; then
 fi
 
 # Se copia al lado y se renombra: quien este descargando nunca recibe un archivo a medias.
+install -d -m 755 "$(dirname "$DESTINO")"
 install -m 644 "$APK" "$DESTINO.nuevo"
 mv "$DESTINO.nuevo" "$DESTINO"
 
