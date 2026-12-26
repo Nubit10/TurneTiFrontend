@@ -7,7 +7,6 @@ const {
   DISENO_DE_FABRICA,
   MENSAJE_SIN_SECCIONES,
   PLANTILLAS,
-  agruparPorPiso,
   aplicarPlantilla,
   areaDeLaCuadricula,
   buscarHueco,
@@ -18,7 +17,6 @@ const {
   haceCuanto,
   intentarCambio,
   moverEnLista,
-  pisosExistentes,
   problemaDelContenido,
   problemasDelDiseno,
   sePuedeEsconder,
@@ -105,21 +103,6 @@ test('contenido: segundos de 3 a 120 y sin repetir', () => {
   assert.equal(problemaDelContenido({ ...base, segundosPorImagen: 2 }), 'El tiempo de cada imagen va de 3 a 120 segundos.')
   assert.equal(problemaDelContenido({ ...base, videoIds: ['v', 'v'] }), 'Un video aparece dos veces.')
   assert.deepEqual(moverEnLista(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a'])
-})
-
-test('salas por piso en el orden de su primera sala, sin piso al final', () => {
-  const salas = [
-    { id: 'a', piso: 'Piso 2' },
-    { id: 'b', piso: null },
-    { id: 'c', piso: 'Piso 1' },
-    { id: 'd', piso: 'piso 2' },
-  ]
-  assert.deepEqual(
-    agruparPorPiso(salas).map((g) => [g.piso, g.salas.map((s) => s.id)]),
-    [['Piso 2', ['a', 'd']], ['Piso 1', ['c']], [null, ['b']]],
-  )
-  assert.deepEqual(agruparPorPiso([{ id: 'x', piso: null }]).map((g) => g.piso), [null])
-  assert.deepEqual(pisosExistentes(salas), ['Piso 2', 'Piso 1'])
 })
 
 test('nombre sugerido, estado del aparato y hace cuanto', () => {

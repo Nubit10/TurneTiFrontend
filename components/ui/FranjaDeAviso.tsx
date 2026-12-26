@@ -54,7 +54,7 @@ export default function FranjaDeAviso({ icono: Icono, titulo, descripcion, eleme
         {visibles.length ? (
           <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Afectados">
             {visibles.map((nombre) => (
-              <li key={nombre} className="max-w-[16rem] truncate rounded-md bg-white px-2 py-0.5 text-xs font-medium text-amber-950 ring-1 ring-amber-200" title={nombre}>
+              <li key={nombre} className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-amber-950 ring-1 ring-amber-200">
                 {nombre}
               </li>
             ))}

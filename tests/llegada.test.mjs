@@ -37,6 +37,7 @@ test('la llegada trae el comprobante, el id del turno y si ya estaba', () => {
     profesional: 'ANA GÓMEZ',
     consultorio: 'CONS 03- CONSULTA EXTERNA',
     numeroConsultorio: 3,
+    dondeEspera: null,
     horaCita: '07:10',
     paciente: 'JUAN PÉREZ',
     tarde: false,
@@ -44,6 +45,10 @@ test('la llegada trae el comprobante, el id del turno y si ya estaba', () => {
   })
   assert.equal(llegadaDesdeBackend({ ...RESPUESTA, alreadyRegistered: true }).yaRegistrada, true)
   assert.equal(llegadaDesdeBackend({ nada: 1 }), null)
+})
+
+test('SPEC-74: el comprobante dice el piso y la sala donde espera', () => {
+  assert.equal(comprobanteDesdeBackend({ ...RESPUESTA.receipt, room: 'Laboratorio', floor: 2 }).dondeEspera, 'Piso 2, Laboratorio')
 })
 
 test('el comprobante llega suelto o dentro de receipt', () => {

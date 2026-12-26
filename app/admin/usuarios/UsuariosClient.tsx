@@ -41,6 +41,7 @@ import {
 import { conNombresPersonalizados, nombreDeSeccion, type NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import { RUTA_ROLES_DE_USUARIO, RUTA_USUARIOS, rutaDelUsuario } from '@/lib/contratos/admisiones'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
+import { pisoYSala } from '@/lib/pantallas/pisos'
 import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import {
   ROLES_DE_RESPALDO,
@@ -141,10 +142,10 @@ function Acceso({ usuario, nombresSecciones }: { usuario: Usuario; nombresSeccio
 
 /** Donde trabaja, en la tabla: la ventanilla de la admisionista o las admisiones del portero. */
 function dondeTrabaja(usuario: Usuario): string {
-  if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => s.nombre).join(', ') : 'Todas las salas'
+  if (usuario.rol === 'PORTERO') return usuario.admisiones?.length ? usuario.admisiones.map((s) => pisoYSala(s.piso, s.nombre)).join(' · ') : 'Todas las salas'
   if (usuario.secciones?.length && !atiendeEnVentanilla(usuario.secciones)) return 'Solo consultorios'
-  if (usuario.ventanilla) return [usuario.ventanilla.nombre, usuario.sala?.nombre].filter(Boolean).join(' · ')
-  return usuario.sala ? `Elige ventanilla en ${usuario.sala.nombre}` : 'Elige ventanilla al entrar'
+  if (usuario.ventanilla) return [usuario.ventanilla.nombre, pisoYSala(usuario.sala?.piso, usuario.sala?.nombre)].filter(Boolean).join(' · ')
+  return usuario.sala ? `Elige ventanilla en ${pisoYSala(usuario.sala.piso, usuario.sala.nombre)}` : 'Elige ventanilla al entrar'
 }
 
 function fechaCorta(iso: string) {

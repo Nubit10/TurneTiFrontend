@@ -15,7 +15,7 @@ const ticket = (extra = {}) => ({
   lastName: 'Pérez',
   name: 'Juan Pérez',
   status: 'WAITING',
-  room: { id: 'r1', name: 'Laboratorio', floor: 'Piso 2' },
+  room: { id: 'r1', name: 'Laboratorio', floor: 2 },
   desk: null,
   arrivedAt: '2026-12-11T14:12:00Z',
   waitingMinutes: 7,
@@ -32,7 +32,9 @@ test('lee un AdmissionTicket y descarta lo que no entiende', () => {
   const p = a.personaDesdeBackend(ticket())
   assert.equal(p.nombreCompleto, 'Juan Pérez')
   assert.equal(p.estado, 'esperando')
-  assert.equal(p.sala.piso, 'Piso 2')
+  assert.equal(p.sala.piso, 2)
+  assert.equal(a.lugarEnGrande(p.sala), 'Piso 2, Laboratorio')
+  assert.equal(a.lugarEnGrande(null), 'Sin sala')
   assert.equal(p.registradaPor.nombre, 'Pedro')
   assert.equal(a.personaDesdeBackend({ id: 'x', status: 'RARO' }), null)
   assert.equal(a.personasDesdeBackend({ items: [ticket(), null] }).length, 1)
@@ -101,7 +103,7 @@ test('el cuerpo del registro solo lleva confirmDuplicate si se confirma', () => 
 
 test('el escritorio del puesto y los errores al llamar', () => {
   const e = a.escritorioDeAdmisionDesdeBackend({
-    room: { id: 'r1', name: 'Laboratorio', floor: 'Piso 2' },
+    room: { id: 'r1', name: 'Laboratorio', floor: 2 },
     desk: { id: 'd1', name: 'Ventanilla 1', number: 1 },
     open: null,
     waiting: [ticket(), ticket({ id: 't2', name: 'María Gómez', position: 4 })],
@@ -184,8 +186,6 @@ test('modulos: quien atiende cada ventanilla, los numeros del negocio y el cuerp
     { id: 'r2', nombre: 'Rayos X', puestos: a.puestosDeLaSalaDesdeBackend([desk('d2', 2)]) },
     { id: 'r3', nombre: 'Espera', puestos: [] },
   ]
-  const { modulos, sinVentanillas } = m.separarModulos(salas)
-  assert.deepEqual([modulos.map((s) => s.id), sinVentanillas.map((s) => s.id)], [['r1', 'r2'], ['r3']])
   assert.equal(m.permiteAsignar(salas), true)
   assert.equal(m.permiteAsignar([]), true)
   const { assignedTo, ...deLaApiVieja } = desk('d3', 3)
@@ -203,9 +203,6 @@ test('modulos: quien atiende cada ventanilla, los numeros del negocio y el cuerp
   for (const numero of ['', '0', '1.5', '1000']) assert.ok(m.problemaDeLaVentanilla({ numero }))
   assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' ', usuarioId: '' }), { number: 3 })
   assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: ' Caja ', usuarioId: 'u1' }), { number: 3, name: 'Caja', userId: 'u1' })
-  // Sin televisores de donde elegir no se manda nada; elegir ninguno si se dice (SPEC-73).
-  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: '', usuarioId: '' }, ['t1']), { number: 3, screenIds: ['t1'] })
-  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '3', nombre: '', usuarioId: '' }, []), { number: 3, screenIds: [] })
 })
 
 test('admissions.changed llega como admisiones.cambiadas y filtra por sala', () => {
@@ -262,7 +259,7 @@ const referral = (extra = {}) => ({
 test('los destinos: una tarjeta por medico y los que no se pueden usar al final', () => {
   const destinos = a.destinosDesdeBackend([
     { office: { id: 'o9', name: 'CONS 09', number: 9, roomName: null, floor: null }, available: false, reason: 'Hoy no hay médico', doctors: [] },
-    { office: { id: 'o2', name: 'CONS 02', number: 2, roomName: 'Sala 1', floor: 'Piso 1' }, available: true, reason: null, doctors: [
+    { office: { id: 'o2', name: 'CONS 02', number: 2, roomName: 'Sala 1', floor: 1 }, available: true, reason: null, doctors: [
       { id: 'm1', name: 'Dra. Ruiz', serviceName: 'Medicina', waiting: 3, here: true, hours: { from: '07:00', to: '12:00' } },
       { id: 'm2', name: 'Dr. Mora', serviceName: 'Pediatría', waiting: 0, here: false, hours: null },
     ] },
@@ -270,14 +267,14 @@ test('los destinos: una tarjeta por medico y los que no se pueden usar al final'
   ])
   assert.deepEqual(destinos.map((d) => [d.clave, d.disponible, d.entroHoy]), [['o2:m1', true, true], ['o2:m2', true, false], ['o9', false, true]])
   assert.equal(destinos[0].horario, '7:00 a. m. a 12:00 p. m.')
-  assert.equal(destinos[0].lugar, 'Sala 1 · Piso 1')
+  assert.equal(destinos[0].lugar, 'Piso 1, Sala 1')
   assert.equal(destinos[2].motivo, 'Hoy no hay médico')
   assert.deepEqual(a.filtrarDestinos(destinos, 'cons pediatria').map((d) => d.medico), ['Dr. Mora'])
   assert.deepEqual(a.destinosDesdeBackend(null), [])
 })
 
 test('SPEC-55: un solo buscador por el numero del consultorio o por el medico', () => {
-  const uno = (id, name, number, medico) => ({ office: { id, name, number, roomName: 'Sala 1', floor: 'Piso 1' }, available: true, reason: null, doctors: [{ id: `m-${id}`, name: medico, serviceName: 'Consulta externa', waiting: 0, here: true, hours: null }] })
+  const uno = (id, name, number, medico) => ({ office: { id, name, number, roomName: 'Sala 1', floor: 1 }, available: true, reason: null, doctors: [{ id: `m-${id}`, name: medico, serviceName: 'Consulta externa', waiting: 0, here: true, hours: null }] })
   const destinos = a.destinosDesdeBackend([
     uno('a', 'CONS 01- CONSULTA EXTERNA', null, 'CARLOS RAMÓN DE LEÓN'),
     uno('b', 'CONS 01- ODONTOLOGIA', null, 'LINA MORALES'),
@@ -346,8 +343,8 @@ test('usuarios: los consultorios a los que envia la admisionista', async () => {
 
 test('SPEC-53: admisiones del portero y ventanilla de la admisionista, al leer y al guardar', async () => {
   const u = await import('@/lib/usuarios/backend')
-  const portero = u.usuarioDesdeBackend({ id: 'u1', username: 'pe', role: 'PORTER', admissionRooms: [{ id: 'r1', name: 'Lab', floor: 'Piso 2' }, {}], desk: null })
-  assert.deepEqual(portero.admisiones, [{ id: 'r1', nombre: 'Lab', piso: 'Piso 2' }])
+  const portero = u.usuarioDesdeBackend({ id: 'u1', username: 'pe', role: 'PORTER', admissionRooms: [{ id: 'r1', name: 'Lab', floor: 2 }, {}], desk: null })
+  assert.deepEqual(portero.admisiones, [{ id: 'r1', nombre: 'Lab', piso: 2 }])
   assert.equal(portero.ventanilla, null)
   assert.deepEqual(u.usuarioDesdeBackend({ id: 'u2', username: 'ana', role: 'ADMISSIONS', desk: { id: 'd1', name: 'Ventanilla 1', number: 1 } }).ventanilla, { id: 'd1', nombre: 'Ventanilla 1' })
 

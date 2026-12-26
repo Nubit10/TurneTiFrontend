@@ -1,83 +1,70 @@
-// SPEC-73: una sola lista por televisor, con consultorios y ventanillas.
+// SPEC-74: cada televisor muestra una o varias salas de espera de su piso.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const {
-  cambiarLugares,
+  cambiarSala,
   consultoriosDelCatalogo,
-  cuerpoDeLoQueMuestra,
+  enumerar,
+  errorDeLasSalas,
+  loQueHayEnPalabras,
   loQueMuestraEnPalabras,
-  lugaresSinTelevisor,
-  nombreDelTelevisor,
-  televisoresDeEntrada,
-  televisoresParaElegir,
-  televisoresQueMuestran,
-  ventanillasDeLasSalas,
+  salaDeEntrada,
+  salasDeEntrada,
+  salasDelPiso,
 } = await import('@/lib/pantallas/que-muestra')
 
 const SALAS = [
-  {
-    id: 'r1',
-    nombre: 'Consulta externa',
-    puestos: [
-      { id: 'p2', nombre: 'Ventanilla 2', numero: 2, activo: false },
-      { id: 'p1', nombre: 'Ventanilla 1', numero: 1, activo: true },
+  { id: 'r1', nombre: 'Consulta externa', piso: 1, seVeEn: ['Televisor 1'] },
+  { id: 'r2', nombre: 'Laboratorio', piso: 1, seVeEn: [] },
+  { id: 'r3', nombre: 'Odontología', piso: 2, seVeEn: [] },
+]
+
+test('los consultorios, por numero y sin las ventanillas del catalogo', () => {
+  const lista = consultoriosDelCatalogo(
+    [
+      { id: 'c3', nombre: 'CONS 03 - OBSTETRICIA', numero: null, servicioId: null, activo: true },
+      { id: 'c1', nombre: 'Consultorio 1', numero: 1, servicioId: 's1', activo: true },
+      { id: 'c2', nombre: 'Consultorio 2', numero: 2, servicioId: 's1', activo: false },
+      { id: 'p1', nombre: 'Ventanilla 1', numero: 1, servicioId: 's9', activo: true, esVentanilla: true },
+      { id: 'p8', nombre: 'Ventanilla 8', numero: 8, servicioId: 's9', activo: true },
     ],
-    televisores: [
-      { id: 't1', nombre: 'Televisor 1', publicidad: false, lugarIds: ['c1', 'p1'] },
-      { id: 't2', nombre: 'Anuncios', publicidad: true, lugarIds: ['c3'] },
+    [
+      { id: 's1', nombre: 'Consulta externa' },
+      { id: 's9', nombre: 'Admisiones', esAdmisiones: true },
     ],
-  },
-  { id: 'r2', nombre: 'Laboratorio', puestos: [], televisores: [{ id: 't3', nombre: 'Televisor 1', publicidad: false, lugarIds: ['c1'] }] },
-]
-const SERVICIOS = [
-  { id: 's1', nombre: 'Consulta externa' },
-  { id: 's9', nombre: 'Admisiones', esAdmisiones: true },
-]
-const CONSULTORIOS = [
-  { id: 'c3', nombre: 'CONS 03 - OBSTETRICIA', numero: null, servicioId: null, activo: true },
-  { id: 'c1', nombre: 'Consultorio 1', numero: 1, servicioId: 's1', activo: true },
-  { id: 'c2', nombre: 'Consultorio 2', numero: 2, servicioId: 's1', activo: false },
-  { id: 'p1', nombre: 'Ventanilla 1', numero: 1, servicioId: 's9', activo: true, esVentanilla: true },
-  { id: 'p8', nombre: 'Ventanilla 8', numero: 8, servicioId: 's9', activo: true },
-]
-const LUGARES = [...consultoriosDelCatalogo(CONSULTORIOS, SERVICIOS), ...ventanillasDeLasSalas(SALAS)]
-
-test('la lista: consultorios sin las ventanillas del catalogo, y las ventanillas con su sala', () => {
-  assert.deepEqual(LUGARES.map((l) => l.id), ['c1', 'c2', 'c3', 'p1', 'p2'])
-  assert.equal(LUGARES[2].numero, 3, 'el numero que trae el nombre tambien ordena')
-  assert.deepEqual(LUGARES[0], { id: 'c1', nombre: 'Consultorio 1', numero: 1, esVentanilla: false, servicio: 'Consulta externa', sala: null, activo: true })
-  assert.deepEqual(LUGARES[3], { id: 'p1', nombre: 'Ventanilla 1', numero: 1, esVentanilla: true, servicio: null, sala: 'Consulta externa', activo: true })
+  )
+  assert.deepEqual(lista.map((l) => l.id), ['c1', 'c2', 'c3'])
+  assert.equal(lista[2].numero, 3, 'el numero que trae el nombre tambien ordena')
+  assert.deepEqual(lista[0], { id: 'c1', nombre: 'Consultorio 1', numero: 1, servicio: 'Consulta externa', activo: true })
 })
 
-test('lo que muestra, en palabras', () => {
-  assert.equal(loQueMuestraEnPalabras(['c1', 'c2', 'p1'], LUGARES), '2 consultorios y 1 ventanilla')
-  assert.equal(loQueMuestraEnPalabras(['c1'], LUGARES), '1 consultorio')
-  assert.equal(loQueMuestraEnPalabras(['p1', 'p2'], LUGARES), '2 ventanillas')
-  assert.equal(loQueMuestraEnPalabras([], LUGARES), 'Ningún consultorio ni ventanilla')
-  assert.equal(loQueMuestraEnPalabras(['c1', 'p1'], ventanillasDeLasSalas(SALAS)), '1 consultorio y 1 ventanilla', 'sin el catalogo cargado')
+test('en palabras: lo que hay en una sala y lo que muestra un televisor', () => {
+  assert.equal(enumerar(['A', 'B', 'C']), 'A, B y C')
+  const sala = { consultorios: [{ nombre: 'Consultorio 1' }], puestos: [{ nombre: 'Ventanilla 1', activo: true }, { nombre: 'Ventanilla 2', activo: false }] }
+  assert.equal(loQueHayEnPalabras(sala), 'Consultorio 1 y Ventanilla 1', 'la desactivada no llama')
+  assert.equal(loQueHayEnPalabras({ consultorios: [], puestos: [] }), 'Todavía sin consultorios ni ventanillas')
+  assert.equal(loQueMuestraEnPalabras(['r2', 'r1'], SALAS), 'Consulta externa y Laboratorio', 'en el orden del piso')
+  assert.equal(loQueMuestraEnPalabras([], SALAS), 'Ninguna sala')
 })
 
-test('en que televisor sale cada uno; los de publicidad no cuentan', () => {
-  assert.deepEqual(televisoresQueMuestran(['c1'], SALAS).map((t) => t.id), ['t1', 't3'])
-  assert.deepEqual(televisoresQueMuestran(['c3'], SALAS), [])
-  assert.deepEqual(lugaresSinTelevisor(LUGARES, SALAS).map((l) => l.id), ['c3'], 'los desactivados no llaman')
-  const todos = televisoresParaElegir(SALAS)
-  assert.deepEqual(todos.map((t) => t.id), ['t1', 't3'])
-  assert.equal(nombreDelTelevisor(todos[1], todos), 'Televisor 1 (Laboratorio)', 'dos se llaman igual')
-  assert.equal(nombreDelTelevisor(todos[1], [todos[1]]), 'Televisor 1')
+test('al vincular vienen marcadas las que faltan por mostrar; al crear, la unica que hay', () => {
+  assert.deepEqual(salasDeEntrada(salasDelPiso(SALAS, 1)), ['r2'])
+  assert.deepEqual(salasDeEntrada([SALAS[0]]), ['r1'], 'con una sola, esa, aunque ya salga en otro')
+  assert.equal(salaDeEntrada([SALAS[2]]), 'r3')
+  assert.equal(salaDeEntrada(SALAS), null)
+  assert.equal(salaDeEntrada([]), null)
 })
 
-test('al crear: con un solo televisor viene marcado; con varios, ninguno', () => {
-  const todos = televisoresParaElegir(SALAS)
-  assert.deepEqual(televisoresDeEntrada(todos), [])
-  assert.deepEqual(televisoresDeEntrada([todos[0]]), ['t1'])
-  assert.deepEqual(televisoresDeEntrada([]), [])
+test('al menos una sala, salvo el de publicidad', () => {
+  assert.equal(errorDeLasSalas(['r1'], false), null)
+  assert.equal(errorDeLasSalas([], true), null)
+  assert.match(errorDeLasSalas([], false), /al menos una sala/)
+  assert.match(errorDeLasSalas([], false, false), /Crea una/)
 })
 
-test('marcar y quitar conserva lo que no esta a la vista', () => {
-  assert.deepEqual(cambiarLugares(['x', 'c2'], ['c1'], true, LUGARES), ['c1', 'c2', 'x'])
-  assert.deepEqual(cambiarLugares(['x', 'c1', 'c2'], ['c1', 'c2'], false, LUGARES), ['x'])
-  assert.deepEqual(cuerpoDeLoQueMuestra(['c1', 'c1', 'p1']), { officeIds: ['c1', 'p1'] })
-  assert.deepEqual(cuerpoDeLoQueMuestra([]), { officeIds: [] }, 'vacia se puede guardar')
+test('marcar y quitar solo deja salas del piso, en su orden', () => {
+  const delPiso = salasDelPiso(SALAS, 1)
+  assert.deepEqual(cambiarSala(['r2'], 'r1', true, delPiso), ['r1', 'r2'])
+  assert.deepEqual(cambiarSala(['r1', 'r2', 'r3'], 'r1', false, delPiso), ['r2'], 'la de otro piso no se cuela')
 })

@@ -24,7 +24,7 @@ export type RolDelNegocioLocal = 'ADMINISTRADOR' | 'ADMISIONISTA' | 'PORTERO'
 export interface SalaDelUsuario {
   id: string
   nombre: string
-  piso: string | null
+  piso: number | null
 }
 
 /** Usuario interno tal como lo consume la aplicacion (sin credenciales). */

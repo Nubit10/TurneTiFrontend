@@ -1,5 +1,5 @@
 /**
- * Los MODULOS DE ADMISIONES (SPEC-50): una sala con ventanillas. TypeScript
+ * Los MODULOS DE ADMISIONES (SPEC-50): las salas de espera con ventanillas. TypeScript
  * puro; la pantalla es `app/admin/admisiones`.
  *
  * Quien atiende cada ventanilla lo guarda el Backend (su SPEC-44). Una API
@@ -14,11 +14,6 @@ import { siguienteNumeroLibre, type PuestoDeLaSala } from './backend'
 export const MAXIMO_NUMERO_DE_VENTANILLA = 999
 
 type SalaConVentanillas = Pick<Sala, 'id' | 'nombre' | 'puestos'>
-
-/** Las salas que ya son un modulo (con ventanillas, aunque esten desactivadas) y las que no. */
-export function separarModulos<T extends SalaConVentanillas>(salas: readonly T[]): { modulos: T[]; sinVentanillas: T[] } {
-  return { modulos: salas.filter((s) => s.puestos.length > 0), sinVentanillas: salas.filter((s) => s.puestos.length === 0) }
-}
 
 /** Si el servidor sabe quien atiende cada ventanilla. Sin ninguna ventanilla no se sabe: se supone que si. */
 export const permiteAsignar = (salas: readonly SalaConVentanillas[]): boolean => salas.every((s) => s.puestos.every((p) => p.asignadaA !== undefined))
@@ -53,10 +48,9 @@ export function siguienteNumeroDelNegocio(salas: readonly SalaConVentanillas[], 
   return siguienteNumeroLibre([...salas.flatMap((s) => s.puestos), ...escritos.map((n) => ({ numero: Number(n), activo: true }))])
 }
 
-// --- Crear un modulo --------------------------------------------------------------------------
+// --- Crear una ventanilla ----------------------------------------------------------------------
 
 export interface BorradorDeVentanilla {
-  clave: number
   numero: string
   nombre: string
   usuarioId: string
@@ -69,12 +63,11 @@ export function problemaDeLaVentanilla(b: Pick<BorradorDeVentanilla, 'numero'>, 
   return otros.some((o) => Number(o) === n) ? `El número ${n} está repetido.` : null
 }
 
-/** El cuerpo de `POST /rooms/:id/desks`; `userId` solo si se eligio a alguien, y `screenIds` si se pregunto en que televisor sale. */
-export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId'>, televisorIds?: readonly string[]): Record<string, unknown> {
+/** El cuerpo de `POST /rooms/:id/desks`; `userId` solo si se eligio a alguien. Sale donde salga su sala. */
+export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId'>): Record<string, unknown> {
   return {
     number: Number(b.numero),
     ...(b.nombre.trim() ? { name: b.nombre.trim() } : {}),
     ...(b.usuarioId ? { userId: b.usuarioId } : {}),
-    ...(televisorIds ? { screenIds: [...televisorIds] } : {}),
   }
 }

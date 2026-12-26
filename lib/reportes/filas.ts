@@ -25,6 +25,8 @@ export interface FilaReporte {
   medico: string
   servicio: string
   consultorio: string
+  /** "Piso 1, Sala de espera", o null si no tiene sala. */
+  sala: string | null
   procedimiento: string
   /** "CONS 04 · 10:30, CONS 02 · 11:00", o "—" si no se volvio a llamar. */
   rellamados: string
@@ -77,6 +79,7 @@ export function filaDeReporte(
     servicio: nombreEnCatalogo(catalogos.servicios, turno.servicioId),
     // El consultorio se asigna al LLAMAR: sin el, el turno nunca se llamo.
     consultorio: turno.moduloId ? nombreEnCatalogo(catalogos.modulos, turno.moduloId) : 'Sin llamar',
+    sala: null,
     procedimiento: turno.procedimiento?.trim() || '—',
     rellamados: rellamados || '—',
     horaCita: turno.horaCita ?? null,

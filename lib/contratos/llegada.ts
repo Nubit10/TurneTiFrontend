@@ -34,6 +34,9 @@ export interface ComprobanteDelBackend {
   office: string | null
   officeId: string | null
   officeNumber: number | null
+  /** La sala donde espera y su piso (SPEC-62 del Backend); null si el consultorio no tiene sala. */
+  room: string | null
+  floor: number | null
   appointmentTime: string | null
   /** `null` solo en un turno viejo sin nombre. */
   patientName: string | null

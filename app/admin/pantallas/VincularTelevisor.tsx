@@ -3,8 +3,8 @@
 /**
  * Vincular un televisor con el codigo de 6 digitos que muestra (SPEC-40).
  *
- *   - «Vincular televisor» en una sala: crea el televisor y le conecta el
- *     aparato (`POST /api/rooms/:id/screens/pair`).
+ *   - «Vincular televisor» en un piso: crea el televisor, dice que salas
+ *     muestra y le conecta el aparato (`POST /api/screens/pair`).
  *   - «Agregar aparato» a un televisor que ya existe
  *     (`POST /api/screens/:id/pair`, SPEC-43): se suma a los que ya tiene
  *     (hasta 3); los otros siguen.
@@ -21,14 +21,15 @@ import { Button } from '@/components/ui/Button'
 import { BOTONES_DEL_PIE } from '@/components/ui/PasosDeVentana'
 import { Campo, Entrada } from '@/components/admin/Campos'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
-import { MAXIMO_DE_APARATOS, rutaAgregarAparato, rutaVincularEnLaSala } from '@/lib/contratos/salas'
+import { MAXIMO_DE_APARATOS, RUTA_VINCULAR_TELEVISOR, rutaAgregarAparato } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, errorDelNombreDelTelevisor, siguienteNombreDeTelevisor } from '@/lib/pantallas/diseno-del-televisor'
-import { cuerpoDeLoQueMuestra, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
-import type { Sala, TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
+import { errorDeLasSalas, loQueMuestraEnPalabras, salasDeEntrada, salasDelPiso } from '@/lib/pantallas/que-muestra'
+import type { Sala, TelevisorDelPiso } from '@/lib/pantallas/salas-del-backend'
 import {
   DIGITOS_DEL_CODIGO,
   cuerpoDeAgregarAparato,
-  cuerpoDeVincularEnLaSala,
+  cuerpoDeVincularTelevisor,
   esCodigoCompleto,
   formasDeAbrirLaCartelera,
   limpiarCodigo,
@@ -174,13 +175,13 @@ export function errorDelVinculo(error: unknown): ErrorDelVinculo {
 
 // --- La confirmacion ------------------------------------------------------------------------
 
-export function VinculoHecho({ nombre, sala, aparato }: { nombre: string; sala: string | null; aparato: AparatoVinculado }) {
+export function VinculoHecho({ nombre, lugar, aparato }: { nombre: string; /** "Piso 1, Laboratorio". */ lugar: string | null; aparato: AparatoVinculado }) {
   const quien = [aparato.nombre, textoDelAparato(aparato)].filter(Boolean).join(' · ')
   return (
     <div className="py-4 text-center" role="status">
       <CheckCircle size={52} weight="fill" className="mx-auto text-emerald-600" />
       <p className="mt-3 text-lg font-bold text-slate-900">{nombre} quedó vinculado</p>
-      {sala ? <p className="mt-0.5 text-sm text-slate-600">{sala}</p> : null}
+      {lugar ? <p className="mt-0.5 text-sm text-slate-600">{lugar}</p> : null}
       {quien ? (
         <p className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-sm text-slate-700 ring-1 ring-slate-200">
           <Television size={18} className="shrink-0 text-slate-500" aria-hidden />
@@ -194,55 +195,57 @@ export function VinculoHecho({ nombre, sala, aparato }: { nombre: string; sala: 
   )
 }
 
-/** «¿Qué muestra?» de un televisor nuevo, y por qué ya vienen algunos marcados. */
-export function TituloDeQueMuestra({ sinTocar }: { sinTocar: boolean }) {
+/** «¿Qué salas muestra?» de un televisor nuevo. */
+export function TituloDeQueMuestra() {
   return (
     <div className="mb-2">
-      <p className="text-[13px] font-medium text-slate-700">¿Qué muestra?</p>
-      <p className="text-xs leading-5 text-slate-500">
-        {sinTocar ? 'Ya marcamos lo que todavía no sale en ningún televisor. Cámbialo si quieres.' : 'Marca los consultorios y las ventanillas cuyos llamados salen aquí. Lo puedes cambiar cuando quieras.'}
-      </p>
+      <p className="text-[13px] font-medium text-slate-700">¿Qué salas de espera muestra?</p>
+      <p className="text-xs leading-5 text-slate-500">Salen los llamados de sus consultorios y ventanillas. Lo puedes cambiar cuando quieras.</p>
     </div>
   )
 }
 
-// --- Vincular un televisor nuevo en una sala ------------------------------------------------
+// --- Vincular un televisor nuevo en un piso ------------------------------------------------
 
 export function VentanaVincularTelevisor({
-  sala,
-  lugares,
-  sinTelevisor,
+  piso,
+  salas,
+  televisores,
   codigoInicial = '',
   onClose,
   alVincular,
+  alCrearSala,
 }: {
-  sala: Sala
-  lugares: readonly LugarQueLlama[]
-  sinTelevisor: ReadonlySet<string>
+  piso: number
+  /** Todas las del negocio. */
+  salas: readonly Sala[]
+  televisores: readonly TelevisorDelPiso[]
   codigoInicial?: string
   onClose: () => void
-  alVincular: (televisor: TelevisorDeLaSala | null) => void
+  alVincular: (televisor: TelevisorDelPiso | null) => void
+  alCrearSala: () => void | Promise<void>
 }) {
   const [codigo, setCodigo] = useState(codigoInicial)
-  const [nombre, setNombre] = useState(() => siguienteNombreDeTelevisor(sala.televisores.map((t) => t.nombre)))
-  /** null = sin tocar: van marcados los que ningún televisor muestra. */
-  const [elegidos, setElegidos] = useState<string[] | null>(null)
-  const lugarIds = elegidos ?? [...sinTelevisor]
+  const [nombre, setNombre] = useState(() => siguienteNombreDeTelevisor(televisores.filter((t) => t.piso === piso).map((t) => t.nombre)))
+  /** null = sin tocar: va la unica del piso, o las que ningún televisor muestra. */
+  const [elegidas, setElegidas] = useState<string[] | null>(null)
+  const delPiso = salasDelPiso(salas, piso)
+  const salaIds = elegidas ?? salasDeEntrada(delPiso)
   const [nombreDelAparato, setNombreDelAparato] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<ErrorDelVinculo | null>(null)
-  const [hecho, setHecho] = useState<{ televisor: TelevisorDeLaSala | null; aparato: AparatoVinculado } | null>(null)
+  const [hecho, setHecho] = useState<{ televisor: TelevisorDelPiso | null; aparato: AparatoVinculado } | null>(null)
   const id = useId()
-  const listo = esCodigoCompleto(codigo) && !errorDelNombreDelTelevisor(nombre)
+  const listo = esCodigoCompleto(codigo) && !errorDelNombreDelTelevisor(nombre) && !errorDeLasSalas(salaIds, false)
 
   async function vincular() {
     if (!listo) return
     setEnviando(true)
     setError(null)
     try {
-      const respuesta = await pedir<unknown>(rutaVincularEnLaSala(sala.id), {
+      const respuesta = await pedir<unknown>(RUTA_VINCULAR_TELEVISOR, {
         method: 'POST',
-        body: JSON.stringify(cuerpoDeVincularEnLaSala(codigo, nombre, cuerpoDeLoQueMuestra(lugarIds), nombreDelAparato)),
+        body: JSON.stringify(cuerpoDeVincularTelevisor(codigo, nombre, piso, salaIds, nombreDelAparato)),
       })
       const { televisor, aparato } = vinculacionRespondida(respuesta)
       setHecho({ televisor, aparato })
@@ -267,7 +270,7 @@ export function VentanaVincularTelevisor({
           </div>
         }
       >
-        <VinculoHecho nombre={hecho.televisor?.nombre ?? nombre.trim()} sala={sala.nombre} aparato={hecho.aparato} />
+        <VinculoHecho nombre={hecho.televisor?.nombre ?? nombre.trim()} lugar={pisoYSala(piso, loQueMuestraEnPalabras(salaIds, delPiso))} aparato={hecho.aparato} />
       </Modal>
     )
   }
@@ -277,7 +280,7 @@ export function VentanaVincularTelevisor({
       open
       onClose={onClose}
       size="xl"
-      title={`Vincular televisor en ${sala.nombre}`}
+      title={`Vincular televisor en el ${nombreDelPiso(piso)}`}
       description="Escribe el código que aparece en la pantalla del televisor y ponle un nombre. Se conecta solo."
       footer={
         <div className={`flex ${BOTONES_DEL_PIE}`}>
@@ -326,6 +329,10 @@ export function VentanaVincularTelevisor({
             </span>
           ) : null}
         </Campo>
+        <div>
+          <TituloDeQueMuestra />
+          <QueMuestra salas={salas} piso={piso} valor={salaIds} onChange={setElegidas} alCrearSala={alCrearSala} />
+        </div>
         <CampoNombreDelAparato
           valor={nombreDelAparato}
           onChange={(valor) => {
@@ -334,10 +341,6 @@ export function VentanaVincularTelevisor({
           }}
           error={error?.campo === 'aparato' ? error.texto : null}
         />
-        <div>
-          <TituloDeQueMuestra sinTocar={elegidos === null && lugarIds.length > 0} />
-          <QueMuestra lugares={lugares} valor={lugarIds} onChange={setElegidos} sinTelevisor={sinTelevisor} />
-        </div>
         {error?.campo === 'general' ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
             {error.texto}
@@ -367,14 +370,14 @@ function CampoNombreDelAparato({ valor, onChange, error }: { valor: string; onCh
 
 export function VentanaAgregarAparato({
   televisor,
-  sala,
+  lugar,
   onClose,
   alAgregar,
 }: {
-  televisor: TelevisorDeLaSala
-  sala: string
+  televisor: TelevisorDelPiso
+  lugar: string
   onClose: () => void
-  alAgregar: (televisor: TelevisorDeLaSala | null) => void
+  alAgregar: (televisor: TelevisorDelPiso | null) => void
 }) {
   const [codigo, setCodigo] = useState('')
   const [nombre, setNombre] = useState('')
@@ -434,7 +437,7 @@ export function VentanaAgregarAparato({
       }
     >
       {hecho ? (
-        <VinculoHecho nombre={televisor.nombre} sala={sala} aparato={hecho} />
+        <VinculoHecho nombre={televisor.nombre} lugar={lugar} aparato={hecho} />
       ) : lleno ? (
         <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Este televisor ya tiene el máximo de {MAXIMO_DE_APARATOS} dispositivos. Desvincula uno en «Dispositivos» para agregar otro.

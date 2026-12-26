@@ -32,6 +32,7 @@ import {
   type Emparejamiento,
   type TelevisorRecienVinculado,
 } from '@/lib/pantallas/vinculacion'
+import { pisoYSala } from '@/lib/pantallas/pisos'
 import { anotarInicioDePeticion } from '@/lib/version/actividad'
 import { idDelEquipo } from './id-del-equipo'
 
@@ -173,7 +174,7 @@ export default function VinculacionConCodigo({ alVincular }: { alVincular: (tele
           <ol className={s.pasos} aria-label="Pasos para vincular">
             <Paso numero={1} icono={<IconoPortatil />} titulo="Abre Turnetix" detalle="En el PC o el celular" />
             <IconoFlecha />
-            <Paso numero={2} icono={<IconoMonitor />} titulo="Televisores" detalle="En Ajustes, Sala de espera" />
+            <Paso numero={2} icono={<IconoMonitor />} titulo="Salas y televisores" detalle="En Ajustes, Sala de espera" />
             <IconoFlecha />
             <Paso numero={3} icono={<IconoEnlace />} titulo="Vincular televisor" detalle="Y escribe el código" />
           </ol>
@@ -277,8 +278,7 @@ export function CargandoLaCartelera({ televisor, saliendo, duracion }: { televis
       <p className={s.nombre}>{televisor.nombre}</p>
       {televisor.sala ? (
         <p className={s.sala}>
-          {televisor.sala}
-          {televisor.piso ? ` (${televisor.piso})` : ''}
+          {pisoYSala(televisor.piso, televisor.sala)}
         </p>
       ) : null}
       <div className={s.barra} aria-hidden="true">

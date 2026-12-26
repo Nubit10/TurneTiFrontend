@@ -3,7 +3,7 @@
  * Backend; SPEC-31 del Frontend). NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
  *   GET /api/history          ?from&to&professionalId&serviceId&status   (seccion `history`)
- *   GET /api/reports/tickets  ?from&to&serviceId&officeId&professionalId&status   (seccion `reports`)
+ *   GET /api/reports/tickets  ?from&to&serviceId&officeId&professionalId&status&floor&roomId   (seccion `reports`)
  *
  * Fechas AAAA-MM-DD, hasta 92 dias. Sin fechas: historial = ayer, reportes =
  * hoy. Errores con `message`: 400, 403, 429 (`Retry-After`).

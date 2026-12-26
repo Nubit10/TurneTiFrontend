@@ -2,15 +2,15 @@
 
 /**
  * La ventana de un consultorio: como se llama, que numero tiene
- * la puerta (si tiene) y de que servicio es. Al crearlo se puede decir en que
- * televisor sale; despues se cambia en un solo lugar, Televisores (SPEC-73).
+ * la puerta (si tiene), de que servicio es y en que sala esperan sus pacientes
+ * (SPEC-74). El televisor sale de la sala: aqui se dice en cuales se vera.
  *
  * Lo que ve el paciente sale en este orden, el del Backend: el nombre en la
  * pantalla, el numero escrito, el que venga en el nombre, y si no, el nombre.
  * La muestra de la franja usa la misma regla que la cartelera
  * (`rotuloEnElTelevisor`), asi lo que se ve aqui es lo que ve el paciente.
  */
-import { useId, useMemo, useState } from 'react'
+import { useId, useState } from 'react'
 import Link from 'next/link'
 import { Info, Television, WarningCircle } from '@phosphor-icons/react'
 import Modal from '@/components/ui/Modal'
@@ -27,9 +27,9 @@ import {
 } from '@/lib/turnos/nombre-consultorio'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
 import { NOMBRE_SIN_SERVICIO } from '@/lib/turnos/filtro-de-consultorios'
-import { televisoresDeEntrada, televisoresParaElegir } from '@/lib/pantallas/que-muestra'
+import { salaDeEntrada } from '@/lib/pantallas/que-muestra'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
-import { ElegirTelevisores, SaleEn } from '@/app/admin/pantallas/EnQueTelevisorSale'
+import ElegirSala from '@/components/salas/ElegirSala'
 
 export interface DatosDelConsultorio {
   nombre: string
@@ -38,8 +38,8 @@ export interface DatosDelConsultorio {
   numero: number | null
   /** Lo que ve el paciente en lugar del numero. */
   nombreEnPantalla?: string | null
-  /** Solo al crearlo, y si hay televisores de donde elegir. Vacío = en ninguno. */
-  televisorIds?: string[]
+  /** La sala donde esperan sus pacientes; solo falta en uno viejo que sigue sin sala. */
+  salaId?: string
 }
 
 interface Props {
@@ -48,7 +48,10 @@ interface Props {
   /** Todos, para avisar si el paciente veria dos iguales. */
   modulos: readonly Modulo[]
   servicios: readonly Servicio[]
-  salas: readonly Sala[]
+  /** null: no se pudieron leer, y entonces no se pueden elegir ni cambiar. */
+  salas: readonly Sala[] | null
+  /** Tras crear una sala desde aqui. */
+  alCrearSala: () => void | Promise<void>
   guardando: boolean
   ocupantes: readonly OcupanteDeConsultorio[] | null
   errorDeOcupacion: boolean
@@ -56,7 +59,7 @@ interface Props {
   onClose: () => void
 }
 
-export default function ModalDelConsultorio({ modulo, modulos, servicios, salas, guardando, ocupantes, errorDeOcupacion, onGuardar, onClose }: Props) {
+export default function ModalDelConsultorio({ modulo, modulos, servicios, salas, alCrearSala, guardando, ocupantes, errorDeOcupacion, onGuardar, onClose }: Props) {
   const id = useId()
   /** Un numero igual al del nombre no cuenta como puesto a mano: si se renombra, cambia con el. */
   const numeroGuardado = modulo?.numero && modulo.numero !== numeroDelNombre(modulo.nombre) ? modulo.numero : null
@@ -68,8 +71,9 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   const elegibles = servicios.filter((s) => s.activo && !s.esAdmisiones)
   // Al crearlo hay que elegir el servicio (SPEC-54); si solo hay uno, ya viene puesto.
   const [servicioId, setServicioId] = useState(modulo ? (modulo.servicioId ?? '') : elegibles.length === 1 ? elegibles[0].id : '')
-  const televisores = useMemo(() => televisoresParaElegir(salas), [salas])
-  const [televisorIds, setTelevisorIds] = useState(() => televisoresDeEntrada(televisores))
+  const salaGuardada = modulo?.sala?.id ?? null
+  const [salaId, setSalaId] = useState<string | null>(() => (modulo ? salaGuardada : salaDeEntrada(salas ?? [])))
+  const [faltoLaSala, setFaltoLaSala] = useState(false)
 
   const delNombre = numeroDelNombre(nombre)
   const numeroVisible = numeroEscrito ?? (delNombre === null ? '' : String(delNombre))
@@ -79,8 +83,6 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
   const nombreLeido = nombreEnPantallaDelFormulario(enPantalla)
   const errorDelNombre = 'error' in nombreLeido ? nombreLeido.error : null
   const nombreEnPantalla = 'nombre' in nombreLeido ? nombreLeido.nombre : null
-  /** Sin salas a la vista (o sin permiso de verlas) no se dice nada de los televisores. */
-  const conSalas = salas.length > 0
 
   /** Se intento crear sin elegirlo: se dice junto al campo. */
   const [faltoElegir, setFaltoElegir] = useState(false)
@@ -94,7 +96,8 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
     nombreEnPantalla === (modulo.nombreEnPantalla ?? null) &&
     nombre.trim() === modulo.nombre &&
     servicioId === (modulo.servicioId ?? '') &&
-    numero === numeroGuardado
+    numero === numeroGuardado &&
+    salaId === salaGuardada
 
   const repetido = nombre.trim() ? consultorioQueSeConfunde({ id: modulo?.id, nombre: nombre.trim(), servicioId, numero, nombreEnPantalla }, modulos) : null
 
@@ -107,7 +110,11 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
       setFaltoElegir(true)
       return document.getElementById(`${id}-servicio`)?.focus()
     }
-    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, nombreEnPantalla, ...(!modulo && televisores.length > 0 ? { televisorIds } : {}) })
+    if (!salaId && (!modulo || salaGuardada)) {
+      setFaltoLaSala(true)
+      return document.getElementById(`${id}-sala`)?.scrollIntoView({ block: 'center' })
+    }
+    onGuardar({ nombre: nombre.trim(), servicioId: servicioId || null, numero, nombreEnPantalla, ...(salaId && salaId !== salaGuardada ? { salaId } : {}) })
   }
 
   return (
@@ -124,7 +131,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
           <Button type="button" variant="secondary" onClick={onClose} disabled={guardando}>
             {sinCambios ? 'Cerrar' : 'Cancelar'}
           </Button>
-          <Button type="submit" form={`${id}-form`} loading={guardando} disabled={faltaElServicio}>
+          <Button type="submit" form={`${id}-form`} loading={guardando} disabled={faltaElServicio || (modulo === null && salas === null)}>
             {modulo ? 'Guardar cambios' : 'Crear consultorio'}
           </Button>
         </>
@@ -186,8 +193,7 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
           </p>
         </div>
 
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <Campo etiqueta="Servicio" className={conSalas && modulo ? undefined : 'sm:col-span-2'}>
+        <Campo etiqueta="Servicio">
             <Seleccion
               id={`${id}-servicio`}
               value={servicioId}
@@ -223,10 +229,24 @@ export default function ModalDelConsultorio({ modulo, modulos, servicios, salas,
             ) : null}
           </Campo>
 
-          {conSalas && modulo ? <SaleEn salas={salas} lugarId={modulo.id} /> : null}
+        <div id={`${id}-sala`}>
+          {salas ? (
+            <ElegirSala
+              salas={salas}
+              valor={salaId}
+              onChange={(nueva) => {
+                setSalaId(nueva)
+                if (nueva) setFaltoLaSala(false)
+              }}
+              alCrearSala={alCrearSala}
+              error={faltoLaSala ? 'Elige la sala donde esperan sus pacientes.' : null}
+            />
+          ) : (
+            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-6 text-amber-900">
+              No se pudieron leer las salas de espera. Cierra esta ventana y vuelve a abrirla para {modulo ? 'cambiar la suya' : 'elegir la de este consultorio'}.
+            </p>
+          )}
         </div>
-
-        {modulo ? null : <ElegirTelevisores televisores={televisores} valor={televisorIds} onChange={setTelevisorIds} />}
 
         {/* Despues del servicio: el rotulo lo lleva. */}
         <EnElTelevisor nombre={nombre} numero={numero} nombreEnPantalla={nombreEnPantalla} servicioId={servicioId} servicios={servicios} sinElegir={modulo === null && !servicioId} repetido={repetido} />

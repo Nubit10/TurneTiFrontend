@@ -38,6 +38,7 @@ import { useCargaConReintento, useRecargaEnVivo, useUltimaPeticion } from '@/lib
 import { esReintentable, type ResultadoDeCarga } from '@/lib/api/reintento'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { sonarCampana } from '@/lib/turnos/anuncio'
+import { nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import { cn } from '@/lib/ui'
 import {
   RUTA_LLAMAR_SIGUIENTE_EN_ADMISION,
@@ -226,7 +227,7 @@ function SelectorDePuesto({
           {opciones.length > 1 ? (
             <button type="button" onClick={() => setSalaId(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-slate-100 px-3.5 text-sm font-semibold text-slate-700 hover:bg-slate-200">
               <MapPin size={15} weight="fill" className="text-brand-600" aria-hidden="true" />
-              {sala.nombre}
+              {pisoYSala(sala.piso, sala.nombre)}
               <span className="font-normal text-slate-500">· cambiar sala</span>
             </button>
           ) : null}
@@ -260,7 +261,7 @@ function SelectorDePuesto({
             <button key={s.id} type="button" onClick={() => setSalaId(s.id)} className={tarjeta(false)}>
               <span className="text-lg font-semibold text-tinta">{s.nombre}</span>
               <span className="text-sm text-slate-500">
-                {s.piso ?? 'Sin piso'} · {s.esperando === 1 ? '1 esperando' : `${s.esperando} esperando`}
+                {s.piso === null ? '' : `${nombreDelPiso(s.piso)} · `}{s.esperando === 1 ? '1 esperando' : `${s.esperando} esperando`}
               </span>
             </button>
           ))}
@@ -520,7 +521,7 @@ function EscritorioDelPuesto({
           <div className="min-w-0">
             <h2 className="text-xl font-semibold tracking-[-0.02em] text-tinta">{rotuloDelPuesto(escritorio.sala, escritorio.puesto)}</h2>
             <p className="text-sm text-slate-500">
-              {escritorio.sala.piso ? `${escritorio.sala.piso} · ` : ''}Atendidas hoy: <strong className="font-semibold text-tinta">{escritorio.atendidasHoy}</strong>
+              {escritorio.sala.piso === null ? '' : `${nombreDelPiso(escritorio.sala.piso)} · `}Atendidas hoy: <strong className="font-semibold text-tinta">{escritorio.atendidasHoy}</strong>
             </p>
           </div>
         </div>

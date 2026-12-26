@@ -16,7 +16,8 @@ import Link from 'next/link'
 import { Stethoscope, Storefront } from '@phosphor-icons/react/dist/ssr'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
 import { Casilla, Opcion } from '@/components/ui/casilla'
-import type { LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import type { ConsultorioQueLlama } from '@/lib/pantallas/que-muestra'
+import { agruparPorPiso, nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import { agruparPorServicio, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { numeroDelNombre } from '@/lib/turnos/nombre-consultorio'
@@ -92,19 +93,23 @@ export function SalasDelPortero({
             <span className="block text-xs leading-4 text-slate-500">También las que se creen</span>
           </span>
         </label>
-        {disponibles.map((s) => (
-          <label key={s.id} className={FICHA}>
-            <Casilla checked={elegidas?.includes(s.id) ?? false} onChange={(e) => cambiar(s.id, e.target.checked)} />
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-semibold text-tinta">{s.nombre}</span>
-              <span className="block truncate text-xs leading-4 text-slate-500">
-                {s.piso ?? 'Sin piso'}
-                {conVentanillas(s) ? '' : ' · sin ventanillas activas'}
-              </span>
-            </span>
-          </label>
-        ))}
       </div>
+      {agruparPorPiso(disponibles).map((grupo) => (
+        <div key={grupo.piso} role="group" aria-label={nombreDelPiso(grupo.piso ?? 0)} className="mt-3">
+          <p className="mb-1.5 text-[13px] font-semibold text-slate-600">{nombreDelPiso(grupo.piso ?? 0)}</p>
+          <div className={REJILLA}>
+            {grupo.elementos.map((s) => (
+              <label key={s.id} className={FICHA}>
+                <Casilla checked={elegidas?.includes(s.id) ?? false} onChange={(e) => cambiar(s.id, e.target.checked)} />
+                <span className="min-w-0">
+                  <span className="block break-words text-sm font-semibold leading-5 text-tinta">{s.nombre}</span>
+                  {conVentanillas(s) ? null : <span className="block text-xs leading-4 text-slate-500">Sin ventanillas activas</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
       <p className="mt-2.5 text-xs leading-5 text-slate-500">
         {elegidas?.length === 1 ? 'Con una sola no se le pregunta: todos van a esa.' : 'Al registrar a cada persona, toca a cuál de ellas va.'}
       </p>
@@ -222,7 +227,7 @@ export function VentanillaDeLaAdmisionista({
           s.puestos
             .filter((p) => p.activo)
             .map((p) => (
-              <label key={p.id} className={FICHA} title={[p.nombre, s.nombre, s.piso].filter(Boolean).join(' · ')}>
+              <label key={p.id} className={FICHA} title={`${p.nombre} · ${pisoYSala(s.piso, s.nombre)}`}>
                 <Opcion name={grupo} checked={p.id === valor.ventanillaId} onChange={() => onChange({ ...valor, ventanillaId: p.id })} />
                 <span className="min-w-0">
                   {/* El nombre va solo en su linea: junto al de la persona se cortaba el numero. */}
@@ -230,7 +235,7 @@ export function VentanillaDeLaAdmisionista({
                   <span className={cn('block truncate text-xs leading-4', p.asignadaA ? 'text-slate-500' : 'text-emerald-700')}>
                     {!p.asignadaA ? 'Libre' : p.asignadaA.usuarioId === usuarioId ? 'La suya' : `De ${p.asignadaA.nombre}`}
                   </span>
-                  {variasSalas ? <span className="block truncate text-xs leading-4 text-slate-500">{s.nombre}</span> : null}
+                  {variasSalas ? <span className="block break-words text-xs leading-4 text-slate-500">{pisoYSala(s.piso, s.nombre)}</span> : null}
                 </span>
               </label>
             )),
@@ -245,7 +250,7 @@ export function VentanillaDeLaAdmisionista({
                 .filter((s) => conVentanillas(s) || s.id === valor.salaId)
                 .map((s) => (
                   <option key={s.id} value={s.id}>
-                    {[s.nombre, s.piso].filter(Boolean).join(' · ')}
+                    {pisoYSala(s.piso, s.nombre)}
                   </option>
                 ))}
             </Seleccion>
@@ -274,7 +279,7 @@ export function ConsultoriosParaEnviar({
   onChange,
 }: {
   /** null = todavia no cargan. */
-  consultorios: readonly LugarQueLlama[] | null
+  consultorios: readonly ConsultorioQueLlama[] | null
   error: string | null
   elegidos: readonly string[]
   onChange: (ids: string[]) => void

@@ -82,7 +82,7 @@ export default function PanelFondoDeLaCartelera({ fondo, alCambiar }: Props) {
         <p className="text-[13px] leading-5 text-tinta-suave">
           ¿Quieres mostrar tus fotos o videos? Se eligen en cada televisor.{' '}
           <Link href={direccionDeSeccion('sala', 'televisores')} className="whitespace-nowrap font-medium text-brand-700 underline-offset-2 hover:underline">
-            Ir a Televisores
+            Ir a Salas y televisores
           </Link>
         </p>
       </div>

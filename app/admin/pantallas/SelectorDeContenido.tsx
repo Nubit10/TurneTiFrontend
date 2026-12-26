@@ -36,13 +36,11 @@ import {
   type ContenidoDelTelevisor,
   type DisenoDelTelevisor,
 } from '@/lib/pantallas/diseno-del-televisor'
-import type { Sala } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 
 interface TelevisorConContenido {
   id: string
   nombre: string
-  salaId: string
   contenido: ContenidoDelTelevisor
   diseno: DisenoDelTelevisor
 }
@@ -54,7 +52,6 @@ interface Props {
   galeria: ReturnType<typeof useGaleria>
   /** Todos los televisores del negocio (este con su borrador), para "en qué televisores sale". */
   televisores: TelevisorConContenido[]
-  salas: Sala[]
   videoEscondido: boolean
   imagenesEscondidas: boolean
   /** Televisor de publicidad (SPEC-38): el sonido del video no tapa llamados. */

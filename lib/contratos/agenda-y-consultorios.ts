@@ -24,11 +24,13 @@
  *   PUT  /api/professionals/:id/programs               { programIds }
  *   PUT  /api/professionals/:id/specialties            { specialtyIds }
  *   GET  /api/offices?all=true                         -> [consultorio]
- *   POST /api/offices                                  { name, serviceId, isActive?, number?, screenName?, screenIds? } -> 201; si algo es invalido, no crea nada
- *   PATCH /api/offices/:id                             lo mismo, todo opcional, sin `screenIds`; `screenName: null` lo quita; en una ventanilla de admision -> 400
+ *   POST /api/offices                                  { name, serviceId, roomId, isActive?, number?, screenName? } -> 201; si algo es invalido, no crea nada
+ *   PATCH /api/offices/:id                             lo mismo, todo opcional (la sala se cambia, no se quita); `screenName: null` lo quita; en una ventanilla de admision -> 400
  *
  * Un consultorio trae `screenName` (lo que ve y oye el paciente). Con el,
  * `label` y `effectiveNumber` son los del paciente: el personal usa `name`.
+ * Trae `roomId` y `room: { id, name, floor } | null`: la sala donde esperan sus
+ * pacientes (SPEC-62 del Backend); null si llego con la agenda y falta elegirla.
  *
  * 409 del cupo: `{ conflicts: [{ id, name, shift, patients }] }`; se reenvia el
  * mismo cuerpo con `onConflict: 'swap' | 'continue'`. Errores

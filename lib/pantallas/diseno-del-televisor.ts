@@ -258,46 +258,9 @@ export function moverEnLista<T>(lista: readonly T[], desde: number, hasta: numbe
   return copia
 }
 
-// --- Salas ------------------------------------------------------------------------------------
+// --- Nombres ----------------------------------------------------------------------------------
 
-export interface PisoConSalas<S> {
-  /** `null` = "Sin piso". */
-  piso: string | null
-  salas: S[]
-}
-
-/**
- * Un grupo por piso, en el orden en que aparece la primera sala de cada uno;
- * las salas sin piso al final. Si ninguna tiene piso, un solo grupo `null`.
- */
-export function agruparPorPiso<S extends { piso: string | null }>(salas: readonly S[]): PisoConSalas<S>[] {
-  const grupos: PisoConSalas<S>[] = []
-  const sinPiso: S[] = []
-  for (const sala of salas) {
-    const piso = sala.piso?.trim() || null
-    if (!piso) {
-      sinPiso.push(sala)
-      continue
-    }
-    const grupo = grupos.find((g) => g.piso?.toLocaleLowerCase('es') === piso.toLocaleLowerCase('es'))
-    if (grupo) grupo.salas.push(sala)
-    else grupos.push({ piso, salas: [sala] })
-  }
-  if (sinPiso.length) grupos.push({ piso: null, salas: sinPiso })
-  return grupos
-}
-
-/** Los pisos que ya existen, sin repetir (sin distinguir mayusculas), para el `datalist`. */
-export function pisosExistentes(salas: readonly { piso: string | null }[]): string[] {
-  const vistos = new Map<string, string>()
-  for (const s of salas) {
-    const piso = s.piso?.trim()
-    if (piso && !vistos.has(piso.toLocaleLowerCase('es'))) vistos.set(piso.toLocaleLowerCase('es'), piso)
-  }
-  return [...vistos.values()]
-}
-
-/** "Televisor N" con el siguiente numero libre de la sala. */
+/** "Televisor N" con el siguiente numero libre del piso. */
 export function siguienteNombreDeTelevisor(nombres: readonly string[]): string {
   const usados = new Set(nombres.map((n) => n.trim().toLocaleLowerCase('es')))
   for (let n = nombres.length + 1; ; n++) {
@@ -307,12 +270,11 @@ export function siguienteNombreDeTelevisor(nombres: readonly string[]): string {
 }
 
 export const MAXIMO_NOMBRE_DE_SALA = 60
-export const MAXIMO_PISO = 40
 export const MAXIMO_NOMBRE_DEL_TELEVISOR = 60
 
 export function errorDelNombreDeSala(nombre: string): string | null {
   const limpio = nombre.trim()
-  if (!limpio) return 'Escribe un nombre para la sala.'
+  if (!limpio) return 'Escribe un nombre para la sala de espera.'
   if (limpio.length > MAXIMO_NOMBRE_DE_SALA) return `El nombre puede tener hasta ${MAXIMO_NOMBRE_DE_SALA} letras.`
   return null
 }

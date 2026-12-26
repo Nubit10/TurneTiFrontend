@@ -17,6 +17,7 @@ import type {
 import { elementosDesdeBackend, listaDeLaRespuesta } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
 import type { GrupoDeDestino } from '@/lib/turnos/cambio-de-profesional'
+import { pisoDesdeElBackend } from '@/lib/pantallas/pisos'
 import type { AlChocar, ChoqueDeConsultorio } from '@/lib/turnos/cupo-de-consultorio'
 import { horaColombia } from '@/lib/turnos/tiempo'
 import type {
@@ -425,6 +426,14 @@ export function avisoDeCancelacion(cuerpo: unknown, medico: string): { titulo: s
 // Consultorios y profesionales
 // ---------------------------------------------------------------------------
 
+function salaDelConsultorio(v: unknown): Modulo['sala'] {
+  if (!esObjeto(v)) return null
+  const id = texto(v, ['id'])
+  const nombre = texto(v, ['name'])
+  const piso = pisoDesdeElBackend(v.floor)
+  return id && nombre && piso !== null ? { id, nombre, piso } : null
+}
+
 export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
   return listaDeLaRespuesta(cuerpo)
     .filter(esObjeto)
@@ -432,7 +441,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
       const id = texto(o, ['id'])
       const nombre = texto(o, ['name'])
       if (!id || !nombre) return []
-      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), ...(o.isDesk === true ? { esVentanilla: true } : {}) }]
+      return [{ id, nombre, servicioId: texto(o, ['serviceId']), activo: o.isActive !== false, numero: numero(o, ['number']), nombreEnPantalla: texto(o, ['screenName']), sala: salaDelConsultorio(o.room), ...(o.isDesk === true ? { esVentanilla: true } : {}) }]
     })
 }
 
@@ -441,7 +450,7 @@ export function modulosDesdeBackend(cuerpo: unknown): Modulo[] {
  * campos. Al crear, lo vacio no se manda; al editar, `null` lo quita.
  */
 export function cuerpoDeConsultorio(
-  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null; activo?: boolean; televisorIds?: readonly string[] },
+  datos: { nombre?: string; servicioId?: string | null; numero?: number | null; nombreEnPantalla?: string | null; activo?: boolean; salaId?: string },
   nuevo: boolean,
 ): Objeto {
   const cuerpo: Objeto = {}
@@ -451,8 +460,8 @@ export function cuerpoDeConsultorio(
   if (datos.activo !== undefined) cuerpo.isActive = datos.activo
   if (va(datos.numero)) cuerpo.number = datos.numero
   if (va(datos.nombreEnPantalla)) cuerpo.screenName = datos.nombreEnPantalla
-  // Solo al crear: despues se decide en cada televisor (SPEC-73).
-  if (nuevo && datos.televisorIds) cuerpo.screenIds = [...datos.televisorIds]
+  // Obligatoria al crear; sale en los televisores que muestren esa sala (SPEC-74).
+  if (datos.salaId) cuerpo.roomId = datos.salaId
   return cuerpo
 }
 

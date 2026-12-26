@@ -193,7 +193,7 @@ export const secciones: SeccionSistema[] = [
   // acceso permanente a la cartelera. Tambien vive en Ajustes > Sala de espera.
   {
     href: '/admin/pantallas',
-    label: 'Televisores',
+    label: 'Salas y televisores',
     grupo: 'Sistema',
     rol: 'ADMINISTRADOR',
     soloAdministrador: true,

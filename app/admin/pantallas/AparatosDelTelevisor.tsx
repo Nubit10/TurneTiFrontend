@@ -10,7 +10,7 @@
  * «+ Agregar aparato» (apagado con 3). Al final, el PIN para televisores
  * viejos y «Borrar televisor». «Desvincular todos» va en «Más» del pie.
  *
- * Tras cada acción se releen las salas: lo vivo del televisor (aparatos,
+ * Tras cada acción se releen los pisos: lo vivo del televisor (aparatos,
  * conexión, PIN) viene siempre de ahí.
  */
 import { useEffect, useState } from 'react'
@@ -22,11 +22,11 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { MAXIMO_DE_APARATOS, rutaDelAparato, rutaDelPinDelTelevisor, rutaDelTelevisor } from '@/lib/contratos/salas'
 import { MAXIMO_NOMBRE_DEL_TELEVISOR, haceCuanto } from '@/lib/pantallas/diseno-del-televisor'
-import { televisorRespondido, type AparatoDelTelevisor, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { televisorRespondido, type AparatoDelTelevisor, type TelevisorDelPiso } from '@/lib/pantallas/salas-del-backend'
 import { textoDelAparato } from '@/lib/pantallas/vinculacion'
 import { cn } from '@/lib/ui'
 import { fechaCorta } from './compartido'
-import { PasosParaConectar } from './VentanasDeSalas'
+import PasosParaConectar from './PasosParaConectar'
 import { VentanaAgregarAparato } from './VincularTelevisor'
 
 function useAhora(): number | null {
@@ -42,15 +42,16 @@ function useAhora(): number | null {
 export default function AparatosDelTelevisor({
   televisor,
   publicidad,
-  nombreDeLaSala,
+  lugar,
   codigoDelNegocio,
   recargar,
   alBorrar,
 }: {
-  televisor: TelevisorDeLaSala
+  televisor: TelevisorDelPiso
   /** Sin turnos no hay nada que anunciar: el interruptor de la voz no sale (SPEC-52). */
   publicidad: boolean
-  nombreDeLaSala: string
+  /** "Piso 1, Laboratorio": donde esta. */
+  lugar: string
   codigoDelNegocio: string
   recargar: () => Promise<void>
   alBorrar: () => void
@@ -93,7 +94,7 @@ export default function AparatosDelTelevisor({
     try {
       if (tipo === 'borrar') {
         await pedir<unknown>(rutaDelTelevisor(televisor.id), { method: 'DELETE' })
-        toast.info('Televisor borrado', `${televisor.nombre} ya no está en la sala.`)
+        toast.info('Televisor borrado', `${televisor.nombre} ya no está en el piso.`)
         alBorrar()
         return
       }
@@ -142,7 +143,7 @@ export default function AparatosDelTelevisor({
       {televisor.aparatos.length > 1 && !publicidad ? (
         <p className="flex items-start gap-2 rounded-xl border border-brand-100 bg-brand-50/60 px-3.5 py-2.5 text-sm text-tinta">
           <SpeakerHigh size={18} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
-          Si hay dos dispositivos en la misma sala, deja la voz activa solo en uno para que los anuncios no se escuchen dos veces.
+          Si dos dispositivos se oyen en el mismo sitio, deja la voz activa solo en uno para que los anuncios no se escuchen dos veces.
         </p>
       ) : null}
 
@@ -158,7 +159,7 @@ export default function AparatosDelTelevisor({
       </div>
 
       {agregando ? (
-        <VentanaAgregarAparato televisor={televisor} sala={nombreDeLaSala} onClose={() => setAgregando(false)} alAgregar={() => void recargar()} />
+        <VentanaAgregarAparato televisor={televisor} lugar={lugar} onClose={() => setAgregando(false)} alAgregar={() => void recargar()} />
       ) : null}
       <ConfirmModal
         open={desvincular !== null}
@@ -184,7 +185,7 @@ export default function AparatosDelTelevisor({
         title={confirmar === 'borrar' ? 'Borrar el televisor' : televisor.pin ? 'Cambiar el PIN para televisores viejos' : 'Crear el PIN para televisores viejos'}
         description={
           confirmar === 'borrar'
-            ? `Se quita «${televisor.nombre}» de la sala con su diseño y contenido, y todos sus dispositivos dejan de mostrar los turnos. No se puede deshacer.`
+            ? `Se quita «${televisor.nombre}» del piso con su diseño y contenido, y todos sus dispositivos dejan de mostrar los turnos. No se puede deshacer.`
             : televisor.pin
               ? 'Los dispositivos vinculados siguen funcionando; el PIN anterior deja de ser válido.'
               : 'Se crea el PIN de 3 dígitos para un televisor con la app de antes.'

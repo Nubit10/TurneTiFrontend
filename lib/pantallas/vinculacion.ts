@@ -5,13 +5,14 @@
  *
  *   POST /api/screens/pairing            X-Device-Id -> 201 { pairingId, code, expiresAt, secret }
  *   GET  /api/screens/pairing/:id        X-Pairing-Secret -> { status: 'waiting'|'expired'|'linked', ... }
- *   POST /api/rooms/:roomId/screens/pair { code, name, deviceName?, show?, officeIds?, presentation? } -> 201 { screen, device }
+ *   POST /api/screens/pair               { code, name, floor, roomIds, deviceName?, presentation? } -> 201 { screen, device }
  *   POST /api/screens/:screenId/pair     { code, name? } -> 200 { screen, device }   (AGREGA un aparato, SPEC-43)
  *
  * TypeScript puro: sin red ni React. Pruebas en `tests/vinculacion.test.mjs`.
  */
 import { equipoLegible, ipLegible } from './nombre-del-equipo'
-import { aparatoDesdeElBackend, televisorDeLaSalaDesdeElBackend, type TelevisorDeLaSala } from './salas-del-backend'
+import { aparatoDesdeElBackend, televisorDesdeElBackend, type TelevisorDelPiso } from './salas-del-backend'
+import { pisoDesdeElBackend } from './pisos'
 
 type Objeto = Record<string, unknown>
 const esObjeto = (valor: unknown): valor is Objeto => typeof valor === 'object' && valor !== null && !Array.isArray(valor)
@@ -95,8 +96,9 @@ export interface TelevisorRecienVinculado {
   nombre: string
   /** El nombre de este aparato ("Pared norte"), si llega. */
   aparato: string | null
+  /** Los nombres de sus salas, juntos. */
   sala: string | null
-  piso: string | null
+  piso: number | null
 }
 
 export type EstadoDelEmparejamiento =
@@ -117,7 +119,7 @@ export function estadoDelEmparejamiento(cuerpo: unknown): EstadoDelEmparejamient
   const aparato = esObjeto(cuerpo.device) ? texto(cuerpo.device.name) : null
   return {
     tipo: 'vinculado',
-    televisor: { nombre: texto(pantalla.name) ?? 'Televisor', aparato, sala: texto(pantalla.roomName), piso: texto(pantalla.floor) },
+    televisor: { nombre: texto(pantalla.name) ?? 'Televisor', aparato, sala: texto(pantalla.roomName), piso: pisoDesdeElBackend(pantalla.floor) },
   }
 }
 
@@ -143,12 +145,12 @@ export interface AparatoVinculado {
 }
 
 /** `{ screen, device }` de los dos `pair` del panel. */
-export function vinculacionRespondida(cuerpo: unknown): { televisor: TelevisorDeLaSala | null; aparato: AparatoVinculado } {
+export function vinculacionRespondida(cuerpo: unknown): { televisor: TelevisorDelPiso | null; aparato: AparatoVinculado } {
   if (!esObjeto(cuerpo)) return { televisor: null, aparato: { nombre: null, agente: null, ip: null, vinculadoEn: null } }
   const crudo = esObjeto(cuerpo.device) ? cuerpo.device : {}
   const leido = aparatoDesdeElBackend(crudo)
   return {
-    televisor: televisorDeLaSalaDesdeElBackend(cuerpo.screen),
+    televisor: televisorDesdeElBackend(cuerpo.screen),
     aparato: { nombre: leido?.nombre ?? texto(crudo.name), agente: texto(crudo.agent), ip: texto(crudo.ip), vinculadoEn: fecha(crudo.linkedAt) },
   }
 }
@@ -159,10 +161,10 @@ export function textoDelAparato(aparato: Pick<AparatoVinculado, 'agente' | 'ip'>
   return partes.length ? partes.join(', ') : null
 }
 
-/** El cuerpo de "Vincular televisor" en una sala: el del alta normal, mas el codigo y, si hay, el nombre del aparato. */
-export function cuerpoDeVincularEnLaSala(codigo: string, nombre: string, loQueMuestra: Record<string, unknown>, nombreDelAparato = '') {
+/** El cuerpo de "Vincular televisor": el piso, las salas que muestra y, si hay, el nombre del aparato. */
+export function cuerpoDeVincularTelevisor(codigo: string, nombre: string, piso: number, salaIds: readonly string[], nombreDelAparato = '') {
   const aparato = nombreDelAparato.trim()
-  return { code: codigo, name: nombre.trim(), ...(aparato ? { deviceName: aparato } : {}), ...loQueMuestra }
+  return { code: codigo, name: nombre.trim(), floor: piso, roomIds: [...salaIds], ...(aparato ? { deviceName: aparato } : {}) }
 }
 
 /** El cuerpo de "+ Agregar aparato": el codigo y, si hay, el nombre. */

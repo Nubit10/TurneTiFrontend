@@ -24,6 +24,7 @@ import {
   puedeCambiarse,
   type PersonaEnAdmision,
   type SalaParaRegistrar,
+  lugarEnGrande,
 } from '@/lib/admisiones/backend'
 
 const TONO: Record<PersonaEnAdmision['estado'], string> = {
@@ -82,7 +83,7 @@ export default function MisRegistros({
                   <div className="flex-1" style={{ minWidth: '11rem' }}>
                     <p className={cn('break-words text-base font-semibold text-tinta', p.estado === 'anulada' && 'text-slate-400')}>{p.nombreCompleto}</p>
                     <p className="text-xs text-slate-500">
-                      {p.sala?.nombre ?? 'Sin sala'} · {horaCorta(p.llegoEn)}
+                      {lugarEnGrande(p.sala)} · {horaCorta(p.llegoEn)}
                     </p>
                   </div>
                   <EstadoDePersona persona={p} />

@@ -42,7 +42,9 @@ import { profesionalesDelFiltro, profesionalSigueEnLaLista } from '@/lib/reporte
 import { COLUMNAS_DEL_REPORTE, TablaDeReporte } from './TablaDeReporte'
 import { ResumenPorProfesional } from './ResumenPorProfesional'
 import { hoyEnColombia, mensajeDeError, pedir } from '@/lib/api/cliente'
-import { useCatalogosDeTurnos, useUltimaPeticion, useValorConRetraso } from '@/lib/hooks'
+import { useCatalogosDeTurnos, useUltimaPeticion, useValorConRetraso, type SalaDelCatalogo } from '@/lib/hooks'
+import { agruparPorPiso, nombreDelPiso, pisoYSala, pisosEnUso } from '@/lib/pantallas/pisos'
+import { salasDelPiso } from '@/lib/pantallas/que-muestra'
 import { generarReportePdf, type FiltradoDelReporte } from '@/lib/reportes/pdf'
 import { periodoEnPalabras, rangoDePeriodo, type Periodo, type ResumenDeTurnos } from '@/lib/reportes/resumen'
 import { esFechaValida } from '@/lib/turnos/tiempo'
@@ -57,6 +59,8 @@ type Filtros = {
   moduloId: string
   profesionalId: string
   estado: string
+  piso: string
+  salaId: string
 }
 
 /** Color de cada estado en la barra de distribucion (los mismos tonos de sus etiquetas). */
@@ -81,12 +85,12 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
   const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const [filtros, setFiltros] = useState<Filtros>(() => {
     const hoy = hoyEnColombia()
-    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', moduloId: '', profesionalId: '', estado: '' }
+    return { fechaDesde: hoy, fechaHasta: hoy, servicioId: '', moduloId: '', profesionalId: '', estado: '', piso: '', salaId: '' }
   })
   // El reporte del Backend (SPEC-31): filas, resumen y "Por profesional" ya hechos.
   const [reporte, setReporte] = useState<ReporteDeTurnos | null>(null)
   // Con reintento, y con aviso si todavia no se pudieron cargar (ver el hook).
-  const { servicios, profesionales, nombres, fallo: falloCatalogos } = useCatalogosDeTurnos()
+  const { servicios, profesionales, nombres, salas, fallo: falloCatalogos } = useCatalogosDeTurnos()
   const [buscando, setBuscando] = useState(true)
   const [generando, setGenerando] = useState(false)
   // El servidor devuelve como mucho un techo de filas. Si hay mas, el reporte
@@ -173,6 +177,11 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
     setFiltros((f) => ({ ...f, servicioId, profesionalId: profesionalSigueEnLaLista(f.profesionalId, lista) ? f.profesionalId : '' }))
   }
 
+  /** Una sala de otro piso dejaria el reporte en cero: al cambiar de piso se suelta. */
+  function elegirPiso(piso: string) {
+    setFiltros((f) => ({ ...f, piso, salaId: piso && !salas.some((s) => s.id === f.salaId && s.piso === Number(piso)) ? '' : f.salaId }))
+  }
+
   const elegirProfesional = (profesionalId: string) => setFiltros((f) => ({ ...f, profesionalId }))
 
   async function descargar() {
@@ -189,7 +198,7 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
         fechaDesde: filtrosDeLaTabla.fechaDesde,
         fechaHasta: filtrosDeLaTabla.fechaHasta,
         parcial: truncado,
-        filtrado: filtradoEnNombres(filtrosDeLaTabla, nombres),
+        filtrado: filtradoEnNombres(filtrosDeLaTabla, nombres, salas),
         resumenPorProfesional: porProfesional,
         resumen,
       })
@@ -265,6 +274,30 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
                   <option key={m.id} value={m.id}>
                     {m.nombre}
                   </option>
+                ))}
+              </Seleccion>
+            </Campo>
+            <Campo etiqueta="Piso">
+              <Seleccion value={filtros.piso} onChange={(e) => elegirPiso(e.target.value)}>
+                <option value="">Todos los pisos</option>
+                {pisosEnUso(salas).map((p) => (
+                  <option key={p} value={p}>
+                    {nombreDelPiso(p)}
+                  </option>
+                ))}
+              </Seleccion>
+            </Campo>
+            <Campo etiqueta="Sala de espera">
+              <Seleccion value={filtros.salaId} onChange={(e) => setFiltros((f) => ({ ...f, salaId: e.target.value }))}>
+                <option value="">Todas las salas</option>
+                {agruparPorPiso(filtros.piso ? salasDelPiso(salas, Number(filtros.piso)) : salas).map((g) => (
+                  <optgroup key={g.piso} label={nombreDelPiso(g.piso ?? 0)}>
+                    {g.elementos.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.nombre}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </Seleccion>
             </Campo>
@@ -373,10 +406,12 @@ export default function ReportesClient({ negocio }: { negocio: string }) {
 }
 
 /** Los filtros de la tabla en nombres, para el encabezado y el nombre del PDF. */
-function filtradoEnNombres(activos: Filtros, nombres: { servicios: Catalogo; profesionales: Catalogo }): FiltradoDelReporte {
+function filtradoEnNombres(activos: Filtros, nombres: { servicios: Catalogo; profesionales: Catalogo }, salas: readonly SalaDelCatalogo[]): FiltradoDelReporte {
+  const sala = salas.find((s) => s.id === activos.salaId)
   return {
     servicio: activos.servicioId ? nombreEnCatalogo(nombres.servicios, activos.servicioId) : undefined,
     profesional: activos.profesionalId ? nombreEnCatalogo(nombres.profesionales, activos.profesionalId) : undefined,
+    lugar: pisoYSala(sala?.piso ?? (Number(activos.piso) || null), sala?.nombre) ?? undefined,
   }
 }
 

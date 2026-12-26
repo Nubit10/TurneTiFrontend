@@ -2,6 +2,7 @@
  * Registro de llegada contra el Backend (SPEC-18): el comprobante, el turno
  * que trae cada cita y la busqueda de Admisiones. TypeScript puro.
  */
+import { pisoDesdeElBackend, pisoYSala } from '@/lib/pantallas/pisos'
 import { diaColombia } from '@/lib/turnos/tiempo'
 import type { CuerpoDeBusquedaDelBackend } from '@/lib/contratos/llegada'
 import type { Cita, EstadoCita, EstadoTurno, TurnoDeLaCita } from '@/lib/turnos/types'
@@ -74,6 +75,8 @@ export interface ComprobanteDeLlegada {
   profesional: string | null
   consultorio: string | null
   numeroConsultorio: number | null
+  /** "Piso 2, Laboratorio": donde espera; null si no tiene sala. */
+  dondeEspera: string | null
   /** "07:10" tal como lo manda el Backend. */
   horaCita: string | null
   paciente: string | null
@@ -96,6 +99,7 @@ export function comprobanteDesdeBackend(cuerpo: unknown): ComprobanteDeLlegada |
     profesional: texto(dto, ['professional']),
     consultorio: texto(dto, ['office']),
     numeroConsultorio: numero(dto, ['officeNumber']),
+    dondeEspera: pisoYSala(pisoDesdeElBackend(dto.floor), texto(dto, ['room'])),
     horaCita: texto(dto, ['appointmentTime']),
     paciente,
     tarde: dto.late === true,

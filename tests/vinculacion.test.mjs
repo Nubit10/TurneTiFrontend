@@ -21,7 +21,7 @@ const {
   vinculacionRespondida,
   textoDelAparato,
   cuerpoDeAgregarAparato,
-  cuerpoDeVincularEnLaSala,
+  cuerpoDeVincularTelevisor,
 } = await import('@/lib/pantallas/vinculacion')
 const { codificarQr } = await import('@/lib/qr/codificar')
 const { esRutaDeUnEmparejamiento, esRutaConTokenDelTelevisor } = await import('@/lib/contratos/televisores')
@@ -54,8 +54,8 @@ test('GET /screens/pairing/:id: esperando, vencido y vinculado (sin token)', () 
   assert.deepEqual(estadoDelEmparejamiento({ status: 'waiting', expiresAt: 'x' }), { tipo: 'esperando' })
   assert.deepEqual(estadoDelEmparejamiento({ status: 'expired' }), { tipo: 'vencido' })
   assert.deepEqual(
-    estadoDelEmparejamiento({ status: 'linked', screen: { id: 's', name: 'TV entrada', roomName: 'Sala A', floor: 'Piso 1' }, device: { id: 'd', name: 'Pared norte' } }),
-    { tipo: 'vinculado', televisor: { nombre: 'TV entrada', aparato: 'Pared norte', sala: 'Sala A', piso: 'Piso 1' } },
+    estadoDelEmparejamiento({ status: 'linked', screen: { id: 's', name: 'TV entrada', roomName: 'Sala A', floor: 1 }, device: { id: 'd', name: 'Pared norte' } }),
+    { tipo: 'vinculado', televisor: { nombre: 'TV entrada', aparato: 'Pared norte', sala: 'Sala A', piso: 1 } },
   )
   assert.deepEqual(estadoDelEmparejamiento(null), { tipo: 'esperando' })
 })
@@ -70,7 +70,7 @@ test('el codigo siguiente se pide 20 s antes de vencer; la cuenta atras en m:ss'
 
 test('Vincular televisor: el televisor creado y el aparato que se conecto', () => {
   const { televisor, aparato } = vinculacionRespondida({
-    screen: { id: 'tv-1', roomId: 'r-1', name: 'TV entrada' },
+    screen: { id: 'tv-1', floor: 1, roomIds: ['r-1'], name: 'TV entrada' },
     device: { id: 'd-1', name: 'Pared norte', agent: 'Chrome en Android TV', ip: '190.1.2.3', linkedAt: '2026-12-13T15:00:00.000Z' },
   })
   assert.equal(televisor?.nombre, 'TV entrada')
@@ -80,7 +80,7 @@ test('Vincular televisor: el televisor creado y el aparato que se conecto', () =
   // SPEC-43: agregar un aparato lleva el nombre solo si se escribio.
   assert.deepEqual(cuerpoDeAgregarAparato('482193', '  '), { code: '482193' })
   assert.deepEqual(cuerpoDeAgregarAparato('482193', ' Pared sur '), { code: '482193', name: 'Pared sur' })
-  assert.deepEqual(cuerpoDeVincularEnLaSala('482193', ' TV 1 ', { officeIds: ['o1'] }, 'Norte'), { code: '482193', name: 'TV 1', deviceName: 'Norte', officeIds: ['o1'] })
+  assert.deepEqual(cuerpoDeVincularTelevisor('482193', ' TV 1 ', 2, ['r1'], 'Norte'), { code: '482193', name: 'TV 1', floor: 2, roomIds: ['r1'], deviceName: 'Norte' })
 })
 
 test('el emparejamiento no es una ruta con el token del televisor', () => {

@@ -7,7 +7,7 @@ import { instalarBackendDePrueba } from '@/components/modo-prueba/backend-de-pru
 // Antes que nada: el cascaron del panel tambien pide `/api/*` al montarse.
 if (typeof window !== 'undefined') instalarBackendDePrueba()
 
-/** La pestaña Televisores con el Backend simulado (se instala antes de montarla). */
+/** La pestaña Salas y televisores con el Backend simulado (se instala antes de montarla). */
 export default function MuestraTelevisores() {
   const [listo, setListo] = useState(false)
   useEffect(() => {

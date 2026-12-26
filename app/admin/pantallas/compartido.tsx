@@ -21,7 +21,7 @@ export function NumeroDePin({ texto }: { texto: string }) {
 
 /** Que es la pestana de televisores, segun sea la cuenta real o la de demostracion. */
 export const DESCRIPCION_TELEVISORES = {
-  real: 'Crea tus salas y, dentro, sus televisores. Para vincular un televisor, toca «Vincular televisor» y escribe el código que aparece en su pantalla.',
+  real: 'Cada piso tiene sus salas de espera y sus televisores, y cada televisor muestra las salas que le marques. Para vincular un televisor, toca «Vincular televisor» y escribe el código que aparece en su pantalla.',
   demostracion:
     'Genera un código de demostración y escríbelo en un televisor con la app: mostrará el hospital de demostración, sin quedar vinculado.',
 } as const

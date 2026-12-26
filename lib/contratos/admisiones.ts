@@ -24,7 +24,7 @@
  *
  * Ventanillas de admisiones (seccion `screens`; pantalla Ventanillas, SPEC-50):
  *   GET    /api/rooms                 cada sala trae `desks[]` y `admissionsWaiting`
- *   POST   /api/rooms/:id/desks       { number, name?, userId?, screenIds? } -> 201 { room }
+ *   POST   /api/rooms/:id/desks       { number, name?, userId? } -> 201 { room }
  *   PATCH  /api/desks/:id             { name?, number?, isActive?, roomId?, userId?: uuid | null } -> { room }
  *        `userId` (SPEC-44 del Backend) = la admisionista que la atiende: una persona, una
  *        ventanilla (asignarla la saca de la otra); null la suelta. 400 si no es una admisionista
@@ -97,7 +97,7 @@ export interface Referral {
 }
 
 export interface DestinoDelBackend {
-  office: { id: string; name: string; number: number | null; roomName: string | null; floor: string | null }
+  office: { id: string; name: string; number: number | null; roomName: string | null; floor: number | null }
   available: boolean
   /** Por que no se puede enviar ahi; null si se puede. */
   reason: string | null
@@ -119,7 +119,7 @@ export interface AdmissionTicket {
   /** "Juan Pérez" */
   name: string
   status: EstadoDeAdmisionDelBackend
-  room: { id: string; name: string; floor: string | null } | null
+  room: { id: string; name: string; floor: number | null } | null
   /** Donde la llamaron. */
   desk: { id: string; name: string; number: number } | null
   arrivedAt: string
@@ -147,7 +147,7 @@ export interface PuestoDeLaSalaDelBackend {
 export interface SalaDeRegistroDelBackend {
   id: string
   name: string
-  floor: string | null
+  floor: number | null
   waiting: number
   desksActive: number
   /** Ventanillas que atienden ahora. */
@@ -160,14 +160,14 @@ export interface SalaDeRegistroDelBackend {
 export interface OpcionDeAdmisionDelBackend {
   id: string
   name: string
-  floor: string | null
+  floor: number | null
   waiting: number
   mine: boolean
   desks: { id: string; name: string; number: number; busyBy: { userId: string; name: string } | null; mine: boolean; assigned?: boolean }[]
 }
 
 export interface EscritorioDeAdmisionDelBackend {
-  room: { id: string; name: string; floor: string | null }
+  room: { id: string; name: string; floor: number | null }
   desk: { id: string; name: string; number: number }
   open: AdmissionTicket | null
   waiting: AdmissionTicket[]

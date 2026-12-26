@@ -81,6 +81,8 @@ export interface Modulo {
   nombreEnPantalla?: string | null
   /** Es una ventanilla de admisiones (SPEC-52): se maneja solo en Ventanillas. */
   esVentanilla?: boolean
+  /** La sala de espera de sus pacientes (SPEC-74); null = llego con la agenda y falta elegirla. */
+  sala?: { id: string; nombre: string; piso: number } | null
 }
 
 /**

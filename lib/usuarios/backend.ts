@@ -9,6 +9,7 @@
 import { RUTA_DE_LA_LLAVE } from '@/lib/ajustes-del-negocio/backend'
 import { RUTA_DE_LA_ACCION, rolDelBackend, secciones as seccionesDesdeLlaves } from '@/lib/backend/adaptador-ingreso'
 import type { RolDelNegocio } from '@/lib/contratos/admisiones'
+import { pisoDesdeElBackend } from '@/lib/pantallas/pisos'
 import type { RolDelNegocioLocal, RolUsuario, SalaDelUsuario, Usuario } from './types'
 
 type Objeto = Record<string, unknown>
@@ -38,7 +39,7 @@ function salaDelUsuario(v: unknown): SalaDelUsuario | null {
   if (!esObjeto(v)) return null
   const id = texto(v.id)
   const nombre = texto(v.name)
-  return id && nombre ? { id, nombre, piso: texto(v.floor) } : null
+  return id && nombre ? { id, nombre, piso: pisoDesdeElBackend(v.floor) } : null
 }
 
 /** Un usuario de `GET /api/users`; sin id, usuario o rol conocido se descarta. */

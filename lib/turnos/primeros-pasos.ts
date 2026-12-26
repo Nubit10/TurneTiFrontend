@@ -35,7 +35,7 @@ export function primerosPasos(hay: LoQueHay): PasoInicial[] {
   const paso = (clave: ClaveDelPaso, titulo: string, detalle: string, hecho: boolean, opcional = false): PasoInicial => ({ clave, titulo, detalle, hecho, opcional })
   return [
     paso('servicio', 'Crea un servicio', 'Lo que atiendes. Por ejemplo, Medicina general.', hay.servicios.some((s) => s.activo && !s.esAdmisiones)),
-    paso('consultorio', 'Crea sus consultorios', 'El lugar al que va el paciente cuando lo llaman.', hay.consultorios.some((c) => c.activo && !c.esVentanilla)),
+    paso('consultorio', 'Crea sus consultorios', 'El lugar al que va el paciente cuando lo llaman, y la sala donde espera.', hay.consultorios.some((c) => c.activo && !c.esVentanilla)),
     paso('medico', 'Crea los médicos', 'Con su servicio, su consultorio y su jornada.', hay.profesionales.some((p) => p.activo)),
     paso('pin', 'Genera el PIN de cada médico', 'Con él entra a su consultorio a llamar pacientes.', hay.medicosConPin > 0),
     paso('admision', 'Crea las ventanillas', 'Desde ahí se llama a quien llega sin cita.', hay.ventanillas > 0, true),

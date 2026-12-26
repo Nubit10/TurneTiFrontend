@@ -8,6 +8,7 @@
  */
 import { horaLegible } from '@/lib/consultorio/vista-del-medico'
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
+import { pisoDesdeElBackend, pisoYSala } from '@/lib/pantallas/pisos'
 
 type Objeto = Record<string, unknown>
 
@@ -33,7 +34,7 @@ const ESTADOS: Readonly<Record<string, EstadoDeAdmision>> = {
 export interface LugarDeAdmision {
   id: string
   nombre: string
-  piso: string | null
+  piso: number | null
 }
 
 export interface PuestoDeAdmision {
@@ -99,7 +100,7 @@ function lugarDesdeBackend(v: unknown): LugarDeAdmision | null {
   if (!esObjeto(v)) return null
   const id = texto(v.id)
   const nombre = texto(v.name)
-  return id && nombre ? { id, nombre, piso: texto(v.floor)?.trim() ?? null } : null
+  return id && nombre ? { id, nombre, piso: pisoDesdeElBackend(v.floor) } : null
 }
 
 function puestoDesdeBackend(v: unknown): PuestoDeAdmision | null {
@@ -169,8 +170,8 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
   }
 }
 
-/** "Módulo 1 · Piso 1": a donde quedo, para decirlo en grande. */
-export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala ? [sala.nombre, sala.piso].filter(Boolean).join(' · ') : 'Sin sala')
+/** "Piso 1, Laboratorio": a donde va, para decirlo en grande. */
+export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala && pisoYSala(sala.piso, sala.nombre)) || 'Sin sala'
 
 /** Cuantas personas tiene delante quien se acaba de registrar. */
 export function colaEnPalabras(antes: number): string {
@@ -484,7 +485,7 @@ export interface DestinoParaEnviar {
   consultorio: string
   /** El que tiene en Consultorios; null si no tiene. */
   numero: number | null
-  /** "Sala de espera · Piso 1", o null. */
+  /** "Piso 1, Sala de espera", o null. */
   lugar: string | null
   medicoId: string | null
   medico: string | null
@@ -505,7 +506,7 @@ export function destinosDesdeBackend(v: unknown): DestinoParaEnviar[] {
     if (!esObjeto(x) || !esObjeto(x.office)) return null
     const oficina = conNombre(x.office)
     if (!oficina) return null
-    const lugar = [texto(x.office.roomName), texto(x.office.floor)].filter(Boolean).join(' · ') || null
+    const lugar = pisoYSala(pisoDesdeElBackend(x.office.floor), texto(x.office.roomName))
     const disponible = x.available === true
     const comun = { consultorioId: oficina.id, consultorio: oficina.nombre, numero: entero(x.office.number), lugar, disponible, motivo: disponible ? null : (texto(x.reason) ?? 'No disponible ahora') }
     const medicos = lista(x.doctors, (d): DestinoParaEnviar | null => {

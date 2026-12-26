@@ -1,4 +1,4 @@
-// SPEC-34 y SPEC-43: las salas y sus televisores contra el Backend. `GET /rooms`,
+// SPEC-74: los pisos con sus salas y sus televisores contra el Backend. `GET /rooms`,
 // aparatos, diseño, contenido, la foto del televisor y el vinculo. Lo que
 // muestra cada uno, en `que-muestra.test.mjs`.
 import assert from 'node:assert/strict'
@@ -7,13 +7,13 @@ import test from 'node:test'
 const {
   agruparPorServicio,
   aparatoRespondido,
-  avisoDesdeElBackend,
   contenidoHaciaElBackend,
   disenoDesdeElBackend,
   disenoHaciaElBackend,
   pantallaDelTelevisorDesdeElBackend,
   textoDeAparatos,
-  televisorDeLaSalaDesdeElBackend,
+  pisosDesdeElBackend,
+  televisorDesdeElBackend,
   salaRespondida,
   salasDesdeElBackend,
   televisorRespondido,
@@ -30,18 +30,17 @@ const LAYOUT = {
 
 const TV = {
   id: 't2',
-  roomId: 'r1',
+  floor: 1,
   name: 'TV pasillo',
   position: 1,
   pin: null,
-  officeIds: ['o1', 'o3', ''],
+  roomIds: ['r1', 'r3', ''],
   devices: [
     { id: 'd1', name: 'Pared norte', voice: true, linkedAt: '2026-12-10T21:05:00.000Z', connected: false, lastConnectionAt: '2026-12-10T21:05:02.000Z', appVersion: '1.4.0', agent: 'Chrome', ip: '190.1.2.3' },
     { id: 'd2', name: '', voice: false, linkedAt: '2026-12-10T21:06:00.000Z', connected: true, lastConnectionAt: '2026-12-11T08:00:00.000Z', appVersion: null, agent: null, ip: null },
     { name: 'sin id' },
   ],
   connectedDevices: 1,
-  presentation: { show: 'specialty' },
   layout: LAYOUT,
   media: { videoIds: ['v1'], imageIds: null, slideSeconds: 10, videoMuted: false },
   createdAt: '2026-12-10T21:01:00.000Z',
@@ -49,36 +48,50 @@ const TV = {
 
 const ROOMS = {
   rooms: [
-    { id: 'r2', name: 'Laboratorio', floor: 'Piso 2', position: 1, createdAt: 'x', screens: [] },
+    { id: 'r2', name: 'Laboratorio', floor: 2, position: 0, createdAt: 'x' },
+    { id: 'r3', name: 'Resultados', floor: 1, position: 2 },
     {
       id: 'r1',
-      name: 'Sala de espera',
-      floor: ' Piso 1 ',
-      position: 0,
+      name: 'Consulta externa',
+      floor: 1,
+      position: 1,
       createdAt: '2026-12-10T21:00:00.000Z',
-      screens: [TV, { id: 't1', name: 'TV entrada', position: 0, pin: '482', officeIds: [], devices: [], layout: null, media: null }],
+      offices: [{ id: 'c10', name: 'Consultorio 10', number: 10 }, { id: 'c2', name: 'Consultorio 2', number: 2 }, { id: 'x' }],
       desks: [{ id: 'p1', name: 'Ventanilla 1', number: 1, isActive: true }],
+      admissionsWaiting: 4,
+      shownIn: ['TV entrada', 'TV pasillo'],
     },
-    { name: 'sin id' },
+    { name: 'sin id', floor: 1 },
+    { id: 'r9', name: 'piso escrito a mano', floor: 'Piso 1' },
   ],
+  screens: [
+    { id: 't9', name: 'TV laboratorio', floor: 2, position: 0, roomIds: ['r2'] },
+    TV,
+    { id: 't1', name: 'TV entrada', floor: 1, position: 0, pin: '482', roomIds: [], devices: [], layout: null, media: null },
+  ],
+  withoutRoom: [{ id: 'c7', name: 'Consultorio 7', number: 7 }],
 }
 
-test('GET /rooms: salas y televisores en su orden, en español', () => {
-  const salas = salasDesdeElBackend(ROOMS)
-  assert.deepEqual(salas.map((s) => s.id), ['r1', 'r2'])
+test('GET /rooms: salas y televisores por piso y en su orden, en español', () => {
+  const { salas, televisores, sinSala } = pisosDesdeElBackend(ROOMS)
+  assert.deepEqual(salas.map((s) => [s.piso, s.id]), [[1, 'r1'], [1, 'r3'], [2, 'r2']], 'sin id o sin piso, se descartan')
   const [sala] = salas
-  assert.equal(sala.piso, 'Piso 1')
-  assert.deepEqual(sala.televisores.map((t) => t.id), ['t1', 't2'])
-  const [entrada, pasillo] = sala.televisores
+  assert.deepEqual(sala.consultorios.map((c) => c.id), ['c2', 'c10'], 'por numero')
+  assert.deepEqual(sala.puestos.map((p) => p.id), ['p1'])
+  assert.equal(sala.admisionesEsperando, 4)
+  assert.deepEqual(sala.seVeEn, ['TV entrada', 'TV pasillo'])
+  assert.deepEqual(sinSala, [{ id: 'c7', nombre: 'Consultorio 7', numero: 7 }])
+  assert.deepEqual(televisores.map((t) => t.id), ['t1', 't2', 't9'])
+  const [entrada, pasillo] = televisores
   assert.equal(entrada.pin, '482')
-  assert.equal(entrada.salaId, 'r1')
-  assert.deepEqual(entrada.lugarIds, [], 'una lista vacía es válida: no muestra a nadie')
+  assert.equal(entrada.piso, 1)
+  assert.deepEqual(entrada.salaIds, [])
   assert.equal(entrada.vinculado, false)
   assert.equal(textoDeAparatos(entrada), 'Sin dispositivos')
   assert.deepEqual(entrada.diseno, DISENO_DE_FABRICA, 'sin layout, el de fabrica')
   assert.deepEqual(entrada.contenido, { videoIds: null, imagenIds: null, segundosPorImagen: 8, videoSinSonido: true })
   assert.equal(pasillo.pin, null)
-  assert.deepEqual(pasillo.lugarIds, ['o1', 'o3'])
+  assert.deepEqual(pasillo.salaIds, ['r1', 'r3'])
   assert.equal(pasillo.vinculado, true)
   assert.equal(pasillo.enLinea, true, 'uno de sus aparatos esta conectado')
   assert.equal(pasillo.ultimaConexion, '2026-12-11T08:00:00.000Z', 'la mas reciente de sus aparatos')
@@ -94,6 +107,7 @@ test('GET /rooms: salas y televisores en su orden, en español', () => {
   assert.deepEqual(pasillo.diseno.imagenes, { visible: false, x: 6, y: 8, w: 6, h: 4 })
   assert.deepEqual(pasillo.contenido, { videoIds: ['v1'], imagenIds: null, segundosPorImagen: 10, videoSinSonido: false })
   assert.deepEqual(salasDesdeElBackend(null), [])
+  assert.deepEqual(pisosDesdeElBackend(null), { salas: [], televisores: [], sinSala: [] })
 })
 
 test('diseño y contenido vuelven al Backend con las tres secciones', () => {
@@ -124,8 +138,8 @@ test('grupos por servicio, sin servicio al final', () => {
   assert.deepEqual(grupos.map((g) => g.servicio), ['Consulta externa', 'Odontología', 'Sin servicio'])
 })
 
-test('respuestas de una sala, un televisor, un aparato y el aviso de consultorios', () => {
-  assert.equal(salaRespondida({ room: ROOMS.rooms[1] })?.televisores.length, 2)
+test('respuestas de una sala, un televisor y un aparato', () => {
+  assert.equal(salaRespondida({ room: ROOMS.rooms[2] })?.consultorios.length, 2)
   const creado = televisorRespondido({ screen: { ...TV, pin: '731' }, pin: '731' })
   assert.equal(creado.pin, '731')
   assert.equal(creado.televisor?.id, 't2')
@@ -133,24 +147,6 @@ test('respuestas de una sala, un televisor, un aparato y el aviso de consultorio
   assert.equal(cambiado.aparato?.nombre, 'Sala B')
   assert.equal(cambiado.aparato?.conVoz, false)
   assert.equal(cambiado.televisor?.id, 't2')
-  assert.deepEqual(avisoDesdeElBackend({ applies: false, offices: [{ id: 'o', name: 'x' }] }), { aplica: false, lugares: [] })
-  assert.deepEqual(
-    avisoDesdeElBackend({
-      applies: true,
-      offices: [
-        { id: 'o5', name: 'Consultorio 5', number: 5, serviceName: 'Odontología', isDesk: false, roomName: null, doctorToday: 'ANA PEREZ' },
-        { id: 'p2', name: 'Ventanilla 2', number: 2, serviceName: 'Admisiones', isDesk: true, roomName: 'Sala de espera', doctorToday: null },
-        { id: '' },
-      ],
-    }),
-    {
-      aplica: true,
-      lugares: [
-        { id: 'o5', nombre: 'Consultorio 5', numero: 5, esVentanilla: false, servicio: 'Odontología', sala: null, medicoDeHoy: 'ANA PEREZ' },
-        { id: 'p2', nombre: 'Ventanilla 2', numero: 2, esVentanilla: true, servicio: 'Admisiones', sala: 'Sala de espera', medicoDeHoy: null },
-      ],
-    },
-  )
 })
 
 test('screen de la foto: diseño, videos e imagenes de https', () => {
@@ -158,7 +154,7 @@ test('screen de la foto: diseño, videos e imagenes de https', () => {
     id: 't1',
     name: 'TV entrada',
     roomName: 'Sala de espera',
-    floor: 'Piso 1',
+    floor: 1,
     layout: LAYOUT,
     media: {
       videos: [
@@ -171,6 +167,7 @@ test('screen de la foto: diseño, videos e imagenes de https', () => {
     },
   })
   assert.equal(pantalla?.sala, 'Sala de espera')
+  assert.equal(pantalla?.piso, 1)
   assert.deepEqual(pantalla?.videos.map((v) => v.id), ['v1'])
   assert.equal(pantalla?.videos[0].miniatura, 'https://res.cloudinary.com/x/v.jpg')
   assert.equal(pantalla?.segundosPorImagen, 5)
@@ -179,10 +176,10 @@ test('screen de la foto: diseño, videos e imagenes de https', () => {
 })
 
 test('el 201 del vinculo dice el televisor, la sala y el piso', () => {
-  assert.deepEqual(vinculoDesdeElBackend({ token: 'x', screenId: 't1', name: 'TV entrada', roomName: 'Sala de espera', floor: null }), {
+  assert.deepEqual(vinculoDesdeElBackend({ token: 'x', screenId: 't1', name: 'TV entrada', roomName: 'Sala de espera', floor: 2 }), {
     nombre: 'TV entrada',
     sala: 'Sala de espera',
-    piso: null,
+    piso: 2,
   })
   assert.deepEqual(vinculoDesdeElBackend(null), { nombre: 'Televisor', sala: null, piso: null })
 })
@@ -197,12 +194,12 @@ test('screen.changed llega como televisor.cambiado y pide la foto', async () => 
 
 test('SPEC-38: adsOnly en la sala y en la foto del televisor', () => {
   const soloVideo = { queue: { visible: false, x: 0, y: 0, w: 8, h: 12 }, video: { visible: true, x: 0, y: 0, w: 12, h: 12 }, images: { visible: false, x: 8, y: 6, w: 4, h: 6 }, showHeader: false }
-  const tv = televisorDeLaSalaDesdeElBackend({ id: 't1', name: 'Entrada', layout: soloVideo, adsOnly: true })
+  const tv = televisorDesdeElBackend({ id: 't1', floor: 1, name: 'Entrada', layout: soloVideo, adsOnly: true })
   assert.equal(tv.publicidad, true)
   assert.equal(tv.diseno.encabezado, false)
   // Sin `adsOnly` (Backend viejo): se deduce de Turnos.
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 't2', name: 'B', layout: soloVideo }).publicidad, true)
-  assert.equal(televisorDeLaSalaDesdeElBackend({ id: 't3', name: 'C', layout: LAYOUT }).publicidad, false)
+  assert.equal(televisorDesdeElBackend({ id: 't2', floor: 1, name: 'B', layout: soloVideo }).publicidad, true)
+  assert.equal(televisorDesdeElBackend({ id: 't3', floor: 1, name: 'C', layout: LAYOUT }).publicidad, false)
   const pantalla = pantallaDelTelevisorDesdeElBackend({ id: 't1', name: 'Entrada', layout: soloVideo, adsOnly: true, media: {} })
   assert.equal(pantalla.publicidad, true)
   assert.equal(pantalla.diseno.turnos.visible, false)

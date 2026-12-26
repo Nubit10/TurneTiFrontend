@@ -1,6 +1,6 @@
 /**
- * Las salas y sus televisores contra el Backend (SPEC-34, SPEC-43): traduce
- * `GET /rooms`, sus aparatos, el diseño y el contenido de cada televisor, y
+ * Los pisos con sus salas y sus televisores contra el Backend (SPEC-74):
+ * traduce `GET /rooms`, los aparatos, el diseño y el contenido de cada televisor, y
  * `screen` de la foto del televisor, entre el Backend (en ingles) y los tipos
  * en español del panel y de `/tv`. Lo que muestra cada uno, en `que-muestra.ts`.
  *
@@ -9,6 +9,8 @@
  */
 import { puestosDeLaSalaDesdeBackend, type PuestoDeLaSala } from '@/lib/admisiones/backend'
 import type { ContenidoDelBackend, DisenoDelBackend, RegionDelBackend } from '@/lib/contratos/salas'
+import { numeroEfectivo } from '@/lib/turnos/nombre-consultorio'
+import { pisoDesdeElBackend } from './pisos'
 import { CONTENIDO_DE_FABRICA, DISENO_DE_FABRICA, SECCIONES, esDePublicidad, type ContenidoDelTelevisor, type DisenoDelTelevisor, type Region } from './diseno-del-televisor'
 
 type Objeto = Record<string, unknown>
@@ -40,15 +42,15 @@ export interface AparatoDelTelevisor {
   ip: string | null
 }
 
-export interface TelevisorDeLaSala {
+export interface TelevisorDelPiso {
   id: string
-  salaId: string
+  piso: number
   nombre: string
   posicion: number
   /** Para dictarlo. null = televisor viejo migrado: "Crear PIN". */
   pin: string | null
-  /** Todo lo que muestra: consultorios y ventanillas (SPEC-73). */
-  lugarIds: string[]
+  /** Las salas de su piso que muestra (SPEC-74). */
+  salaIds: string[]
   /** Del mas viejo al mas nuevo. */
   aparatos: AparatoDelTelevisor[]
   aparatosConectados: number
@@ -65,39 +67,41 @@ export interface TelevisorDeLaSala {
   creadoEn: string | null
 }
 
-export interface Sala {
-  id: string
-  nombre: string
-  piso: string | null
-  posicion: number
-  creadaEn: string | null
-  televisores: TelevisorDeLaSala[]
-  /** Puestos de admision (SPEC-39), por numero; los desactivados tambien. */
-  puestos: PuestoDeLaSala[]
-  /** Cuantas personas esperan hoy en admisiones de esta sala. */
-  admisionesEsperando: number
-}
-
-/** Un consultorio o una ventanilla que ningun televisor muestra. */
-export interface LugarSinTelevisor {
+/** Un consultorio activo, visto desde las salas. */
+export interface ConsultorioDeLaSala {
   id: string
   nombre: string
   numero: number | null
-  esVentanilla: boolean
-  servicio: string | null
-  /** La sala de la ventanilla. */
-  sala: string | null
-  medicoDeHoy: string | null
 }
 
-/** `aplica` = hay algun televisor con aparato conectado. */
-export interface AvisoSinTelevisor {
-  aplica: boolean
-  lugares: LugarSinTelevisor[]
+export interface Sala {
+  id: string
+  nombre: string
+  piso: number
+  posicion: number
+  creadaEn: string | null
+  /** Los activos cuyos pacientes esperan aqui, por numero. */
+  consultorios: ConsultorioDeLaSala[]
+  /** Ventanillas de admision (SPEC-39), por numero; las desactivadas tambien. */
+  puestos: PuestoDeLaSala[]
+  /** Cuantas personas esperan hoy en admisiones de esta sala. */
+  admisionesEsperando: number
+  /** Los nombres de los televisores que la muestran. */
+  seVeEn: string[]
 }
+
+/** `GET /rooms`: todo lo de «Salas y televisores». */
+export interface PisosDelNegocio {
+  salas: Sala[]
+  televisores: TelevisorDelPiso[]
+  /** Llegaron con la agenda y nadie les ha elegido sala: sus llamados no salen en ningun televisor. */
+  sinSala: ConsultorioDeLaSala[]
+}
+
+export const SIN_PISOS: PisosDelNegocio = { salas: [], televisores: [], sinSala: [] }
 
 /** "2 dispositivos · 1 conectado"; sin ninguno, "Sin dispositivos". */
-export function textoDeAparatos(t: Pick<TelevisorDeLaSala, 'aparatos' | 'aparatosConectados'>): string {
+export function textoDeAparatos(t: Pick<TelevisorDelPiso, 'aparatos' | 'aparatosConectados'>): string {
   const n = t.aparatos.length
   if (n === 0) return 'Sin dispositivos'
   const conectados = t.aparatosConectados === 1 ? '1 conectado' : `${t.aparatosConectados} conectados`
@@ -130,9 +134,9 @@ export function aparatosDesdeElBackend(valor: unknown): AparatoDelTelevisor[] {
 }
 
 /** `{ device, screen }` de `PATCH /screen-devices/:id`. */
-export function aparatoRespondido(respuesta: unknown): { aparato: AparatoDelTelevisor | null; televisor: TelevisorDeLaSala | null } {
+export function aparatoRespondido(respuesta: unknown): { aparato: AparatoDelTelevisor | null; televisor: TelevisorDelPiso | null } {
   if (!esObjeto(respuesta)) return { aparato: null, televisor: null }
-  return { aparato: aparatoDesdeElBackend(respuesta.device), televisor: televisorDeLaSalaDesdeElBackend(respuesta.screen) }
+  return { aparato: aparatoDesdeElBackend(respuesta.device), televisor: televisorDesdeElBackend(respuesta.screen) }
 }
 
 /** La mas reciente de las fechas (ISO), o null. */
@@ -144,8 +148,9 @@ function laMasReciente(fechas: (string | null)[]): string | null {
 
 // --- Orden y grupos ---------------------------------------------------------------------
 
+/** El que trae el nombre («CONS 05 - …») tambien ordena. */
 const porNumero = (a: { numero: number | null; nombre: string }, b: { numero: number | null; nombre: string }) =>
-  (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
+  (numeroEfectivo(a) ?? Number.MAX_SAFE_INTEGER) - (numeroEfectivo(b) ?? Number.MAX_SAFE_INTEGER) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
 
 /** Agrupa por servicio (los sin servicio al final, "Sin servicio"), en el orden del nombre. */
 export function agruparPorServicio<T extends { servicio: string | null; numero: number | null; nombre: string }>(lista: readonly T[]): { servicio: string; consultorios: T[] }[] {
@@ -228,21 +233,22 @@ export function contenidoHaciaElBackend(contenido: ContenidoDelTelevisor): Conte
 
 // --- Salas y televisores -------------------------------------------------------------------
 
-/** Un televisor de `GET /rooms`; sin `id` no se puede editar: se descarta. */
-export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): TelevisorDeLaSala | null {
+/** Un televisor de `GET /rooms`; sin `id` o sin piso no se puede editar: se descarta. */
+export function televisorDesdeElBackend(valor: unknown): TelevisorDelPiso | null {
   if (!esObjeto(valor)) return null
   const id = texto(valor.id)
-  if (!id) return null
+  const piso = pisoDesdeElBackend(valor.floor)
+  if (!id || piso === null) return null
   const diseno = disenoDesdeElBackend(valor.layout)
   const aparatos = aparatosDesdeElBackend(valor.devices)
   const conectados = entero(valor.connectedDevices) ?? aparatos.filter((a) => a.enLinea).length
   return {
     id,
-    salaId: texto(valor.roomId) ?? salaId,
+    piso,
     nombre: texto(valor.name) ?? 'Televisor sin nombre',
     posicion: entero(valor.position) ?? 0,
     pin: texto(valor.pin),
-    lugarIds: ids(valor.officeIds),
+    salaIds: ids(valor.roomIds),
     aparatos,
     aparatosConectados: Math.max(0, conectados),
     vinculado: aparatos.length > 0,
@@ -255,71 +261,69 @@ export function televisorDeLaSalaDesdeElBackend(valor: unknown, salaId = ''): Te
   }
 }
 
-const porPosicion = <T extends { posicion: number }>(a: T, b: T) => a.posicion - b.posicion
+/** De abajo hacia arriba y, en cada piso, en su orden. */
+const porPisoYPosicion = <T extends { piso: number; posicion: number }>(a: T, b: T) => a.piso - b.piso || a.posicion - b.posicion
 
-/** Una sala de `GET /rooms`; sin `id` o sin nombre se descarta. */
+function consultoriosDesde(valor: unknown): ConsultorioDeLaSala[] {
+  if (!Array.isArray(valor)) return []
+  return valor
+    .flatMap((c) => {
+      if (!esObjeto(c)) return []
+      const id = texto(c.id)
+      const nombre = texto(c.name)
+      return id && nombre ? [{ id, nombre, numero: entero(c.number) }] : []
+    })
+    .sort(porNumero)
+}
+
+/** Una sala de `GET /rooms`; sin `id`, sin nombre o sin piso se descarta. */
 export function salaDesdeElBackend(valor: unknown): Sala | null {
   if (!esObjeto(valor)) return null
   const id = texto(valor.id)
   const nombre = texto(valor.name)
-  if (!id || !nombre) return null
-  const televisores = Array.isArray(valor.screens)
-    ? valor.screens.map((t) => televisorDeLaSalaDesdeElBackend(t, id)).filter((t): t is TelevisorDeLaSala => t !== null)
-    : []
+  const piso = pisoDesdeElBackend(valor.floor)
+  if (!id || !nombre || piso === null) return null
   return {
     id,
     nombre,
-    piso: texto(valor.floor)?.trim() ?? null,
+    piso,
     posicion: entero(valor.position) ?? 0,
     creadaEn: fecha(valor.createdAt),
-    televisores: televisores.sort(porPosicion),
+    consultorios: consultoriosDesde(valor.offices),
     puestos: puestosDeLaSalaDesdeBackend(valor.desks),
     admisionesEsperando: Math.max(0, entero(valor.admissionsWaiting) ?? 0),
+    seVeEn: ids(valor.shownIn),
   }
 }
 
-/** `GET /rooms` y `PUT /rooms/order`, en su orden. */
-export function salasDesdeElBackend(respuesta: unknown): Sala[] {
-  if (!esObjeto(respuesta) || !Array.isArray(respuesta.rooms)) return []
-  return respuesta.rooms.map(salaDesdeElBackend).filter((s): s is Sala => s !== null).sort(porPosicion)
+/** `GET /rooms` y `PUT /rooms/order`: las salas y los televisores, por piso y en su orden. */
+export function pisosDesdeElBackend(respuesta: unknown): PisosDelNegocio {
+  if (!esObjeto(respuesta)) return SIN_PISOS
+  return { salas: salasDesdeElBackend(respuesta), televisores: televisoresDesdeElBackend(respuesta), sinSala: consultoriosDesde(respuesta.withoutRoom) }
 }
 
-/** `{ room }` de crear, editar, reordenar televisores o el diseño de la sala. */
+/** Solo las salas de `GET /rooms`. */
+export function salasDesdeElBackend(respuesta: unknown): Sala[] {
+  if (!esObjeto(respuesta) || !Array.isArray(respuesta.rooms)) return []
+  return respuesta.rooms.map(salaDesdeElBackend).filter((s): s is Sala => s !== null).sort(porPisoYPosicion)
+}
+
+/** Los `screens` de `GET /rooms`, `PUT /screens/order` y `PUT /screens/display`. */
+export function televisoresDesdeElBackend(respuesta: unknown): TelevisorDelPiso[] {
+  if (!esObjeto(respuesta) || !Array.isArray(respuesta.screens)) return []
+  return respuesta.screens.map(televisorDesdeElBackend).filter((t): t is TelevisorDelPiso => t !== null).sort(porPisoYPosicion)
+}
+
+/** `{ room }` de crear o editar una sala, o una de sus ventanillas. */
 export function salaRespondida(respuesta: unknown): Sala | null {
   return esObjeto(respuesta) ? salaDesdeElBackend(respuesta.room) : null
 }
 
 /** `{ screen }` (y `pin`, al crear o cambiar el PIN). */
-export function televisorRespondido(respuesta: unknown): { televisor: TelevisorDeLaSala | null; pin: string | null } {
+export function televisorRespondido(respuesta: unknown): { televisor: TelevisorDelPiso | null; pin: string | null } {
   if (!esObjeto(respuesta)) return { televisor: null, pin: null }
-  const televisor = televisorDeLaSalaDesdeElBackend(respuesta.screen)
+  const televisor = televisorDesdeElBackend(respuesta.screen)
   return { televisor, pin: texto(respuesta.pin) ?? televisor?.pin ?? null }
-}
-
-/** `GET /screens/uncovered-offices`. */
-export function avisoDesdeElBackend(respuesta: unknown): AvisoSinTelevisor {
-  if (!esObjeto(respuesta) || respuesta.applies !== true) return { aplica: false, lugares: [] }
-  const lugares = Array.isArray(respuesta.offices)
-    ? respuesta.offices.flatMap((c) => {
-        if (!esObjeto(c)) return []
-        const id = texto(c.id)
-        const nombre = texto(c.name)
-        return id && nombre
-          ? [
-              {
-                id,
-                nombre,
-                numero: entero(c.number),
-                esVentanilla: c.isDesk === true,
-                servicio: texto(c.serviceName),
-                sala: texto(c.roomName),
-                medicoDeHoy: texto(c.doctorToday),
-              },
-            ]
-          : []
-      })
-    : []
-  return { aplica: true, lugares: lugares.sort((a, b) => Number(a.esVentanilla) - Number(b.esVentanilla) || porNumero(a, b)) }
 }
 
 // --- El televisor (`/tv`) ---------------------------------------------------------------------
@@ -338,8 +342,9 @@ export interface MedioDeLaPantalla {
 export interface PantallaDelTelevisor {
   id: string
   nombre: string
+  /** Los nombres de sus salas, juntos; vacio en uno de publicidad. */
   sala: string
-  piso: string | null
+  piso: number | null
   /** El aparato que pide la foto (SPEC-43); null = Backend viejo o vista previa. */
   aparato?: { id: string; nombre: string; conVoz: boolean } | null
   diseno: DisenoDelTelevisor
@@ -387,7 +392,7 @@ export function pantallaDelTelevisorDesdeElBackend(valor: unknown): PantallaDelT
     id,
     nombre: texto(valor.name) ?? 'Televisor',
     sala: texto(valor.roomName) ?? '',
-    piso: texto(valor.floor),
+    piso: pisoDesdeElBackend(valor.floor),
     aparato: aparato && aparatoId ? { id: aparatoId, nombre: texto(aparato.name) ?? 'Dispositivo', conVoz: aparato.voice !== false } : null,
     diseno,
     publicidad: esDePublicidadSegun(valor, diseno),
@@ -398,8 +403,8 @@ export function pantallaDelTelevisorDesdeElBackend(valor: unknown): PantallaDelT
   }
 }
 
-/** El 201 de `POST /screens/link`: "TV entrada — Sala de espera (Piso 1)". */
-export function vinculoDesdeElBackend(cuerpo: unknown): { nombre: string; sala: string | null; piso: string | null } {
+/** El 201 de `POST /screens/link`: "TV entrada — Piso 1, Sala de espera". */
+export function vinculoDesdeElBackend(cuerpo: unknown): { nombre: string; sala: string | null; piso: number | null } {
   if (!esObjeto(cuerpo)) return { nombre: 'Televisor', sala: null, piso: null }
-  return { nombre: texto(cuerpo.name) ?? 'Televisor', sala: texto(cuerpo.roomName), piso: texto(cuerpo.floor) }
+  return { nombre: texto(cuerpo.name) ?? 'Televisor', sala: texto(cuerpo.roomName), piso: pisoDesdeElBackend(cuerpo.floor) }
 }

@@ -1,48 +1,43 @@
 /**
- * CONTRATO CON EL BACKEND: las SALAS y sus TELEVISORES, y el DISEÑO de cada
- * pantalla (SPEC-30 y SPEC-31 del Backend; SPEC-34 del Frontend). NO CAMBIAR
- * EL CONTRATO SOLO AQUI.
+ * CONTRATO CON EL BACKEND: los PISOS, sus SALAS DE ESPERA y sus TELEVISORES
+ * (SPEC-62 del Backend; SPEC-74 aqui), y el DISEÑO de cada pantalla (SPEC-31).
+ * NO CAMBIAR EL CONTRATO SOLO AQUI.
  *
- * Panel (Bearer del personal, seccion `screens`; sin ella 403; id de otro
- * negocio 404). Los errores traen `message` en español (a veces un arreglo):
- * se muestra tal cual.
+ * Una sala esta en un piso (`floor`, de 1 a 99) y tiene consultorios y
+ * ventanillas. Un televisor esta en un piso y muestra una o varias salas de
+ * ese piso (`roomIds`); solo uno de publicidad puede no mostrar ninguna.
  *
- *   GET    /api/rooms                         -> { rooms: Room[] }   (con `desks` y `screens[].devices`)
- *   POST   /api/rooms                         { name, floor? } -> 201 { room }
- *   PATCH  /api/rooms/:id                     { name?, floor? } -> { room }   (floor null o "" = sin piso)
- *   DELETE /api/rooms/:id                     -> { ok: true }
- *   PUT    /api/rooms/order                   { roomIds } (todas) -> { rooms }
- *   PUT    /api/rooms/:id/display             { layout?, media? } -> { room }  (toda la sala)
- *   POST   /api/rooms/:id/screens             { name, officeIds?, presentation? } -> 201 { screen, pin }
- *   PUT    /api/rooms/:id/screens/order       { screenIds } (todos los de la sala) -> { room }
- *   PATCH  /api/screens/:id                   { name?, roomId?, officeIds?, presentation? } -> { screen }
- *   PUT    /api/screens/:id/display           { layout?: ScreenLayout | null, media?: ScreenMedia | null } -> { screen }
- *   POST   /api/screens/:id/pin               -> 201 { screen, pin }
- *   POST   /api/rooms/:id/screens/pair        { name, code, deviceName?, officeIds?, presentation? } -> 201 { screen, device }
- *   POST   /api/screens/:id/pair              { code, name? } -> 200 { screen, device }   (AGREGA un aparato; maximo 3)
- *   PATCH  /api/screen-devices/:id            { name?, voice? } -> { device, screen }
- *   DELETE /api/screen-devices/:id            -> 204   (solo ese aparato)
- *   POST   /api/screens/:id/unlink            -> { screen }   (desvincula TODOS los aparatos)
- *   DELETE /api/screens/:id                   -> { ok: true }     (BORRA el televisor)
- *   GET    /api/screens/uncovered-offices     -> { applies, offices: { id, name, number, serviceName, isDesk, roomName, doctorToday }[] }
+ * Panel (Bearer del personal). Las rutas de salas, con la seccion `screens` u
+ * `offices`; las de televisores, con `screens` (403 sin ella). Un id de otro
+ * negocio, 404. Los errores traen `message` en español: se muestra tal cual.
  *
- * Lo que muestra un televisor es UNA lista, `officeIds`: consultorios y
- * ventanillas, de la sala que sean (SPEC-61 del Backend; SPEC-73 aqui). Puede ir
- * vacia; no mandarla conserva la que tenia; un id de otro negocio da 400. Al
- * crear un consultorio (`POST /offices`) o una ventanilla
- * (`POST /rooms/:id/desks`), `screenIds` opcional dice en que televisores
- * sale: sin el, en el unico que haya; `[]`, en ninguno. `show`,
- * `showAdmissions` y `PUT /rooms/:id/offices` ya NO existen.
+ *   GET    /api/rooms                  -> { rooms, screens, withoutRoom }   (`screens` vacio sin la seccion)
+ *   POST   /api/rooms                  { name, floor } -> 201 { room }
+ *   PATCH  /api/rooms/:id              { name?, floor? } -> { room }
+ *   DELETE /api/rooms/:id              -> { ok: true }   (con consultorios o ventanillas activos, no se deja)
+ *   PUT    /api/rooms/order            { roomIds } (todas) -> lo de GET /rooms
+ *   POST   /api/screens                { name, floor, roomIds, presentation? } -> 201 { screen, pin }
+ *   POST   /api/screens/pair           { code, name, floor, roomIds, deviceName?, presentation? } -> 201 { screen, device }
+ *   PUT    /api/screens/order          { floor, screenIds } (todos los del piso) -> { screens }
+ *   PUT    /api/screens/display        { floor, layout?, media? } -> { screens }   (todos los del piso)
+ *   PATCH  /api/screens/:id            { name?, floor?, roomIds?, presentation? } -> { screen }   (con `floor` nuevo, `roomIds` obligatorio)
+ *   PUT    /api/screens/:id/display    { layout?: ScreenLayout | null, media?: ScreenMedia | null } -> { screen }
+ *   POST   /api/screens/:id/pin        -> 201 { screen, pin }
+ *   POST   /api/screens/:id/pair       { code, name? } -> 200 { screen, device }   (AGREGA un aparato; maximo 3)
+ *   PATCH  /api/screen-devices/:id     { name?, voice? } -> { device, screen }
+ *   DELETE /api/screen-devices/:id     -> 204   (solo ese aparato)
+ *   POST   /api/screens/:id/unlink     -> { screen }   (desvincula TODOS los aparatos)
+ *   DELETE /api/screens/:id            -> { ok: true }     (BORRA el televisor)
+ *
+ * `withoutRoom`: consultorios activos sin sala (llegaron con la agenda). Sus
+ * llamados no salen en ningun televisor hasta que se les elija una.
  *
  * Al menos una seccion visible (400 `La pantalla tiene que mostrar al menos una
  * sección.`); `showHeader` booleano (400 `"Mostrar encabezado" debe ser sí o no.`).
  *
  * Televisor: `POST /api/screens/link` -> { token, screenId, name, roomName, floor };
- * `GET /api/screens/board` trae ademas `screen: ScreenDisplay`. Canal (panel y
- * televisor): `screen.changed { screenIds }`.
- *
- * YA NO EXISTEN (404): `GET /screens`, `POST /screens/pin`,
- * `PUT /screens/:id/group`, `/screen-groups/*`.
+ * `GET /api/screens/board` trae ademas `screen: ScreenDisplay`. `roomName` son
+ * los nombres de sus salas, juntos. Canal (panel y televisor): `screen.changed { screenIds }`.
  */
 import type { PresentacionDelBackend } from './cobertura-de-televisor'
 
@@ -50,20 +45,19 @@ export type { PresentacionDelBackend } from './cobertura-de-televisor'
 
 export const RUTA_SALAS = '/api/rooms'
 export const RUTA_ORDEN_DE_SALAS = '/api/rooms/order'
-export const RUTA_CONSULTORIOS_SIN_TELEVISOR = '/api/screens/uncovered-offices'
+export const RUTA_VINCULAR_TELEVISOR = '/api/screens/pair'
+export const RUTA_ORDEN_DE_TELEVISORES = '/api/screens/order'
+/** El diseño de todos los televisores de un piso. */
+export const RUTA_DISENO_DEL_PISO = '/api/screens/display'
 
 /** Un televisor tiene hasta 3 aparatos (SPEC-38 del Backend). */
 export const MAXIMO_DE_APARATOS = 3
 
 export const rutaDeLaSala = (id: string) => `${RUTA_SALAS}/${encodeURIComponent(id)}`
-export const rutaDelDisenoDeLaSala = (id: string) => `${rutaDeLaSala(id)}/display`
-export const rutaDeTelevisoresDeLaSala = (id: string) => `${rutaDeLaSala(id)}/screens`
-export const rutaDelOrdenDeTelevisores = (id: string) => `${rutaDeLaSala(id)}/screens/order`
 
 export const rutaDelTelevisor = (id: string) => `/api/screens/${encodeURIComponent(id)}`
 export const rutaDelDisenoDelTelevisor = (id: string) => `${rutaDelTelevisor(id)}/display`
 export const rutaDelPinDelTelevisor = (id: string) => `${rutaDelTelevisor(id)}/pin`
-export const rutaVincularEnLaSala = (id: string) => `${rutaDeLaSala(id)}/screens/pair`
 export const rutaAgregarAparato = (id: string) => `${rutaDelTelevisor(id)}/pair`
 export const rutaDelAparato = (id: string) => `/api/screen-devices/${encodeURIComponent(id)}`
 export const rutaParaDesconectar = (id: string) => `${rutaDelTelevisor(id)}/unlink`
@@ -111,14 +105,15 @@ export interface AparatoDelBackend {
   ip: string | null
 }
 
-export interface TelevisorDeLaSalaDelBackend {
+export interface TelevisorDelPisoDelBackend {
   id: string
-  roomId: string
+  /** De 1 a 99. */
+  floor: number
   name: string
   position: number
   pin: string | null
-  /** Todo lo que muestra: consultorios y ventanillas. */
-  officeIds: string[]
+  /** Las salas de su piso que muestra. Vacia, solo en uno de publicidad. */
+  roomIds: string[]
   /** Del mas viejo al mas nuevo, maximo 3. */
   devices: AparatoDelBackend[]
   connectedDevices: number
@@ -130,24 +125,31 @@ export interface TelevisorDeLaSalaDelBackend {
   createdAt: string
 }
 
-export interface SalaDelBackend {
-  id: string
-  name: string
-  floor: string | null
-  position: number
-  createdAt: string
-  screens: TelevisorDeLaSalaDelBackend[]
-}
-
-export interface ConsultorioSinTelevisorDelBackend {
+export interface ConsultorioDeLaSalaDelBackend {
   id: string
   name: string
   number: number | null
-  serviceName: string | null
-  isDesk: boolean
-  /** La sala de la ventanilla; null en un consultorio. */
-  roomName: string | null
-  doctorToday: string | null
+}
+
+export interface SalaDelBackend {
+  id: string
+  name: string
+  /** De 1 a 99. */
+  floor: number
+  position: number
+  createdAt: string
+  /** Los consultorios activos cuyos pacientes esperan aqui. Las ventanillas, en `desks` (`admisiones.ts`). */
+  offices: ConsultorioDeLaSalaDelBackend[]
+  /** Cuantas personas esperan hoy en admisiones. */
+  admissionsWaiting: number
+  /** Los nombres de los televisores que la muestran (sin los de publicidad). */
+  shownIn: string[]
+}
+
+export interface PisosDelBackend {
+  rooms: SalaDelBackend[]
+  screens: TelevisorDelPisoDelBackend[]
+  withoutRoom: ConsultorioDeLaSalaDelBackend[]
 }
 
 export interface MedioDeLaPantallaDelBackend {
@@ -164,8 +166,9 @@ export interface MedioDeLaPantallaDelBackend {
 export interface PantallaDelTelevisorDelBackend {
   id: string
   name: string
+  /** Los nombres de sus salas, juntos; vacio en uno de publicidad. */
   roomName: string
-  floor: string | null
+  floor: number
   layout: DisenoDelBackend
   /** El aparato que pide la foto. Con `voice: false` no le llega la voz. */
   device?: { id: string; name: string; voice: boolean }

@@ -7,6 +7,7 @@
  */
 import type { CierreSinConfirmarDelBackend, HistoryStatus, TicketStatus } from '@/lib/contratos/informes'
 import { RUTA_HISTORIAL, RUTA_REPORTE_DE_TURNOS } from '@/lib/contratos/informes'
+import { pisoDesdeElBackend, pisoYSala } from '@/lib/pantallas/pisos'
 import type { FilaReporte } from '@/lib/reportes/filas'
 import type { ResumenDeProfesional } from '@/lib/reportes/por-profesional'
 import type { ResumenDeTurnos } from '@/lib/reportes/resumen'
@@ -87,6 +88,9 @@ export interface FiltrosDelReporteParaElBackend {
   moduloId?: string
   profesionalId?: string
   estado?: string
+  /** El piso y la sala de espera (SPEC-74); con los dos, se cumplen los dos. */
+  piso?: string
+  salaId?: string
 }
 
 export function consultaDelReporte(f: FiltrosDelReporteParaElBackend): string {
@@ -96,6 +100,8 @@ export function consultaDelReporte(f: FiltrosDelReporteParaElBackend): string {
     to: f.hasta,
     serviceId: f.servicioId,
     officeId: f.moduloId,
+    floor: f.piso,
+    roomId: f.salaId,
     professionalId: f.profesionalId,
     status: estado,
   })
@@ -194,6 +200,7 @@ function filaDelReporte(fila: Objeto): FilaReporte | null {
     medico: texto(fila.professional, '—') || '—',
     servicio: texto(fila.service, '—') || '—',
     consultorio: texto(fila.office, 'Sin llamar') || 'Sin llamar',
+    sala: pisoYSala(pisoDesdeElBackend(fila.floor), fila.roomId ? textoONulo(fila.room) : null),
     procedimiento: texto(fila.procedure, '—') || '—',
     rellamados: texto(fila.recalls, '—') || '—',
     horaCita: null,

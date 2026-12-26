@@ -1,51 +1,25 @@
 /**
- * Lo que muestra cada televisor (SPEC-73): UNA sola lista, con los
- * consultorios y las ventanillas marcados uno por uno. La sala no decide nada:
- * solo dice donde esta el televisor.
+ * Lo que muestra cada televisor (SPEC-74): una o varias salas de espera DE SU
+ * PISO. Los consultorios y las ventanillas salen donde sale su sala.
  *
  * TypeScript puro: sin red ni React. Pruebas en `tests/que-muestra.test.mjs`.
  */
-import type { PuestoDeLaSala } from '@/lib/admisiones/backend'
 import { numeroEfectivo } from '@/lib/turnos/nombre-consultorio'
 import type { Modulo, Servicio } from '@/lib/turnos/types'
 
-/** Un consultorio o una ventanilla: desde donde se llama a una persona. */
-export interface LugarQueLlama {
+// --- Los consultorios del negocio -----------------------------------------------------------
+
+/** Un consultorio desde donde se llama a una persona. */
+export interface ConsultorioQueLlama {
   id: string
   nombre: string
   numero: number | null
-  esVentanilla: boolean
-  /** El del consultorio; `null` en las ventanillas y en los que no tienen. */
   servicio: string | null
-  /** La de la ventanilla; `null` en los consultorios. */
-  sala: string | null
   activo: boolean
 }
 
-interface TelevisorConLista {
-  id: string
-  nombre: string
-  /** De publicidad: no muestra turnos, tenga lo que tenga en su lista. */
-  publicidad: boolean
-  /** Los consultorios y las ventanillas que muestra. */
-  lugarIds: readonly string[]
-}
-
-interface SalaConTelevisores {
-  id: string
-  nombre: string
-  televisores: readonly TelevisorConLista[]
-}
-
-type SalaConVentanillas = { nombre: string; puestos: readonly Pick<PuestoDeLaSala, 'id' | 'nombre' | 'numero' | 'activo'>[] }
-
-const porNumero = (a: LugarQueLlama, b: LugarQueLlama) =>
-  (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true })
-
-// --- La lista de donde se elige -------------------------------------------------------------
-
-/** Los consultorios del negocio, por numero. Las ventanillas salen de sus salas. */
-export function consultoriosDelCatalogo(consultorios: readonly Modulo[], servicios: readonly Servicio[]): LugarQueLlama[] {
+/** Los consultorios del negocio (sin las ventanillas), por numero. */
+export function consultoriosDelCatalogo(consultorios: readonly Modulo[], servicios: readonly Servicio[]): ConsultorioQueLlama[] {
   const servicio = new Map(servicios.map((s) => [s.id, s]))
   return consultorios
     .filter((c) => !c.esVentanilla && !(c.servicioId && servicio.get(c.servicioId)?.esAdmisiones))
@@ -54,90 +28,62 @@ export function consultoriosDelCatalogo(consultorios: readonly Modulo[], servici
       nombre: c.nombre,
       // El que trae el nombre («CONS 05 - …») tambien lo ordena.
       numero: numeroEfectivo(c),
-      esVentanilla: false,
       servicio: (c.servicioId && servicio.get(c.servicioId)?.nombre) || null,
-      sala: null,
       activo: c.activo,
     }))
-    .sort(porNumero)
+    .sort((a, b) => (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
 }
 
-/** Las ventanillas de todas las salas, por numero. */
-export function ventanillasDeLasSalas(salas: readonly SalaConVentanillas[]): LugarQueLlama[] {
-  return salas
-    .flatMap((s) => s.puestos.map((p) => ({ id: p.id, nombre: p.nombre, numero: p.numero, esVentanilla: true, servicio: null, sala: s.nombre, activo: p.activo })))
-    .sort(porNumero)
-}
+// --- Las salas ------------------------------------------------------------------------------
 
-// --- En palabras ----------------------------------------------------------------------------
-
-const contar = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
-
-export const NO_MUESTRA_NADA = 'Ningún consultorio ni ventanilla'
-
-/**
- * "5 consultorios y 2 ventanillas". Un id que no esta en `lugares` cuenta como
- * consultorio: las ventanillas llegan siempre con las salas, y el catalogo de
- * consultorios puede no haber cargado todavia.
- */
-export function loQueMuestraEnPalabras(lugarIds: readonly string[], lugares: readonly Pick<LugarQueLlama, 'id' | 'esVentanilla'>[]): string {
-  const deVentanilla = new Set(lugares.filter((l) => l.esVentanilla).map((l) => l.id))
-  const ventanillas = lugarIds.filter((id) => deVentanilla.has(id)).length
-  const consultorios = lugarIds.length - ventanillas
-  const partes = [
-    ...(consultorios ? [contar(consultorios, 'consultorio', 'consultorios')] : []),
-    ...(ventanillas ? [contar(ventanillas, 'ventanilla', 'ventanillas')] : []),
-  ]
-  return partes.join(' y ') || NO_MUESTRA_NADA
-}
-
-// --- Que televisor muestra que --------------------------------------------------------------
-
-export interface TelevisorParaElegir {
+interface SalaDeUnPiso {
   id: string
   nombre: string
-  sala: string
+  piso: number
+  /** Los nombres de los televisores que la muestran. */
+  seVeEn: readonly string[]
 }
 
-/** Los que muestran turnos (los de publicidad no se ofrecen). */
-export function televisoresParaElegir(salas: readonly SalaConTelevisores[]): TelevisorParaElegir[] {
-  return salas.flatMap((s) => s.televisores.filter((t) => !t.publicidad).map((t) => ({ id: t.id, nombre: t.nombre, sala: s.nombre })))
+interface LoQueHayEnLaSala {
+  consultorios: readonly { nombre: string }[]
+  puestos: readonly { nombre: string; activo: boolean }[]
 }
 
-/** Al crear un consultorio o una ventanilla: con un solo televisor, ese; con varios, ninguno. */
-export function televisoresDeEntrada(televisores: readonly TelevisorParaElegir[]): string[] {
-  return televisores.length === 1 ? [televisores[0].id] : []
+/** "A", "A y B", "A, B y C". */
+export function enumerar(nombres: readonly string[]): string {
+  if (nombres.length < 2) return nombres[0] ?? ''
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
 }
 
-/** En cuales sale alguno de esos lugares. */
-export function televisoresQueMuestran(lugarIds: readonly string[], salas: readonly SalaConTelevisores[]): TelevisorParaElegir[] {
-  const buscados = new Set(lugarIds)
-  return salas.flatMap((s) =>
-    s.televisores.filter((t) => !t.publicidad && t.lugarIds.some((id) => buscados.has(id))).map((t) => ({ id: t.id, nombre: t.nombre, sala: s.nombre })),
-  )
+export const salasDelPiso = <T extends { piso: number }>(salas: readonly T[], piso: number | null): T[] => salas.filter((s) => s.piso === piso)
+
+/** Lo que llama en una sala, por su nombre: primero los consultorios. Las ventanillas apagadas no llaman. */
+export const lugaresDeLaSala = (sala: LoQueHayEnLaSala): string[] => [...sala.consultorios.map((c) => c.nombre), ...sala.puestos.filter((p) => p.activo).map((p) => p.nombre)]
+
+/** "Consultorio 1, Consultorio 2 y Ventanilla 1"; vacia, lo dice. */
+export const loQueHayEnPalabras = (sala: LoQueHayEnLaSala): string => enumerar(lugaresDeLaSala(sala)) || 'Todavía sin consultorios ni ventanillas'
+
+export const NO_MUESTRA_NADA = 'Ninguna sala'
+
+/** "Laboratorio y Consulta externa": las salas de un televisor, en el orden de su piso. */
+export const loQueMuestraEnPalabras = (salaIds: readonly string[], salas: readonly { id: string; nombre: string }[]): string =>
+  enumerar(salas.filter((s) => salaIds.includes(s.id)).map((s) => s.nombre)) || NO_MUESTRA_NADA
+
+/** Al vincular un televisor: con una sola sala en el piso, esa; con varias, las que todavia no salen en ninguno. */
+export function salasDeEntrada(salasDelPiso: readonly SalaDeUnPiso[]): string[] {
+  return (salasDelPiso.length === 1 ? salasDelPiso : salasDelPiso.filter((s) => s.seVeEn.length === 0)).map((s) => s.id)
 }
 
-/** Los que ningun televisor muestra. Los desactivados no llaman: no cuentan. */
-export function lugaresSinTelevisor<T extends Pick<LugarQueLlama, 'id' | 'activo'>>(lugares: readonly T[], salas: readonly SalaConTelevisores[]): T[] {
-  const mostrados = new Set(salas.flatMap((s) => s.televisores.filter((t) => !t.publicidad).flatMap((t) => t.lugarIds)))
-  return lugares.filter((l) => l.activo && !mostrados.has(l.id))
+/** Al crear un consultorio o una ventanilla: con una sola sala, esa; con varias, que la elijan. */
+export const salaDeEntrada = (salas: readonly { id: string }[]): string | null => (salas.length === 1 ? salas[0].id : null)
+
+/** "Elige al menos una sala.": un televisor que muestra turnos las necesita; el de publicidad no. */
+export function errorDeLasSalas(salaIds: readonly string[], publicidad: boolean, hayEnElPiso = true): string | null {
+  if (publicidad || salaIds.length > 0) return null
+  return hayEnElPiso ? 'Marca al menos una sala: de ella salen los llamados que muestra.' : 'Este piso todavía no tiene salas de espera. Crea una para poder mostrarla.'
 }
 
-/** "Televisor 1", o "Televisor 1 (Sala B)" si hay otro que se llama igual. */
-export function nombreDelTelevisor(t: TelevisorParaElegir, todos: readonly TelevisorParaElegir[]): string {
-  return todos.some((o) => o.id !== t.id && o.nombre === t.nombre) ? `${t.nombre} (${t.sala})` : t.nombre
+/** Marca o quita una sala; el orden es el de la lista del piso. */
+export function cambiarSala(actuales: readonly string[], id: string, marcar: boolean, delPiso: readonly { id: string }[]): string[] {
+  return delPiso.map((s) => s.id).filter((s) => (s === id ? marcar : actuales.includes(s)))
 }
-
-/** Marca o quita varios. Lo marcado que no esta en `lugares` (no cargo) se conserva. */
-export function cambiarLugares(actuales: readonly string[], ids: readonly string[], marcar: boolean, lugares: readonly Pick<LugarQueLlama, 'id'>[]): string[] {
-  const siguiente = new Set(actuales)
-  for (const id of ids) {
-    if (marcar) siguiente.add(id)
-    else siguiente.delete(id)
-  }
-  const conocidos = lugares.map((l) => l.id)
-  return [...conocidos.filter((id) => siguiente.has(id)), ...[...siguiente].filter((id) => !conocidos.includes(id))]
-}
-
-/** Lo que va en el `POST` y en el `PATCH` de un televisor. */
-export const cuerpoDeLoQueMuestra = (lugarIds: readonly string[]) => ({ officeIds: [...new Set(lugarIds)] })

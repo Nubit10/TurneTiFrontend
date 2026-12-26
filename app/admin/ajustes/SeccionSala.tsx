@@ -6,7 +6,7 @@
  *
  * - Cartelera (`ParteCartelera`): el fondo y el logo.
  * - Sonido y voz (`ParteSonido`): el tipo de aviso, la voz y el texto del anuncio.
- * - Televisores: las salas, sus televisores y sus dispositivos.
+ * - Salas y televisores: los pisos, con sus salas de espera y sus televisores.
  *
  * Una pestana se monta la primera vez que se abre y despues queda montada
  * (oculta): cambiar de pestana no borra lo que se estaba editando.
@@ -30,7 +30,7 @@ import type { ResultadoDeGuardarCartelera } from './useCarteleraDelNegocio'
 export const PESTANAS_DE_LA_SALA = [
   { id: 'cartelera', etiqueta: 'Cartelera', icono: MonitorPlay },
   { id: 'sonido', etiqueta: 'Sonido y voz', icono: SpeakerHigh },
-  { id: 'televisores', etiqueta: 'Televisores', icono: Television },
+  { id: 'televisores', etiqueta: 'Salas y televisores', icono: Television },
 ] as const satisfies readonly { id: ParteDeLaSala; etiqueta: string; icono: unknown }[]
 
 type Props = {

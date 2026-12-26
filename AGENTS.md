@@ -178,7 +178,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
-| SPEC-73 Una sola lista por televisor: consultorios y ventanillas | hecha y probada en local; necesita la SPEC-61 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
+| SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
+| SPEC-73 Una sola lista por televisor: consultorios y ventanillas | reemplazada por la SPEC-74: el televisor ya no marca lugares uno por uno, marca salas de espera de su piso |
 | SPEC-72 Tickets con institución y rol, alta de una institución en dos pasos y «Mi plan» | hecha y probada en local; necesita la SPEC-60 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-71 El chat del soporte en vivo: escribiendo, en línea y saludo automático | hecha y probada en local; necesita la SPEC-59 del Backend (el 3010 ya la tiene) |
 | SPEC-70 El dueño fija el horario del soporte y los días que cierra; fuera de servicio se ve cerrado | hecha y probada en local; necesita la SPEC-58 del Backend, v2 (el 3010 ya la tiene); falta el aviso en un celular real (necesita HTTPS) |
@@ -476,6 +477,15 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-74 (pedido del dueño), con la SPEC-62 del Backend: **piso → sala de espera → consultorios y
+  ventanillas**. «Televisores» pasa a «Salas y televisores», con una tarjeta grande por piso: arriba sus salas y
+  abajo sus televisores. El piso se elige siempre en una lista (1, 2 y 3; al usarlos salen más), nunca se escribe.
+  Consultorio y ventanilla piden su sala, y dicen en qué televisor se verán; cada televisor marca una o varias
+  salas de su piso. Una sola ventana de «Nueva sala de espera» en todo el sistema. El portero ve las salas por
+  piso; comprobante, usuarios y reportes dicen piso y sala, y los reportes se filtran por ellos. Los televisores
+  que había muestran lo mismo. **El Backend nuevo exige correr su `scripts/sql/spec62-…` antes de arrancar.**
+  1523 pruebas, build, navegador (1366 y 390) y la API en una copia de la base.
 
 - 25-dic-2026 — SPEC-73 (pedido del dueño, con capturas), con la SPEC-61 del Backend: **cada televisor tiene una
   sola lista** con los consultorios y las ventanillas que muestra, marcados uno por uno o con «Marcar todos».

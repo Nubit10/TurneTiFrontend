@@ -41,14 +41,14 @@ interface Puesto {
 }
 
 const SALAS = [
-  { id: 'sala-lab', name: 'Laboratorio', floor: 'Piso 2' },
-  { id: 'sala-rx', name: 'Rayos X', floor: 'Piso 1' },
+  { id: 'sala-4', name: 'Laboratorio clínico y toma de muestras', floor: 2 },
+  { id: 'sala-1', name: 'Consulta externa', floor: 1 },
 ]
 
 let puestos: Puesto[] = [
-  { id: 'p-1', roomId: 'sala-lab', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
-  { id: 'p-2', roomId: 'sala-lab', name: 'Ventanilla 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' } },
-  { id: 'p-3', roomId: 'sala-rx', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
+  { id: 'p-1', roomId: 'sala-4', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
+  { id: 'p-2', roomId: 'sala-4', name: 'Ventanilla 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' } },
+  { id: 'p-3', roomId: 'sala-1', name: 'Ventanilla 3', number: 3, isActive: true, busyBy: null },
 ]
 
 const PORTERO = { id: 'u-pedro', name: 'Pedro', role: 'PORTER' as const }
@@ -65,7 +65,7 @@ let personas: Persona[] = [
   firstName: firstName as string,
   lastName: lastName as string,
   status: 'WAITING' as Estado,
-  roomId: 'sala-lab',
+  roomId: 'sala-4',
   deskId: null,
   arrivedAt: minutos(m as number),
   calledAt: null,
@@ -73,13 +73,13 @@ let personas: Persona[] = [
   registeredBy: PORTERO,
 }))
 personas.unshift({
-  id: 'a-2', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-lab', deskId: 'p-1',
+  id: 'a-2', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-4', deskId: 'p-1',
   arrivedAt: minutos(19), calledAt: minutos(2), timesCalled: 1, registeredBy: PORTERO,
 })
 
 personas.push(
-  { id: 'a-90', firstName: 'Elena', lastName: 'Mora', status: 'ATTENDED', roomId: 'sala-lab', deskId: 'p-1', arrivedAt: minutos(50), calledAt: minutos(30), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(25), referral: { ticketId: 'c-90', status: 'CALLED', office: { id: 'of-1', name: 'CONS 01' }, professional: { id: 'd-1', name: 'Dr. Mora' } } },
-  { id: 'a-91', firstName: 'Raúl', lastName: 'Pineda', status: 'ATTENDED', roomId: 'sala-lab', deskId: 'p-1', arrivedAt: minutos(45), calledAt: minutos(22), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(18), referral: null },
+  { id: 'a-90', firstName: 'Elena', lastName: 'Mora', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', arrivedAt: minutos(50), calledAt: minutos(30), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(25), referral: { ticketId: 'c-90', status: 'CALLED', office: { id: 'of-1', name: 'CONS 01' }, professional: { id: 'd-1', name: 'Dr. Mora' } } },
+  { id: 'a-91', firstName: 'Raúl', lastName: 'Pineda', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', arrivedAt: minutos(45), calledAt: minutos(22), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(18), referral: null },
 )
 
 /**
@@ -100,7 +100,7 @@ function destinos() {
     id: `of-x${i}`, name: `CONS ${10 + i}`, available: true, reason: null,
     doctors: [{ id: `d-x${i}`, name: `Dr. Prueba ${i + 1}`, serviceName: 'Odontología', waiting: i % 4, here: i % 3 !== 0, hours: null }],
   }))
-  return [...CONSULTORIOS, ...extra].slice(0, cuantos).map(({ id, name, ...resto }) => ({ office: { id, name, number: null, roomName: 'Sala de espera', floor: 'Piso 1' }, ...resto }))
+  return [...CONSULTORIOS, ...extra].slice(0, cuantos).map(({ id, name, ...resto }) => ({ office: { id, name, number: null, roomName: 'Sala de espera', floor: 1 }, ...resto }))
 }
 
 /** El envio, o el error que pide confirmar, como lo da el Backend. */
@@ -120,7 +120,7 @@ type UsuarioDePrueba = Record<string, unknown> & { id: string; roomId: string | 
 
 let usuarios: UsuarioDePrueba[] = [
   { id: 'u-admin', fullName: 'Administrador de prueba', username: 'admin', role: 'ADMIN', area: 'Sistemas', isActive: true, createdAt: minutos(60 * 24 * 30), sections: null, roomId: null, room: null },
-  { id: 'u-ana', fullName: 'Ana Ruiz', username: 'aruiz', role: 'ADMISSIONS', area: 'Admisiones', isActive: true, createdAt: minutos(60 * 24 * 10), sections: ['admissions', 'agenda'], roomId: 'sala-lab', room: SALAS[0] },
+  { id: 'u-ana', fullName: 'Ana Ruiz', username: 'aruiz', role: 'ADMISSIONS', area: 'Admisiones', isActive: true, createdAt: minutos(60 * 24 * 10), sections: ['admissions', 'agenda'], roomId: 'sala-4', room: SALAS[0] },
   { id: 'u-pedro', fullName: 'Pedro Gómez', username: 'pgomez', role: 'PORTER', area: null, isActive: true, createdAt: minutos(60 * 24 * 3), sections: ['admission-register'], roomId: null, room: null },
 ]
 
@@ -227,7 +227,7 @@ export function instalarAdmisionesDePrueba() {
   window.setInterval(() => {
     const [firstName, lastName] = nuevos[consecutivo % nuevos.length]
     personas.push({
-      id: `a-${consecutivo}`, firstName, lastName, status: 'WAITING', roomId: 'sala-lab',
+      id: `a-${consecutivo}`, firstName, lastName, status: 'WAITING', roomId: 'sala-4',
       deskId: null, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
     })
     consecutivo += 1
@@ -243,15 +243,12 @@ export function instalarAdmisionesDePrueba() {
     if (ruta === '/api/rooms' && metodo === 'GET') {
       const r = await anterior(entrada, init)
       const datos = (await r.json()) as { rooms?: { id: string }[] }
-      const rooms = (datos.rooms ?? []).map((room, i) => {
-        const propia = i < SALAS.length ? SALAS[i].id : room.id
-        return {
-          ...room,
-          desks: puestos.filter((d) => d.roomId === propia).map(({ roomId: _r, ...d }) => d),
-          admissionsWaiting: enEspera(propia).length,
-        }
-      })
-      return json({ rooms })
+      const rooms = (datos.rooms ?? []).map((room) => ({
+        ...room,
+        desks: puestos.filter((d) => d.roomId === room.id).map(({ roomId: _r, ...d }) => d),
+        admissionsWaiting: enEspera(room.id).length,
+      }))
+      return json({ ...datos, rooms })
     }
 
     const deskDeSala = ruta.match(/^\/api\/rooms\/([^/]+)\/desks$/)
@@ -264,7 +261,7 @@ export function instalarAdmisionesDePrueba() {
     if (deskDeSala && metodo === 'POST') {
       const number = Number(cuerpo.number)
       if (puestos.some((d) => d.isActive && d.number === number)) return error(400, `Ya hay una ventanilla con el número ${number}. Elige otro.`)
-      puestos.push({ id: `p-${Date.now()}`, roomId: 'sala-lab', name: (cuerpo.name as string) || `Ventanilla ${number}`, number, isActive: true, busyBy: null })
+      puestos.push({ id: `p-${Date.now()}`, roomId: decodeURIComponent(deskDeSala[1]), name: (cuerpo.name as string) || `Ventanilla ${number}`, number, isActive: true, busyBy: null })
       return json({ room: {} }, 201)
     }
     if (puestoId) {

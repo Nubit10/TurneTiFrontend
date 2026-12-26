@@ -5,14 +5,14 @@
  *
  * A la izquierda, fijo: el televisor en pequeño con su vista previa clara y su
  * estado, y el menú por grupos (Pantalla: Diseño, Videos e imágenes; Turnos:
- * Qué muestra; Televisor: Nombre y sala, Aparatos), cada parte con su resumen. A la derecha, la parte elegida con su título; la
+ * Qué muestra; Televisor: Nombre y piso, Dispositivos), cada parte con su resumen. A la derecha, la parte elegida con su título; la
  * ventana no cambia de alto al pasar de una a otra. En el celular el menú va
  * arriba en fila.
  *
  * UN SOLO "Guardar cambios" en el pie para todas las pestañas: un
  * `PATCH /screens/:id` con lo cambiado de General y Qué muestra, y un
  * `PUT /screens/:id/display` con diseño y contenido. Las pestañas con cambios
- * llevan •. Lo poco usado ("Aplicar diseño y contenido a toda la sala") va en
+ * llevan •. Lo poco usado ("Aplicar diseño y contenido a todo el piso") va en
  * el menu "Más" del pie, no apilado.
  *
  * Si el televisor cambia en otro lugar y aqui no hay nada sin guardar, se toma
@@ -25,15 +25,15 @@ import Modal from '@/components/ui/Modal'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { Button } from '@/components/ui/Button'
 import { Campo, Entrada, Seleccion } from '@/components/admin/Campos'
+import SelectorDePiso from '@/components/salas/SelectorDePiso'
 import { idDePanel, idDePestana, useTecladoDePestanas, type Pestana } from '@/components/ui/Pestanas'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from '@/components/ui/toast'
 import type { useGaleria } from '@/components/galeria/useGaleria'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { MAXIMO_DE_APARATOS, rutaDelDisenoDeLaSala, rutaDelDisenoDelTelevisor, rutaDelTelevisor, rutaParaDesconectar } from '@/lib/contratos/salas'
+import { MAXIMO_DE_APARATOS, RUTA_DISENO_DEL_PISO, rutaDelDisenoDelTelevisor, rutaDelTelevisor, rutaParaDesconectar } from '@/lib/contratos/salas'
 import {
   MAXIMO_NOMBRE_DEL_TELEVISOR,
-  agruparPorPiso,
   contenidoCopiadoDe,
   copiarDiseno,
   errorDelNombreDelTelevisor,
@@ -47,14 +47,15 @@ import {
   type ContenidoDelTelevisor,
   type DisenoDelTelevisor,
 } from '@/lib/pantallas/diseno-del-televisor'
-import { cuerpoDeLoQueMuestra, loQueMuestraEnPalabras, type LugarQueLlama } from '@/lib/pantallas/que-muestra'
+import { nombreDelPiso, pisoYSala, pisosEnUso } from '@/lib/pantallas/pisos'
+import { errorDeLasSalas, loQueMuestraEnPalabras, salasDeEntrada, salasDelPiso } from '@/lib/pantallas/que-muestra'
 import {
   contenidoHaciaElBackend,
   disenoHaciaElBackend,
   textoDeAparatos,
   televisorRespondido,
   type Sala,
-  type TelevisorDeLaSala,
+  type TelevisorDelPiso,
 } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 import AparatosDelTelevisor from './AparatosDelTelevisor'
@@ -84,13 +85,13 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
   {
     nombre: 'Turnos',
     pestanas: [
-      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué muestra', descripcion: 'Marca los consultorios y las ventanillas cuyos llamados salen en este televisor.' },
+      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué muestra', descripcion: 'Marca las salas de espera de su piso. Salen los llamados de sus consultorios y ventanillas.' },
     ],
   },
   {
     nombre: 'Televisor',
     pestanas: [
-      { id: 'general', etiqueta: 'Nombre y sala', icono: Gear, titulo: 'Nombre y sala', descripcion: 'Cómo se llama este televisor y en qué sala está.' },
+      { id: 'general', etiqueta: 'Nombre y piso', icono: Gear, titulo: 'Nombre y piso', descripcion: 'Cómo se llama este televisor y en qué piso está.' },
       { id: 'aparatos', etiqueta: 'Dispositivos', icono: LinkSimple, titulo: 'Dispositivos', descripcion: 'Los televisores físicos que muestran esta configuración (hasta 3). Todos muestran la misma información.' },
     ],
   },
@@ -101,40 +102,42 @@ const NOMBRE_DE_PESTANA = Object.fromEntries(PESTANAS.map((p) => [p.id, p.etique
 
 interface Borradores {
   nombre: string
-  salaId: string
-  /** Lo que muestra: consultorios y ventanillas. */
-  lugarIds: string[]
+  piso: number
+  /** Las salas de su piso que muestra. */
+  salaIds: string[]
   diseno: DisenoDelTelevisor
   contenido: ContenidoDelTelevisor
 }
 
-const borradoresDe = (t: TelevisorDeLaSala): Borradores => ({
+const borradoresDe = (t: TelevisorDelPiso): Borradores => ({
   nombre: t.nombre,
-  salaId: t.salaId,
-  lugarIds: [...t.lugarIds],
+  piso: t.piso,
+  salaIds: [...t.salaIds],
   diseno: copiarDiseno(t.diseno),
   contenido: { ...t.contenido },
 })
 
 /** Sin el orden: marcar y desmarcar no cuenta como cambio. */
-const firmaDeMuestra = (lugarIds: readonly string[]) => JSON.stringify([...lugarIds].sort())
+const firmaDeMuestra = (salaIds: readonly string[]) => JSON.stringify([...salaIds].sort())
 
 /** Que pestañas tienen cambios sin guardar. */
-function pestanasSucias(b: Borradores, t: TelevisorDeLaSala): Set<IdDePestana> {
+function pestanasSucias(b: Borradores, t: TelevisorDelPiso): Set<IdDePestana> {
   const base = borradoresDe(t)
   const sucias = new Set<IdDePestana>()
-  if (b.nombre.trim() !== base.nombre || b.salaId !== base.salaId) sucias.add('general')
-  if (firmaDeMuestra(b.lugarIds) !== firmaDeMuestra(base.lugarIds)) sucias.add('muestra')
+  if (b.nombre.trim() !== base.nombre || b.piso !== base.piso) sucias.add('general')
+  if (firmaDeMuestra(b.salaIds) !== firmaDeMuestra(base.salaIds)) sucias.add('muestra')
   if (!mismosDisenos(b.diseno, base.diseno)) sucias.add('diseno')
   if (!mismosContenidos(b.contenido, base.contenido)) sucias.add('contenido')
   return sucias
 }
 
 /** Lo que impide guardar, por pestaña. */
-function problemasPorPestana(b: Borradores): Partial<Record<IdDePestana, string>> {
+function problemasPorPestana(b: Borradores, hayEnElPiso: boolean): Partial<Record<IdDePestana, string>> {
   const problemas: Partial<Record<IdDePestana, string>> = {}
   const nombre = errorDelNombreDelTelevisor(b.nombre)
   if (nombre) problemas.general = nombre
+  const muestra = errorDeLasSalas(b.salaIds, esDePublicidad(b.diseno), hayEnElPiso)
+  if (muestra) problemas.muestra = muestra
   const diseno = problemasDelDiseno(b.diseno)[0]
   if (diseno) problemas.diseno = diseno.mensaje
   const contenido = problemaDelContenido(b.contenido)
@@ -143,11 +146,11 @@ function problemasPorPestana(b: Borradores): Partial<Record<IdDePestana, string>
 }
 
 /** El televisor como quedaria con los borradores de esas pestañas (si el servidor no lo devuelve). */
-function conBorradores(t: TelevisorDeLaSala, b: Borradores, pestanas: Set<IdDePestana>): TelevisorDeLaSala {
+function conBorradores(t: TelevisorDelPiso, b: Borradores, pestanas: Set<IdDePestana>): TelevisorDelPiso {
   return {
     ...t,
-    ...(pestanas.has('general') ? { nombre: b.nombre.trim(), salaId: b.salaId } : {}),
-    ...(pestanas.has('muestra') ? { lugarIds: [...b.lugarIds] } : {}),
+    ...(pestanas.has('general') ? { nombre: b.nombre.trim(), piso: b.piso } : {}),
+    ...(pestanas.has('muestra') ? { salaIds: [...b.salaIds] } : {}),
     ...(pestanas.has('diseno') ? { diseno: copiarDiseno(b.diseno), publicidad: esDePublicidad(b.diseno) } : {}),
     ...(pestanas.has('contenido') ? { contenido: { ...b.contenido } } : {}),
   }
@@ -158,17 +161,16 @@ function conBorradores(t: TelevisorDeLaSala, b: Borradores, pestanas: Set<IdDePe
  * vivo (aparatos, conexion, PIN): eso se lee siempre de lo recibido y no
  * pisa los borradores.
  */
-const firmaDelTelevisor = (t: TelevisorDeLaSala) => {
+const firmaDelTelevisor = (t: TelevisorDelPiso) => {
   const { aparatos: _a, aparatosConectados: _c, vinculado: _v, enLinea: _e, ultimaConexion: _u, pin: _p, ...resto } = t
   return JSON.stringify(resto)
 }
 
 interface Props {
-  televisor: TelevisorDeLaSala
+  televisor: TelevisorDelPiso
   salas: Sala[]
-  /** Los consultorios y las ventanillas que se pueden marcar. */
-  lugares: readonly LugarQueLlama[]
-  sinTelevisor: ReadonlySet<string>
+  /** Todos los del negocio, para copiar de otro y saber cuántos hay en su piso. */
+  televisores: TelevisorDelPiso[]
   /** La parte con la que abre; por defecto, Diseño. */
   abrirEn?: IdDePestana
   codigoDelNegocio: string
@@ -181,8 +183,7 @@ interface Props {
 export default function EditorDelTelevisor({
   televisor: recibido,
   salas,
-  lugares,
-  sinTelevisor,
+  televisores,
   abrirEn = 'diseno',
   codigoDelNegocio,
   galeria,
@@ -196,13 +197,18 @@ export default function EditorDelTelevisor({
   const [visto, setVisto] = useState(() => firmaDelTelevisor(recibido))
   const [cambioExterno, setCambioExterno] = useState(false)
   const [preguntarAlCerrar, setPreguntarAlCerrar] = useState(false)
-  const [confirmarSala, setConfirmarSala] = useState(false)
+  const [confirmarPiso, setConfirmarPiso] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [verEnGrande, setVerEnGrande] = useState(false)
   const [desvincularTodos, setDesvincularTodos] = useState(false)
   const sucias = pestanasSucias(borradores, base)
-  const problemas = problemasPorPestana(borradores)
-  const conProblema = (Object.keys(problemas) as IdDePestana[]).filter((p) => sucias.has(p))
+  // Encender Turnos en uno de publicidad exige una sala, aunque «Qué muestra» no se haya tocado.
+  const problemas = Object.fromEntries(
+    Object.entries(problemasPorPestana(borradores, salasDelPiso(salas, borradores.piso).length > 0)).filter(
+      ([p]) => sucias.has(p as IdDePestana) || (p === 'muestra' && (sucias.has('diseno') || sucias.has('general'))),
+    ),
+  ) as Partial<Record<IdDePestana, string>>
+  const conProblema = Object.keys(problemas) as IdDePestana[]
 
   // El televisor cambio fuera del editor (relectura de las salas).
   const firma = firmaDelTelevisor(recibido)
@@ -217,7 +223,7 @@ export default function EditorDelTelevisor({
   }
 
   // Lo vivo (aparatos, conexion, PIN) siempre de lo recibido; lo demas, de `base`.
-  const vivo: TelevisorDeLaSala = {
+  const vivo: TelevisorDelPiso = {
     ...base,
     aparatos: recibido.aparatos,
     aparatosConectados: recibido.aparatosConectados,
@@ -226,20 +232,23 @@ export default function EditorDelTelevisor({
     ultimaConexion: recibido.ultimaConexion,
     pin: recibido.pin,
   }
-  const sala = salas.find((s) => s.id === base.salaId)
-  const nombreDeLaSala = sala?.nombre ?? ''
+  /** Donde quedaria con lo que se esta editando: "Piso 1, Laboratorio y Consulta externa". */
+  const nombresDeSusSalas = borradores.salaIds.length ? loQueMuestraEnPalabras(borradores.salaIds, salas) : ''
+  const enUso = pisosEnUso(salas, televisores)
   const elementos = galeria.galeria?.elementos ?? null
-  const todosLosTelevisores = salas.flatMap((s) => s.televisores.map((t) => (t.id === base.id ? conBorradores(base, borradores, sucias) : t)))
+  // Con Turnos apagado en el borrador ya se ve como de publicidad (SPEC-38).
+  const publicidad = esDePublicidad(borradores.diseno)
+  const todosLosTelevisores = televisores.map((t) => (t.id === base.id ? conBorradores(base, borradores, sucias) : t))
 
   /** Toma lo guardado: esas pestañas quedan limpias; las demas conservan su borrador. */
-  function adoptar(t: TelevisorDeLaSala, guardadas: Set<IdDePestana>) {
+  function adoptar(t: TelevisorDelPiso, guardadas: Set<IdDePestana>) {
     const nuevos = borradoresDe(t)
     setBase(t)
     setVisto(firmaDelTelevisor(t))
     setBorradores((actuales) => ({
       nombre: guardadas.has('general') ? nuevos.nombre : actuales.nombre,
-      salaId: guardadas.has('general') ? nuevos.salaId : actuales.salaId,
-      lugarIds: guardadas.has('muestra') ? nuevos.lugarIds : actuales.lugarIds,
+      piso: guardadas.has('general') ? nuevos.piso : actuales.piso,
+      salaIds: guardadas.has('muestra') ? nuevos.salaIds : actuales.salaIds,
       diseno: guardadas.has('diseno') ? nuevos.diseno : actuales.diseno,
       contenido: guardadas.has('contenido') ? nuevos.contenido : actuales.contenido,
     }))
@@ -249,19 +258,26 @@ export default function EditorDelTelevisor({
     if (sucias.size === 0 || conProblema.length) return false
     setGuardando(true)
     let actual = base
-    try {
-      const datos = new Set([...sucias].filter((p) => p === 'general' || p === 'muestra'))
+    const cambiaDePiso = borradores.piso !== base.piso
+
+    async function guardarLosDatos() {
+      const datos = new Set<IdDePestana>([...sucias].filter((p) => p === 'general' || p === 'muestra'))
+      // Sus salas son de su piso: al cambiarlo van juntas.
+      if (cambiaDePiso) datos.add('muestra')
       if (datos.size) {
         const cuerpo: Record<string, unknown> = {}
         if (datos.has('general')) {
           if (borradores.nombre.trim() !== base.nombre) cuerpo.name = borradores.nombre.trim()
-          if (borradores.salaId !== base.salaId) cuerpo.roomId = borradores.salaId
+          if (cambiaDePiso) cuerpo.floor = borradores.piso
         }
-        if (datos.has('muestra')) Object.assign(cuerpo, cuerpoDeLoQueMuestra(borradores.lugarIds))
+        if (datos.has('muestra')) cuerpo.roomIds = borradores.salaIds
         const respuesta = await pedir<unknown>(rutaDelTelevisor(base.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
         actual = televisorRespondido(respuesta).televisor ?? conBorradores(actual, borradores, datos)
         adoptar(actual, datos)
       }
+    }
+
+    async function guardarLaPantalla() {
       const pantalla = new Set([...sucias].filter((p) => p === 'diseno' || p === 'contenido'))
       if (pantalla.size) {
         const cuerpo = {
@@ -272,6 +288,12 @@ export default function EditorDelTelevisor({
         actual = televisorRespondido(respuesta).televisor ?? conBorradores(actual, borradores, pantalla)
         adoptar(actual, pantalla)
       }
+    }
+
+    try {
+      // El servidor solo acepta un televisor sin salas si ya es de publicidad, y encender Turnos si ya tiene salas.
+      const pasos = publicidad && borradores.salaIds.length === 0 ? [guardarLaPantalla, guardarLosDatos] : [guardarLosDatos, guardarLaPantalla]
+      for (const paso of pasos) await paso()
       toast.success('Cambios guardados', `${actual.nombre}: el televisor los muestra enseguida.`)
       return true
     } catch (error) {
@@ -283,18 +305,18 @@ export default function EditorDelTelevisor({
     }
   }
 
-  async function aplicarALaSala() {
+  async function aplicarAlPiso() {
     setGuardando(true)
     try {
-      await pedir<unknown>(rutaDelDisenoDeLaSala(base.salaId), {
+      await pedir<unknown>(RUTA_DISENO_DEL_PISO, {
         method: 'PUT',
-        body: JSON.stringify({ layout: disenoHaciaElBackend(borradores.diseno), media: contenidoHaciaElBackend(borradores.contenido) }),
+        body: JSON.stringify({ floor: base.piso, layout: disenoHaciaElBackend(borradores.diseno), media: contenidoHaciaElBackend(borradores.contenido) }),
       })
       adoptar(conBorradores(base, borradores, new Set(['diseno', 'contenido'])), new Set(['diseno', 'contenido']))
-      toast.success('Aplicado a toda la sala', `Los televisores de «${nombreDeLaSala}» quedaron con este diseño y contenido.`)
+      toast.success('Aplicado a todo el piso', `Los televisores del ${nombreDelPiso(base.piso)} quedaron con este diseño y contenido.`)
       await recargar()
     } catch (error) {
-      toast.error('No se pudo aplicar a la sala', mensajeDeError(error))
+      toast.error('No se pudo aplicar al piso', mensajeDeError(error))
     } finally {
       setGuardando(false)
     }
@@ -318,21 +340,20 @@ export default function EditorDelTelevisor({
     else onClose()
   }
 
-  const queMuestra = loQueMuestraEnPalabras(borradores.lugarIds, lugares)
+  const queMuestra = loQueMuestraEnPalabras(borradores.salaIds, salas)
   const muestras = muestrasDe(borradores.contenido, elementos)
-  const enSala = sala?.televisores.length ?? 1
+  const enElPiso = televisores.filter((t) => t.piso === base.piso).length
   const encontrada = PESTANAS.find((p) => p.id === pestana) ?? PESTANAS[0]
   const info = encontrada.id === 'aparatos' ? { ...encontrada, titulo: `Dispositivos (${vivo.aparatos.length}/${MAXIMO_DE_APARATOS})` } : encontrada
-  // Con Turnos apagado en el borrador ya se ve como de publicidad (SPEC-38).
-  const publicidad = esDePublicidad(borradores.diseno)
   const pistas: Record<IdDePestana, string> = {
-    general: borradores.nombre.trim() ? (salas.find((s) => s.id === borradores.salaId)?.nombre ?? '') : 'Falta el nombre',
+    general: borradores.nombre.trim() ? nombreDelPiso(borradores.piso) : 'Falta el nombre',
     aparatos: vivo.aparatos.length ? textoDeAparatos(vivo) : 'Falta vincular',
-    muestra: publicidad ? 'Sin turnos (publicidad)' : queMuestra,
+    muestra: publicidad ? 'Sin turnos (publicidad)' : borradores.salaIds.length > 1 ? `${borradores.salaIds.length} salas de espera` : queMuestra,
     diseno: resumenDelDiseno(borradores.diseno),
     contenido: resumenDelContenido(borradores.contenido, borradores.diseno),
   }
-  const otrosTelevisores = salas.flatMap((s) => s.televisores.filter((t) => t.id !== base.id).map((t) => ({ t, sala: s.nombre })))
+  // Lo que muestra solo se copia de uno del mismo piso: sus salas son de ahi.
+  const otrosTelevisores = televisores.filter((t) => t.id !== base.id && (pestana !== 'muestra' || (t.piso === borradores.piso && !t.publicidad)))
 
   return (
     <Modal
@@ -341,7 +362,7 @@ export default function EditorDelTelevisor({
       size="3xl"
       cuerpo="lleno"
       title={borradores.nombre.trim() || base.nombre}
-      description={nombreDeLaSala ? `${nombreDeLaSala}${sala?.piso ? ` · ${sala.piso}` : ''}` : undefined}
+      description={pisoYSala(borradores.piso, nombresDeSusSalas) ?? undefined}
       headerIcon={
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700">
           <Television size={20} weight="bold" />
@@ -353,12 +374,12 @@ export default function EditorDelTelevisor({
           sucias={sucias}
           problema={conProblema.length ? `${NOMBRE_DE_PESTANA[conProblema[0]]}: ${problemas[conProblema[0]]}` : null}
           guardando={guardando}
-          enSala={enSala}
+          enElPiso={enElPiso}
           hayAparatos={vivo.aparatos.length > 0}
           alDesvincularTodos={() => setDesvincularTodos(true)}
           alGuardar={() => void guardarTodo()}
           alDescartar={() => setBorradores(borradoresDe(base))}
-          alAplicarALaSala={() => setConfirmarSala(true)}
+          alAplicarAlPiso={() => setConfirmarPiso(true)}
         />
       }
     >
@@ -410,7 +431,7 @@ export default function EditorDelTelevisor({
                 otros={otrosTelevisores}
                 alElegir={(elegido) => {
                   if (pestana === 'muestra') {
-                    setBorradores((b) => ({ ...b, lugarIds: borradoresDe(elegido).lugarIds }))
+                    setBorradores((b) => ({ ...b, salaIds: [...elegido.salaIds] }))
                     toast.info('Copiado', `Lo que muestra ${elegido.nombre}. Revísalo y pulsa «Guardar cambios».`)
                   } else if (pestana === 'contenido') {
                     setBorradores((b) => ({ ...b, contenido: contenidoCopiadoDe(elegido.contenido) }))
@@ -447,7 +468,7 @@ export default function EditorDelTelevisor({
               </div>
             ) : null}
 
-            {pestana === 'general' ? <PestanaGeneral borradores={borradores} setBorradores={setBorradores} salas={salas} problema={problemas.general ?? null} /> : null}
+            {pestana === 'general' ? <PestanaGeneral borradores={borradores} setBorradores={setBorradores} salas={salas} base={base} enUso={enUso} problema={problemas.general ?? null} /> : null}
 
             {publicidad && pestana === 'muestra' ? (
               <AvisoSinTurnos alIrAlDiseno={() => setPestana('diseno')} />
@@ -456,10 +477,12 @@ export default function EditorDelTelevisor({
             {pestana === 'muestra' ? (
               <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
                 <QueMuestra
-                  lugares={lugares}
-                  valor={borradores.lugarIds}
-                  onChange={(lugarIds) => setBorradores((b) => ({ ...b, lugarIds }))}
-                  sinTelevisor={sinTelevisor}
+                  salas={salas}
+                  piso={borradores.piso}
+                  valor={borradores.salaIds}
+                  onChange={(salaIds) => setBorradores((b) => ({ ...b, salaIds }))}
+                  publicidad={publicidad}
+                  alCrearSala={recargar}
                 />
               </fieldset>
             ) : null}
@@ -473,7 +496,6 @@ export default function EditorDelTelevisor({
                 alCambiar={(contenido) => setBorradores((b) => ({ ...b, contenido }))}
                 galeria={galeria}
                 televisores={todosLosTelevisores}
-                salas={salas}
                 videoEscondido={!borradores.diseno.video.visible}
                 imagenesEscondidas={!borradores.diseno.imagenes.visible}
                 publicidad={publicidad}
@@ -485,7 +507,7 @@ export default function EditorDelTelevisor({
               <AparatosDelTelevisor
                 televisor={vivo}
                 publicidad={publicidad}
-                nombreDeLaSala={nombreDeLaSala}
+                lugar={pisoYSala(base.piso, base.salaIds.length ? loQueMuestraEnPalabras(base.salaIds, salas) : null) ?? ''}
                 codigoDelNegocio={codigoDelNegocio}
                 recargar={recargar}
                 alBorrar={() => {
@@ -501,7 +523,7 @@ export default function EditorDelTelevisor({
       {verEnGrande ? (
         <VistaPreviaEnElTelevisor
           pantalla={pantallaDeVistaPrevia(
-            { id: base.id, nombre: borradores.nombre.trim() || base.nombre, sala: nombreDeLaSala, piso: sala?.piso ?? null },
+            { id: base.id, nombre: borradores.nombre.trim() || base.nombre, sala: nombresDeSusSalas, piso: borradores.piso },
             borradores.diseno,
             borradores.contenido,
             elementos,
@@ -523,15 +545,15 @@ export default function EditorDelTelevisor({
         danger
       />
       <ConfirmModal
-        open={confirmarSala}
-        onClose={() => setConfirmarSala(false)}
+        open={confirmarPiso}
+        onClose={() => setConfirmarPiso(false)}
         onConfirm={() => {
-          setConfirmarSala(false)
-          void aplicarALaSala()
+          setConfirmarPiso(false)
+          void aplicarAlPiso()
         }}
-        title="Aplicar a toda la sala"
-        description={`Los ${enSala} televisores de «${nombreDeLaSala}» quedarán con el diseño y el contenido de este (también se guardan aquí). Lo que muestra cada uno y su nombre no cambian.`}
-        confirmLabel="Aplicar a toda la sala"
+        title="Aplicar a todo el piso"
+        description={`Los ${enElPiso} televisores del ${nombreDelPiso(base.piso)} quedarán con el diseño y el contenido de este (también se guardan aquí). Lo que muestra cada uno y su nombre no cambian.`}
+        confirmLabel="Aplicar a todo el piso"
       />
       <ConfirmModal
         open={desvincularTodos}
@@ -554,22 +576,22 @@ function PieDelEditor({
   sucias,
   problema,
   guardando,
-  enSala,
+  enElPiso,
   hayAparatos,
   alDesvincularTodos,
   alGuardar,
   alDescartar,
-  alAplicarALaSala,
+  alAplicarAlPiso,
 }: {
   sucias: Set<IdDePestana>
   problema: string | null
   guardando: boolean
-  enSala: number
+  enElPiso: number
   hayAparatos: boolean
   alDesvincularTodos: () => void
   alGuardar: () => void
   alDescartar: () => void
-  alAplicarALaSala: () => void
+  alAplicarAlPiso: () => void
 }) {
   const hayCambios = sucias.size > 0
   return (
@@ -586,14 +608,14 @@ function PieDelEditor({
         <PopoverContent align="end" className="w-72 p-1">
           <button
             type="button"
-            onClick={alAplicarALaSala}
-            disabled={enSala < 2 || Boolean(problema)}
+            onClick={alAplicarAlPiso}
+            disabled={enElPiso < 2 || Boolean(problema)}
             className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 disabled:opacity-40"
           >
             <Stack size={18} className="mt-0.5 shrink-0" />
             <span>
-              Aplicar diseño y contenido a toda la sala
-              <span className="block text-xs text-tinta-suave">{enSala < 2 ? 'Es el único televisor de la sala.' : `A los ${enSala} televisores de la sala.`}</span>
+              Aplicar diseño y contenido a todo el piso
+              <span className="block text-xs text-tinta-suave">{enElPiso < 2 ? 'Es el único televisor del piso.' : `A los ${enElPiso} televisores del piso.`}</span>
             </span>
           </button>
           <button
@@ -622,23 +644,34 @@ function PieDelEditor({
 
 type SetBorradores = React.Dispatch<React.SetStateAction<Borradores>>
 
-function PestanaGeneral({ borradores, setBorradores, salas, problema }: { borradores: Borradores; setBorradores: SetBorradores; salas: Sala[]; problema: string | null }) {
+function PestanaGeneral({
+  borradores,
+  setBorradores,
+  salas,
+  base,
+  enUso,
+  problema,
+}: {
+  borradores: Borradores
+  setBorradores: SetBorradores
+  salas: Sala[]
+  base: TelevisorDelPiso
+  enUso: readonly number[]
+  problema: string | null
+}) {
+  /** Las salas son del piso: al cambiarlo se eligen las de alla; al volver, las que tenia. */
+  const cambiarPiso = (piso: number) => setBorradores((b) => ({ ...b, piso, salaIds: piso === base.piso ? [...base.salaIds] : salasDeEntrada(salasDelPiso(salas, piso)) }))
   return (
     <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
       <Campo etiqueta="Nombre del televisor" ayuda="Así sale en el televisor y en esta lista.">
         <Entrada value={borradores.nombre} maxLength={MAXIMO_NOMBRE_DEL_TELEVISOR} onChange={(e) => setBorradores((b) => ({ ...b, nombre: e.target.value }))} />
       </Campo>
-      <Campo etiqueta="Sala" ayuda="Cambiarla lo pasa al final de esa sala.">
-        <Seleccion value={borradores.salaId} onChange={(e) => setBorradores((b) => ({ ...b, salaId: e.target.value }))}>
-          {agruparPorPiso(salas).map((grupo) =>
-            grupo.salas.map((s) => (
-              <option key={s.id} value={s.id}>
-                {grupo.piso ? `${grupo.piso} · ${s.nombre}` : s.nombre}
-              </option>
-            )),
-          )}
-        </Seleccion>
-      </Campo>
+      <SelectorDePiso valor={borradores.piso} onChange={cambiarPiso} enUso={enUso} ayuda="Muestra salas de espera de este piso." />
+      {borradores.piso !== base.piso ? (
+        <p role="status" className="text-sm leading-6 text-slate-600 sm:col-span-2">
+          En el {nombreDelPiso(borradores.piso)} mostrará: <strong className="font-semibold text-tinta">{loQueMuestraEnPalabras(borradores.salaIds, salas)}</strong>. Se cambia en «Qué muestra».
+        </p>
+      ) : null}
       {problema ? <p className="text-sm text-red-600 sm:col-span-2">{problema}</p> : null}
     </div>
   )
@@ -672,7 +705,7 @@ function MenuDelEditor({
           {grupo.pestanas.map((p) => {
             const i = indice++
             const elegida = p.id === activa
-            const problema = sucias.has(p.id) ? problemas[p.id] : undefined
+            const problema = problemas[p.id]
             const Icono = p.icono
             return (
               <button
@@ -701,7 +734,7 @@ function MenuDelEditor({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className={cn('block whitespace-nowrap text-sm font-semibold', elegida ? 'text-tinta' : 'text-slate-700')}>{p.etiqueta}</span>
-                  <span className="hidden truncate text-xs text-tinta-suave lg:block" title={pistas[p.id]}>
+                  <span className="hidden break-words text-xs text-tinta-suave lg:block">
                     {pistas[p.id]}
                   </span>
                 </span>
@@ -720,21 +753,21 @@ function MenuDelEditor({
 }
 
 /** "Copiar de otro televisor": arriba a la derecha de la parte, sin estorbar. */
-function CopiarDeOtroTelevisor({ otros, alElegir }: { otros: { t: TelevisorDeLaSala; sala: string }[]; alElegir: (t: TelevisorDeLaSala) => void }) {
+function CopiarDeOtroTelevisor({ otros, alElegir }: { otros: readonly TelevisorDelPiso[]; alElegir: (t: TelevisorDelPiso) => void }) {
   return (
     <div className="w-full sm:w-64">
       <Seleccion
         aria-label="Copiar de otro televisor"
         value=""
         onChange={(e) => {
-          const elegido = otros.find((o) => o.t.id === e.target.value)?.t
+          const elegido = otros.find((t) => t.id === e.target.value)
           if (elegido) alElegir(elegido)
         }}
       >
         <option value="">Copiar de otro televisor…</option>
-        {otros.map(({ t, sala }) => (
+        {otros.map((t) => (
           <option key={t.id} value={t.id}>
-            {sala} · {t.nombre}
+            {nombreDelPiso(t.piso)} · {t.nombre}
           </option>
         ))}
       </Seleccion>

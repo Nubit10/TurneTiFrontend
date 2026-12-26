@@ -694,11 +694,25 @@ export function useCatalogosDeTurnos() {
     [servicios, modulos, profesionales],
   )
 
-  return { ...activos, nombres, fallo }
+  const salas = useMemo(() => salasDeLosConsultorios(modulos), [modulos])
+
+  return { ...activos, nombres, salas, fallo }
 }
 
 type NombresDeRespaldo = Record<'servicios' | 'modulos' | 'profesionales', NombreDeCatalogo[]>
 const SIN_RESPALDO: NombresDeRespaldo = { servicios: [], modulos: [], profesionales: [] }
+
+/** Las salas de espera, sacadas de los consultorios: no pide el permiso de verlas en Ajustes. */
+export interface SalaDelCatalogo {
+  id: string
+  nombre: string
+  piso: number
+}
+
+function salasDeLosConsultorios(modulos: readonly Modulo[]): SalaDelCatalogo[] {
+  const porId = new Map(modulos.flatMap((m) => (m.sala ? [[m.sala.id, m.sala] as const] : [])))
+  return [...porId.values()].sort((a, b) => a.piso - b.piso || a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+}
 
 /**
  * Nombres de servicios, consultorios y medicos ya desactivados, para que un

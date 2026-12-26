@@ -5,14 +5,13 @@
  * ventanillas y se dice quien atiende cada una. Se llamaba «Admisiones»; en
  * pantalla, admision es registrar a la persona (SPEC-55).
  *
- * Un modulo es una sala con ventanillas (`desks` en la API) y en pantalla se
- * dice «sala», como en Televisores. Sus televisores se
- * vinculan en Televisores, y alli se marca que ventanillas muestra cada uno;
- * aqui solo se dice en cuales sale cada una (SPEC-73).
+ * Van por piso y por sala de espera (SPEC-74): son las mismas salas de «Salas y
+ * televisores», con la misma ventana para crearlas y editarlas. En que
+ * televisores se ven lo decide la sala; aqui solo se dice.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { DotsThree, Headset, PencilSimple, Plus, Television, UserPlus, UsersThree } from '@phosphor-icons/react'
+import { DotsThree, Headset, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -21,38 +20,33 @@ import { Skeleton } from '@/components/ui/Loader'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from '@/components/ui/toast'
 import { useSalas } from '@/app/admin/pantallas/useSalas'
-import { VentanaDeSala } from '@/app/admin/pantallas/VentanasDeSalas'
+import { DondeSeVera } from '@/components/salas/ElegirSala'
+import VentanaDeSala from '@/components/salas/VentanaDeSala'
 import type { PuestoDeLaSala } from '@/lib/admisiones/backend'
-import { admisionistasActivas, permiteAsignar, separarModulos, ventanillaDeCadaPersona } from '@/lib/admisiones/modulos'
+import { admisionistasActivas, permiteAsignar, ventanillaDeCadaPersona } from '@/lib/admisiones/modulos'
 import { direccionDeSeccion } from '@/lib/ajustes/secciones'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { rutaDelPuesto } from '@/lib/contratos/admisiones'
-import { rutaDeLaSala } from '@/lib/contratos/salas'
-import { pisosExistentes } from '@/lib/pantallas/diseno-del-televisor'
-import { nombreDelTelevisor, televisoresParaElegir, televisoresQueMuestran } from '@/lib/pantallas/que-muestra'
+import { agruparPorPiso, nombreDelPiso, pisosEnUso } from '@/lib/pantallas/pisos'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
 import type { Usuario } from '@/lib/usuarios/types'
 import QuienAtiende, { type Personas } from './QuienAtiende'
-import { VentanaDeVentanilla, VentanaNuevoModulo } from './VentanasDelModulo'
+import VentanaDeVentanilla from './VentanaDeVentanilla'
 
 const TELEVISORES = direccionDeSeccion('sala', 'televisores')
 
 type Ventana =
-  | { tipo: 'modulo-nuevo' }
-  | { tipo: 'ventanilla'; sala: Sala; ventanilla: PuestoDeLaSala | null }
+  | { tipo: 'ventanilla'; sala: Sala | null; ventanilla: PuestoDeLaSala | null }
   | { tipo: 'datos'; sala: Sala }
   | { tipo: 'quitar-modulo'; sala: Sala }
   | null
 
 type CambiarVentanilla = (ventanilla: PuestoDeLaSala, cuerpo: Record<string, unknown> | null, aviso: string) => Promise<void>
 
-/** Al quitar el modulo, la sala tambien se borra solo si no le queda nada mas. */
-const quedaVacia = (sala: Sala) => sala.televisores.length === 0
-
 export default function ModulosDeAdmisionesClient() {
-  const { estado, salas, recargar } = useSalas()
+  const { estado, salas, televisores, recargar } = useSalas()
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)
   const [ventana, setVentana] = useState<Ventana>(null)
   const [quitando, setQuitando] = useState(false)
@@ -69,7 +63,7 @@ export default function ModulosDeAdmisionesClient() {
     void cargarUsuarios()
   }, [cargarUsuarios])
 
-  const { modulos, sinVentanillas } = useMemo(() => separarModulos(salas), [salas])
+  const conVentanillas = useMemo(() => salas.filter((s) => s.puestos.length > 0), [salas])
   const asignable = permiteAsignar(salas)
   const personas: Personas = useMemo(() => ({ lista: usuarios && admisionistasActivas(usuarios), ventanillaDe: ventanillaDeCadaPersona(salas) }), [usuarios, salas])
   const sinVentanilla = (personas.lista ?? []).filter((p) => !personas.ventanillaDe.has(p.id))
@@ -89,7 +83,6 @@ export default function ModulosDeAdmisionesClient() {
     setQuitando(true)
     try {
       for (const v of sala.puestos.filter((p) => p.activo)) await pedir<unknown>(rutaDelPuesto(v.id), { method: 'DELETE' })
-      if (quedaVacia(sala)) await pedir<unknown>(rutaDeLaSala(sala.id), { method: 'DELETE' })
       toast.info('Ventanillas quitadas', sala.nombre)
     } catch (error) {
       toast.error('No se pudieron quitar todas las ventanillas', mensajeDeError(error))
@@ -112,17 +105,18 @@ export default function ModulosDeAdmisionesClient() {
     )
   }
 
+  const cuantas = conVentanillas.reduce((n, s) => n + s.puestos.filter((p) => p.activo).length, 0)
   const botonNuevo = (
-    <Button onClick={() => setVentana({ tipo: 'modulo-nuevo' })}>
-      <Plus size={16} weight="bold" aria-hidden /> Nueva sala
+    <Button onClick={() => setVentana({ tipo: 'ventanilla', sala: null, ventanilla: null })}>
+      <Plus size={16} weight="bold" aria-hidden /> Nueva ventanilla
     </Button>
   )
 
   return (
     <div className="space-y-5">
-      {modulos.length > 0 ? (
+      {conVentanillas.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-tinta">Salas con ventanillas ({modulos.length})</h2>
+          <h2 className="text-base font-bold text-tinta">Ventanillas ({cuantas})</h2>
           {botonNuevo}
         </div>
       ) : null}
@@ -133,7 +127,7 @@ export default function ModulosDeAdmisionesClient() {
         </p>
       ) : null}
 
-      {asignable && modulos.length > 0 && personas.lista !== null && (personas.lista.length === 0 || sinVentanilla.length > 0) ? (
+      {asignable && conVentanillas.length > 0 && personas.lista !== null && (personas.lista.length === 0 || sinVentanilla.length > 0) ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borde bg-superficie px-4 py-3">
           <p className="min-w-0 flex-1 basis-72 text-sm text-slate-600">
             {personas.lista.length === 0
@@ -146,48 +140,50 @@ export default function ModulosDeAdmisionesClient() {
         </div>
       ) : null}
 
-      {modulos.length === 0 ? (
+      {conVentanillas.length === 0 ? (
         <EmptyState
           icon={Headset}
           title="Todavía no hay ventanillas"
-          description="Crea la primera sala con sus ventanillas. Después, en Usuarios, creas las cuentas de quienes llaman (admisionistas) y de quien registra en la entrada (portero)."
+          description="Crea la primera y elige la sala donde esperan sus pacientes. Después, en Usuarios, creas las cuentas de quienes llaman (admisionistas) y de quien registra en la entrada (portero)."
           action={botonNuevo}
         />
       ) : (
-        modulos.map((sala) => (
-          <TarjetaDelModulo
-            key={sala.id}
-            sala={sala}
-            salas={salas}
-            personas={personas}
-            asignable={asignable}
-            alAgregar={() => setVentana({ tipo: 'ventanilla', sala, ventanilla: null })}
-            alEditar={(ventanilla) => setVentana({ tipo: 'ventanilla', sala, ventanilla })}
-            alEditarDatos={() => setVentana({ tipo: 'datos', sala })}
-            alQuitar={() => setVentana({ tipo: 'quitar-modulo', sala })}
-            alCambiar={cambiarVentanilla}
-          />
+        agruparPorPiso(conVentanillas).map((grupo) => (
+          <section key={grupo.piso} aria-label={nombreDelPiso(grupo.piso ?? 0)} className="space-y-4">
+            <h3 className="text-sm font-bold text-slate-700">{nombreDelPiso(grupo.piso ?? 0)}</h3>
+            {grupo.elementos.map((sala) => (
+              <TarjetaDeLaSala
+                key={sala.id}
+                sala={sala}
+                personas={personas}
+                asignable={asignable}
+                alAgregar={() => setVentana({ tipo: 'ventanilla', sala, ventanilla: null })}
+                alEditar={(ventanilla) => setVentana({ tipo: 'ventanilla', sala, ventanilla })}
+                alEditarDatos={() => setVentana({ tipo: 'datos', sala })}
+                alQuitar={() => setVentana({ tipo: 'quitar-modulo', sala })}
+                alCambiar={cambiarVentanilla}
+              />
+            ))}
+          </section>
         ))
       )}
 
-      {ventana?.tipo === 'modulo-nuevo' ? (
-        <VentanaNuevoModulo salas={salas} sinVentanillas={sinVentanillas} personas={personas} asignable={asignable} onClose={() => setVentana(null)} alCambiar={recargar} />
-      ) : null}
       {ventana?.tipo === 'ventanilla' ? (
         <VentanaDeVentanilla
-          sala={ventana.sala}
+          salaInicial={ventana.sala?.id ?? null}
           salas={salas}
           ventanilla={ventana.ventanilla}
           personas={personas}
           asignable={asignable}
           onClose={() => setVentana(null)}
           alGuardar={recargar}
+          alCrearSala={recargar}
         />
       ) : null}
       {ventana?.tipo === 'datos' ? (
         <VentanaDeSala
           sala={ventana.sala}
-          pisos={pisosExistentes(salas)}
+          enUso={pisosEnUso(salas, televisores)}
           onClose={() => setVentana(null)}
           alGuardar={() => {
             setVentana(null)
@@ -205,9 +201,7 @@ export default function ModulosDeAdmisionesClient() {
         title="Quitar las ventanillas"
         description={
           ventana?.tipo === 'quitar-modulo'
-            ? quedaVacia(ventana.sala)
-              ? `Se borra la sala «${ventana.sala.nombre}» con sus ventanillas.`
-              : `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas, y la sala queda con sus televisores.`
+            ? `Se quitan las ventanillas de «${ventana.sala.nombre}». Las que ya atendieron a alguien quedan desactivadas. La sala no se borra.`
             : ''
         }
         confirmLabel="Quitar ventanillas"
@@ -217,9 +211,8 @@ export default function ModulosDeAdmisionesClient() {
   )
 }
 
-function TarjetaDelModulo({
+function TarjetaDeLaSala({
   sala,
-  salas,
   personas,
   asignable,
   alAgregar,
@@ -229,8 +222,6 @@ function TarjetaDelModulo({
   alCambiar,
 }: {
   sala: Sala
-  /** Todas: una ventanilla puede salir en el televisor de otra sala. */
-  salas: readonly Sala[]
   personas: Personas
   asignable: boolean
   alAgregar: () => void
@@ -240,11 +231,6 @@ function TarjetaDelModulo({
   alCambiar: CambiarVentanilla
 }) {
   const activas = sala.puestos.filter((p) => p.activo)
-  const televisores = televisoresParaElegir(salas)
-  const saleEn = (ventanilla: PuestoDeLaSala) =>
-    televisoresQueMuestran([ventanilla.id], salas)
-      .map((t) => nombreDelTelevisor(t, televisores))
-      .join(', ')
   return (
     <section aria-label={sala.nombre} className="rounded-2xl border border-borde bg-superficie">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-borde px-5 py-4">
@@ -252,8 +238,8 @@ function TarjetaDelModulo({
           <Headset size={22} weight="fill" />
         </span>
         <div className="min-w-0 flex-1 basis-48">
-          <h3 className="truncate text-base font-bold text-tinta">{sala.nombre}</h3>
-          <p className="text-[13px] text-tinta-suave">{[sala.piso, activas.length === 1 ? '1 ventanilla' : `${activas.length} ventanillas`].filter(Boolean).join(' · ')}</p>
+          <h4 className="break-words text-base font-bold text-tinta">{sala.nombre}</h4>
+          <p className="text-[13px] text-tinta-suave">{activas.length === 1 ? '1 ventanilla' : `${activas.length} ventanillas`}</p>
         </div>
         <Badge tone={sala.admisionesEsperando > 0 ? 'blue' : 'slate'}>
           <UsersThree size={14} weight="fill" aria-hidden className="mr-1" />
@@ -270,7 +256,7 @@ function TarjetaDelModulo({
             {(cerrar) => (
               <OpcionDelMenu
                 peligro
-                disabled={activas.some((p) => p.ocupadoPor) || (activas.length === 0 && !quedaVacia(sala))}
+                disabled={activas.length === 0 || activas.some((p) => p.ocupadoPor)}
                 onClick={() => {
                   cerrar()
                   alQuitar()
@@ -289,16 +275,10 @@ function TarjetaDelModulo({
         {[...activas, ...sala.puestos.filter((p) => !p.activo)].map((v) => (
           <li key={v.id} className={cn('grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,22rem)_2.5rem]', !v.activo && 'opacity-60')}>
             <div className="min-w-0">
-              <p className="truncate font-semibold text-tinta">{v.nombre}</p>
+              <p className="break-words font-semibold text-tinta">{v.nombre}</p>
               <p className="text-[13px] text-tinta-suave">
                 N.º {v.numero} · {!v.activo ? 'Desactivada' : v.ocupadoPor ? `La está usando ${v.ocupadoPor}` : 'Libre ahora'}
               </p>
-              {v.activo ? (
-                <p className={cn('mt-0.5 flex items-start gap-1.5 text-[13px]', saleEn(v) ? 'text-tinta-suave' : 'font-medium text-amber-800')}>
-                  <Television size={15} aria-hidden className="mt-0.5 shrink-0" />
-                  <span className="min-w-0 break-words">{saleEn(v) ? `Sale en ${saleEn(v)}` : 'No sale en ningún televisor'}</span>
-                </p>
-              ) : null}
             </div>
             <div className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">{asignable && v.activo ? <Asignar ventanilla={v} personas={personas} alCambiar={alCambiar} /> : null}</div>
             <Menu etiqueta={`Más opciones de ${v.nombre}`}>
@@ -310,7 +290,7 @@ function TarjetaDelModulo({
                       alEditar(v)
                     }}
                   >
-                    Cambiar número o nombre
+                    Cambiar número, nombre o sala
                   </OpcionDelMenu>
                   <OpcionDelMenu
                     disabled={v.activo && Boolean(v.ocupadoPor)}
@@ -345,12 +325,12 @@ function TarjetaDelModulo({
         ))}
       </ul>
 
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-borde px-5 py-3 text-[13px] text-tinta-suave">
-        {televisores.length ? 'Lo que muestra cada televisor se marca en Televisores.' : 'Todavía no hay ningún televisor que muestre turnos.'}
-        <Link href={TELEVISORES} className="font-semibold text-brand-700 hover:underline">
-          {televisores.length ? 'Ir a Televisores' : 'Vincular un televisor'}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-borde px-5 py-3">
+        <DondeSeVera sala={sala} className="text-[13px]" />
+        <Link href={TELEVISORES} className="text-[13px] font-semibold text-brand-700 hover:underline">
+          Salas y televisores
         </Link>
-      </p>
+      </div>
     </section>
   )
 }

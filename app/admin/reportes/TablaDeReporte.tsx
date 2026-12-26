@@ -60,6 +60,7 @@ export function TablaDeReporte({
                 <p className="mt-0.5 text-xs text-slate-500">
                   {fila.servicio} · {fila.consultorio}
                 </p>
+                {fila.sala ? <p className="mt-0.5 text-xs text-slate-500">{fila.sala}</p> : null}
               </td>
               <td className="px-4 py-3 text-slate-700">{fila.procedimiento}</td>
               <td className="space-y-0.5 px-4 py-3">

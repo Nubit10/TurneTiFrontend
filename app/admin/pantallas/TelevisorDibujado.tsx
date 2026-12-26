@@ -28,7 +28,7 @@ import {
   type DisenoDelTelevisor,
   type Region,
 } from '@/lib/pantallas/diseno-del-televisor'
-import { textoDeAparatos, type TelevisorDeLaSala } from '@/lib/pantallas/salas-del-backend'
+import { textoDeAparatos, type TelevisorDelPiso } from '@/lib/pantallas/salas-del-backend'
 
 /** El color con que se reconoce cada seccion (borde, etiqueta y asas del editor). */
 export const COLOR_DE_SECCION: Record<ClaveDeSeccion, { acento: string; suave: string; texto: string; anillo: string }> = {
@@ -183,18 +183,18 @@ export function MarcoDeTelevisor({ children, className }: { children: React.Reac
 }
 
 interface PropsDeTarjeta {
-  televisor: TelevisorDeLaSala
-  /** "5 consultorios y 2 ventanillas". */
+  televisor: TelevisorDelPiso
+  /** "Laboratorio y Consulta externa": sus salas. */
   queMuestra: string
   muestras: MuestrasDelContenido
   alAbrir: () => void
   alVincularAparato?: () => void
 }
 
-/** El televisor en la lista de su sala. */
+/** El televisor en la lista de su piso. */
 export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, alAbrir, alVincularAparato }: PropsDeTarjeta) {
   return (
-    <div className="group flex h-full w-[252px] flex-col gap-2.5 rounded-2xl border border-borde bg-superficie p-3 shadow-sm transition hover:border-slate-300 hover:shadow-md">
+    <div className="group flex h-full w-full flex-col gap-2.5 rounded-2xl border border-borde bg-superficie p-3 shadow-sm transition hover:border-slate-300 hover:shadow-md">
       <button
         type="button"
         onClick={alAbrir}
@@ -207,7 +207,7 @@ export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, a
       </button>
       <div className="min-w-0 px-0.5">
         <button type="button" onClick={alAbrir} className="flex w-full items-center justify-between gap-2 text-left">
-          <span className="min-w-0 truncate text-sm font-bold text-tinta group-hover:text-brand-700">{televisor.nombre}</span>
+          <span className="min-w-0 break-words text-sm font-bold text-tinta group-hover:text-brand-700">{televisor.nombre}</span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold text-brand-700 opacity-70 transition group-hover:bg-brand-50 group-hover:opacity-100">
             <PencilSimple size={13} weight="bold" aria-hidden /> Configurar
           </span>
@@ -222,7 +222,9 @@ export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, a
             <span className="truncate">Sin turnos · {resumenDelDiseno(televisor.diseno)}</span>
           </p>
         ) : (
-          <p className={cn('mt-0.5 text-xs', televisor.lugarIds.length ? 'text-tinta-suave' : 'font-medium text-amber-800')}>Muestra: {queMuestra.charAt(0).toLocaleLowerCase('es') + queMuestra.slice(1)}</p>
+          <p className={cn('mt-0.5 text-xs', 'break-words', televisor.salaIds.length ? 'text-tinta-suave' : 'font-medium text-amber-800')}>
+            {televisor.salaIds.length ? `Muestra: ${queMuestra}` : 'No muestra ninguna sala'}
+          </p>
         )}
       </div>
       {!televisor.vinculado && alVincularAparato ? (
@@ -249,7 +251,7 @@ function useAhoraCadaMinuto(): number | null {
   return ahora
 }
 
-export function EstadoDelTelevisor({ televisor }: { televisor: Pick<TelevisorDeLaSala, 'vinculado' | 'enLinea' | 'ultimaConexion'> }) {
+export function EstadoDelTelevisor({ televisor }: { televisor: Pick<TelevisorDelPiso, 'vinculado' | 'enLinea' | 'ultimaConexion'> }) {
   const estado = estadoDelAparato(televisor)
   const ahora = useAhoraCadaMinuto()
   const visto = estado === 'sin-conexion' && ahora !== null ? haceCuanto(televisor.ultimaConexion, ahora) : null

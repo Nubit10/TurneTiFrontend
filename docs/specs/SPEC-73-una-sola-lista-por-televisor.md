@@ -1,6 +1,6 @@
 # SPEC-73 — Una sola lista por televisor: consultorios y ventanillas
 
-Estado: hecha y probada en local (25-dic-2026); falta que el dueño la revise.
+Estado: reemplazada por la SPEC-74 (25-dic-2026).
 Pedido del dueño: 25-dic-2026, con capturas. Aprobado ese día: «Una lista por televisor, con consultorios y
 ventanillas; quito la de la sala», y «no hagas obligatorio lo de pedir el televisor al crear». Alcance:
 `/admin/pantallas`, `/admin/modulos`, `/admin/admisiones`, `/televisores/vincular`.

@@ -23,6 +23,7 @@ import Modal from '@/components/ui/Modal'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { cn } from '@/lib/ui'
+import { agruparPorPiso, nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import CampoGrande from './CampoGrande'
 import { RUTA_REGISTRAR_PERSONA, rutaParaAnular } from '@/lib/contratos/admisiones'
 import {
@@ -235,8 +236,7 @@ export default function FormularioDeRegistro({
       {unaSola ? (
         <p className="flex items-center gap-2 text-sm text-slate-600">
           <MapPin size={16} weight="fill" className="text-brand-600" aria-hidden="true" />
-          Va a <strong className="font-semibold text-tinta">{salas[0].nombre}</strong>
-          {salas[0].piso ? <span className="text-slate-500">({salas[0].piso})</span> : null}
+          Va a <strong className="font-semibold text-tinta">{pisoYSala(salas[0].piso, salas[0].nombre)}</strong>
         </p>
       ) : (
         <fieldset ref={grupoDeSalas} tabIndex={-1} className="min-w-0 focus:outline-none">
@@ -250,40 +250,47 @@ export default function FormularioDeRegistro({
               {errores.sala}
             </p>
           ) : null}
-          <div role={tocarRegistra ? 'group' : 'radiogroup'} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {salas.map((s) => {
-              const elegida = !tocarRegistra && s.id === salaId
-              const registrandoAqui = tocarRegistra && enviando && tocada === s.id
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  role={tocarRegistra ? undefined : 'radio'}
-                  aria-checked={tocarRegistra ? undefined : elegida}
-                  aria-busy={registrandoAqui || undefined}
-                  disabled={enviando}
-                  onClick={() => {
-                    setErrores((x) => ({ ...x, sala: undefined }))
-                    if (tocarRegistra) void registrar(s.id)
-                    else setElegido(s.id)
-                  }}
-                  className={cn(
-                    'flex min-h-[4rem] flex-col justify-center gap-0.5 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
-                    elegida || registrandoAqui ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
-                  )}
-                >
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span className="min-w-0 break-words text-base font-semibold text-tinta">{s.nombre}</span>
-                    {registrandoAqui ? (
-                      <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" />
-                    ) : marcaRecomendada(s, salas) ? (
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Recomendada</span>
-                    ) : null}
-                  </span>
-                  <span className="text-[13px] text-slate-600">{[s.piso, ocupacionDelModulo(s)].filter(Boolean).join(' · ')}</span>
-                </button>
-              )
-            })}
+          <div role={tocarRegistra ? 'group' : 'radiogroup'} aria-label="¿A qué sala va?" className="space-y-4">
+            {agruparPorPiso(salas).map((grupo) => (
+              <div key={grupo.piso} role="group" aria-label={grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)}>
+                <p className="mb-1.5 text-sm font-bold text-slate-700">{grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)}</p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {grupo.elementos.map((s) => {
+                    const elegida = !tocarRegistra && s.id === salaId
+                    const registrandoAqui = tocarRegistra && enviando && tocada === s.id
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role={tocarRegistra ? undefined : 'radio'}
+                        aria-checked={tocarRegistra ? undefined : elegida}
+                        aria-busy={registrandoAqui || undefined}
+                        disabled={enviando}
+                        onClick={() => {
+                          setErrores((x) => ({ ...x, sala: undefined }))
+                          if (tocarRegistra) void registrar(s.id)
+                          else setElegido(s.id)
+                        }}
+                        className={cn(
+                          'flex min-h-[4rem] flex-col justify-center gap-0.5 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+                          elegida || registrandoAqui ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
+                        )}
+                      >
+                        <span className="flex w-full items-center justify-between gap-2">
+                          <span className="min-w-0 break-words text-base font-semibold text-tinta">{s.nombre}</span>
+                          {registrandoAqui ? (
+                            <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" />
+                          ) : marcaRecomendada(s, salas) ? (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Recomendada</span>
+                          ) : null}
+                        </span>
+                        <span className="text-[13px] text-slate-600">{ocupacionDelModulo(s)}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </fieldset>
       )}

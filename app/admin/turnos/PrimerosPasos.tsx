@@ -17,7 +17,7 @@ import { pedir } from '@/lib/api/cliente'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
 import { RUTA_PINES_DE_MEDICOS, pinesDesdeBackend } from '@/lib/consultorio/pines-del-backend'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
-import { salasDesdeElBackend } from '@/lib/pantallas/salas-del-backend'
+import { pisosDesdeElBackend } from '@/lib/pantallas/salas-del-backend'
 import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { faltaParaAtender, pasoQueSigue, primerosPasos, type ClaveDelPaso, type LoQueHay, type PasoInicial } from '@/lib/turnos/primeros-pasos'
 import { cn } from '@/lib/ui'
@@ -33,12 +33,12 @@ const DONDE: Record<ClaveDelPaso, string> = {
 }
 
 async function leerLoQueHay(signal: AbortSignal): Promise<LoQueHay> {
-  const [servicios, consultorios, profesionales, pines, salas, usuarios] = await Promise.all([
+  const [servicios, consultorios, profesionales, pines, pisos, usuarios] = await Promise.all([
     pedirServicios({ signal }),
     pedirConsultorios({ signal }),
     pedirProfesionales({ signal }),
     pedir<unknown>(RUTA_PINES_DE_MEDICOS, { signal }).then(pinesDesdeBackend),
-    pedir<unknown>(RUTA_SALAS, { signal }).then(salasDesdeElBackend),
+    pedir<unknown>(RUTA_SALAS, { signal }).then(pisosDesdeElBackend),
     pedirUsuarios({ signal }),
   ])
   return {
@@ -46,9 +46,9 @@ async function leerLoQueHay(signal: AbortSignal): Promise<LoQueHay> {
     consultorios,
     profesionales,
     medicosConPin: pines.medicos.filter((m) => m.pin?.activo).length,
-    ventanillas: salas.flatMap((s) => s.puestos).filter((p) => p.activo).length,
+    ventanillas: pisos.salas.flatMap((s) => s.puestos).filter((p) => p.activo).length,
     cuentasDeAdmisiones: usuarios.filter((u) => u.activo && (u.rol === 'ADMISIONISTA' || u.rol === 'PORTERO')).length,
-    televisoresVinculados: salas.flatMap((s) => s.televisores).filter((t) => t.aparatos.length > 0).length,
+    televisoresVinculados: pisos.televisores.filter((t) => t.aparatos.length > 0).length,
   }
 }
 

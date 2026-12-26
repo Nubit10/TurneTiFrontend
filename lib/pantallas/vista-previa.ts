@@ -28,7 +28,7 @@ function elegidos(ids: string[] | null, delTipo: ElementoDeGaleria[]): MedioDeLa
 }
 
 export function pantallaDeVistaPrevia(
-  televisor: { id: string; nombre: string; sala: string; piso: string | null },
+  televisor: { id: string; nombre: string; sala: string; piso: number | null },
   diseno: DisenoDelTelevisor,
   contenido: ContenidoDelTelevisor,
   galeria: readonly ElementoDeGaleria[] | null,

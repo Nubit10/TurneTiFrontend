@@ -116,6 +116,7 @@ function filtrosEnPalabras(filtrado: FiltradoDelReporte): string {
   return [
     filtrado.servicio ? `Servicio: ${filtrado.servicio}` : '',
     filtrado.profesional ? `Profesional: ${filtrado.profesional}` : '',
+    filtrado.lugar ? `Sala: ${filtrado.lugar}` : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -133,7 +134,7 @@ function paraNombreDeArchivo(texto: string): string {
 
 function nombreDelArchivo(fechaDesde: string, fechaHasta: string, filtrado: FiltradoDelReporte): string {
   const rango = fechaDesde === fechaHasta ? fechaDesde : `${fechaDesde}_a_${fechaHasta}`
-  const quien = [filtrado.servicio, filtrado.profesional].filter(Boolean).map((t) => paraNombreDeArchivo(t ?? ''))
+  const quien = [filtrado.servicio, filtrado.profesional, filtrado.lugar].filter(Boolean).map((t) => paraNombreDeArchivo(t ?? ''))
   return ['reporte-turnos', ...quien, rango].filter(Boolean).join('-') + '.pdf'
 }
 
@@ -221,6 +222,8 @@ function dibujarTarjetasDelResumen(doc: jsPDF, resumen: ResumenDeTurnos, inicio:
 export interface FiltradoDelReporte {
   servicio?: string
   profesional?: string
+  /** "Piso 1" o "Piso 1, Sala de espera". */
+  lugar?: string
 }
 
 export async function generarReportePdf(params: {
@@ -285,14 +288,14 @@ export async function generarReportePdf(params: {
     startY: inicioDelDetalle,
     margin: { left: margen, right: margen },
     // El PACIENTE primero: es lo que se busca en el reporte.
-    head: [['Fecha', 'Paciente', 'Documento', 'Médico', 'Servicio', 'Consultorio', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atención', 'Estado']],
+    head: [['Fecha', 'Paciente', 'Documento', 'Médico', 'Servicio', 'Consultorio y sala', 'Procedimiento', 'Llegada', 'Llamado', 'Rellamados', 'Atención', 'Estado']],
     body: filas.map((fila) => [
       fechaCorta(fila.fecha),
       fila.paciente,
       fila.documento,
       fila.medico,
       fila.servicio,
-      fila.consultorio,
+      fila.sala ? `${fila.consultorio}\n${fila.sala}` : fila.consultorio,
       fila.procedimiento,
       horaCorta(fila.llegada),
       horaCorta(fila.llamado),
@@ -302,7 +305,7 @@ export async function generarReportePdf(params: {
       estadoDeLaFila(fila).normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
     ]),
     styles: { fontSize: 7.5, cellPadding: 4, overflow: 'linebreak' },
-    columnStyles: { 1: { cellWidth: 110, fontStyle: 'bold' }, 3: { cellWidth: 95 }, 6: { cellWidth: 90 } },
+    columnStyles: { 1: { cellWidth: 110, fontStyle: 'bold' }, 3: { cellWidth: 95 }, 5: { cellWidth: 80 }, 6: { cellWidth: 90 } },
     headStyles: { fillColor: [15, 23, 42], textColor: 255 },
     alternateRowStyles: { fillColor: [248, 250, 252] },
   })

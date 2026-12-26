@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Copy, DoorOpen, Gear, Hash, MagnifyingGlass, Plus } from '@phosphor-icons/react/dist/ssr'
+import { Armchair, Copy, DoorOpen, Gear, Hash, MagnifyingGlass, Plus } from '@phosphor-icons/react/dist/ssr'
 import FranjaDeAviso from '@/components/ui/FranjaDeAviso'
 import { Paginacion, usePaginacion } from '@/components/ui/Paginacion'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -34,6 +34,7 @@ import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeConsultorio, modulosDesdeBackend } from '@/lib/citas/backend'
 import { serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
+import { nombreDelPiso } from '@/lib/pantallas/pisos'
 import { salasDesdeElBackend, type Sala } from '@/lib/pantallas/salas-del-backend'
 import { consultoriosSinNumero, numerosRepetidos } from '@/lib/turnos/nombre-consultorio'
 import { NumerosQueFaltan } from '@/components/admin/NumerosQueFaltan'
@@ -46,15 +47,15 @@ import { BarraDeFiltros } from '@/components/admin/BarraDeFiltros'
 import { useValorConRetraso } from '@/lib/hooks'
 import ModalDelConsultorio, { type DatosDelConsultorio } from './ModalDelConsultorio'
 
-const COLUMNAS = ['Consultorio', 'Servicio', 'Médico en la jornada', 'Hoy', 'Estado']
+const COLUMNAS = ['Consultorio', 'Servicio', 'Sala de espera', 'Médico en la jornada', 'Hoy', 'Estado']
 
 const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consultorios ocupados' }
 
 export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
   const [todos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
-  // Con sus televisores: al crear se elige en cual sale; despues, en Televisores (SPEC-73).
-  const [salas, setSalas] = useState<Sala[]>([])
+  // Donde esperan sus pacientes (SPEC-74). null = no se pudieron leer.
+  const [salas, setSalas] = useState<Sala[] | null>(null)
   // Las ventanillas de admisiones se manejan solo en Ventanillas (SPEC-50).
   const modulos = useMemo(() => todos.filter((m) => !m.esVentanilla), [todos])
   const [cargando, setCargando] = useState(true)
@@ -65,6 +66,8 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
   const [aDesactivar, setADesactivar] = useState<Modulo | null>(null)
   const [desactivando, setDesactivando] = useState(false)
   const [asignandoNumeros, setAsignandoNumeros] = useState(false)
+  /** Los que creo la carga de la agenda y siguen sin sala: no salen en ningun televisor. */
+  const sinSala = useMemo(() => modulos.filter((m) => m.activo && !m.sala), [modulos])
   const repetidos = useMemo(() => numerosRepetidos(modulos), [modulos])
   const sinNumero = useMemo(
     () => consultoriosSinNumero(modulos, new Set(servicios.filter((s) => s.activo).map((s) => s.id))),
@@ -140,7 +143,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         pedir<unknown>(`${RUTA_SERVICIOS}?all=true`),
         pedir<unknown>(RUTA_SALAS).catch(() => null),
       ])
-      setSalas(r === null ? [] : salasDesdeElBackend(r))
+      setSalas(r === null ? null : salasDesdeElBackend(r))
       const lista = serviciosDesdeBackend(s)
       setModulos(ordenarModulos(modulosDesdeBackend(m), lista))
       setServicios(lista)
@@ -155,17 +158,25 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
     cargar()
   }, [cargar])
 
+  /** Tras crear una sala desde la ventana del consultorio, sin cerrarla. */
+  const releerSalas = useCallback(async () => {
+    const r = await pedir<unknown>(RUTA_SALAS).catch(() => null)
+    if (r !== null) setSalas(salasDesdeElBackend(r))
+  }, [])
+
   function abrirNuevo() {
+    if (salas === null) void releerSalas()
     setEditando(null)
     setAbierto(true)
   }
 
   function abrirEdicion(modulo: Modulo) {
+    if (salas === null) void releerSalas()
     setEditando(modulo)
     setAbierto(true)
   }
 
-  async function guardar({ televisorIds, nombreEnPantalla, ...datos }: DatosDelConsultorio) {
+  async function guardar({ nombreEnPantalla, ...datos }: DatosDelConsultorio) {
     setGuardando(true)
     try {
       if (editando) {
@@ -179,7 +190,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         // Todo en una peticion: si algo es invalido, no se crea nada.
         await pedir(RUTA_CONSULTORIOS, {
           method: 'POST',
-          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, nombreEnPantalla, televisorIds, activo: true }, true)),
+          body: JSON.stringify(cuerpoDeConsultorio({ ...datos, nombreEnPantalla, activo: true }, true)),
         })
         toast.success('Consultorio creado', datos.nombre)
       }
@@ -264,8 +275,18 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
         />
       </Card>
 
-      {sinNumero.length > 0 || repetidos.length > 0 ? (
+      {sinSala.length > 0 || sinNumero.length > 0 || repetidos.length > 0 ? (
         <div className="mb-5 space-y-3">
+          {sinSala.length > 0 ? (
+            <FranjaDeAviso
+              icono={Armchair}
+              cuenta={sinSala.length}
+              titulo={sinSala.length === 1 ? '1 consultorio no tiene sala de espera' : `${sinSala.length} consultorios no tienen sala de espera`}
+              descripcion="Sus llamados no salen en ningún televisor hasta que le elijas una."
+              elementos={sinSala.map((m) => m.nombre)}
+              accion={{ texto: sinSala.length === 1 ? 'Elegir su sala' : `Elegir la de ${sinSala[0].nombre}`, onClick: () => abrirEdicion(sinSala[0]) }}
+            />
+          ) : null}
           {sinNumero.length > 0 ? (
             <FranjaDeAviso
               icono={Hash}
@@ -364,6 +385,16 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
                       </td>
                       <td className="px-4 py-3 text-slate-600">{nombreServicio(modulo.servicioId)}</td>
                       <td className="px-4 py-3">
+                        {modulo.sala ? (
+                          <>
+                            <span className="block font-medium text-slate-700">{modulo.sala.nombre}</span>
+                            <span className="block text-xs text-slate-500">{nombreDelPiso(modulo.sala.piso)}</span>
+                          </>
+                        ) : (
+                          <span className={modulo.activo ? 'font-medium text-amber-800' : 'text-slate-400'}>Sin sala</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
                         <CeldaMedicoDeLaJornada
                           medicos={medicos}
                           cargando={ocupantes === null}
@@ -407,6 +438,7 @@ export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDe
           modulos={modulos}
           servicios={servicios}
           salas={salas}
+          alCrearSala={releerSalas}
           guardando={guardando}
           ocupantes={ocupantes}
           errorDeOcupacion={errorDelDia}

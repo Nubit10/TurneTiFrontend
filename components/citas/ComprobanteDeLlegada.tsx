@@ -11,7 +11,7 @@
  * mientras se registraba") tambien, para que se vea como quedo.
  */
 import { useCallback, useState } from 'react'
-import { CheckCircle, Clock, Info, MapPin, Stethoscope, UsersThree, Warning } from '@phosphor-icons/react/dist/ssr'
+import { Armchair, CheckCircle, Clock, Info, MapPin, Stethoscope, UsersThree, Warning } from '@phosphor-icons/react/dist/ssr'
 import Modal from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -121,6 +121,7 @@ function VentanaDelComprobante({
           </div>
 
           <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-sm">
+            {c.dondeEspera ? <Fila icono={Armchair} etiqueta="Sala de espera" valor={c.dondeEspera} /> : null}
             {consultorio || c.profesional ? <Fila icono={MapPin} etiqueta="Consultorio" valor={consultorio ?? 'Se indica en la pantalla'} /> : null}
             {c.profesional ? (
               <Fila icono={Stethoscope} etiqueta="Médico" valor={c.profesional} detalle={c.servicio} />
@@ -154,8 +155,8 @@ function Fila({
         {etiqueta}
       </dt>
       <dd className="min-w-0 text-right">
-        <span className="block truncate font-semibold tabular-nums text-slate-900">{valor}</span>
-        {detalle ? <span className="block truncate text-xs font-medium text-slate-500">{detalle}</span> : null}
+        <span className="block break-words font-semibold tabular-nums text-slate-900">{valor}</span>
+        {detalle ? <span className="block break-words text-xs font-medium text-slate-500">{detalle}</span> : null}
       </dd>
     </div>
   )
