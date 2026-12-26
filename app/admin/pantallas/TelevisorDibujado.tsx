@@ -197,7 +197,8 @@ interface PropsDeTarjeta {
 export default function TarjetaDelTelevisor({ televisor, chips, aviso, muestras, alAbrir, alVincularAparato }: PropsDeTarjeta) {
   return (
     <div className="group flex h-full w-full flex-col gap-2.5 rounded-2xl border border-borde bg-superficie p-3 shadow-sm transition hover:border-slate-300 hover:shadow-md">
-      {chips ? <div className="flex flex-wrap items-start justify-between gap-1.5">{chips}</div> : null}
+      {/* Montados sobre el borde de arriba: medio chip queda por fuera de la tarjeta. */}
+      {chips ? <div className="-mx-5 -mt-6 flex flex-wrap items-start justify-between gap-1">{chips}</div> : null}
       <button
         type="button"
         onClick={alAbrir}

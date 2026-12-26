@@ -35,8 +35,8 @@ export default function ChipDeSala({ nombre, enTelevisor = false, arrastrando = 
         alSoltarlo()
       }}
       className={cn(
-        'inline-flex max-w-full cursor-grab items-stretch overflow-hidden rounded-2xl border text-[13px] font-semibold leading-5 transition active:cursor-grabbing',
-        enTelevisor ? 'border-violet-700 bg-violet-600 text-white shadow-sm' : 'border-violet-300 bg-violet-50 text-violet-900',
+        'inline-flex max-w-full cursor-grab items-stretch overflow-hidden rounded-xl border font-semibold leading-4 transition active:cursor-grabbing',
+        enTelevisor ? 'border-violet-700 bg-violet-600 text-[11px] text-white shadow-md shadow-violet-900/20' : 'border-violet-300 bg-violet-50 text-xs text-violet-900',
         arrastrando && 'opacity-40',
       )}
     >
@@ -45,12 +45,14 @@ export default function ChipDeSala({ nombre, enTelevisor = false, arrastrando = 
         onClick={alTocar}
         title={`Editar ${nombre}`}
         className={cn(
-          'inline-flex min-h-9 min-w-0 cursor-[inherit] items-center gap-1.5 py-1 pl-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset',
-          alQuitar ? 'pr-1.5' : 'pr-3',
+          'inline-flex min-w-0 cursor-[inherit] items-center gap-1 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset',
+          // Con el dedo, un poco más alto que con el mouse.
+          enTelevisor ? 'min-h-6 py-0.5 pl-2 [@media(pointer:coarse)]:min-h-8' : 'min-h-7 py-1 pl-2.5 [@media(pointer:coarse)]:min-h-9',
+          alQuitar ? 'pr-1.5' : 'pr-2.5',
           enTelevisor ? 'hover:bg-violet-700 focus-visible:ring-white/70' : 'hover:bg-violet-100 focus-visible:ring-violet-500/50',
         )}
       >
-        <Armchair size={15} weight="fill" className="shrink-0" aria-hidden />
+        <Armchair size={enTelevisor ? 12 : 14} weight="fill" className="shrink-0" aria-hidden />
         <span className="min-w-0 break-words">{nombre}</span>
       </button>
       {alQuitar ? (
@@ -59,9 +61,9 @@ export default function ChipDeSala({ nombre, enTelevisor = false, arrastrando = 
           onClick={alQuitar.hacer}
           aria-label={alQuitar.texto}
           title={alQuitar.texto}
-          className="grid w-8 shrink-0 cursor-pointer place-items-center border-l border-white/25 outline-none transition-colors hover:bg-violet-800 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white/70"
+          className="grid w-6 shrink-0 [@media(pointer:coarse)]:w-8 cursor-pointer place-items-center border-l border-white/25 outline-none transition-colors hover:bg-violet-800 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white/70"
         >
-          <X size={12} weight="bold" aria-hidden />
+          <X size={10} weight="bold" aria-hidden />
         </button>
       ) : null}
     </span>

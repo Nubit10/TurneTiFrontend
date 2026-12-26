@@ -39,6 +39,8 @@ a otra. El televisor dice la ventanilla y lo que hace.
   arrastrándola desde el que ya la muestra; no se quita del primero.
 - La × del chip en un televisor deja de mostrar la sala ahí. No se ofrece si es la única sala de un televisor de
   turnos: se quedaría vacío.
+- En el televisor el chip es pequeño (letra de 11 px) y va montado sobre la esquina de arriba, medio por fuera de la
+  tarjeta (corrección del dueño, 25-dic-2026).
 - «Salas de espera» solo aparece si hay alguna sin televisor.
 - Arrastrar es una ayuda, nunca la única forma.
 - Las salas ya no se ordenan arrastrándolas: arrastrar un chip lo pone en un televisor.

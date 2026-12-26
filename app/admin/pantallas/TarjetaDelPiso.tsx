@@ -108,7 +108,8 @@ export default function TarjetaDelPiso(props: Props) {
         ) : null}
         <div>
           <Titulo>Televisores</Titulo>
-          <ul className="flex flex-wrap gap-4">
+          {/* El aire de arriba y entre filas es para los chips que salen de cada tarjeta. */}
+          <ul className="flex flex-wrap gap-x-5 gap-y-8 pt-3">
             {televisores.map((t) => (
               <TelevisorArrastrable key={t.id} {...props} televisor={t} />
             ))}
