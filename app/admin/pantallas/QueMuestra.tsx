@@ -4,6 +4,9 @@
  * Qué muestra un televisor (SPEC-74): una o varias salas de espera de su piso.
  * Es la misma lista al vincularlo y al configurarlo. Debajo de cada sala van
  * los consultorios y las ventanillas que llaman en ella, para saber qué se verá.
+ *
+ * Las salas se crean en su piso, no aquí (SPEC-75); solo si el piso elegido no
+ * tiene ninguna se ofrece crear la primera, para no dejar el vínculo a medias.
  */
 import { useMemo, useState } from 'react'
 import { Plus, WarningCircle } from '@phosphor-icons/react'
@@ -57,10 +60,11 @@ export default function QueMuestra({ salas, piso, valor, onChange, publicidad = 
             )
           })}
         </ul>
-      ) : null}
-      <Button type="button" size="sm" variant="secondary" onClick={() => setCreando(true)}>
-        <Plus size={14} weight="bold" aria-hidden /> Nueva sala en el {nombreDelPiso(piso)}
-      </Button>
+      ) : (
+        <Button type="button" size="sm" variant="secondary" onClick={() => setCreando(true)}>
+          <Plus size={14} weight="bold" aria-hidden /> Crear la primera sala del {nombreDelPiso(piso)}
+        </Button>
+      )}
       {creando ? (
         <VentanaDeSala
           pisoInicial={piso}

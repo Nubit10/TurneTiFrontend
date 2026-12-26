@@ -1,7 +1,7 @@
 /**
  * Backend de mentira de Admisiones (SPEC-39), solo para `/muestra-admisiones`
  * en desarrollo. Va encima de `instalarBackendDePrueba`: responde
- * `/api/admissions/*`, `/api/users*`, `/api/desks/*`, `POST /api/rooms/:id/desks`
+ * `/api/admissions/*`, `/api/desk-functions*`, `/api/users*`, `/api/desks/*`, `POST /api/rooms/:id/desks`
  * y le agrega las ventanillas a `GET /api/rooms`. Vive en memoria; se reinicia al
  * recargar. Un registro nuevo llega solo cada 30 s para ver la fila moverse.
  */
@@ -22,7 +22,10 @@ interface Persona {
   lastName: string
   status: Estado
   roomId: string
+  /** Donde la llamaron. */
   deskId: string | null
+  /** A cual la mandaron (SPEC-75); null = a cualquiera de su sala. */
+  assignedDeskId: string | null
   arrivedAt: string
   calledAt: string | null
   timesCalled: number
@@ -38,7 +41,14 @@ interface Puesto {
   number: number
   isActive: boolean
   busyBy: { userId: string; name: string } | null
+  functionIds: string[]
 }
+
+let funciones = [
+  { id: 'f-1', name: 'Reclamar resultados' },
+  { id: 'f-2', name: 'Admisionar' },
+  { id: 'f-3', name: 'Entrega de medicamentos de alto costo' },
+]
 
 const SALAS = [
   { id: 'sala-4', name: 'Laboratorio clínico y toma de muestras', floor: 2 },
@@ -46,9 +56,9 @@ const SALAS = [
 ]
 
 let puestos: Puesto[] = [
-  { id: 'p-1', roomId: 'sala-4', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null },
-  { id: 'p-2', roomId: 'sala-4', name: 'Ventanilla 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' } },
-  { id: 'p-3', roomId: 'sala-1', name: 'Ventanilla 3', number: 3, isActive: true, busyBy: null },
+  { id: 'p-1', roomId: 'sala-4', name: 'Ventanilla 1', number: 1, isActive: true, busyBy: null, functionIds: ['f-1'] },
+  { id: 'p-2', roomId: 'sala-4', name: 'Ventanilla 2', number: 2, isActive: true, busyBy: { userId: 'u-ana', name: 'Ana' }, functionIds: ['f-2', 'f-3'] },
+  { id: 'p-3', roomId: 'sala-1', name: 'Ventanilla 3', number: 3, isActive: true, busyBy: null, functionIds: [] },
 ]
 
 const PORTERO = { id: 'u-pedro', name: 'Pedro', role: 'PORTER' as const }
@@ -67,19 +77,20 @@ let personas: Persona[] = [
   status: 'WAITING' as Estado,
   roomId: 'sala-4',
   deskId: null,
+  assignedDeskId: ['p-1', 'p-2', 'p-1', null][i],
   arrivedAt: minutos(m as number),
   calledAt: null,
   timesCalled: 0,
   registeredBy: PORTERO,
 }))
 personas.unshift({
-  id: 'a-2', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-4', deskId: 'p-1',
+  id: 'a-2', firstName: 'Juan', lastName: 'Pérez', status: 'CALLED', roomId: 'sala-4', deskId: 'p-1', assignedDeskId: 'p-1',
   arrivedAt: minutos(19), calledAt: minutos(2), timesCalled: 1, registeredBy: PORTERO,
 })
 
 personas.push(
-  { id: 'a-90', firstName: 'Elena', lastName: 'Mora', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', arrivedAt: minutos(50), calledAt: minutos(30), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(25), referral: { ticketId: 'c-90', status: 'CALLED', office: { id: 'of-1', name: 'CONS 01' }, professional: { id: 'd-1', name: 'Dr. Mora' } } },
-  { id: 'a-91', firstName: 'Raúl', lastName: 'Pineda', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', arrivedAt: minutos(45), calledAt: minutos(22), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(18), referral: null },
+  { id: 'a-90', firstName: 'Elena', lastName: 'Mora', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', assignedDeskId: 'p-1', arrivedAt: minutos(50), calledAt: minutos(30), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(25), referral: { ticketId: 'c-90', status: 'CALLED', office: { id: 'of-1', name: 'CONS 01' }, professional: { id: 'd-1', name: 'Dr. Mora' } } },
+  { id: 'a-91', firstName: 'Raúl', lastName: 'Pineda', status: 'ATTENDED', roomId: 'sala-4', deskId: 'p-1', assignedDeskId: 'p-1', arrivedAt: minutos(45), calledAt: minutos(22), timesCalled: 1, registeredBy: PORTERO, closedAt: minutos(18), referral: null },
 )
 
 /**
@@ -135,11 +146,22 @@ function conLoGuardado(u: UsuarioDePrueba, cuerpo: Record<string, unknown>): Usu
 
 const nombre = (p: Persona) => `${p.firstName} ${p.lastName}`
 const salaDe = (id: string) => SALAS.find((s) => s.id === id) ?? null
-const enEspera = (roomId: string) =>
-  personas.filter((p) => p.roomId === roomId && p.status === 'WAITING').sort((a, b) => a.arrivedAt.localeCompare(b.arrivedAt))
+const enEspera = (roomId: string, deskId?: string) =>
+  personas
+    .filter((p) => p.roomId === roomId && p.status === 'WAITING' && (deskId === undefined || p.assignedDeskId === null || p.assignedDeskId === deskId))
+    .sort((a, b) => a.arrivedAt.localeCompare(b.arrivedAt))
+
+const conNumero = (d: Puesto | undefined) => (d ? { id: d.id, name: d.name, number: d.number } : null)
+const loQueHace = (d: Puesto) => funciones.filter((f) => d.functionIds.includes(f.id))
+const activasDe = (roomId: string) => puestos.filter((d) => d.roomId === roomId && d.isActive)
+
+/** Moverla, apagarla o borrarla: quienes la esperan pasan a cualquiera de su sala. */
+function soltar(deskId: string) {
+  for (const p of personas) if (p.assignedDeskId === deskId && p.status === 'WAITING') p.assignedDeskId = null
+}
 
 function ticket(p: Persona) {
-  const fila = enEspera(p.roomId)
+  const fila = enEspera(p.roomId, p.assignedDeskId ?? undefined)
   const desk = puestos.find((d) => d.id === p.deskId)
   const hasta = p.calledAt ?? new Date().toISOString()
   return {
@@ -149,7 +171,8 @@ function ticket(p: Persona) {
     name: nombre(p),
     status: p.status,
     room: salaDe(p.roomId),
-    desk: desk ? { id: desk.id, name: desk.name, number: desk.number } : null,
+    desk: conNumero(desk),
+    assignedDesk: conNumero(puestos.find((d) => d.id === p.assignedDeskId)),
     arrivedAt: p.arrivedAt,
     waitingMinutes: Math.max(0, Math.floor((Date.parse(hasta) - Date.parse(p.arrivedAt)) / 60_000)),
     position: p.status === 'WAITING' ? fila.findIndex((x) => x.id === p.id) + 1 : null,
@@ -184,9 +207,9 @@ function escritorio(deskId: string, url: URL) {
   const libre = url.searchParams.get('libre') === '1'
   return {
     room: salaDe(desk.roomId),
-    desk: { id: desk.id, name: desk.name, number: desk.number },
+    desk: { ...conNumero(desk), functions: loQueHace(desk) },
     open: abiertaDe(deskId) ? ticket(abiertaDe(deskId)!) : null,
-    waiting: enEspera(desk.roomId).map(ticket),
+    waiting: enEspera(desk.roomId, desk.id).map(ticket),
     attendedToday: personas.filter((p) => p.roomId === desk.roomId && p.status === 'ATTENDED').length + 11,
     recent: personas
       .filter((p) => p.deskId === deskId && p.status === 'ATTENDED')
@@ -228,7 +251,7 @@ export function instalarAdmisionesDePrueba() {
     const [firstName, lastName] = nuevos[consecutivo % nuevos.length]
     personas.push({
       id: `a-${consecutivo}`, firstName, lastName, status: 'WAITING', roomId: 'sala-4',
-      deskId: null, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
+      deskId: null, assignedDeskId: consecutivo % 2 ? 'p-1' : 'p-2', arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
     })
     consecutivo += 1
   }, 30_000)
@@ -245,7 +268,7 @@ export function instalarAdmisionesDePrueba() {
       const datos = (await r.json()) as { rooms?: { id: string }[] }
       const rooms = (datos.rooms ?? []).map((room) => ({
         ...room,
-        desks: puestos.filter((d) => d.roomId === room.id).map(({ roomId: _r, ...d }) => d),
+        desks: puestos.filter((d) => d.roomId === room.id).map(({ roomId: _r, functionIds: _f, ...d }) => ({ assignedTo: null, ...d, functions: loQueHace(puestos.find((x) => x.id === d.id)!), waiting: enEspera(room.id, d.id).length, inUse: d.busyBy !== null })),
         admissionsWaiting: enEspera(room.id).length,
       }))
       return json({ ...datos, rooms })
@@ -253,15 +276,33 @@ export function instalarAdmisionesDePrueba() {
 
     const deskDeSala = ruta.match(/^\/api\/rooms\/([^/]+)\/desks$/)
     const puestoId = ruta.match(/^\/api\/desks\/([^/]+)$/)?.[1]
-    const esNuestra = ruta.startsWith('/api/admissions') || ruta.startsWith('/api/users') || deskDeSala || puestoId
+    const funcionId = ruta.match(/^\/api\/desk-functions(?:\/([^/]+))?$/)
+    const esNuestra = funcionId || ruta.startsWith('/api/admissions') || ruta.startsWith('/api/users') || deskDeSala || puestoId
     if (!esNuestra) return anterior(entrada, init)
     await new Promise((r) => setTimeout(r, 200))
     const cuerpo = await cuerpoDe(init)
 
+    if (funcionId) {
+      const como = (f: { id: string; name: string }) => ({ ...f, desks: puestos.filter((d) => d.functionIds.includes(f.id)).length })
+      if (metodo === 'GET') return json(funciones.map(como))
+      const suya = funciones.find((f) => f.id === funcionId[1])
+      if (metodo !== 'POST' && !suya) return error(404, 'Esa función no existe.')
+      if (metodo === 'DELETE') {
+        funciones = funciones.filter((f) => f !== suya)
+        for (const d of puestos) d.functionIds = d.functionIds.filter((id) => id !== funcionId[1])
+        return new Response(null, { status: 204 })
+      }
+      const name = String(cuerpo.name ?? '').trim()
+      if (funciones.some((f) => f !== suya && f.name.toLowerCase() === name.toLowerCase())) return error(400, `Ya existe la función «${name}».`)
+      if (suya) suya.name = name
+      else funciones.push({ id: `f-${Date.now()}`, name })
+      return json(como(suya ?? funciones[funciones.length - 1]), suya ? 200 : 201)
+    }
+
     if (deskDeSala && metodo === 'POST') {
       const number = Number(cuerpo.number)
       if (puestos.some((d) => d.isActive && d.number === number)) return error(400, `Ya hay una ventanilla con el número ${number}. Elige otro.`)
-      puestos.push({ id: `p-${Date.now()}`, roomId: decodeURIComponent(deskDeSala[1]), name: (cuerpo.name as string) || `Ventanilla ${number}`, number, isActive: true, busyBy: null })
+      puestos.push({ id: `p-${Date.now()}`, roomId: decodeURIComponent(deskDeSala[1]), name: (cuerpo.name as string) || `Ventanilla ${number}`, number, isActive: true, busyBy: null, functionIds: (cuerpo.functionIds as string[]) ?? [] })
       return json({ room: {} }, 201)
     }
     if (puestoId) {
@@ -269,8 +310,12 @@ export function instalarAdmisionesDePrueba() {
       if (!d) return error(404, 'Esa ventanilla no existe.')
       if (metodo === 'DELETE') {
         if (d.busyBy) return error(409, 'Esa ventanilla está atendiendo a alguien.')
+        soltar(d.id)
         puestos = puestos.filter((x) => x.id !== puestoId)
-      } else Object.assign(d, cuerpo)
+      } else {
+        if (cuerpo.isActive === false || (cuerpo.roomId && cuerpo.roomId !== d.roomId)) soltar(d.id)
+        Object.assign(d, cuerpo)
+      }
       return json({ room: {} })
     }
 
@@ -295,8 +340,9 @@ export function instalarAdmisionesDePrueba() {
 
     if (ruta === '/api/admissions/rooms') {
       const lista = SALAS.map((s) => {
-        const suyas = puestos.filter((d) => d.roomId === s.id && d.isActive)
-        return { ...s, waiting: enEspera(s.id).length, desksActive: suyas.length, desksInUse: suyas.filter((d) => d.busyBy).length, mine: false }
+        const suyas = activasDe(s.id)
+        const desks = suyas.map((d) => ({ ...conNumero(d), functions: loQueHace(d), waiting: enEspera(s.id, d.id).length, inUse: d.busyBy !== null, assignedTo: null }))
+        return { ...s, waiting: enEspera(s.id).length, desksActive: suyas.length, desksInUse: suyas.filter((d) => d.busyBy).length, mine: false, desks }
       })
       return json(lista.map((s) => ({ ...s, suggested: s.id === menosLlena() })))
     }
@@ -306,7 +352,7 @@ export function instalarAdmisionesDePrueba() {
           ...s,
           waiting: enEspera(s.id).length,
           mine: false,
-          desks: puestos.filter((d) => d.roomId === s.id && d.isActive).map((d) => ({ id: d.id, name: d.name, number: d.number, busyBy: d.busyBy, openBy: d.id === 'p-3' ? { userId: 'u-luz', name: 'Luz' } : null, mine: false })),
+          desks: activasDe(s.id).map((d) => ({ ...conNumero(d), functions: loQueHace(d), waiting: enEspera(s.id, d.id).length, busyBy: d.busyBy, openBy: d.id === 'p-3' ? { userId: 'u-luz', name: 'Luz' } : null, mine: false })),
         })),
       )
     }
@@ -317,18 +363,19 @@ export function instalarAdmisionesDePrueba() {
       const firstName = capitalizar(String(cuerpo.firstName ?? ''))
       const lastName = capitalizar(String(cuerpo.lastName ?? ''))
       if (!firstName) return error(400, 'Escribe el nombre.')
-      if (typeof cuerpo.roomId !== 'string') return error(400, 'Elige a qué sala va.')
-      const roomId = cuerpo.roomId
+      const desk = puestos.find((d) => d.id === cuerpo.deskId && d.isActive)
+      if (!desk) return error(400, 'Elige a qué ventanilla va.')
+      const roomId = desk.roomId
       const ya = personas.find((p) => p.roomId === roomId && ['WAITING', 'CALLED'].includes(p.status) && nombre(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase())
       if (ya && !cuerpo.confirmDuplicate) return error(409, `${nombre(ya)} ya está esperando.`, { code: 'already_waiting', ticket: ticket(ya) })
       const p: Persona = {
         id: `a-${consecutivo++}`, firstName, lastName, status: 'WAITING', roomId,
-        deskId: null, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
+        deskId: null, assignedDeskId: desk.id, arrivedAt: new Date().toISOString(), calledAt: null, timesCalled: 0, registeredBy: PORTERO,
       }
       personas.push(p)
-      return json({ ticket: ticket(p), ahead: enEspera(p.roomId).length - 1 }, 201)
+      return json({ ticket: ticket(p), ahead: enEspera(p.roomId, desk.id).length - 1 }, 201)
     }
-    if (ruta === '/api/admissions/next') return llamar(String(cuerpo.officeId), enEspera(puestos.find((d) => d.id === cuerpo.officeId)?.roomId ?? '')[0], (cuerpo.openTicketId as string | null) ?? null)
+    if (ruta === '/api/admissions/next') return llamar(String(cuerpo.officeId), enEspera(puestos.find((d) => d.id === cuerpo.officeId)?.roomId ?? '', String(cuerpo.officeId))[0], (cuerpo.openTicketId as string | null) ?? null)
 
     const accion = ruta.match(/^\/api\/admissions\/tickets\/([^/]+)(?:\/([a-z]+))?$/)
     if (accion) {
@@ -361,7 +408,11 @@ export function instalarAdmisionesDePrueba() {
           if (p.status !== 'WAITING') return error(409, 'Esta persona ya fue llamada: no se puede cambiar.')
           if (cuerpo.firstName) p.firstName = capitalizar(String(cuerpo.firstName))
           if (cuerpo.lastName) p.lastName = capitalizar(String(cuerpo.lastName))
-          if (cuerpo.roomId) p.roomId = String(cuerpo.roomId)
+          if (cuerpo.deskId) {
+            const desk = puestos.find((d) => d.id === cuerpo.deskId && d.isActive)
+            if (!desk) return error(400, 'Esa ventanilla ya no está disponible.')
+            Object.assign(p, { roomId: desk.roomId, assignedDeskId: desk.id })
+          }
           return json({ ticket: ticket(p) })
       }
     }

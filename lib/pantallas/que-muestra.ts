@@ -69,6 +69,39 @@ export const NO_MUESTRA_NADA = 'Ninguna sala'
 export const loQueMuestraEnPalabras = (salaIds: readonly string[], salas: readonly { id: string; nombre: string }[]): string =>
   enumerar(salas.filter((s) => salaIds.includes(s.id)).map((s) => s.nombre)) || NO_MUESTRA_NADA
 
+// --- El chip de la sala (SPEC-75) -------------------------------------------------------------
+
+interface LoQueMuestraUnTelevisor {
+  id: string
+  piso: number
+  salaIds: readonly string[]
+  publicidad: boolean
+}
+
+/** Las salas cuyo chip va en ese televisor, en el orden del piso. Uno de publicidad no muestra turnos. */
+export const salasDelTelevisor = <T extends { id: string }>(televisor: Pick<LoQueMuestraUnTelevisor, 'salaIds' | 'publicidad'>, salas: readonly T[]): T[] =>
+  televisor.publicidad ? [] : salas.filter((s) => televisor.salaIds.includes(s.id))
+
+/** Las que ningún televisor muestra: su chip se queda en «Salas de espera». */
+export const salasSinTelevisor = <T extends { id: string }>(salas: readonly T[], televisores: readonly LoQueMuestraUnTelevisor[]): T[] =>
+  salas.filter((s) => !televisores.some((t) => !t.publicidad && t.salaIds.includes(s.id)))
+
+/** Se puede soltar en un televisor de su piso, con turnos, que todavía no la muestra. */
+export const cabeEnElTelevisor = (sala: { id: string; piso: number }, televisor: LoQueMuestraUnTelevisor): boolean =>
+  televisor.piso === sala.piso && !televisor.publicidad && !televisor.salaIds.includes(sala.id)
+
+/** Es la única que muestra: sin ella, el televisor se queda sin turnos que mostrar. */
+export const esLaUnicaDelTelevisor = (salaId: string, televisor: LoQueMuestraUnTelevisor): boolean =>
+  !televisor.publicidad && televisor.salaIds.length === 1 && televisor.salaIds[0] === salaId
+
+/** Por qué no se puede eliminar una sala; null = se puede. */
+export function porQueNoSeElimina(sala: LoQueHayEnLaSala & { id: string }, televisores: readonly (LoQueMuestraUnTelevisor & { nombre: string })[]): string | null {
+  if (lugaresDeLaSala(sala).length) return 'Para eliminarla, primero pasa sus consultorios y ventanillas a otra sala.'
+  const solos = televisores.filter((t) => esLaUnicaDelTelevisor(sala.id, t)).map((t) => t.nombre)
+  if (!solos.length) return null
+  return `Para eliminarla, primero ponle otra sala a ${enumerar(solos)}: solo ${solos.length === 1 ? 'muestra' : 'muestran'} esta.`
+}
+
 /** Al vincular un televisor: con una sola sala en el piso, esa; con varias, las que todavia no salen en ninguno. */
 export function salasDeEntrada(salasDelPiso: readonly SalaDeUnPiso[]): string[] {
   return (salasDelPiso.length === 1 ? salasDelPiso : salasDelPiso.filter((s) => s.seVeEn.length === 0)).map((s) => s.id)

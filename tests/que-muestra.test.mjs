@@ -3,15 +3,20 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 const {
+  cabeEnElTelevisor,
   cambiarSala,
   consultoriosDelCatalogo,
   enumerar,
   errorDeLasSalas,
+  esLaUnicaDelTelevisor,
   loQueHayEnPalabras,
   loQueMuestraEnPalabras,
+  porQueNoSeElimina,
   salaDeEntrada,
   salasDeEntrada,
   salasDelPiso,
+  salasDelTelevisor,
+  salasSinTelevisor,
 } = await import('@/lib/pantallas/que-muestra')
 
 const SALAS = [
@@ -67,4 +72,28 @@ test('marcar y quitar solo deja salas del piso, en su orden', () => {
   const delPiso = salasDelPiso(SALAS, 1)
   assert.deepEqual(cambiarSala(['r2'], 'r1', true, delPiso), ['r1', 'r2'])
   assert.deepEqual(cambiarSala(['r1', 'r2', 'r3'], 'r1', false, delPiso), ['r2'], 'la de otro piso no se cuela')
+})
+
+test('SPEC-75: el chip va en los televisores que muestran la sala y, si ninguno, arriba', () => {
+  const tv = (id, salaIds, mas = {}) => ({ id, nombre: id, piso: 1, salaIds, publicidad: false, ...mas })
+  const uno = tv('TV 1', ['r2', 'r1'])
+  const anuncios = tv('Anuncios', ['r2'], { publicidad: true })
+  const delPiso = salasDelPiso(SALAS, 1)
+  assert.deepEqual(salasDelTelevisor(uno, delPiso).map((s) => s.id), ['r1', 'r2'], 'en el orden del piso')
+  assert.deepEqual(salasDelTelevisor(anuncios, delPiso), [])
+  assert.deepEqual(salasSinTelevisor(delPiso, [tv('TV 1', ['r1']), anuncios]).map((s) => s.id), ['r2'], 'el de publicidad no cuenta')
+  assert.equal(cabeEnElTelevisor(SALAS[1], tv('TV 1', ['r1'])), true)
+  assert.equal(cabeEnElTelevisor(SALAS[0], tv('TV 1', ['r1'])), false, 'ya la muestra')
+  assert.equal(cabeEnElTelevisor(SALAS[2], uno), false, 'de otro piso')
+  assert.equal(cabeEnElTelevisor(SALAS[0], anuncios), false, 'sin turnos')
+  assert.equal(esLaUnicaDelTelevisor('r1', tv('TV 1', ['r1'])), true)
+  assert.equal(esLaUnicaDelTelevisor('r1', uno), false)
+})
+
+test('SPEC-75: por que no se puede eliminar una sala', () => {
+  const vacia = { id: 'r1', consultorios: [], puestos: [{ nombre: 'Ventanilla 9', activo: false }] }
+  const tv = (nombre, salaIds) => ({ id: nombre, nombre, piso: 1, salaIds, publicidad: false })
+  assert.equal(porQueNoSeElimina(vacia, [tv('TV 1', ['r1', 'r2'])]), null)
+  assert.match(porQueNoSeElimina({ ...vacia, consultorios: [{ nombre: 'Consultorio 1' }] }, []), /pasa sus consultorios y ventanillas/)
+  assert.match(porQueNoSeElimina(vacia, [tv('TV 1', ['r1']), tv('TV 2', ['r1'])]), /ponle otra sala a TV 1 y TV 2: solo muestran esta/)
 })

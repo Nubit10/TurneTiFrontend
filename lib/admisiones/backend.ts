@@ -9,6 +9,7 @@
 import { horaLegible } from '@/lib/consultorio/vista-del-medico'
 import type { EventoTurno } from '@/lib/contratos/eventos-en-vivo'
 import { pisoDesdeElBackend, pisoYSala } from '@/lib/pantallas/pisos'
+import { funcionesDesdeBackend, type FuncionDeVentanilla } from './funciones'
 
 type Objeto = Record<string, unknown>
 
@@ -50,7 +51,10 @@ export interface PersonaEnAdmision {
   nombreCompleto: string
   estado: EstadoDeAdmision
   sala: LugarDeAdmision | null
+  /** Donde la llamaron. */
   puesto: PuestoDeAdmision | null
+  /** A cual la mandaron (SPEC-75); null = a cualquiera de su sala. */
+  ventanilla: PuestoDeAdmision | null
   llegoEn: string
   minutosEsperando: number
   /** 1 = la siguiente; null si ya no espera. */
@@ -128,6 +132,7 @@ export function personaDesdeBackend(v: unknown): PersonaEnAdmision | null {
     estado,
     sala: lugarDesdeBackend(v.room),
     puesto: puestoDesdeBackend(v.desk),
+    ventanilla: puestoDesdeBackend(v.assignedDesk),
     llegoEn: texto(v.arrivedAt) ?? '',
     minutosEsperando: Math.max(0, entero(v.waitingMinutes) ?? 0),
     posicion: entero(v.position),
@@ -173,6 +178,9 @@ export function estadoEnPalabras(p: PersonaEnAdmision): string {
 /** "Piso 1, Laboratorio": a donde va, para decirlo en grande. */
 export const lugarEnGrande = (sala: LugarDeAdmision | null): string => (sala && pisoYSala(sala.piso, sala.nombre)) || 'Sin sala'
 
+/** "Piso 1, Laboratorio · Ventanilla 2", en una linea. */
+export const lugarYVentanilla = (p: Pick<PersonaEnAdmision, 'sala' | 'ventanilla'>): string => [lugarEnGrande(p.sala), p.ventanilla?.nombre].filter(Boolean).join(' · ')
+
 /** Cuantas personas tiene delante quien se acaba de registrar. */
 export function colaEnPalabras(antes: number): string {
   if (antes <= 0) return 'Es la siguiente.'
@@ -188,7 +196,7 @@ export function horaCorta(iso: string): string {
 
 /** La pregunta del 409 `already_waiting`. */
 export function preguntaDeRepetido(p: PersonaEnAdmision): string {
-  const donde = p.sala ? ` en ${p.sala.nombre}` : ''
+  const donde = p.sala ? ` en ${p.sala.nombre}${p.ventanilla ? `, ${p.ventanilla.nombre}` : ''}` : ''
   const hora = horaCorta(p.llegoEn)
   const desde = hora ? ` desde las ${hora}` : ''
   const como = p.estado === 'esperando' ? 'ya está esperando' : 'ya está siendo atendido'
@@ -237,8 +245,25 @@ export interface SalaParaRegistrar extends LugarDeAdmision {
   puestosAtendiendo: number
   /** La sala de la cuenta. */
   mia: boolean
-  /** La que conviene, segun la API: la de la cuenta o la menos llena. */
-  sugerida: boolean
+  /** Sus ventanillas activas (SPEC-75); null = una API anterior, que solo sabe de salas. */
+  ventanillas: VentanillaParaRegistrar[] | null
+}
+
+/** Una ventanilla a la que se puede mandar a la persona: cada una tiene su fila. */
+export interface VentanillaParaRegistrar extends PuestoDeAdmision {
+  funciones: FuncionDeVentanilla[]
+  esperando: number
+  /** Alguien la esta usando ahora. */
+  atendiendo: boolean
+}
+
+function ventanillasParaRegistrar(v: unknown): VentanillaParaRegistrar[] | null {
+  if (!Array.isArray(v)) return null
+  return lista(v, (d) => {
+    const puesto = puestoDesdeBackend(d)
+    if (!puesto || !esObjeto(d)) return null
+    return { ...puesto, funciones: funcionesDesdeBackend(d.functions), esperando: Math.max(0, entero(d.waiting) ?? 0), atendiendo: d.inUse === true }
+  }).sort((a, b) => a.numero - b.numero)
 }
 
 export function salasParaRegistrarDesdeBackend(v: unknown): SalaParaRegistrar[] {
@@ -251,7 +276,7 @@ export function salasParaRegistrarDesdeBackend(v: unknown): SalaParaRegistrar[] 
       puestosActivos: Math.max(0, entero(x.desksActive) ?? 0),
       puestosAtendiendo: Math.max(0, entero(x.desksInUse) ?? 0),
       mia: x.mine === true,
-      sugerida: x.suggested === true,
+      ventanillas: ventanillasParaRegistrar(x.desks),
     }
   })
 }
@@ -265,9 +290,31 @@ export function salaSinPreguntar(salas: readonly Pick<SalaParaRegistrar, 'id' | 
   return elegida?.id ?? null
 }
 
-/** «Recomendada» (la que la API sugiere por gente y ventanillas) solo ayuda si en alguna hay gente esperando. */
-export const marcaRecomendada = (sala: SalaParaRegistrar, salas: readonly SalaParaRegistrar[]): boolean =>
-  sala.sugerida && salas.length > 1 && salas.some((s) => s.esperando > 0)
+/** A donde se manda a la persona: una ventanilla o, con una API anterior, la sala. */
+export interface DestinoDeRegistro {
+  /** El id de la ventanilla o el de la sala. */
+  clave: string
+  sala: SalaParaRegistrar
+  ventanilla: VentanillaParaRegistrar | null
+}
+
+/** Todos los sitios a los que se puede mandar. Una sala sin ventanillas activas no es uno. */
+export function destinosDeRegistro(salas: readonly SalaParaRegistrar[]): DestinoDeRegistro[] {
+  return salas.flatMap((sala): DestinoDeRegistro[] =>
+    sala.ventanillas === null ? [{ clave: sala.id, sala, ventanilla: null }] : sala.ventanillas.map((ventanilla) => ({ clave: ventanilla.id, sala, ventanilla })),
+  )
+}
+
+/** El destino que se usa sin preguntar: el unico, o el unico de la sala de la cuenta. `null` = se elige. */
+export function destinoSinPreguntar(salas: readonly SalaParaRegistrar[]): DestinoDeRegistro | null {
+  const salaId = salaSinPreguntar(salas.filter((s) => s.ventanillas === null || s.ventanillas.length > 0))
+  const suyos = destinosDeRegistro(salas).filter((d) => d.sala.id === salaId)
+  return suyos.length === 1 ? suyos[0] : null
+}
+
+/** "3 esperando · atendiendo ahora", "Nadie esperando · nadie atiende ahora". */
+export const ocupacionDeLaVentanilla = (v: Pick<VentanillaParaRegistrar, 'esperando' | 'atendiendo'>): string =>
+  `${v.esperando === 0 ? 'Nadie esperando' : `${v.esperando} esperando`} · ${v.atendiendo ? 'atendiendo ahora' : 'nadie atiende ahora'}`
 
 /** "4 esperando · 2 ventanillas atendiendo". */
 export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'puestosActivos' | 'puestosAtendiendo'>): string {
@@ -277,10 +324,10 @@ export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'pue
   return `${fila} · ${s.puestosAtendiendo === 1 ? '1 ventanilla' : `${s.puestosAtendiendo} ventanillas`} atendiendo`
 }
 
-/** `salaId: null` = no se manda: la API solo lo acepta si no hay duda de a cual va (SPEC-47 del Backend). */
-export function cuerpoDeRegistro(nombre: string, apellido: string, salaId: string | null, confirmarRepetido = false): Record<string, unknown> {
+export function cuerpoDeRegistro(nombre: string, apellido: string, destino: Pick<DestinoDeRegistro, 'sala' | 'ventanilla'>, confirmarRepetido = false): Record<string, unknown> {
   const cuerpo: Record<string, unknown> = { firstName: nombre.trim(), lastName: apellido.trim() }
-  if (salaId) cuerpo.roomId = salaId
+  if (destino.ventanilla) cuerpo.deskId = destino.ventanilla.id
+  else cuerpo.roomId = destino.sala.id
   if (confirmarRepetido) cuerpo.confirmDuplicate = true
   return cuerpo
 }
@@ -317,6 +364,9 @@ export interface PuestoParaElegir extends PuestoDeAdmision {
   asignada: boolean
   /** Otra persona tiene abierta esa pantalla ahora: se avisa, no se bloquea (SPEC-53). */
   abiertaPor: string | null
+  /** Lo que hace, y cuantos esperan a esta ventanilla (null = la API no lo dice). */
+  funciones: FuncionDeVentanilla[]
+  esperando: number | null
 }
 
 export interface SalaConPuestos extends LugarDeAdmision {
@@ -333,7 +383,7 @@ export function opcionesDeAdmisionDesdeBackend(v: unknown): SalaConPuestos[] {
       const puesto = puestoDesdeBackend(d)
       if (!puesto || !esObjeto(d)) return null
       const ocupado = esObjeto(d.busyBy) ? texto(d.busyBy.name) : null
-      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true, asignada: d.assigned === true, abiertaPor: esObjeto(d.openBy) ? texto(d.openBy.name) : null }
+      return { ...puesto, ocupadoPor: ocupado, mio: d.mine === true, asignada: d.assigned === true, abiertaPor: esObjeto(d.openBy) ? texto(d.openBy.name) : null, funciones: funcionesDesdeBackend(d.functions), esperando: entero(d.waiting) }
     }).sort((a, b) => a.numero - b.numero)
     return { ...lugar, esperando: Math.max(0, entero(x.waiting) ?? 0), mia: x.mine === true, puestos }
   })
@@ -342,6 +392,8 @@ export function opcionesDeAdmisionDesdeBackend(v: unknown): SalaConPuestos[] {
 export interface EscritorioDeAdmision {
   sala: LugarDeAdmision
   puesto: PuestoDeAdmision
+  /** Lo que hace esta ventanilla. */
+  funciones: FuncionDeVentanilla[]
   abierta: PersonaEnAdmision | null
   fila: PersonaEnAdmision[]
   atendidasHoy: number
@@ -359,6 +411,7 @@ export function escritorioDeAdmisionDesdeBackend(v: unknown): EscritorioDeAdmisi
   return {
     sala,
     puesto,
+    funciones: esObjeto(v.desk) ? funcionesDesdeBackend(v.desk.functions) : [],
     abierta: personaDesdeBackend(v.open),
     fila: lista(v.waiting, personaDesdeBackend),
     atendidasHoy: Math.max(0, entero(v.attendedToday) ?? 0),
@@ -666,6 +719,8 @@ export interface PuestoDeLaSala extends PuestoDeAdmision {
   ocupadoPor: string | null
   /** Quien la atiende; null = nadie; `undefined` = la API aun no lo dice. */
   asignadaA: { usuarioId: string; nombre: string } | null | undefined
+  /** Lo que hace (SPEC-75). */
+  funciones: FuncionDeVentanilla[]
 }
 
 export function puestosDeLaSalaDesdeBackend(v: unknown): PuestoDeLaSala[] {
@@ -679,6 +734,7 @@ export function puestosDeLaSalaDesdeBackend(v: unknown): PuestoDeLaSala[] {
       activo: d.isActive !== false,
       ocupadoPor: esObjeto(d.busyBy) ? texto(d.busyBy.name) : null,
       asignadaA: de === undefined ? undefined : esObjeto(de) && usuarioId ? { usuarioId, nombre: texto(de.name) ?? 'Admisionista' } : null,
+      funciones: funcionesDesdeBackend(d.functions),
     }
   }).sort((a, b) => a.numero - b.numero)
 }

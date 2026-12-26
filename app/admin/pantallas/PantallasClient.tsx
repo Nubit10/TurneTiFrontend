@@ -3,13 +3,13 @@
 /**
  * Ajustes → Salas y televisores (SPEC-74; SPEC-62 del Backend).
  *
- * Una tarjeta por PISO, de abajo hacia arriba. Adentro, sus salas de espera (con
- * los consultorios y las ventanillas que llaman en cada una) y sus televisores,
- * que muestran una o varias de esas salas. Todo sale de `GET /rooms` (`useSalas`).
+ * Una tarjeta por PISO, de abajo hacia arriba. Adentro, sus televisores, y sus
+ * salas de espera como chips (SPEC-75): en los televisores que las muestran o,
+ * si ninguno, arriba. Todo sale de `GET /rooms` (`useSalas`).
  *
- * Clic en un televisor = su editor. Salas y televisores se arrastran dentro de
- * su piso: el cambio se pinta enseguida y, si el servidor lo rechaza, se dice su
- * mensaje y se relee.
+ * Clic en un televisor = su editor; en un chip = la ventana de su sala. Los dos
+ * se arrastran dentro de su piso: el cambio se pinta enseguida y, si el servidor
+ * lo rechaza, se dice su mensaje y se relee.
  */
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -23,10 +23,10 @@ import Modal from '@/components/ui/Modal'
 import { BOTONES_DEL_PIE } from '@/components/ui/PasosDeVentana'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
-import { RUTA_DISENO_DEL_PISO, RUTA_ORDEN_DE_SALAS, RUTA_ORDEN_DE_TELEVISORES, rutaDeLaSala } from '@/lib/contratos/salas'
+import { RUTA_DISENO_DEL_PISO, RUTA_ORDEN_DE_TELEVISORES, rutaDeLaSala, rutaDelTelevisor } from '@/lib/contratos/salas'
 import { PLANTILLAS, moverEnLista, type DisenoDelTelevisor } from '@/lib/pantallas/diseno-del-televisor'
 import { nombreDelPiso, pisoYSala, pisosEnUso } from '@/lib/pantallas/pisos'
-import { loQueMuestraEnPalabras, salasDelPiso } from '@/lib/pantallas/que-muestra'
+import { cambiarSala, loQueMuestraEnPalabras, salasDelPiso } from '@/lib/pantallas/que-muestra'
 import { disenoHaciaElBackend, type Sala, type TelevisorDelPiso } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
 import EditorDelTelevisor from './EditorDelTelevisor'
@@ -60,28 +60,31 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
 
   // --- Arrastrar ---------------------------------------------------------------------------
 
-  /** Lo arrastrado se pone en el lugar de otro de su mismo piso. */
+  /** El televisor arrastrado se pone en el lugar de otro de su mismo piso. */
   function soltar(destinoId: string) {
-    if (!arrastrado) return
-    const { tipo, id, piso } = arrastrado
-    const reordenar = <T extends { id: string }>(lista: readonly T[]): T[] => {
-      const ids = lista.map((x) => x.id)
-      return moverEnLista(ids, ids.indexOf(id), ids.indexOf(destinoId)).map((x, posicion) => ({ ...(lista.find((y) => y.id === x) as T), posicion }))
-    }
-    let peticion: Promise<unknown>
-    if (tipo === 'sala') {
-      const orden = reordenar(salas)
-      cambiar((actuales) => ({ ...actuales, salas: orden }))
-      peticion = pedir<unknown>(RUTA_ORDEN_DE_SALAS, { method: 'PUT', body: JSON.stringify({ roomIds: orden.map((s) => s.id) }) })
-    } else {
-      const orden = reordenar(televisoresDelPiso(piso))
-      cambiar((actuales) => ({ ...actuales, televisores: [...actuales.televisores.filter((t) => t.piso !== piso), ...orden] }))
-      peticion = pedir<unknown>(RUTA_ORDEN_DE_TELEVISORES, { method: 'PUT', body: JSON.stringify({ floor: piso, screenIds: orden.map((t) => t.id) }) })
-    }
-    peticion.catch((error: unknown) => {
+    if (arrastrado?.tipo !== 'televisor') return
+    const { id, piso } = arrastrado
+    const lista = televisoresDelPiso(piso)
+    const ids = lista.map((t) => t.id)
+    const orden = moverEnLista(ids, ids.indexOf(id), ids.indexOf(destinoId)).map((x, posicion) => ({ ...(lista.find((t) => t.id === x) as TelevisorDelPiso), posicion }))
+    cambiar((actuales) => ({ ...actuales, televisores: [...actuales.televisores.filter((t) => t.piso !== piso), ...orden] }))
+    pedir<unknown>(RUTA_ORDEN_DE_TELEVISORES, { method: 'PUT', body: JSON.stringify({ floor: piso, screenIds: orden.map((t) => t.id) }) }).catch((error: unknown) => {
       toast.error('No se pudo cambiar el orden', mensajeDeError(error))
       void recargar()
     })
+  }
+
+  /** El chip de una sala llega a un televisor, o se quita de el (SPEC-75). */
+  async function mostrarSala(televisor: TelevisorDelPiso, salaId: string, mostrar: boolean) {
+    const salaIds = cambiarSala(televisor.salaIds, salaId, mostrar, salasDelPiso(salas, televisor.piso))
+    cambiar((actuales) => ({ ...actuales, televisores: actuales.televisores.map((t) => (t.id === televisor.id ? { ...t, salaIds } : t)) }))
+    try {
+      await pedir<unknown>(rutaDelTelevisor(televisor.id), { method: 'PATCH', body: JSON.stringify({ roomIds: salaIds }) })
+      toast.success(mostrar ? `${televisor.nombre} ya muestra la sala` : `${televisor.nombre} dejó de mostrar la sala`, salas.find((s) => s.id === salaId)?.nombre)
+    } catch (error) {
+      toast.error('No se pudo cambiar lo que muestra', mensajeDeError(error))
+    }
+    await recargar()
   }
 
   // --- Otras acciones ------------------------------------------------------------------------
@@ -89,9 +92,9 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
   async function borrarSala(sala: Sala) {
     try {
       await pedir<unknown>(rutaDeLaSala(sala.id), { method: 'DELETE' })
-      toast.info('Sala borrada', sala.nombre)
+      toast.info('Sala eliminada', sala.nombre)
     } catch (error) {
-      toast.error('No se pudo borrar la sala', mensajeDeError(error))
+      toast.error('No se pudo eliminar la sala', mensajeDeError(error))
     }
     await recargar()
   }
@@ -170,9 +173,9 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
             arrastrado={arrastrado}
             setArrastrado={setArrastrado}
             alSoltar={soltar}
+            alMostrarSala={(televisor, salaId, mostrar) => void mostrarSala(televisor, salaId, mostrar)}
             alCrearSala={() => setVentana({ tipo: 'sala', sala: null, piso })}
             alEditarSala={(sala) => setVentana({ tipo: 'sala', sala, piso })}
-            alBorrarSala={(sala) => setVentana({ tipo: 'borrar-sala', sala })}
             alAplicarDiseno={() => setVentana({ tipo: 'diseno-del-piso', piso })}
             alVincularTelevisor={() => setVentana({ tipo: 'vincular-televisor', piso })}
             alAbrirTelevisor={(t) => setAbiertoId(t.id)}
@@ -187,6 +190,9 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           pisoNuevo={ventana.tipo === 'piso'}
           pisoInicial={ventana.tipo === 'sala' ? ventana.piso : null}
           enUso={pisos}
+          televisores={televisores}
+          salas={salas}
+          alEliminar={(sala) => setVentana({ tipo: 'borrar-sala', sala })}
           onClose={cerrarVentana}
           alGuardar={(guardada) => {
             cerrarVentana()
@@ -220,9 +226,9 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           cerrarVentana()
           if (sala) void borrarSala(sala)
         }}
-        title="Borrar sala de espera"
-        description={ventana?.tipo === 'borrar-sala' ? `Se borra «${ventana.sala.nombre}» del ${nombreDelPiso(ventana.sala.piso)}. No tiene consultorios ni ventanillas.` : ''}
-        confirmLabel="Borrar sala"
+        title="Eliminar sala de espera"
+        description={ventana?.tipo === 'borrar-sala' ? `Se elimina «${ventana.sala.nombre}» del ${nombreDelPiso(ventana.sala.piso)}. No tiene consultorios ni ventanillas.` : ''}
+        confirmLabel="Eliminar sala"
         danger
       />
 

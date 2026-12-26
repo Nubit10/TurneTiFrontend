@@ -2,13 +2,14 @@
 
 /**
  * Registrar a quien llega sin cita (SPEC-39, SPEC-53): Nombre y Apellido
- * grandes y a qué sala va. Objetivo: menos de 5 segundos por persona.
+ * grandes y a qué ventanilla va (SPEC-75): piso, sala y, en cada una, sus
+ * ventanillas con lo que hace cada una. Objetivo: menos de 5 segundos por persona.
  *
  * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido.
  * - Los errores van junto a su campo y lo escrito nunca se borra por un error.
- * - Con varias admisiones (portero) NINGUNA viene marcada: tocar una registra.
+ * - Con varias ventanillas NINGUNA viene marcada: tocar una registra.
  *   Enter en Apellido lleva a elegirla, no elige por nadie.
- * - Con una sola, o con la fija de la cuenta, va a esa:
+ * - Con una sola, o si la sala de la cuenta tiene una sola, va a esa:
  *   Enter en Apellido registra, y se puede cambiar.
  * - Al registrar: a dónde va, en grande, con Deshacer (20 s, llama a anular);
  *   el formulario queda limpio y con el foco en Nombre.
@@ -17,7 +18,7 @@
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowCounterClockwise, CheckCircle, CircleNotch, MapPin, UserPlus } from '@phosphor-icons/react/dist/ssr'
+import { Armchair, ArrowCounterClockwise, CheckCircle, CircleNotch, MapPin, UserPlus } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { toast } from '@/components/ui/toast'
@@ -25,18 +26,21 @@ import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { cn } from '@/lib/ui'
 import { agruparPorPiso, nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import CampoGrande from './CampoGrande'
+import ChipsDeFunciones from './ChipsDeFunciones'
 import { RUTA_REGISTRAR_PERSONA, rutaParaAnular } from '@/lib/contratos/admisiones'
 import {
   colaEnPalabras,
   cuerpoDeRegistro,
+  destinoSinPreguntar,
+  destinosDeRegistro,
   lugarEnGrande,
+  ocupacionDeLaVentanilla,
   ocupacionDelModulo,
   preguntaDeRepetido,
   problemaDelNombre,
   registroDesdeBackend,
   repetidoDesdeError,
-  marcaRecomendada,
-  salaSinPreguntar,
+  type DestinoDeRegistro,
   type PersonaEnAdmision,
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
@@ -47,7 +51,7 @@ const MS_PARA_DESHACER = 20_000
 /** El [No] del repetido: recibe el foco para que un Enter de mas no registre dos veces. */
 const ID_BOTON_NO = 'registro-repetido-no'
 
-type Errores = { nombre?: string; apellido?: string; sala?: string; general?: string }
+type Errores = { nombre?: string; apellido?: string; destino?: string; general?: string }
 
 export default function FormularioDeRegistro({
   salas,
@@ -62,24 +66,26 @@ export default function FormularioDeRegistro({
 }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
-  /** La admisión que se tocó para esta persona. */
+  /** La clave del destino que se tocó para esta persona. */
   const [elegido, setElegido] = useState<string | null>(null)
   const [errores, setErrores] = useState<Errores>({})
   const [enviando, setEnviando] = useState(false)
-  /** La admisión que se tocó y se está registrando (o espera el «ya está registrado»). */
-  const [tocada, setTocada] = useState<string | null>(null)
+  /** El destino que se tocó y se está registrando (o espera el «ya está registrado»). */
+  const [tocado, setTocado] = useState<DestinoDeRegistro | null>(null)
   const [repetido, setRepetido] = useState<PersonaEnAdmision | null>(null)
   const [ultimo, setUltimo] = useState<{ persona: PersonaEnAdmision; antes: number } | null>(null)
   const [deshaciendo, setDeshaciendo] = useState(false)
   const campoNombre = useRef<HTMLInputElement>(null)
   const campoApellido = useRef<HTMLInputElement>(null)
-  const grupoDeSalas = useRef<HTMLFieldSetElement>(null)
+  const grupoDeDestinos = useRef<HTMLFieldSetElement>(null)
 
-  const sinPreguntar = salaSinPreguntar(salas)
+  const destinos = destinosDeRegistro(salas)
+  const conDestinos = salas.filter((s) => destinos.some((d) => d.sala.id === s.id))
+  const sinPreguntar = destinoSinPreguntar(salas)
   /** Varias y ninguna obvia: tocar la tarjeta registra. */
   const tocarRegistra = sinPreguntar === null
-  // Si la que se tocó ya no existe, vuelve a la de siempre.
-  const salaId = elegido && salas.some((s) => s.id === elegido) ? elegido : sinPreguntar
+  // Si el que se tocó ya no existe, vuelve al de siempre.
+  const destino = destinos.find((d) => d.clave === elegido) ?? sinPreguntar
 
   useEffect(() => {
     campoNombre.current?.focus()
@@ -92,7 +98,7 @@ export default function FormularioDeRegistro({
     return () => window.clearTimeout(reloj)
   }, [ultimo])
 
-  const unaSola = salas.length === 1
+  const unica = destinos.length === 1 ? destinos[0] : null
 
   function revisar(): Errores {
     const e: Errores = {}
@@ -112,18 +118,18 @@ export default function FormularioDeRegistro({
     return !e.nombre && !e.apellido
   }
 
-  async function registrar(destino: string | null, confirmarRepetido = false) {
+  async function registrar(a: DestinoDeRegistro | null, confirmarRepetido = false) {
     if (enviando || !listos()) return
-    if (!destino) {
-      setErrores({ sala: 'Toca a qué sala va.' })
-      grupoDeSalas.current?.focus()
+    if (!a) {
+      setErrores({ destino: 'Toca la ventanilla a la que va.' })
+      grupoDeDestinos.current?.focus()
       return
     }
-    setTocada(destino)
+    setTocado(a)
     setEnviando(true)
     try {
       const r = registroDesdeBackend(
-        await pedir<unknown>(RUTA_REGISTRAR_PERSONA, { method: 'POST', body: JSON.stringify(cuerpoDeRegistro(nombre, apellido, destino, confirmarRepetido)) }),
+        await pedir<unknown>(RUTA_REGISTRAR_PERSONA, { method: 'POST', body: JSON.stringify(cuerpoDeRegistro(nombre, apellido, a, confirmarRepetido)) }),
       )
       setRepetido(null)
       if (r?.tipo === 'registrada') setUltimo({ persona: r.persona, antes: r.antes })
@@ -143,8 +149,11 @@ export default function FormularioDeRegistro({
       const mensaje = mensajeDeError(err) ?? 'No se pudo registrar. Intenta de nuevo.'
       if (/apellido/i.test(mensaje)) setErrores({ apellido: mensaje })
       else if (/nombre/i.test(mensaje)) setErrores({ nombre: mensaje })
-      else if (!unaSola && /sala|admisi[oó]n/i.test(mensaje)) setErrores({ sala: mensaje })
-      else setErrores({ general: mensaje })
+      else if (!unica && /sala|ventanilla|admisi[oó]n/i.test(mensaje)) {
+        setErrores({ destino: mensaje })
+        // La que se tocó ya no sirve (la apagaron o la movieron): se releen.
+        alCambiar?.()
+      } else setErrores({ general: mensaje })
     } finally {
       setEnviando(false)
     }
@@ -181,14 +190,14 @@ export default function FormularioDeRegistro({
 
   function enviar(e: FormEvent) {
     e.preventDefault()
-    void registrar(salaId)
+    void registrar(destino)
   }
 
-  if (salas.length === 0) {
+  if (destinos.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
-        <p className="text-base font-semibold text-tinta">No hay salas para mandar personas</p>
-        <p className="mt-1 text-sm text-slate-500">Pide al administrador que cree una con ventanillas activas, o que te habilite una en Usuarios.</p>
+        <p className="text-base font-semibold text-tinta">No hay ventanillas para mandar personas</p>
+        <p className="mt-1 text-sm text-slate-500">Pide al administrador que cree una en Ventanillas, o que te habilite su sala en Usuarios.</p>
       </div>
     )
   }
@@ -198,7 +207,7 @@ export default function FormularioDeRegistro({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-[-0.01em] text-tinta">¿Quién llegó?</h2>
-          <p className="text-sm text-slate-500">{tocarRegistra ? 'Escribe el nombre y toca a qué sala va.' : 'Nombre, apellido y Enter.'}</p>
+          <p className="text-sm text-slate-500">{tocarRegistra ? 'Escribe el nombre y toca la ventanilla a la que va.' : 'Nombre, apellido y Enter.'}</p>
         </div>
         {estado}
       </div>
@@ -233,64 +242,64 @@ export default function FormularioDeRegistro({
         />
       </div>
 
-      {unaSola ? (
-        <p className="flex items-center gap-2 text-sm text-slate-600">
+      {unica ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <MapPin size={16} weight="fill" className="text-brand-600" aria-hidden="true" />
-          Va a <strong className="font-semibold text-tinta">{pisoYSala(salas[0].piso, salas[0].nombre)}</strong>
+          <span>
+            Va a <strong className="font-semibold text-tinta">{[pisoYSala(unica.sala.piso, unica.sala.nombre), unica.ventanilla?.nombre].filter(Boolean).join(' · ')}</strong>
+          </span>
+          {unica.ventanilla ? <ChipsDeFunciones funciones={unica.ventanilla.funciones} /> : null}
         </p>
       ) : (
-        <fieldset ref={grupoDeSalas} tabIndex={-1} className="min-w-0 focus:outline-none">
+        <fieldset ref={grupoDeDestinos} tabIndex={-1} className="min-w-0 focus:outline-none">
           <legend className="mb-2 text-base font-semibold text-tinta">
-            ¿A qué sala va?
+            ¿A qué ventanilla va?
             {tocarRegistra ? <span className="ml-2 text-sm font-normal text-slate-500">Al tocarla queda registrada.</span> : null}
           </legend>
           {/* Encima de las tarjetas: en el celular, debajo queda fuera de la vista. */}
-          {errores.sala ? (
+          {errores.destino ? (
             <p role="alert" className="mb-2 text-sm font-medium text-red-600">
-              {errores.sala}
+              {errores.destino}
             </p>
           ) : null}
-          <div role={tocarRegistra ? 'group' : 'radiogroup'} aria-label="¿A qué sala va?" className="space-y-4">
-            {agruparPorPiso(salas).map((grupo) => (
-              <div key={grupo.piso} role="group" aria-label={grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)}>
-                <p className="mb-1.5 text-sm font-bold text-slate-700">{grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)}</p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {grupo.elementos.map((s) => {
-                    const elegida = !tocarRegistra && s.id === salaId
-                    const registrandoAqui = tocarRegistra && enviando && tocada === s.id
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        role={tocarRegistra ? undefined : 'radio'}
-                        aria-checked={tocarRegistra ? undefined : elegida}
-                        aria-busy={registrandoAqui || undefined}
-                        disabled={enviando}
-                        onClick={() => {
-                          setErrores((x) => ({ ...x, sala: undefined }))
-                          if (tocarRegistra) void registrar(s.id)
-                          else setElegido(s.id)
-                        }}
-                        className={cn(
-                          'flex min-h-[4rem] flex-col justify-center gap-0.5 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
-                          elegida || registrandoAqui ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
-                        )}
-                      >
-                        <span className="flex w-full items-center justify-between gap-2">
-                          <span className="min-w-0 break-words text-base font-semibold text-tinta">{s.nombre}</span>
-                          {registrandoAqui ? (
-                            <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" />
-                          ) : marcaRecomendada(s, salas) ? (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Recomendada</span>
-                          ) : null}
-                        </span>
-                        <span className="text-[13px] text-slate-600">{ocupacionDelModulo(s)}</span>
-                      </button>
-                    )
-                  })}
+          <div role={tocarRegistra ? 'group' : 'radiogroup'} aria-label="¿A qué ventanilla va?" className="space-y-5">
+            {agruparPorPiso(conDestinos).map((grupo) => {
+              const piso = grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)
+              return (
+                <div key={grupo.piso} role="group" aria-label={piso}>
+                  <p className="mb-2 text-sm font-bold text-tinta">{piso}</p>
+                  <div className="space-y-4 border-l-2 border-slate-200 pl-3 sm:pl-4">
+                    {grupo.elementos.map((sala) => (
+                      <div key={sala.id} role="group" aria-label={sala.nombre}>
+                        <p className="mb-1.5 flex items-start gap-1.5 text-sm font-semibold text-slate-600">
+                          <Armchair size={16} weight="fill" className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+                          <span className="min-w-0 break-words">{sala.nombre}</span>
+                        </p>
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          {destinos
+                            .filter((d) => d.sala.id === sala.id)
+                            .map((d) => (
+                              <TarjetaDelDestino
+                                key={d.clave}
+                                destino={d}
+                                comoRadio={!tocarRegistra}
+                                elegida={!tocarRegistra && d.clave === destino?.clave}
+                                registrando={tocarRegistra && enviando && tocado?.clave === d.clave}
+                                deshabilitada={enviando}
+                                onTocar={() => {
+                                  setErrores((x) => ({ ...x, destino: undefined }))
+                                  if (tocarRegistra) void registrar(d)
+                                  else setElegido(d.clave)
+                                }}
+                              />
+                            ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </fieldset>
       )}
@@ -308,16 +317,18 @@ export default function FormularioDeRegistro({
         </Button>
       ) : null}
 
-      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. */}
-      <div aria-live="polite" className={ultimo ? undefined : 'sr-only'}>
+      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. Se queda pegada abajo, a la
+          vista aunque haya muchas ventanillas, hasta que se escribe a la siguiente: no tapa la elección. */}
+      <div aria-live="polite" className={!ultimo ? 'sr-only' : nombre || apellido ? undefined : 'sticky bottom-4 z-10'}>
         {ultimo ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-lg shadow-emerald-900/10">
             <div className="min-w-0 text-emerald-900">
               <p className="flex items-center gap-2 text-base font-medium">
                 <CheckCircle size={22} weight="fill" className="shrink-0 text-emerald-600" aria-hidden="true" />
                 {ultimo.persona.nombreCompleto} va a
               </p>
-              <p className="mt-1 text-4xl font-bold leading-tight tracking-[-0.02em]">{lugarEnGrande(ultimo.persona.sala)}</p>
+              <p className="mt-1 break-words text-2xl font-bold sm:text-3xl leading-tight tracking-[-0.02em]">{lugarEnGrande(ultimo.persona.sala)}</p>
+              {ultimo.persona.ventanilla ? <p className="mt-1 text-lg font-semibold">Espera el llamado de {ultimo.persona.ventanilla.nombre}</p> : null}
               <p className="mt-1 text-sm">{colaEnPalabras(ultimo.antes)}</p>
             </div>
             <Button type="button" variant="secondary" onClick={() => void deshacer()} loading={deshaciendo} className="min-h-12">
@@ -335,9 +346,49 @@ export default function FormularioDeRegistro({
           setRepetido(null)
           campoNombre.current?.focus()
         }}
-        onSi={() => void registrar(tocada, true)}
+        onSi={() => void registrar(tocado, true)}
       />
     </form>
+  )
+}
+
+/** Una ventanilla: su nombre, lo que hace y cuántos esperan. Con una API anterior, la sala. */
+function TarjetaDelDestino({
+  destino,
+  comoRadio,
+  elegida,
+  registrando,
+  deshabilitada,
+  onTocar,
+}: {
+  destino: DestinoDeRegistro
+  comoRadio: boolean
+  elegida: boolean
+  registrando: boolean
+  deshabilitada: boolean
+  onTocar: () => void
+}) {
+  const { sala, ventanilla } = destino
+  return (
+    <button
+      type="button"
+      role={comoRadio ? 'radio' : undefined}
+      aria-checked={comoRadio ? elegida : undefined}
+      aria-busy={registrando || undefined}
+      disabled={deshabilitada}
+      onClick={onTocar}
+      className={cn(
+        'flex min-h-[4rem] min-w-0 flex-col gap-1 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
+        elegida || registrando ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
+      )}
+    >
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="min-w-0 break-words text-base font-semibold text-tinta">{ventanilla?.nombre ?? sala.nombre}</span>
+        {registrando ? <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" /> : null}
+      </span>
+      {ventanilla ? <ChipsDeFunciones funciones={ventanilla.funciones} /> : null}
+      <span className="text-[13px] text-slate-600">{ventanilla ? ocupacionDeLaVentanilla(ventanilla) : ocupacionDelModulo(sala)}</span>
+    </button>
   )
 }
 

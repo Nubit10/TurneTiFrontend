@@ -40,6 +40,7 @@ import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { sonarCampana } from '@/lib/turnos/anuncio'
 import { nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import { cn } from '@/lib/ui'
+import ChipsDeFunciones from '@/components/admisiones/ChipsDeFunciones'
 import {
   RUTA_LLAMAR_SIGUIENTE_EN_ADMISION,
   RUTA_OPCIONES_DE_ADMISION,
@@ -213,7 +214,7 @@ function SelectorDePuesto({
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-tinta">{sala ? '¿En qué ventanilla atiendes hoy?' : '¿En qué sala atiendes hoy?'}</h2>
-          <p className="text-sm text-slate-500">{actual ? 'La fila es la misma en todas: llamas a quien siga.' : 'Te lo preguntamos cada vez que inicias sesión.'}</p>
+          <p className="text-sm text-slate-500">{actual ? 'Cada ventanilla llama a los suyos.' : 'Te lo preguntamos cada vez que inicias sesión.'}</p>
         </div>
         {onCancelar ? (
           <Button variant="ghost" onClick={onCancelar}>
@@ -247,7 +248,8 @@ function SelectorDePuesto({
                     className={tarjeta((actual ?? ultima)?.puestoId === p.id, deOtra)}
                   >
                     <span className="text-lg font-semibold text-tinta">{p.nombre}</span>
-                    <span className="text-sm text-slate-500">{deOtra ? `${p.ocupadoPor} está atendiendo aquí` : p.abiertaPor ? `La tiene abierta ${p.abiertaPor}` : actual?.puestoId === p.id ? 'Estás aquí' : 'Libre'}</span>
+                    <ChipsDeFunciones funciones={p.funciones} />
+                    <span className="text-sm text-slate-500">{deOtra ? `${p.ocupadoPor} está atendiendo aquí` : p.abiertaPor ? `La tiene abierta ${p.abiertaPor}` : actual?.puestoId === p.id ? 'Estás aquí' : 'Libre'}{p.esperando === null ? '' : p.esperando === 1 ? ' · 1 esperando' : ` · ${p.esperando} esperando`}</span>
                     {esLaUltima ? <span className="text-xs font-semibold text-brand-700">La última que usaste en este equipo</span> : null}
                   </button>
                 )
@@ -523,6 +525,7 @@ function EscritorioDelPuesto({
             <p className="text-sm text-slate-500">
               {escritorio.sala.piso === null ? '' : `${nombreDelPiso(escritorio.sala.piso)} · `}Atendidas hoy: <strong className="font-semibold text-tinta">{escritorio.atendidasHoy}</strong>
             </p>
+            <ChipsDeFunciones funciones={escritorio.funciones} className="mt-1.5" />
           </div>
         </div>
         <div className="flex items-center gap-3">
@@ -570,7 +573,7 @@ function EscritorioDelPuesto({
         <div className={estilos.celda}>
           <FilaDeLaSala
             fila={escritorio.fila}
-            salas={salasParaRegistrar.length > 0 ? salasParaRegistrar : [{ ...escritorio.sala, esperando: escritorio.fila.length, puestosActivos: 1, puestosAtendiendo: 1, mia: true, sugerida: true }]}
+            salas={salasParaRegistrar.length > 0 ? salasParaRegistrar : [{ ...escritorio.sala, esperando: escritorio.fila.length, puestosActivos: 1, puestosAtendiendo: 1, mia: true, ventanillas: [{ ...escritorio.puesto, funciones: escritorio.funciones, esperando: escritorio.fila.length, atendiendo: true }] }]}
             ordenLibre={escritorio.ordenLibre}
             enVuelo={enVuelo !== null}
             onLlamar={(p) => void hacer('siguiente', p)}

@@ -2,7 +2,7 @@
 
 /**
  * Ventanillas del administrador (SPEC-50): el UNICO lugar donde se crean las
- * ventanillas y se dice quien atiende cada una. Se llamaba «Admisiones»; en
+ * ventanillas y se dice quien atiende cada una y para que es (SPEC-75). Se llamaba «Admisiones»; en
  * pantalla, admision es registrar a la persona (SPEC-55).
  *
  * Van por piso y por sala de espera (SPEC-74): son las mismas salas de «Salas y
@@ -11,7 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { DotsThree, Headset, PencilSimple, Plus, UserPlus, UsersThree } from '@phosphor-icons/react'
+import { DotsThree, Headset, PencilSimple, Plus, Tag, UserPlus, UsersThree } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import ConfirmModal from '@/components/ui/ConfirmModal'
@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/Loader'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { toast } from '@/components/ui/toast'
 import { useSalas } from '@/app/admin/pantallas/useSalas'
+import ChipsDeFunciones from '@/components/admisiones/ChipsDeFunciones'
 import { DondeSeVera } from '@/components/salas/ElegirSala'
 import VentanaDeSala from '@/components/salas/VentanaDeSala'
 import type { PuestoDeLaSala } from '@/lib/admisiones/backend'
@@ -33,6 +34,8 @@ import { cn } from '@/lib/ui'
 import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
 import type { Usuario } from '@/lib/usuarios/types'
 import QuienAtiende, { type Personas } from './QuienAtiende'
+import { useFunciones, type CatalogoDeFunciones } from './useFunciones'
+import VentanaDeFunciones from './VentanaDeFunciones'
 import VentanaDeVentanilla from './VentanaDeVentanilla'
 
 const TELEVISORES = direccionDeSeccion('sala', 'televisores')
@@ -41,12 +44,14 @@ type Ventana =
   | { tipo: 'ventanilla'; sala: Sala | null; ventanilla: PuestoDeLaSala | null }
   | { tipo: 'datos'; sala: Sala }
   | { tipo: 'quitar-modulo'; sala: Sala }
+  | { tipo: 'funciones' }
   | null
 
 type CambiarVentanilla = (ventanilla: PuestoDeLaSala, cuerpo: Record<string, unknown> | null, aviso: string) => Promise<void>
 
 export default function ModulosDeAdmisionesClient() {
   const { estado, salas, televisores, recargar } = useSalas()
+  const catalogo = useFunciones()
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)
   const [ventana, setVentana] = useState<Ventana>(null)
   const [quitando, setQuitando] = useState(false)
@@ -117,7 +122,14 @@ export default function ModulosDeAdmisionesClient() {
       {conVentanillas.length > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-tinta">Ventanillas ({cuantas})</h2>
-          {botonNuevo}
+          <div className="flex flex-wrap items-center gap-2">
+            {catalogo.lista !== null ? (
+              <Button variant="secondary" onClick={() => setVentana({ tipo: 'funciones' })}>
+                <Tag size={16} weight="bold" aria-hidden /> Funciones
+              </Button>
+            ) : null}
+            {botonNuevo}
+          </div>
         </div>
       ) : null}
 
@@ -156,6 +168,7 @@ export default function ModulosDeAdmisionesClient() {
                 key={sala.id}
                 sala={sala}
                 personas={personas}
+                catalogo={catalogo}
                 asignable={asignable}
                 alAgregar={() => setVentana({ tipo: 'ventanilla', sala, ventanilla: null })}
                 alEditar={(ventanilla) => setVentana({ tipo: 'ventanilla', sala, ventanilla })}
@@ -174,12 +187,16 @@ export default function ModulosDeAdmisionesClient() {
           salas={salas}
           ventanilla={ventana.ventanilla}
           personas={personas}
+          catalogo={catalogo}
           asignable={asignable}
           onClose={() => setVentana(null)}
-          alGuardar={recargar}
+          alGuardar={async () => {
+            await Promise.all([recargar(), catalogo.recargar()])
+          }}
           alCrearSala={recargar}
         />
       ) : null}
+      {ventana?.tipo === 'funciones' ? <VentanaDeFunciones catalogo={catalogo} onClose={() => setVentana(null)} alCambiar={recargar} /> : null}
       {ventana?.tipo === 'datos' ? (
         <VentanaDeSala
           sala={ventana.sala}
@@ -214,6 +231,7 @@ export default function ModulosDeAdmisionesClient() {
 function TarjetaDeLaSala({
   sala,
   personas,
+  catalogo,
   asignable,
   alAgregar,
   alEditar,
@@ -223,6 +241,7 @@ function TarjetaDeLaSala({
 }: {
   sala: Sala
   personas: Personas
+  catalogo: CatalogoDeFunciones
   asignable: boolean
   alAgregar: () => void
   alEditar: (ventanilla: PuestoDeLaSala) => void
@@ -279,6 +298,13 @@ function TarjetaDeLaSala({
               <p className="text-[13px] text-tinta-suave">
                 N.º {v.numero} · {!v.activo ? 'Desactivada' : v.ocupadoPor ? `La está usando ${v.ocupadoPor}` : 'Libre ahora'}
               </p>
+              {v.funciones.length > 0 ? (
+                <ChipsDeFunciones funciones={v.funciones} className="mt-1.5" />
+              ) : v.activo && catalogo.lista !== null ? (
+                <button type="button" onClick={() => alEditar(v)} className="mt-1 text-[13px] font-semibold text-violet-700 hover:underline">
+                  Agregar función
+                </button>
+              ) : null}
             </div>
             <div className="order-last col-span-2 min-w-0 sm:order-none sm:col-span-1">{asignable && v.activo ? <Asignar ventanilla={v} personas={personas} alCambiar={alCambiar} /> : null}</div>
             <Menu etiqueta={`Más opciones de ${v.nombre}`}>
@@ -290,7 +316,7 @@ function TarjetaDeLaSala({
                       alEditar(v)
                     }}
                   >
-                    Cambiar número, nombre o sala
+                    Editar ventanilla
                   </OpcionDelMenu>
                   <OpcionDelMenu
                     disabled={v.activo && Boolean(v.ocupadoPor)}

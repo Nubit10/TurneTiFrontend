@@ -184,17 +184,20 @@ export function MarcoDeTelevisor({ children, className }: { children: React.Reac
 
 interface PropsDeTarjeta {
   televisor: TelevisorDelPiso
-  /** "Laboratorio y Consulta externa": sus salas. */
-  queMuestra: string
+  /** Los chips de las salas que muestra (SPEC-75); van en las esquinas de arriba. */
+  chips?: React.ReactNode
+  /** Le están por soltar una sala encima. */
+  aviso?: string | null
   muestras: MuestrasDelContenido
   alAbrir: () => void
   alVincularAparato?: () => void
 }
 
 /** El televisor en la lista de su piso. */
-export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, alAbrir, alVincularAparato }: PropsDeTarjeta) {
+export default function TarjetaDelTelevisor({ televisor, chips, aviso, muestras, alAbrir, alVincularAparato }: PropsDeTarjeta) {
   return (
     <div className="group flex h-full w-full flex-col gap-2.5 rounded-2xl border border-borde bg-superficie p-3 shadow-sm transition hover:border-slate-300 hover:shadow-md">
+      {chips ? <div className="flex flex-wrap items-start justify-between gap-1.5">{chips}</div> : null}
       <button
         type="button"
         onClick={alAbrir}
@@ -221,11 +224,10 @@ export default function TarjetaDelTelevisor({ televisor, queMuestra, muestras, a
             <EtiquetaDePublicidad />
             <span className="truncate">Sin turnos · {resumenDelDiseno(televisor.diseno)}</span>
           </p>
-        ) : (
-          <p className={cn('mt-0.5 text-xs', 'break-words', televisor.salaIds.length ? 'text-tinta-suave' : 'font-medium text-amber-800')}>
-            {televisor.salaIds.length ? `Muestra: ${queMuestra}` : 'No muestra ninguna sala'}
-          </p>
+        ) : televisor.salaIds.length ? null : (
+          <p className="mt-0.5 text-xs font-medium text-amber-800">No muestra ninguna sala</p>
         )}
+        {aviso ? <p className="mt-1 text-xs font-semibold text-violet-800">{aviso}</p> : null}
       </div>
       {!televisor.vinculado && alVincularAparato ? (
         <button

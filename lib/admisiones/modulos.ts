@@ -54,6 +54,8 @@ export interface BorradorDeVentanilla {
   numero: string
   nombre: string
   usuarioId: string
+  /** Lo que hace (SPEC-75); vacia = no se dijo. */
+  funciones?: readonly string[]
 }
 
 /** Lo que impide guardar una ventanilla; `null` = se puede. */
@@ -64,10 +66,11 @@ export function problemaDeLaVentanilla(b: Pick<BorradorDeVentanilla, 'numero'>, 
 }
 
 /** El cuerpo de `POST /rooms/:id/desks`; `userId` solo si se eligio a alguien. Sale donde salga su sala. */
-export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId'>): Record<string, unknown> {
+export function cuerpoDeVentanillaNueva(b: Pick<BorradorDeVentanilla, 'numero' | 'nombre' | 'usuarioId' | 'funciones'>): Record<string, unknown> {
   return {
     number: Number(b.numero),
     ...(b.nombre.trim() ? { name: b.nombre.trim() } : {}),
     ...(b.usuarioId ? { userId: b.usuarioId } : {}),
+    ...(b.funciones?.length ? { functionIds: b.funciones } : {}),
   }
 }

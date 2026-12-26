@@ -1,8 +1,8 @@
 'use client'
 
 /**
- * La ventana de una ventanilla (SPEC-50): su numero, su nombre, quien la atiende
- * y la sala donde esperan sus pacientes (SPEC-74). La sala se crea aqui mismo si
+ * La ventana de una ventanilla (SPEC-50): su numero, su nombre, para que es
+ * (SPEC-75), quien la atiende y la sala donde esperan sus pacientes (SPEC-74). La sala se crea aqui mismo si
  * falta, y se dice en que televisores se vera.
  */
 import { useId, useState } from 'react'
@@ -18,13 +18,17 @@ import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { rutaDePuestosDeLaSala, rutaDelPuesto } from '@/lib/contratos/admisiones'
 import { salaDeEntrada } from '@/lib/pantallas/que-muestra'
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
+import { mismasFunciones } from '@/lib/admisiones/funciones'
+import ElegirFunciones from './ElegirFunciones'
 import QuienAtiende, { type Personas } from './QuienAtiende'
+import type { CatalogoDeFunciones } from './useFunciones'
 
 export default function VentanaDeVentanilla({
   salaInicial,
   salas,
   ventanilla,
   personas,
+  catalogo,
   asignable,
   onClose,
   alGuardar,
@@ -36,6 +40,7 @@ export default function VentanaDeVentanilla({
   /** null = nueva. */
   ventanilla: PuestoDeLaSala | null
   personas: Personas
+  catalogo: CatalogoDeFunciones
   asignable: boolean
   onClose: () => void
   alGuardar: () => void | Promise<void>
@@ -45,6 +50,8 @@ export default function VentanaDeVentanilla({
   const [numero, setNumero] = useState(() => String(ventanilla?.numero ?? siguienteNumeroDelNegocio(salas)))
   const [nombre, setNombre] = useState(ventanilla?.nombre ?? '')
   const [usuarioId, setUsuarioId] = useState('')
+  const deAntes = (ventanilla?.funciones ?? []).map((f) => f.id)
+  const [funciones, setFunciones] = useState<string[]>(deAntes)
   const [salaId, setSalaId] = useState<string | null>(() => salaInicial ?? salaDeEntrada(salas))
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -60,10 +67,11 @@ export default function VentanaDeVentanilla({
           ...(Number(numero) !== ventanilla.numero ? { number: Number(numero) } : {}),
           ...(nombre.trim() !== ventanilla.nombre ? { name: nombre.trim() } : {}),
           ...(salaId !== salaInicial ? { roomId: salaId } : {}),
+          ...(mismasFunciones(funciones, deAntes) ? {} : { functionIds: funciones }),
         }
         if (Object.keys(cuerpo).length) await pedir<unknown>(rutaDelPuesto(ventanilla.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
       } else {
-        await pedir<unknown>(rutaDePuestosDeLaSala(salaId), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva({ numero, nombre, usuarioId })) })
+        await pedir<unknown>(rutaDePuestosDeLaSala(salaId), { method: 'POST', body: JSON.stringify(cuerpoDeVentanillaNueva({ numero, nombre, usuarioId, funciones })) })
       }
       toast.success(ventanilla ? 'Ventanilla guardada' : 'Ventanilla creada', nombre.trim() || `Ventanilla ${numero}`)
       onClose()
@@ -110,6 +118,7 @@ export default function VentanaDeVentanilla({
             <Entrada value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={`Ventanilla ${numero || '1'}`} />
           </Campo>
         </div>
+        <ElegirFunciones catalogo={catalogo} valor={funciones} onChange={setFunciones} />
         <ElegirSala salas={salas} valor={salaId} onChange={setSalaId} alCrearSala={alCrearSala} />
         {!ventanilla && asignable ? (
           <Campo etiqueta="¿Quién la atiende?" ayuda="Al entrar, esa persona abre directo su ventanilla. Lo puedes cambiar cuando quieras.">

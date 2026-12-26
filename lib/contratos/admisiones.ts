@@ -30,16 +30,25 @@
  *        ventanilla (asignarla la saca de la otra); null la suelta. 400 si no es una admisionista
  *        activa; 409 si se esta atendiendo a alguien. `desks[].assignedTo` dice quien es; una API
  *        anterior no manda ese campo y rechaza `userId`.
+ *        `functionIds` (SPEC-63 del Backend), en los dos: la lista completa de lo que hace; sin el,
+ *        se conserva. Al leer, `desks[].functions: { id, name }[]`, `waiting` e `inUse`. Moverla,
+ *        apagarla o borrarla pasa a quienes la esperan a las demas ventanillas de su sala.
  *   DELETE /api/desks/:id             -> { room } (con historial se desactiva; 409 si atiende a alguien)
+ *
+ * Funciones de las ventanillas (seccion `screens`; SPEC-63 del Backend):
+ *   GET    /api/desk-functions        -> { id, name, desks }[]   (`desks` = cuantas la tienen)
+ *   POST   /api/desk-functions        { name } -> 201   (40 letras; repetida, 400)
+ *   PATCH | DELETE /api/desk-functions/:id   (borrarla solo la quita de sus ventanillas)
  *
  * Admisión, antes «Registrar persona» (seccion `admission-register`):
  *   GET  /api/admissions/rooms               -> SalaDeRegistroDelBackend[]
- *   POST /api/admissions/tickets             { firstName, lastName, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
- *        sin `roomId`: 400 `Elige a qué sala va.` si la cuenta puede mandar a varias;
- *        403 en una que no es del portero. `suggested` = la de menos espera
+ *        cada sala con `desks[]`: sus ventanillas activas, lo que hace cada una y cuantos la esperan
+ *   POST /api/admissions/tickets             { firstName, lastName, deskId?, roomId?, confirmDuplicate? } -> 201 { ticket, ahead }
+ *        cada ventanilla tiene su fila (SPEC-63 del Backend): `deskId` = a cual va. Sin el, 400
+ *        si hay varias; 403 en una sala que no es del portero
  *        409 { code: 'already_waiting', message, ticket } = ya espera hoy en esa sala
  *   GET  /api/admissions/tickets/mine        -> mis registros de hoy (30, mas nuevos primero)
- *   PATCH /api/admissions/tickets/:id        { firstName?, lastName?, roomId? } -> { ticket }
+ *   PATCH /api/admissions/tickets/:id        { firstName?, lastName?, deskId?, roomId? } -> { ticket }
  *   POST /api/admissions/tickets/:id/cancel  -> { ticket }
  *        ya llamada -> 409 `Esta persona ya fue llamada: no se puede cambiar.`
  *
@@ -49,7 +58,7 @@
  *        `openBy: { userId, name } | null` = otra persona la tiene abierta ahora (solo se avisa)
  *   GET  /api/admissions/desk?officeId=      -> EscritorioDeAdmisionDelBackend
  *   POST /api/admissions/next                { officeId, openTicketId } -> { ticket, closed }
- *        404 nadie espera; 409 `stale_screen` con `openTicket`; otro 409 = puesto de otra persona
+ *        solo a quien espera ESA ventanilla, o a quien no tiene una fija. 404 nadie espera; 409 `stale_screen` con `openTicket`; otro 409 = puesto de otra persona
  *   POST /api/admissions/tickets/:id/call    { officeId, openTicketId } (solo con `freeOrder`)
  *   POST /api/admissions/tickets/:id/repeat  { timesCalledSeen? } -> { ticket, alreadyApplied }
  *   POST /api/admissions/tickets/:id/attended | /absent -> { ticket, alreadyApplied }
@@ -122,6 +131,8 @@ export interface AdmissionTicket {
   room: { id: string; name: string; floor: number | null } | null
   /** Donde la llamaron. */
   desk: { id: string; name: string; number: number } | null
+  /** A cual la mandaron; null = a cualquiera de su sala (SPEC-63 del Backend). */
+  assignedDesk?: { id: string; name: string; number: number } | null
   arrivedAt: string
   /** Hasta el primer llamado (o hasta ahora). */
   waitingMinutes: number
@@ -135,11 +146,22 @@ export interface AdmissionTicket {
   referral?: Referral | null
 }
 
+/** Lo que hace una ventanilla. */
+export interface FuncionDelBackend {
+  id: string
+  name: string
+}
+
 export interface PuestoDeLaSalaDelBackend {
   id: string
   name: string
   number: number
   isActive: boolean
+  functions?: FuncionDelBackend[]
+  /** Cuantos esperan a esta ventanilla. */
+  waiting?: number
+  /** La esta usando alguien ahora. */
+  inUse?: boolean
   busyBy: { userId: string; name: string } | null
   assignedTo?: { userId: string; name: string } | null
 }
@@ -155,6 +177,8 @@ export interface SalaDeRegistroDelBackend {
   mine: boolean
   /** La que conviene (solo una): la de la cuenta o la menos llena. */
   suggested?: boolean
+  /** Sus ventanillas activas (SPEC-63 del Backend). */
+  desks?: { id: string; name: string; number: number; functions: FuncionDelBackend[]; waiting: number; inUse: boolean; assignedTo: { userId: string; name: string } | null }[]
 }
 
 export interface OpcionDeAdmisionDelBackend {
@@ -163,12 +187,12 @@ export interface OpcionDeAdmisionDelBackend {
   floor: number | null
   waiting: number
   mine: boolean
-  desks: { id: string; name: string; number: number; busyBy: { userId: string; name: string } | null; mine: boolean; assigned?: boolean }[]
+  desks: { id: string; name: string; number: number; busyBy: { userId: string; name: string } | null; mine: boolean; assigned?: boolean; functions?: FuncionDelBackend[]; waiting?: number }[]
 }
 
 export interface EscritorioDeAdmisionDelBackend {
   room: { id: string; name: string; floor: number | null }
-  desk: { id: string; name: string; number: number }
+  desk: { id: string; name: string; number: number; functions?: FuncionDelBackend[] }
   open: AdmissionTicket | null
   waiting: AdmissionTicket[]
   attendedToday: number
@@ -184,6 +208,9 @@ export const rutaDelUsuario = (id: string) => `${RUTA_USUARIOS}/${encodeURICompo
 
 export const rutaDePuestosDeLaSala = (salaId: string) => `/api/rooms/${encodeURIComponent(salaId)}/desks`
 export const rutaDelPuesto = (puestoId: string) => `/api/desks/${encodeURIComponent(puestoId)}`
+
+export const RUTA_FUNCIONES_DE_VENTANILLA = '/api/desk-functions'
+export const rutaDeLaFuncion = (id: string) => `${RUTA_FUNCIONES_DE_VENTANILLA}/${encodeURIComponent(id)}`
 
 export const RUTA_SALAS_PARA_REGISTRAR = '/api/admissions/rooms'
 export const RUTA_REGISTRAR_PERSONA = '/api/admissions/tickets'

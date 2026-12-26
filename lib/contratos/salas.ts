@@ -44,7 +44,6 @@ import type { PresentacionDelBackend } from './cobertura-de-televisor'
 export type { PresentacionDelBackend } from './cobertura-de-televisor'
 
 export const RUTA_SALAS = '/api/rooms'
-export const RUTA_ORDEN_DE_SALAS = '/api/rooms/order'
 export const RUTA_VINCULAR_TELEVISOR = '/api/screens/pair'
 export const RUTA_ORDEN_DE_TELEVISORES = '/api/screens/order'
 /** El diseño de todos los televisores de un piso. */

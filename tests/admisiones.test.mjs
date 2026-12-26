@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const a = await import('@/lib/admisiones/backend')
 const m = await import('@/lib/admisiones/modulos')
+const f = await import('@/lib/admisiones/funciones')
 const { interpretarMensajeDelCanal } = await import('@/lib/tiempo-real/mensajes')
 const { casillaDesdeSlot } = await import('@/lib/cartelera/backend')
 const { rolDelBackend, leerRespuestaDeIngreso } = await import('@/lib/backend/adaptador-ingreso')
@@ -84,19 +85,72 @@ test('SPEC-53: a que admision va sin preguntar, y cuando se pregunta', () => {
   const portero = salas.map((s) => ({ ...s, mia: false }))
   assert.equal(a.salaSinPreguntar(portero), null, 'la de menos espera no se elige sola')
   assert.equal(a.salaSinPreguntar([portero[0]]), 'r1')
-  assert.equal(a.marcaRecomendada(salas[0], salas), true)
-  assert.equal(a.marcaRecomendada(salas[1], salas), false)
-  const vacias = salas.map((s) => ({ ...s, esperando: 0 }))
-  assert.equal(a.marcaRecomendada(vacias[0], vacias), false, 'sin nadie esperando no dice nada')
   assert.equal(a.ocupacionDelModulo(salas[0]), '5 esperando · ninguna ventanilla atendiendo')
   assert.equal(a.ocupacionDelModulo({ esperando: 4, puestosActivos: 3, puestosAtendiendo: 2 }), '4 esperando · 2 ventanillas atendiendo')
   assert.equal(a.ocupacionDelModulo({ esperando: 0, puestosActivos: 0, puestosAtendiendo: 0 }), 'Nadie esperando · sin ventanillas')
 })
 
+const paraRegistrar = () =>
+  a.salasParaRegistrarDesdeBackend([
+    {
+      id: 'r1', name: 'Reclamar resultados', floor: 1, waiting: 3, desksActive: 2, mine: false,
+      desks: [
+        { id: 'd2', name: 'Ventanilla 2', number: 2, functions: [{ id: 'f2', name: 'Agendar citas' }], waiting: 0, inUse: true, assignedTo: null },
+        { id: 'd1', name: 'Ventanilla 1', number: 1, functions: [{ id: 'f1', name: 'Reclamar resultados' }], waiting: 3, inUse: false, assignedTo: null },
+      ],
+    },
+    { id: 'r2', name: 'Citas', floor: 2, waiting: 0, desksActive: 1, mine: false, desks: [{ id: 'd3', name: 'Ventanilla 3', number: 3, functions: [], waiting: 0, inUse: false }] },
+    { id: 'r3', name: 'Vacía', floor: 2, waiting: 0, desksActive: 0, mine: false, desks: [] },
+  ])
+
+test('SPEC-75: el portero elige la ventanilla; solo no pregunta si hay una posible', () => {
+  const salas = paraRegistrar()
+  assert.deepEqual(a.destinosDeRegistro(salas).map((d) => d.clave), ['d1', 'd2', 'd3'], 'por numero, y la sala sin ventanillas no es un destino')
+  assert.equal(a.destinoSinPreguntar(salas), null)
+  assert.equal(a.destinoSinPreguntar([salas[0]]), null, 'una sala con dos ventanillas tambien pregunta')
+  assert.equal(a.destinoSinPreguntar([salas[1], salas[2]]).clave, 'd3', 'la unica que hay')
+  assert.equal(a.destinoSinPreguntar([salas[0], { ...salas[1], mia: true }]).clave, 'd3', 'la unica de la sala de la cuenta')
+  assert.equal(a.ocupacionDeLaVentanilla(salas[0].ventanillas[0]), '3 esperando · nadie atiende ahora')
+  assert.equal(a.ocupacionDeLaVentanilla(salas[0].ventanillas[1]), 'Nadie esperando · atendiendo ahora')
+})
+
+test('SPEC-75: la persona lleva su ventanilla, y «cualquiera» si no tiene', () => {
+  const p = a.personaDesdeBackend(ticket({ assignedDesk: { id: 'd1', name: 'Ventanilla 1', number: 1 } }))
+  assert.equal(p.ventanilla.id, 'd1')
+  assert.equal(p.puesto, null, 'todavia no la llaman')
+  assert.equal(a.lugarYVentanilla(p), 'Piso 2, Laboratorio · Ventanilla 1')
+  assert.match(a.preguntaDeRepetido(p), /en Laboratorio, Ventanilla 1 desde/)
+  assert.equal(a.lugarYVentanilla(a.personaDesdeBackend(ticket())), 'Piso 2, Laboratorio')
+})
+
+test('SPEC-75: las funciones del negocio, las sugeridas y los nombres repetidos', () => {
+  const lista = f.funcionesDelNegocioDesdeBackend([{ id: '2', name: 'Toma de muestras', desks: 0 }, { id: '1', name: 'Agendar citas', desks: 2 }, { id: '', name: 'x' }])
+  assert.deepEqual(lista.map((x) => [x.nombre, x.ventanillas]), [['Agendar citas', 2], ['Toma de muestras', 0]])
+  assert.deepEqual(f.sugeridasQueFaltan(lista), ['Reclamar resultados', 'Admisionar'])
+  assert.equal(f.funcionLlamada(' agendar  CITAS ', lista).id, '1')
+  assert.equal(f.problemaDeLaFuncion('agendar citas', lista), 'Ya existe «agendar citas».')
+  assert.equal(f.problemaDeLaFuncion('AGENDAR CITAS', lista, '1'), null, 'la misma, con otras mayusculas')
+  assert.match(f.problemaDeLaFuncion(' ', lista), /Escribe/)
+  assert.match(f.problemaDeLaFuncion('x'.repeat(41), lista), /40 letras/)
+  assert.equal(f.mismasFunciones(['1', '2'], ['2', '1']), true)
+  assert.equal(f.mismasFunciones(['1'], []), false)
+  assert.deepEqual(f.funcionesDesdeBackend(undefined), [], 'una API anterior no las manda')
+  assert.deepEqual(m.cuerpoDeVentanillaNueva({ numero: '4', nombre: '', usuarioId: '', funciones: ['1'] }), { number: 4, functionIds: ['1'] })
+  assert.equal('functionIds' in m.cuerpoDeVentanillaNueva({ numero: '4', nombre: '', usuarioId: '', funciones: [] }), false)
+})
+
+test('SPEC-75: con varias funciones el televisor dice solo la ventanilla', () => {
+  const casilla = casillaDesdeSlot({ officeId: 'd1', officeName: 'Ventanilla 1', serviceId: 's', serviceName: '', ticketId: 't4', roomId: 'r1', patientName: 'Juan Pérez' }, true)
+  assert.equal(casilla.servicioNombre, '')
+  assert.equal(casilla.moduloNombre, 'Ventanilla 1')
+})
+
 test('el cuerpo del registro solo lleva confirmDuplicate si se confirma', () => {
-  assert.deepEqual(a.cuerpoDeRegistro(' Juan ', 'Pérez', 'r1'), { firstName: 'Juan', lastName: 'Pérez', roomId: 'r1' })
-  assert.equal('roomId' in a.cuerpoDeRegistro('Juan', 'Pérez', null), false, 'sin elegir modulo, no se manda')
-  assert.equal(a.cuerpoDeRegistro('Juan', 'Pérez', 'r1', true).confirmDuplicate, true)
+  const [d1] = a.destinosDeRegistro(paraRegistrar())
+  assert.deepEqual(a.cuerpoDeRegistro(' Juan ', 'Pérez', d1), { firstName: 'Juan', lastName: 'Pérez', deskId: 'd1' })
+  const [vieja] = a.destinosDeRegistro(a.salasParaRegistrarDesdeBackend([{ id: 'r1', name: 'Lab', floor: 1, waiting: 0, desksActive: 1 }]))
+  assert.deepEqual(a.cuerpoDeRegistro('Juan', 'Pérez', vieja), { firstName: 'Juan', lastName: 'Pérez', roomId: 'r1' }, 'una API anterior solo sabe de salas')
+  assert.equal(a.cuerpoDeRegistro('Juan', 'Pérez', d1, true).confirmDuplicate, true)
   const r = a.registroDesdeBackend({ ticket: ticket(), ahead: 2 })
   assert.equal(r.antes, 2)
 })

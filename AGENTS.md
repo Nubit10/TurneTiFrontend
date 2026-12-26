@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-73 Una sola lista por televisor: consultorios y ventanillas | reemplazada por la SPEC-74: el televisor ya no marca lugares uno por uno, marca salas de espera de su piso |
 | SPEC-72 Tickets con institución y rol, alta de una institución en dos pasos y «Mi plan» | hecha y probada en local; necesita la SPEC-60 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
@@ -477,6 +478,15 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-75 (pedido del dueño, con capturas), con la SPEC-63 del Backend. **Salas como chips:** la sala
+  es un chip pequeño con su nombre; se arrastra sobre un televisor (o se marca) y pasa a la esquina de su tarjeta,
+  en morado. Tocarlo la edita o la elimina; «Nueva sala» va arriba, junto a los tres puntos del piso. Las salas ya
+  no se ordenan arrastrándolas. **Funciones de las ventanillas:** el administrador las crea en Ventanillas y las
+  marca en cada una. **El portero elige la ventanilla**, por piso y sala, viendo qué hace cada una y cuántos
+  esperan; cada ventanilla tiene su fila, llama solo a los suyos y el televisor dice cuál es. **El Backend nuevo
+  exige correr su `scripts/sql/spec63-…` antes de arrancar.** 1529 pruebas, build, navegador (1366 y 390) y la API
+  en una copia de la base.
 
 - 25-dic-2026 — SPEC-74 (pedido del dueño), con la SPEC-62 del Backend: **piso → sala de espera → consultorios y
   ventanillas**. «Televisores» pasa a «Salas y televisores», con una tarjeta grande por piso: arriba sus salas y

@@ -2,7 +2,7 @@
 
 /**
  * Admisión (SPEC-39, SPEC-55): el portero (o la admisionista que tambien
- * registra) anota a quien llega sin cita y elige a que sala va. A la izquierda el
+ * registra) anota a quien llega sin cita y elige a que ventanilla va (SPEC-75). A la izquierda el
  * formulario y a la derecha (abajo en el celular), como en Atención, "Mis registros de hoy" en vivo por el canal del personal
  * (`admissions.changed`), sin relecturas por reloj.
  */
@@ -67,7 +67,7 @@ export default function RegistrarClient() {
     return error ? (
       <EmptyState
         icon={WifiSlash}
-        title="No se pudieron cargar las salas"
+        title="No se pudieron cargar las ventanillas"
         description={error}
         action={
           <Button variant="secondary" onClick={recargar}>

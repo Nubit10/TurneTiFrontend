@@ -1,24 +1,25 @@
 'use client'
 
 /**
- * Un piso como tarjeta (SPEC-74): arriba sus salas de espera, cada una con los
- * consultorios y las ventanillas que llaman en ella y los televisores donde se
- * ve; abajo todos los televisores del piso.
+ * Un piso como tarjeta (SPEC-74, SPEC-75). Cada sala de espera es un chip con su
+ * nombre: arriba, las que ningún televisor muestra; las demás, en las esquinas
+ * de los televisores que las muestran.
  *
- * ARRASTRAR (nativo del navegador, sin librerias): una sala se suelta sobre
- * otra del mismo piso, y un televisor sobre otro del mismo piso, para ponerse en
- * su lugar. Cambiar de piso se hace al editar.
+ * ARRASTRAR (nativo del navegador, sin librerias): el chip de una sala se suelta
+ * sobre un televisor de su piso y ese la muestra; un televisor se suelta sobre
+ * otro del mismo piso para ponerse en su lugar. Nunca es la única forma: tocar el
+ * chip abre su ventana, donde se marcan los televisores.
  */
 import { useState, type DragEvent } from 'react'
-import { Buildings, DotsSixVertical, DotsThree, PencilSimple, Plus, Stack, Television, Trash, WarningCircle } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/Badge'
+import { Buildings, DotsThree, Plus, Stack } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/Button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { ElementoDeGaleria } from '@/lib/galeria/backend'
 import { nombreDelPiso } from '@/lib/pantallas/pisos'
-import { enumerar, loQueHayEnPalabras, loQueMuestraEnPalabras, lugaresDeLaSala } from '@/lib/pantallas/que-muestra'
+import { cabeEnElTelevisor, esLaUnicaDelTelevisor, salasDelTelevisor, salasSinTelevisor } from '@/lib/pantallas/que-muestra'
 import type { Sala, TelevisorDelPiso } from '@/lib/pantallas/salas-del-backend'
 import { cn } from '@/lib/ui'
+import ChipDeSala from './ChipDeSala'
 import TarjetaDelTelevisor, { muestrasDe } from './TelevisorDibujado'
 
 /** Lo que viaja al arrastrar; solo se suelta en su mismo piso. */
@@ -36,11 +37,12 @@ interface Props {
   galeria: ElementoDeGaleria[] | null
   arrastrado: Arrastrado | null
   setArrastrado: (a: Arrastrado | null) => void
-  /** Soltaron lo arrastrado en el lugar de `antesDe`. */
+  /** Soltaron un televisor en el lugar de `antesDe`. */
   alSoltar: (antesDe: string) => void
+  /** Ese televisor muestra la sala, o deja de mostrarla. */
+  alMostrarSala: (televisor: TelevisorDelPiso, salaId: string, mostrar: boolean) => void
   alCrearSala: () => void
   alEditarSala: (sala: Sala) => void
-  alBorrarSala: (sala: Sala) => void
   alAplicarDiseno: () => void
   /** «Vincular televisor» (SPEC-40): lo crea con el codigo que muestra el aparato. */
   alVincularTelevisor: () => void
@@ -54,6 +56,7 @@ const cuantos = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}
 export default function TarjetaDelPiso(props: Props) {
   const { piso, salas, televisores } = props
   const enLinea = televisores.filter((t) => t.enLinea).length
+  const sueltas = salasSinTelevisor(salas, televisores)
   return (
     <section id={`piso-${piso}`} aria-label={nombreDelPiso(piso)} className="scroll-mt-24 rounded-2xl border border-borde bg-superficie shadow-sm">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-borde px-4 py-3.5 sm:px-5">
@@ -66,6 +69,9 @@ export default function TarjetaDelPiso(props: Props) {
             {[cuantos(salas.length, 'sala de espera', 'salas de espera'), cuantos(televisores.length, 'televisor', 'televisores'), ...(televisores.length ? [`${enLinea} en línea`] : [])].join(' · ')}
           </p>
         </div>
+        <Button size="sm" variant="secondary" onClick={props.alCrearSala}>
+          <Plus size={16} weight="bold" aria-hidden /> Nueva sala
+        </Button>
         {televisores.length > 1 ? (
           <Popover>
             <PopoverTrigger asChild>
@@ -82,18 +88,24 @@ export default function TarjetaDelPiso(props: Props) {
         ) : null}
       </header>
 
-      <div className="space-y-6 p-4 sm:p-5">
-        <div>
-          <Titulo>Salas de espera</Titulo>
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {salas.map((sala) => (
-              <SalaDelPiso key={sala.id} {...props} sala={sala} />
-            ))}
-            <li>
-              <BotonDeAgregar onClick={props.alCrearSala} className="min-h-[7.5rem] w-full" titulo="Nueva sala de espera" />
-            </li>
-          </ul>
-        </div>
+      <div className="space-y-5 p-4 sm:p-5">
+        {sueltas.length ? (
+          <div>
+            <Titulo>Salas de espera</Titulo>
+            <ul className="flex flex-wrap gap-2">
+              {sueltas.map((sala) => (
+                <li key={sala.id} className="min-w-0 max-w-full">
+                  <Chip {...props} sala={sala} />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[13px] leading-5 text-tinta-suave">
+              {televisores.some((t) => !t.publicidad)
+                ? `Ningún televisor ${sueltas.length === 1 ? 'la' : 'las'} muestra todavía. Arrastra el chip hasta un televisor, o tócalo para elegirlo.`
+                : 'Vincula un televisor para que muestre sus llamados.'}
+            </p>
+          </div>
+        ) : null}
         <div>
           <Titulo>Televisores</Titulo>
           <ul className="flex flex-wrap gap-4">
@@ -131,107 +143,75 @@ function BotonDeAgregar({ onClick, titulo, ayuda, className }: { onClick: () => 
   )
 }
 
-/** Soltar sobre otro del mismo tipo y del mismo piso. */
-function useSoltarAqui(tipo: Arrastrado['tipo'], id: string, { piso, arrastrado, setArrastrado, alSoltar }: Props) {
-  const [encima, setEncima] = useState(false)
-  const esEste = arrastrado?.tipo === tipo && arrastrado.id === id
-  const cabe = arrastrado?.tipo === tipo && arrastrado.piso === piso && !esEste
-  return {
-    encima: encima && cabe,
-    esEste,
-    levantar: (e: DragEvent) => {
-      e.dataTransfer.effectAllowed = 'move'
-      e.dataTransfer.setData('text/plain', id)
-      setArrastrado({ tipo, id, piso })
-    },
-    soltarlo: () => setArrastrado(null),
-    destino: {
-      onDragOver: (e: DragEvent) => {
-        if (!cabe) return
-        e.preventDefault()
-        setEncima(true)
-      },
-      onDragLeave: () => setEncima(false),
-      onDrop: (e: DragEvent) => {
-        setEncima(false)
-        if (!cabe) return
-        e.preventDefault()
-        alSoltar(id)
-        setArrastrado(null)
-      },
-    },
-  }
-}
-
-function SalaDelPiso({ sala, ...props }: Props & { sala: Sala }) {
-  const { encima, esEste, levantar, soltarlo, destino } = useSoltarAqui('sala', sala.id, props)
-  const conLugares = lugaresDeLaSala(sala).length > 0
-  const seVeEn = enumerar(sala.seVeEn)
+/** El chip de una sala: arriba, o en la esquina de un televisor que la muestra. */
+function Chip({ sala, televisor, arrastrado, setArrastrado, ...props }: Props & { sala: Sala; televisor?: TelevisorDelPiso }) {
   return (
-    <li {...destino} className={cn('flex min-w-0 flex-col rounded-2xl border bg-canvas p-4 transition-colors', encima ? 'border-brand-500 bg-brand-50' : 'border-borde', esEste && 'opacity-50')}>
-      <div className="flex items-start gap-1">
-        {props.salas.length > 1 ? (
-          <span
-            draggable
-            onDragStart={levantar}
-            onDragEnd={soltarlo}
-            title="Arrastra para cambiar el orden"
-            aria-hidden
-            className="-ml-1.5 mt-0.5 hidden shrink-0 cursor-grab rounded-md p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 active:cursor-grabbing sm:block"
-          >
-            <DotsSixVertical size={18} weight="bold" />
-          </span>
-        ) : null}
-        <h5 className="min-w-0 flex-1 break-words text-[15px] font-bold leading-6 text-tinta">{sala.nombre}</h5>
-        <span className="-mr-2 -mt-1.5 flex shrink-0">
-          <Button size="icon" variant="ghost" onClick={() => props.alEditarSala(sala)} aria-label={`Editar la sala ${sala.nombre}`}>
-            <PencilSimple size={17} />
-          </Button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label={`Más acciones de ${sala.nombre}`}>
-                <DotsThree size={20} weight="bold" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-1">
-              <button
-                type="button"
-                disabled={conLugares}
-                onClick={() => props.alBorrarSala(sala)}
-                className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Trash size={16} /> Borrar sala
-              </button>
-              {conLugares ? <p className="px-3 pb-2 text-xs leading-5 text-tinta-suave">Para borrarla, primero pasa sus consultorios y ventanillas a otra sala.</p> : null}
-            </PopoverContent>
-          </Popover>
-        </span>
-      </div>
-      <p className={cn('mt-1 break-words text-sm leading-6', conLugares ? 'text-slate-700' : 'text-tinta-suave')}>{loQueHayEnPalabras(sala)}</p>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-3">
-        <p className={cn('flex min-w-0 items-start gap-1.5 text-[13px] leading-5', seVeEn ? 'text-tinta-suave' : 'font-medium text-amber-800')}>
-          {seVeEn ? <Television size={16} className="mt-0.5 shrink-0" aria-hidden /> : <WarningCircle size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden />}
-          <span className="min-w-0 break-words">{seVeEn ? `Se ve en ${seVeEn}` : 'Ningún televisor la muestra'}</span>
-        </p>
-        {sala.admisionesEsperando > 0 ? <Badge tone="blue">{sala.admisionesEsperando} esperando</Badge> : null}
-      </div>
-    </li>
+    <ChipDeSala
+      nombre={sala.nombre}
+      enTelevisor={Boolean(televisor)}
+      arrastrando={arrastrado?.tipo === 'sala' && arrastrado.id === sala.id}
+      alTocar={() => props.alEditarSala(sala)}
+      alLevantar={(e) => {
+        e.dataTransfer.effectAllowed = 'copyMove'
+        e.dataTransfer.setData('text/plain', sala.nombre)
+        setArrastrado({ tipo: 'sala', id: sala.id, piso: sala.piso })
+      }}
+      alSoltarlo={() => setArrastrado(null)}
+      alQuitar={
+        televisor && !esLaUnicaDelTelevisor(sala.id, televisor)
+          ? { texto: `No mostrar ${sala.nombre} en ${televisor.nombre}`, hacer: () => props.alMostrarSala(televisor, sala.id, false) }
+          : undefined
+      }
+    />
   )
 }
 
 function TelevisorArrastrable({ televisor, ...props }: Props & { televisor: TelevisorDelPiso }) {
-  const { encima, esEste, levantar, soltarlo, destino } = useSoltarAqui('televisor', televisor.id, props)
+  const { arrastrado, setArrastrado, televisores, salas } = props
+  const [encima, setEncima] = useState(false)
+  const seOrdena = televisores.length > 1
+  const esEste = arrastrado?.tipo === 'televisor' && arrastrado.id === televisor.id
+  const recibeSala = arrastrado?.tipo === 'sala' && cabeEnElTelevisor(arrastrado, televisor)
+  const cabe = recibeSala || (arrastrado?.tipo === 'televisor' && arrastrado.piso === televisor.piso && !esEste)
+  const suyas = salasDelTelevisor(televisor, salas)
   return (
     <li
-      draggable={props.televisores.length > 1}
-      onDragStart={levantar}
-      onDragEnd={soltarlo}
-      {...destino}
-      className={cn('w-full rounded-2xl sm:w-[252px]', props.televisores.length > 1 && 'cursor-grab active:cursor-grabbing', esEste && 'opacity-40', encima && 'ring-2 ring-brand-500 ring-offset-2')}
+      draggable={seOrdena}
+      onDragStart={(e: DragEvent) => {
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', televisor.nombre)
+        setArrastrado({ tipo: 'televisor', id: televisor.id, piso: televisor.piso })
+      }}
+      onDragEnd={() => setArrastrado(null)}
+      onDragOver={(e) => {
+        if (!cabe) return
+        e.preventDefault()
+        setEncima(true)
+      }}
+      onDragLeave={(e) => {
+        // Pasar por encima de lo que lleva dentro no es salir.
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setEncima(false)
+      }}
+      onDrop={(e) => {
+        setEncima(false)
+        if (!cabe || !arrastrado) return
+        e.preventDefault()
+        if (recibeSala) props.alMostrarSala(televisor, arrastrado.id, true)
+        else props.alSoltar(televisor.id)
+        setArrastrado(null)
+      }}
+      className={cn(
+        'w-full rounded-2xl transition-shadow sm:w-[252px]',
+        seOrdena && 'cursor-grab active:cursor-grabbing',
+        esEste && 'opacity-40',
+        recibeSala && 'ring-2 ring-violet-300 ring-offset-2',
+        encima && cabe && (recibeSala ? 'ring-4 ring-violet-500' : 'ring-2 ring-brand-500 ring-offset-2'),
+      )}
     >
       <TarjetaDelTelevisor
         televisor={televisor}
-        queMuestra={loQueMuestraEnPalabras(televisor.salaIds, props.salas)}
+        chips={suyas.length ? suyas.map((sala) => <Chip key={sala.id} {...props} sala={sala} televisor={televisor} />) : null}
+        aviso={recibeSala ? 'Suéltala aquí para mostrarla' : null}
         muestras={muestrasDe(televisor.contenido, props.galeria)}
         alAbrir={() => props.alAbrirTelevisor(televisor)}
         alVincularAparato={() => props.alVincularAparato(televisor)}

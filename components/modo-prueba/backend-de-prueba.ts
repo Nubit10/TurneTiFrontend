@@ -25,7 +25,7 @@ type Objeto = Record<string, unknown>
 const CLAVE_DE_LOS_DATOS = 'turnos-modo-prueba-datos'
 const CLAVE_DEL_TELEVISOR = 'turnos-modo-prueba-televisor'
 /** Sube si cambia la forma de los datos: los guardados de antes se descartan. */
-const VERSION_DE_LOS_DATOS = 9
+const VERSION_DE_LOS_DATOS = 10
 
 const ahora = () => new Date().toISOString()
 const region = (visible: boolean, x: number, y: number, w: number, h: number) => ({ visible, x, y, w, h })
@@ -61,7 +61,7 @@ const sala = (id: string, name: string, floor: number, position: number, ventani
   floor,
   position,
   createdAt: ahora(),
-  desks: ventanillas.map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null, assignedTo: null })) as Objeto[],
+  desks: ventanillas.map((n) => ({ id: `ven-${n}`, name: `Ventanilla ${n}`, number: n, isActive: true, busyBy: n === 1 ? { userId: 'u1', name: 'Ana' } : null, assignedTo: null, functions: [], waiting: 0, inUse: n === 1 })) as Objeto[],
 })
 
 const medio = (id: string, kind: 'image' | 'video', url: string, name: string, extra: Objeto = {}): Objeto => ({
@@ -554,7 +554,7 @@ async function atender(url: URL, metodo: string, cuerpo: Objeto, senal: AbortSig
     const n = Number(cuerpo.number)
     if (datos.salas.some((s) => s.desks.some((d) => d.isActive && d.number === n))) return error(400, `Ya hay una ventanilla con el número ${n}. Elige otro.`)
     const id = nuevoId('ven')
-    sala.desks.push({ id, name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null, assignedTo: null })
+    sala.desks.push({ id, name: (cuerpo.name as string) || `Ventanilla ${n}`, number: n, isActive: true, busyBy: null, assignedTo: null, functions: [], waiting: 0, inUse: false })
     guardar()
     return responder({ room: salaCompleta(sala) }, 201)
   }

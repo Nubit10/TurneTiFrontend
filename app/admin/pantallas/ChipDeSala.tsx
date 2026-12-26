@@ -1,0 +1,69 @@
+'use client'
+
+/**
+ * Una sala de espera como chip (SPEC-75): solo su nombre. Claro mientras ningún
+ * televisor la muestra; morado lleno en la esquina del televisor que la muestra.
+ * Tocarlo abre su ventana; arrastrarlo la pone en otro televisor de su piso.
+ */
+import type { DragEvent } from 'react'
+import { Armchair, X } from '@phosphor-icons/react'
+import { cn } from '@/lib/ui'
+
+interface Props {
+  nombre: string
+  /** Va en la tarjeta de un televisor. */
+  enTelevisor?: boolean
+  arrastrando?: boolean
+  alTocar: () => void
+  alLevantar: (e: DragEvent) => void
+  alSoltarlo: () => void
+  /** Deja de mostrarse en ese televisor. Sin esto, no hay ×. */
+  alQuitar?: { texto: string; hacer: () => void }
+}
+
+export default function ChipDeSala({ nombre, enTelevisor = false, arrastrando = false, alTocar, alLevantar, alSoltarlo, alQuitar }: Props) {
+  return (
+    <span
+      draggable
+      onDragStart={(e) => {
+        // La tarjeta del televisor tambien se arrastra: aqui solo viaja el chip.
+        e.stopPropagation()
+        alLevantar(e)
+      }}
+      onDragEnd={(e) => {
+        e.stopPropagation()
+        alSoltarlo()
+      }}
+      className={cn(
+        'inline-flex max-w-full cursor-grab items-stretch overflow-hidden rounded-2xl border text-[13px] font-semibold leading-5 transition active:cursor-grabbing',
+        enTelevisor ? 'border-violet-700 bg-violet-600 text-white shadow-sm' : 'border-violet-300 bg-violet-50 text-violet-900',
+        arrastrando && 'opacity-40',
+      )}
+    >
+      <button
+        type="button"
+        onClick={alTocar}
+        title={`Editar ${nombre}`}
+        className={cn(
+          'inline-flex min-h-9 min-w-0 cursor-[inherit] items-center gap-1.5 py-1 pl-2.5 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-inset',
+          alQuitar ? 'pr-1.5' : 'pr-3',
+          enTelevisor ? 'hover:bg-violet-700 focus-visible:ring-white/70' : 'hover:bg-violet-100 focus-visible:ring-violet-500/50',
+        )}
+      >
+        <Armchair size={15} weight="fill" className="shrink-0" aria-hidden />
+        <span className="min-w-0 break-words">{nombre}</span>
+      </button>
+      {alQuitar ? (
+        <button
+          type="button"
+          onClick={alQuitar.hacer}
+          aria-label={alQuitar.texto}
+          title={alQuitar.texto}
+          className="grid w-8 shrink-0 cursor-pointer place-items-center border-l border-white/25 outline-none transition-colors hover:bg-violet-800 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-white/70"
+        >
+          <X size={12} weight="bold" aria-hidden />
+        </button>
+      ) : null}
+    </span>
+  )
+}

@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * "Mis registros de hoy" (SPEC-39): nombre, modulo y estado en palabras
+ * "Mis registros de hoy" (SPEC-39): nombre, sala, ventanilla y estado en palabras
  * ("Esperando · 3.º", "Llamado a Ventanilla 1", "Atendido"...). Mientras la
- * persona espera: Editar (nombre o modulo, en la misma fila) y Anular. Anular no
+ * persona espera: Editar (nombre o ventanilla, en la misma fila) y Anular. Anular no
  * pregunta "¿Seguro?": solo se hace sobre quien espera y se puede volver a
  * registrar en segundos.
  *
@@ -17,6 +17,8 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { cn } from '@/lib/ui'
 import { rutaDeLaPersona, rutaParaAnular } from '@/lib/contratos/admisiones'
+import { funcionesEnPalabras } from '@/lib/admisiones/funciones'
+import { pisoYSala } from '@/lib/pantallas/pisos'
 import {
   estadoEnPalabras,
   horaCorta,
@@ -24,7 +26,8 @@ import {
   puedeCambiarse,
   type PersonaEnAdmision,
   type SalaParaRegistrar,
-  lugarEnGrande,
+  destinosDeRegistro,
+  lugarYVentanilla,
 } from '@/lib/admisiones/backend'
 
 const TONO: Record<PersonaEnAdmision['estado'], string> = {
@@ -83,7 +86,7 @@ export default function MisRegistros({
                   <div className="flex-1" style={{ minWidth: '11rem' }}>
                     <p className={cn('break-words text-base font-semibold text-tinta', p.estado === 'anulada' && 'text-slate-400')}>{p.nombreCompleto}</p>
                     <p className="text-xs text-slate-500">
-                      {lugarEnGrande(p.sala)} · {horaCorta(p.llegoEn)}
+                      {lugarYVentanilla(p)} · {horaCorta(p.llegoEn)}
                     </p>
                   </div>
                   <EstadoDePersona persona={p} />
@@ -142,7 +145,9 @@ export function EditarPersona({
 }) {
   const [nombre, setNombre] = useState(persona.nombre)
   const [apellido, setApellido] = useState(persona.apellido)
-  const [salaId, setSalaId] = useState(persona.sala?.id ?? '')
+  const destinos = destinosDeRegistro(salas)
+  const elSuyo = destinos.find((d) => (d.ventanilla ? d.clave === persona.ventanilla?.id : d.clave === persona.sala?.id))?.clave ?? ''
+  const [clave, setClave] = useState(elSuyo)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -153,13 +158,15 @@ export function EditarPersona({
     const cuerpo: Record<string, unknown> = {}
     if (nombre.trim() !== persona.nombre) cuerpo.firstName = nombre.trim()
     if (apellido.trim() !== persona.apellido) cuerpo.lastName = apellido.trim()
-    if (salaId && salaId !== persona.sala?.id) cuerpo.roomId = salaId
+    const destino = clave !== elSuyo ? destinos.find((d) => d.clave === clave) : undefined
+    if (destino?.ventanilla) cuerpo.deskId = destino.ventanilla.id
+    else if (destino) cuerpo.roomId = destino.sala.id
     if (Object.keys(cuerpo).length === 0) return onCancelar()
     setGuardando(true)
     setError(null)
     try {
       await pedir(rutaDeLaPersona(persona.id), { method: 'PATCH', body: JSON.stringify(cuerpo) })
-      toast.success('Cambios guardados', cuerpo.roomId ? 'Conserva su hora de llegada en la sala nueva.' : undefined)
+      toast.success('Cambios guardados', destino ? 'Conserva su hora de llegada en la fila nueva.' : undefined)
       onListo()
     } catch (err) {
       setError(mensajeDeError(err) ?? 'No se pudo guardar.')
@@ -182,16 +189,25 @@ export function EditarPersona({
       }}
       className="space-y-2"
     >
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} className={clase} autoFocus />
         <input aria-label="Apellido" value={apellido} onChange={(e) => setApellido(e.target.value)} className={clase} />
-        {salas.length > 1 ? (
-          <select aria-label="Sala" value={salaId} onChange={(e) => setSalaId(e.target.value)} className={clase}>
-            {salas.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nombre}
-              </option>
-            ))}
+        {destinos.length > 1 || (destinos.length === 1 && !elSuyo) ? (
+          <select aria-label="A dónde va" value={clave} onChange={(e) => setClave(e.target.value)} className={cn(clase, 'sm:col-span-2')}>
+            {elSuyo ? null : <option value="">{persona.sala ? `${persona.sala.nombre}: cualquier ventanilla` : 'Elige la ventanilla'}</option>}
+            {salas
+              .filter((s) => destinos.some((d) => d.sala.id === s.id))
+              .map((s) => (
+                <optgroup key={s.id} label={pisoYSala(s.piso, s.nombre) ?? s.nombre}>
+                  {destinos
+                    .filter((d) => d.sala.id === s.id)
+                    .map((d) => (
+                      <option key={d.clave} value={d.clave}>
+                        {d.ventanilla ? [d.ventanilla.nombre, funcionesEnPalabras(d.ventanilla.funciones)].filter(Boolean).join(' · ') : s.nombre}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
           </select>
         ) : null}
       </div>
