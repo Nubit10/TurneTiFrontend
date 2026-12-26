@@ -1,32 +1,33 @@
 'use client'
 
 /**
- * Registrar a quien llega sin cita (SPEC-39, SPEC-53): Nombre y Apellido
- * grandes y a qué ventanilla va (SPEC-75): piso, sala y, en cada una, sus
- * ventanillas con lo que hace cada una. Objetivo: menos de 5 segundos por persona.
+ * Registrar a quien llega sin cita (SPEC-39, SPEC-53) en dos pasos (SPEC-76):
+ * quién llegó y a qué ventanilla va. Objetivo: menos de 5 segundos por persona.
  *
- * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido.
+ * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido, y en Apellido, al paso 2.
+ * - En el paso 2, tocar la ventanilla registra. Ninguna viene marcada ni con el
+ *   foco: un Enter de más no elige por nadie.
+ * - Con una sola, o si la sala de la cuenta tiene una sola, no hay paso 2:
+ *   Enter en Apellido registra, y se puede elegir otra.
  * - Los errores van junto a su campo y lo escrito nunca se borra por un error.
- * - Con varias ventanillas NINGUNA viene marcada: tocar una registra.
- *   Enter en Apellido lleva a elegirla, no elige por nadie.
- * - Con una sola, o si la sala de la cuenta tiene una sola, va a esa:
- *   Enter en Apellido registra, y se puede cambiar.
- * - Al registrar: a dónde va, en grande, con Deshacer (20 s, llama a anular);
- *   el formulario queda limpio y con el foco en Nombre.
+ * - Al registrar vuelve al paso 1, limpio y con el foco en Nombre, y dice a dónde
+ *   va la persona, en grande, con Deshacer (20 s, llama a anular).
  * - Repetido (409 `already_waiting`): una ventana con [No] enfocado y
  *   [Sí, registrar] que reenvia con `confirmDuplicate`.
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { Armchair, ArrowCounterClockwise, CheckCircle, CircleNotch, MapPin, UserPlus } from '@phosphor-icons/react/dist/ssr'
+import { ArrowCounterClockwise, ArrowRight, CheckCircle, MapPin, PencilSimple, UserPlus } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
+import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
-import { cn } from '@/lib/ui'
-import { agruparPorPiso, nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
+import { iniciales } from '@/lib/consultorio/vista-del-medico'
+import { pisoYSala } from '@/lib/pantallas/pisos'
 import CampoGrande from './CampoGrande'
 import ChipsDeFunciones from './ChipsDeFunciones'
+import ElegirVentanilla from './ElegirVentanilla'
 import { RUTA_REGISTRAR_PERSONA, rutaParaAnular } from '@/lib/contratos/admisiones'
 import {
   colaEnPalabras,
@@ -34,8 +35,6 @@ import {
   destinoSinPreguntar,
   destinosDeRegistro,
   lugarEnGrande,
-  ocupacionDeLaVentanilla,
-  ocupacionDelModulo,
   preguntaDeRepetido,
   problemaDelNombre,
   registroDesdeBackend,
@@ -50,6 +49,8 @@ const MS_PARA_DESHACER = 20_000
 
 /** El [No] del repetido: recibe el foco para que un Enter de mas no registre dos veces. */
 const ID_BOTON_NO = 'registro-repetido-no'
+
+const PASOS = ['Datos', 'Ventanilla'] as const
 
 type Errores = { nombre?: string; apellido?: string; destino?: string; general?: string }
 
@@ -66,8 +67,7 @@ export default function FormularioDeRegistro({
 }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
-  /** La clave del destino que se tocó para esta persona. */
-  const [elegido, setElegido] = useState<string | null>(null)
+  const [paso, setPaso] = useState<1 | 2>(1)
   const [errores, setErrores] = useState<Errores>({})
   const [enviando, setEnviando] = useState(false)
   /** El destino que se tocó y se está registrando (o espera el «ya está registrado»). */
@@ -77,19 +77,22 @@ export default function FormularioDeRegistro({
   const [deshaciendo, setDeshaciendo] = useState(false)
   const campoNombre = useRef<HTMLInputElement>(null)
   const campoApellido = useRef<HTMLInputElement>(null)
-  const grupoDeDestinos = useRef<HTMLFieldSetElement>(null)
+  const tituloDelPaso2 = useRef<HTMLHeadingElement>(null)
+  /** El campo que recibe el foco al volver al paso 1. */
+  const alVolver = useRef<'nombre' | 'apellido'>('nombre')
 
   const destinos = destinosDeRegistro(salas)
-  const conDestinos = salas.filter((s) => destinos.some((d) => d.sala.id === s.id))
-  const sinPreguntar = destinoSinPreguntar(salas)
-  /** Varias y ninguna obvia: tocar la tarjeta registra. */
-  const tocarRegistra = sinPreguntar === null
-  // Si el que se tocó ya no existe, vuelve al de siempre.
-  const destino = destinos.find((d) => d.clave === elegido) ?? sinPreguntar
+  /** A donde va sin preguntar; con null, se elige en el paso 2. */
+  const directo = destinoSinPreguntar(salas)
+  // Si mientras tanto quedó una sola, el paso 2 ya no hace falta.
+  const enPaso2 = paso === 2 && destinos.length > 1
+  const nombreCompleto = `${nombre.trim()} ${apellido.trim()}`
 
   useEffect(() => {
-    campoNombre.current?.focus()
-  }, [])
+    if (enPaso2) tituloDelPaso2.current?.focus()
+    else (alVolver.current === 'apellido' ? campoApellido : campoNombre).current?.focus()
+    alVolver.current = 'nombre'
+  }, [enPaso2])
 
   // El aviso con Deshacer se va solo.
   useEffect(() => {
@@ -97,8 +100,6 @@ export default function FormularioDeRegistro({
     const reloj = window.setTimeout(() => setUltimo(null), MS_PARA_DESHACER)
     return () => window.clearTimeout(reloj)
   }, [ultimo])
-
-  const unica = destinos.length === 1 ? destinos[0] : null
 
   function revisar(): Errores {
     const e: Errores = {}
@@ -118,13 +119,27 @@ export default function FormularioDeRegistro({
     return !e.nombre && !e.apellido
   }
 
-  async function registrar(a: DestinoDeRegistro | null, confirmarRepetido = false) {
+  function irAlPaso1(campo: 'nombre' | 'apellido' = 'nombre') {
+    alVolver.current = campo
+    setPaso(1)
+    // Si ya estaba en el paso 1, el efecto no corre: el foco va aqui.
+    ;(campo === 'apellido' ? campoApellido : campoNombre).current?.focus()
+  }
+
+  function irAlPaso2() {
+    if (listos()) setPaso(2)
+  }
+
+  /** Limpio y listo para la siguiente persona. */
+  function otraPersona() {
+    setNombre('')
+    setApellido('')
+    setErrores({})
+    irAlPaso1()
+  }
+
+  async function registrar(a: DestinoDeRegistro, confirmarRepetido = false) {
     if (enviando || !listos()) return
-    if (!a) {
-      setErrores({ destino: 'Toca la ventanilla a la que va.' })
-      grupoDeDestinos.current?.focus()
-      return
-    }
     setTocado(a)
     setEnviando(true)
     try {
@@ -133,11 +148,7 @@ export default function FormularioDeRegistro({
       )
       setRepetido(null)
       if (r?.tipo === 'registrada') setUltimo({ persona: r.persona, antes: r.antes })
-      setElegido(null)
-      setNombre('')
-      setApellido('')
-      setErrores({})
-      campoNombre.current?.focus()
+      otraPersona()
       alCambiar?.()
     } catch (err) {
       const ya = err instanceof ErrorApi ? repetidoDesdeError(err.status, err.cuerpo) : null
@@ -147,9 +158,13 @@ export default function FormularioDeRegistro({
       }
       // El mensaje de la API va junto al campo que nombra; si no nombra ninguno, abajo.
       const mensaje = mensajeDeError(err) ?? 'No se pudo registrar. Intenta de nuevo.'
-      if (/apellido/i.test(mensaje)) setErrores({ apellido: mensaje })
-      else if (/nombre/i.test(mensaje)) setErrores({ nombre: mensaje })
-      else if (!unica && /sala|ventanilla|admisi[oó]n/i.test(mensaje)) {
+      if (/apellido/i.test(mensaje)) {
+        setErrores({ apellido: mensaje })
+        irAlPaso1('apellido')
+      } else if (/nombre/i.test(mensaje)) {
+        setErrores({ nombre: mensaje })
+        irAlPaso1()
+      } else if (enPaso2 && /sala|ventanilla|admisi[oó]n/i.test(mensaje)) {
         setErrores({ destino: mensaje })
         // La que se tocó ya no sirve (la apagaron o la movieron): se releen.
         alCambiar?.()
@@ -181,16 +196,12 @@ export default function FormularioDeRegistro({
     campoApellido.current?.focus()
   }
 
-  /** Sin boton de registrar, el navegador no envia el formulario con Enter: se pide la admision aqui. */
-  function alEnterEnApellido(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key !== 'Enter' || !tocarRegistra) return
-    e.preventDefault()
-    void registrar(null)
-  }
-
+  /** Enter en Apellido, o el botón. */
   function enviar(e: FormEvent) {
     e.preventDefault()
-    void registrar(destino)
+    if (enPaso2) return
+    if (directo) void registrar(directo)
+    else irAlPaso2()
   }
 
   if (destinos.length === 0) {
@@ -203,105 +214,109 @@ export default function FormularioDeRegistro({
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-[-0.01em] text-tinta">¿Quién llegó?</h2>
-          <p className="text-sm text-slate-500">{tocarRegistra ? 'Escribe el nombre y toca la ventanilla a la que va.' : 'Nombre, apellido y Enter.'}</p>
+    <form onSubmit={enviar} noValidate className="space-y-6">
+      {destinos.length > 1 && (enPaso2 || !directo) ? (
+        <div className="flex items-center justify-between gap-3">
+          <PasosDeVentana pasos={PASOS} actual={enPaso2 ? 2 : 1} alElegir={enviando ? undefined : (n) => (n === 1 ? irAlPaso1() : irAlPaso2())} className="min-w-0 flex-1 sm:max-w-sm" />
+          <div className="shrink-0">{estado}</div>
         </div>
-        {estado}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CampoGrande
-          id="registro-nombre"
-          etiqueta="Nombre"
-          valor={nombre}
-          onCambio={(v) => {
-            setNombre(v)
-            if (errores.nombre) setErrores((x) => ({ ...x, nombre: undefined }))
-          }}
-          onKeyDown={alEnterEnNombre}
-          error={errores.nombre}
-          campo={campoNombre}
-          autoComplete="given-name"
-          enterKeyHint="next"
-        />
-        <CampoGrande
-          id="registro-apellido"
-          etiqueta="Apellido"
-          valor={apellido}
-          onCambio={(v) => {
-            setApellido(v)
-            if (errores.apellido) setErrores((x) => ({ ...x, apellido: undefined }))
-          }}
-          onKeyDown={alEnterEnApellido}
-          error={errores.apellido}
-          campo={campoApellido}
-          autoComplete="family-name"
-        />
-      </div>
-
-      {unica ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-          <MapPin size={16} weight="fill" className="text-brand-600" aria-hidden="true" />
-          <span>
-            Va a <strong className="font-semibold text-tinta">{[pisoYSala(unica.sala.piso, unica.sala.nombre), unica.ventanilla?.nombre].filter(Boolean).join(' · ')}</strong>
-          </span>
-          {unica.ventanilla ? <ChipsDeFunciones funciones={unica.ventanilla.funciones} /> : null}
-        </p>
       ) : (
-        <fieldset ref={grupoDeDestinos} tabIndex={-1} className="min-w-0 focus:outline-none">
-          <legend className="mb-2 text-base font-semibold text-tinta">
-            ¿A qué ventanilla va?
-            {tocarRegistra ? <span className="ml-2 text-sm font-normal text-slate-500">Al tocarla queda registrada.</span> : null}
-          </legend>
-          {/* Encima de las tarjetas: en el celular, debajo queda fuera de la vista. */}
+        <div className="flex justify-end">{estado}</div>
+      )}
+
+      {enPaso2 ? (
+        <div className="space-y-5">
+          <div className="flex items-start gap-3 sm:items-center">
+            <span aria-hidden="true" className="hidden h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-600 text-base font-bold text-white sm:grid">
+              {iniciales(nombreCompleto)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 ref={tituloDelPaso2} tabIndex={-1} className="break-words text-xl font-semibold leading-7 tracking-[-0.01em] text-tinta focus:outline-none">
+                ¿A dónde va {nombreCompleto}?
+              </h2>
+              <p className="text-sm text-slate-500">Toca la ventanilla y queda registrada.</p>
+            </div>
+            <Button type="button" variant="secondary" onClick={() => irAlPaso1()} disabled={enviando} className="shrink-0">
+              <PencilSimple size={16} weight="bold" aria-hidden="true" />
+              Cambiar<span className="max-sm:sr-only"> datos</span>
+            </Button>
+          </div>
           {errores.destino ? (
-            <p role="alert" className="mb-2 text-sm font-medium text-red-600">
+            <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
               {errores.destino}
             </p>
           ) : null}
-          <div role={tocarRegistra ? 'group' : 'radiogroup'} aria-label="¿A qué ventanilla va?" className="space-y-5">
-            {agruparPorPiso(conDestinos).map((grupo) => {
-              const piso = grupo.piso === null ? 'Sin piso' : nombreDelPiso(grupo.piso)
-              return (
-                <div key={grupo.piso} role="group" aria-label={piso}>
-                  <p className="mb-2 text-sm font-bold text-tinta">{piso}</p>
-                  <div className="space-y-4 border-l-2 border-slate-200 pl-3 sm:pl-4">
-                    {grupo.elementos.map((sala) => (
-                      <div key={sala.id} role="group" aria-label={sala.nombre}>
-                        <p className="mb-1.5 flex items-start gap-1.5 text-sm font-semibold text-slate-600">
-                          <Armchair size={16} weight="fill" className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
-                          <span className="min-w-0 break-words">{sala.nombre}</span>
-                        </p>
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                          {destinos
-                            .filter((d) => d.sala.id === sala.id)
-                            .map((d) => (
-                              <TarjetaDelDestino
-                                key={d.clave}
-                                destino={d}
-                                comoRadio={!tocarRegistra}
-                                elegida={!tocarRegistra && d.clave === destino?.clave}
-                                registrando={tocarRegistra && enviando && tocado?.clave === d.clave}
-                                deshabilitada={enviando}
-                                onTocar={() => {
-                                  setErrores((x) => ({ ...x, destino: undefined }))
-                                  if (tocarRegistra) void registrar(d)
-                                  else setElegido(d.clave)
-                                }}
-                              />
-                            ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+          <ElegirVentanilla
+            destinos={destinos}
+            registrando={enviando ? (tocado?.clave ?? null) : null}
+            deshabilitado={enviando}
+            alElegir={(d) => {
+              setErrores({})
+              void registrar(d)
+            }}
+          />
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-[-0.01em] text-tinta">¿Quién llegó?</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Escribe el nombre y el apellido de la persona.</p>
           </div>
-        </fieldset>
+          <CampoGrande
+            id="registro-nombre"
+            etiqueta="Nombre"
+            valor={nombre}
+            onCambio={(v) => {
+              setNombre(v)
+              if (errores.nombre) setErrores((x) => ({ ...x, nombre: undefined }))
+            }}
+            onKeyDown={alEnterEnNombre}
+            error={errores.nombre}
+            campo={campoNombre}
+            autoComplete="off"
+            enterKeyHint="next"
+          />
+          <CampoGrande
+            id="registro-apellido"
+            etiqueta="Apellido"
+            valor={apellido}
+            onCambio={(v) => {
+              setApellido(v)
+              if (errores.apellido) setErrores((x) => ({ ...x, apellido: undefined }))
+            }}
+            error={errores.apellido}
+            campo={campoApellido}
+            autoComplete="off"
+            enterKeyHint={directo ? 'done' : 'next'}
+          />
+          {directo ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl bg-slate-100/70 px-4 py-3 text-sm text-slate-600">
+              <MapPin size={16} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
+              <span className="min-w-0">
+                Va a <strong className="font-semibold text-tinta">{[pisoYSala(directo.sala.piso, directo.sala.nombre), directo.ventanilla?.nombre].filter(Boolean).join(' · ')}</strong>
+              </span>
+              {directo.ventanilla ? <ChipsDeFunciones funciones={directo.ventanilla.funciones} /> : null}
+              {destinos.length > 1 ? (
+                <button type="button" onClick={irAlPaso2} className="min-h-8 rounded font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                  Elegir otra ventanilla
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <Button type="submit" size="lg" loading={enviando} className="h-14 w-full text-lg">
+            {directo ? (
+              <>
+                <UserPlus size={20} weight="bold" aria-hidden="true" />
+                Registrar
+              </>
+            ) : (
+              <>
+                Continuar
+                <ArrowRight size={20} weight="bold" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        </div>
       )}
 
       {errores.general ? (
@@ -310,28 +325,21 @@ export default function FormularioDeRegistro({
         </p>
       ) : null}
 
-      {!tocarRegistra ? (
-        <Button type="submit" size="lg" loading={enviando} className="h-14 w-full text-lg sm:w-auto sm:min-w-[14rem]">
-          <UserPlus size={20} weight="bold" aria-hidden="true" />
-          Registrar
-        </Button>
-      ) : null}
-
-      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. Se queda pegada abajo, a la
-          vista aunque haya muchas ventanillas, hasta que se escribe a la siguiente: no tapa la elección. */}
-      <div aria-live="polite" className={!ultimo ? 'sr-only' : nombre || apellido ? undefined : 'sticky bottom-4 z-10'}>
-        {ultimo ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 shadow-lg shadow-emerald-900/10">
+      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. En el paso 2 ya se está con
+          otra: no se muestra, y se puede anular en «Mis registros». */}
+      <div aria-live="polite" className={ultimo && !enPaso2 ? undefined : 'sr-only'}>
+        {ultimo && !enPaso2 ? (
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 sm:flex-row sm:items-center bg-emerald-50 px-5 py-4">
             <div className="min-w-0 text-emerald-900">
               <p className="flex items-center gap-2 text-base font-medium">
                 <CheckCircle size={22} weight="fill" className="shrink-0 text-emerald-600" aria-hidden="true" />
                 {ultimo.persona.nombreCompleto} va a
               </p>
-              <p className="mt-1 break-words text-2xl font-bold sm:text-3xl leading-tight tracking-[-0.02em]">{lugarEnGrande(ultimo.persona.sala)}</p>
+              <p className="mt-1 break-words text-2xl font-bold leading-tight tracking-[-0.02em]">{lugarEnGrande(ultimo.persona.sala)}</p>
               {ultimo.persona.ventanilla ? <p className="mt-1 text-lg font-semibold">Espera el llamado de {ultimo.persona.ventanilla.nombre}</p> : null}
               <p className="mt-1 text-sm">{colaEnPalabras(ultimo.antes)}</p>
             </div>
-            <Button type="button" variant="secondary" onClick={() => void deshacer()} loading={deshaciendo} className="min-h-12">
+            <Button type="button" variant="secondary" onClick={() => void deshacer()} loading={deshaciendo} className="min-h-12 shrink-0">
               <ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />
               Deshacer
             </Button>
@@ -343,52 +351,13 @@ export default function FormularioDeRegistro({
         persona={repetido}
         enviando={enviando}
         onNo={() => {
+          // Ya estaba en la fila: no hay nada que registrar.
           setRepetido(null)
-          campoNombre.current?.focus()
+          otraPersona()
         }}
-        onSi={() => void registrar(tocado, true)}
+        onSi={() => tocado && void registrar(tocado, true)}
       />
     </form>
-  )
-}
-
-/** Una ventanilla: su nombre, lo que hace y cuántos esperan. Con una API anterior, la sala. */
-function TarjetaDelDestino({
-  destino,
-  comoRadio,
-  elegida,
-  registrando,
-  deshabilitada,
-  onTocar,
-}: {
-  destino: DestinoDeRegistro
-  comoRadio: boolean
-  elegida: boolean
-  registrando: boolean
-  deshabilitada: boolean
-  onTocar: () => void
-}) {
-  const { sala, ventanilla } = destino
-  return (
-    <button
-      type="button"
-      role={comoRadio ? 'radio' : undefined}
-      aria-checked={comoRadio ? elegida : undefined}
-      aria-busy={registrando || undefined}
-      disabled={deshabilitada}
-      onClick={onTocar}
-      className={cn(
-        'flex min-h-[4rem] min-w-0 flex-col gap-1 rounded-xl border-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2',
-        elegida || registrando ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-white hover:border-brand-300',
-      )}
-    >
-      <span className="flex w-full items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-base font-semibold text-tinta">{ventanilla?.nombre ?? sala.nombre}</span>
-        {registrando ? <CircleNotch size={20} weight="bold" className="shrink-0 animate-spin text-brand-600" aria-label="Registrando" /> : null}
-      </span>
-      {ventanilla ? <ChipsDeFunciones funciones={ventanilla.funciones} /> : null}
-      <span className="text-[13px] text-slate-600">{ventanilla ? ocupacionDeLaVentanilla(ventanilla) : ocupacionDelModulo(sala)}</span>
-    </button>
   )
 }
 

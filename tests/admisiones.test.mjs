@@ -110,8 +110,7 @@ test('SPEC-75: el portero elige la ventanilla; solo no pregunta si hay una posib
   assert.equal(a.destinoSinPreguntar([salas[0]]), null, 'una sala con dos ventanillas tambien pregunta')
   assert.equal(a.destinoSinPreguntar([salas[1], salas[2]]).clave, 'd3', 'la unica que hay')
   assert.equal(a.destinoSinPreguntar([salas[0], { ...salas[1], mia: true }]).clave, 'd3', 'la unica de la sala de la cuenta')
-  assert.equal(a.ocupacionDeLaVentanilla(salas[0].ventanillas[0]), '3 esperando · nadie atiende ahora')
-  assert.equal(a.ocupacionDeLaVentanilla(salas[0].ventanillas[1]), 'Nadie esperando · atendiendo ahora')
+  assert.deepEqual(salas[0].ventanillas.map((v) => [v.esperando, v.atendiendo]), [[3, false], [0, true]])
 })
 
 test('SPEC-75: la persona lleva su ventanilla, y «cualquiera» si no tiene', () => {

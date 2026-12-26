@@ -312,10 +312,6 @@ export function destinoSinPreguntar(salas: readonly SalaParaRegistrar[]): Destin
   return suyos.length === 1 ? suyos[0] : null
 }
 
-/** "3 esperando · atendiendo ahora", "Nadie esperando · nadie atiende ahora". */
-export const ocupacionDeLaVentanilla = (v: Pick<VentanillaParaRegistrar, 'esperando' | 'atendiendo'>): string =>
-  `${v.esperando === 0 ? 'Nadie esperando' : `${v.esperando} esperando`} · ${v.atendiendo ? 'atendiendo ahora' : 'nadie atiende ahora'}`
-
 /** "4 esperando · 2 ventanillas atendiendo". */
 export function ocupacionDelModulo(s: Pick<SalaParaRegistrar, 'esperando' | 'puestosActivos' | 'puestosAtendiendo'>): string {
   const fila = s.esperando === 0 ? 'Nadie esperando' : `${s.esperando} esperando`

@@ -178,6 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-76 Admisión en dos pasos: quién llegó y a dónde va | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
 | SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-73 Una sola lista por televisor: consultorios y ventanillas | reemplazada por la SPEC-74: el televisor ya no marca lugares uno por uno, marca salas de espera de su piso |
@@ -478,6 +479,11 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-76 (pedido del dueño, con captura): Admisión va en dos pasos. En el primero, nombre y
+  apellido; en el segundo, una tarjeta por sala con su piso y sus ventanillas, con lo que hace cada una, y
+  tocarla registra. Con una sola ventanilla posible no hay segundo paso. No pide nada al Backend. Pruebas, build
+  y navegador (1600 y 390) con datos de muestra.
 
 - 25-dic-2026 — SPEC-75 (pedido del dueño, con capturas), con la SPEC-63 del Backend. **Salas como chips:** la sala
   es un chip pequeño con su nombre; se arrastra sobre un televisor (o se marca) y pasa a la esquina de su tarjeta,
