@@ -136,28 +136,6 @@ export function problemaDeLoQueMuestra(muestra: LoQueMuestraElTelevisor, consult
   return muestra === 'consultorios' && consultorioIds.length === 0 ? 'Elige al menos un consultorio, o cambia a «Los consultorios de su sala».' : null
 }
 
-/** Lo que un televisor tiene guardado, para no agregarle despues lo que no tiene (SPEC-50). */
-export interface LoQueTiene {
-  consultorios: boolean
-  admisiones: boolean
-}
-
-export const loQueTiene = (t: { muestra: LoQueMuestraElTelevisor; admisiones: boolean }): LoQueTiene => ({ consultorios: t.muestra !== 'ninguno', admisiones: t.admisiones })
-
-/**
- * "Copiar de otro televisor": lo que muestra el otro, sin agregarle a este lo
- * que no tiene. `null` = no comparten nada y no se copia.
- */
-export function copiarLoQueMuestra(
-  otro: { muestra: LoQueMuestraElTelevisor; consultorioIds: readonly string[]; admisiones: boolean },
-  tiene: LoQueTiene,
-): { muestra: LoQueMuestraElTelevisor; consultorioIds: string[]; admisiones: boolean } | null {
-  const muestra = tiene.consultorios ? otro.muestra : 'ninguno'
-  const admisiones = tiene.admisiones && otro.admisiones
-  if (muestra === 'ninguno' && !admisiones) return null
-  return { muestra, consultorioIds: muestra === 'consultorios' ? [...otro.consultorioIds] : [], admisiones }
-}
-
 /**
  * "Consultorios de la sala", "Ventanillas", "Consultorios y ventanillas",
  * "2 consultorios elegidos y ventanillas"... Dice siempre lo que el televisor

@@ -5,21 +5,20 @@
  * admisiones o las dos cosas.
  *
  *   - Al crearlo (`ElegirQueMuestra`): se elige de qué es con tres tarjetas,
- *     sin nada marcado de antemano, y se avisa que no se puede agregar después.
- *   - Ya creado (`QueMuestra`): lo que NO tiene sale bloqueado. Si tiene las
- *     dos cosas se puede quitar una, avisando que no vuelve. El Backend
- *     también lo rechaza (su SPEC-44).
+ *     sin nada marcado de antemano.
+ *   - Ya creado (`QueMuestra`): cada cosa con su interruptor, que se enciende y
+ *     se apaga cuando se quiera. Solo no se guarda sin ninguna de las dos.
  *
  * Consultorios abre las tres opciones de siempre (los de su sala, elegirlos,
  * todos). Admisiones muestra las ventanillas de la sala.
  */
 import Link from 'next/link'
 import { type ReactNode } from 'react'
-import { Buildings, CheckSquare, DoorOpen, Headset, LockSimple, SquaresFour, Stethoscope } from '@phosphor-icons/react'
+import { Buildings, CheckSquare, DoorOpen, Headset, SquaresFour, Stethoscope } from '@phosphor-icons/react'
 import { Interruptor } from '@/components/admin/Campos'
 import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
 import { cn } from '@/lib/ui'
-import { problemaDeLoQueMuestra, type LoQueMuestraElTelevisor, type LoQueTiene, type Sala } from '@/lib/pantallas/salas-del-backend'
+import { problemaDeLoQueMuestra, type LoQueMuestraElTelevisor, type Sala } from '@/lib/pantallas/salas-del-backend'
 import SelectorDeConsultorios, { type ConsultorioElegible } from './SelectorDeConsultorios'
 
 export interface LoQueMuestra {
@@ -83,7 +82,7 @@ export function ElegirQueMuestra({ valor, onChange, ...resto }: Comunes & { valo
           )
         })}
       </div>
-      <p className="text-[13px] leading-5 text-tinta-suave">Elígelo bien: lo que no pongas ahora no se le puede agregar después.</p>
+      <p className="text-[13px] leading-5 text-tinta-suave">Lo puedes cambiar cuando quieras.</p>
       {valor && valor.muestra !== 'ninguno' ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
       {valor?.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
     </div>
@@ -92,54 +91,31 @@ export function ElegirQueMuestra({ valor, onChange, ...resto }: Comunes & { valo
 
 // --- Ya creado --------------------------------------------------------------------------------
 
-export default function QueMuestra({ valor, onChange, tiene, ...resto }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void; tiene: LoQueTiene }) {
+export default function QueMuestra({ valor, onChange, ...resto }: Comunes & { valor: LoQueMuestra; onChange: (valor: LoQueMuestra) => void }) {
   const conConsultorios = valor.muestra !== 'ninguno'
   const ventanillas = (resto.sala?.puestos ?? []).filter((p) => p.activo)
-  const ambos = tiene.consultorios && tiene.admisiones
-  const quitado = tiene.consultorios && !conConsultorios ? 'consultorios' : tiene.admisiones && !valor.admisiones ? 'ventanillas' : null
 
   return (
     <div className="space-y-4">
-      {tiene.consultorios ? (
-        <Bloque
-          icono={<Stethoscope size={24} weight={conConsultorios ? 'fill' : 'regular'} aria-hidden />}
-          titulo="Consultorios"
-          ayuda="Las personas van directo al consultorio."
-          activo={conConsultorios}
-          // Lo ultimo que queda no se apaga: el televisor quedaria vacio.
-          onChange={
-            ambos && valor.admisiones
-              ? (encender) => onChange(encender ? { ...valor, muestra: valor.anterior ?? 'sala' } : { ...valor, muestra: 'ninguno', anterior: valor.muestra })
-              : undefined
-          }
-        >
-          {conConsultorios ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
-        </Bloque>
-      ) : (
-        <BloqueCerrado titulo="Consultorios" texto="Este televisor es solo de ventanillas: no se le pueden agregar consultorios." />
-      )}
+      <Bloque
+        icono={<Stethoscope size={24} weight={conConsultorios ? 'fill' : 'regular'} aria-hidden />}
+        titulo="Consultorios"
+        ayuda="Las personas van directo al consultorio."
+        activo={conConsultorios}
+        onChange={(encender) => onChange(encender ? { ...valor, muestra: valor.anterior ?? 'sala' } : { ...valor, muestra: 'ninguno', anterior: valor.muestra })}
+      >
+        {conConsultorios ? <OpcionesDeConsultorios {...resto} valor={valor} onChange={onChange} /> : null}
+      </Bloque>
 
-      {tiene.admisiones ? (
-        <Bloque
-          icono={<Headset size={24} weight={valor.admisiones ? 'fill' : 'regular'} aria-hidden />}
-          titulo="Ventanillas"
-          ayuda="Las de su sala."
-          activo={valor.admisiones}
-          onChange={ambos && conConsultorios ? (admisiones) => onChange({ ...valor, admisiones }) : undefined}
-        >
-          {valor.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
-        </Bloque>
-      ) : (
-        <BloqueCerrado titulo="Ventanillas" texto="Este televisor es solo de consultorios: no se le pueden agregar ventanillas." />
-      )}
-
-      {quitado ? (
-        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-          Al guardar, este televisor se queda sin {quitado} y ya no se le podrán volver a agregar.
-        </p>
-      ) : !ambos ? (
-        <p className="text-[13px] leading-5 text-tinta-suave">Para mostrar lo otro, vincula un televisor nuevo.</p>
-      ) : null}
+      <Bloque
+        icono={<Headset size={24} weight={valor.admisiones ? 'fill' : 'regular'} aria-hidden />}
+        titulo="Ventanillas"
+        ayuda="Las de su sala."
+        activo={valor.admisiones}
+        onChange={(admisiones) => onChange({ ...valor, admisiones })}
+      >
+        {valor.admisiones ? <NotaDeVentanillas ventanillas={ventanillas} /> : null}
+      </Bloque>
     </div>
   )
 }
@@ -223,8 +199,7 @@ function Bloque({
   titulo: string
   ayuda: string
   activo: boolean
-  /** Sin él no sale el interruptor: no se puede quitar. */
-  onChange?: (activo: boolean) => void
+  onChange: (activo: boolean) => void
   children?: ReactNode
 }) {
   return (
@@ -235,23 +210,9 @@ function Bloque({
           <p className={cn('font-semibold', activo ? 'text-tinta' : 'text-slate-600')}>{titulo}</p>
           <p className="text-[13px] leading-5 text-tinta-suave">{ayuda}</p>
         </div>
-        {onChange ? <Interruptor activo={activo} onChange={onChange} etiqueta={`Mostrar ${titulo.toLowerCase()}`} /> : null}
+        <Interruptor activo={activo} onChange={onChange} etiqueta={`Mostrar ${titulo.toLowerCase()}`} />
       </div>
       {children ? <div className="border-t border-borde px-4 py-4">{children}</div> : null}
-    </section>
-  )
-}
-
-function BloqueCerrado({ titulo, texto }: { titulo: string; texto: string }) {
-  return (
-    <section aria-label={titulo} className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3.5">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-400">
-        <LockSimple size={22} aria-hidden />
-      </span>
-      <div className="min-w-0">
-        <p className="font-semibold text-slate-600">{titulo}</p>
-        <p className="text-[13px] leading-5 text-tinta-suave">{texto}</p>
-      </div>
     </section>
   )
 }

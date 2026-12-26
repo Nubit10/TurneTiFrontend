@@ -11,9 +11,7 @@ const {
   contenidoHaciaElBackend,
   cuerpoDeLoQueMuestra,
   disenoDesdeElBackend,
-  copiarLoQueMuestra,
   disenoHaciaElBackend,
-  loQueTiene,
   loQueMuestraEnPalabras,
   pantallaDelTelevisorDesdeElBackend,
   problemaDeLoQueMuestra,
@@ -156,15 +154,6 @@ test('lo que muestra y la columna "Servicio" de ida y vuelta', () => {
   assert.equal(loQueMuestraEnPalabras('consultorios', ['a'], sala, false), '1 consultorio elegido')
   assert.equal(loQueMuestraEnPalabras('consultorios', ['a', 'b'], sala), '2 consultorios elegidos y ventanillas')
   assert.equal(loQueMuestraEnPalabras('todo', [], sala, false), 'Todos los consultorios')
-})
-
-test('copiar de otro televisor no agrega lo que este no tiene (SPEC-50)', () => {
-  const ambos = { muestra: 'consultorios', consultorioIds: ['a'], admisiones: true }
-  const soloAdmisiones = { muestra: 'ninguno', consultorioIds: [], admisiones: true }
-  assert.deepEqual(copiarLoQueMuestra(ambos, loQueTiene(ambos)), ambos)
-  assert.deepEqual(copiarLoQueMuestra(ambos, { consultorios: true, admisiones: false }), { ...ambos, admisiones: false })
-  assert.deepEqual(copiarLoQueMuestra(ambos, loQueTiene(soloAdmisiones)), soloAdmisiones)
-  assert.equal(copiarLoQueMuestra(soloAdmisiones, { consultorios: true, admisiones: false }), null)
 })
 
 test('consultorios: sala de cada uno y grupos por servicio', () => {

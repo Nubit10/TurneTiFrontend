@@ -49,11 +49,9 @@ import {
 } from '@/lib/pantallas/diseno-del-televisor'
 import {
   contenidoHaciaElBackend,
-  copiarLoQueMuestra,
   cuerpoDeLoQueMuestra,
   disenoHaciaElBackend,
   loQueMuestraEnPalabras,
-  loQueTiene,
   textoDeAparatos,
   televisorRespondido,
   type Sala,
@@ -88,7 +86,7 @@ const GRUPOS: readonly { nombre: string; pestanas: readonly InfoDePestana[] }[] 
   {
     nombre: 'Turnos',
     pestanas: [
-      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Se eligió al crear el televisor. Lo que no tiene no se le puede agregar.' },
+      { id: 'muestra', etiqueta: 'Qué muestra', icono: Monitor, titulo: 'Qué turnos muestra', descripcion: 'Enciende consultorios, ventanillas o las dos cosas. Lo puedes cambiar cuando quieras.' },
     ],
   },
   {
@@ -416,12 +414,7 @@ export default function EditorDelTelevisor({
                 otros={otrosTelevisores}
                 alElegir={(elegido) => {
                   if (pestana === 'muestra') {
-                    const copia = copiarLoQueMuestra(elegido, loQueTiene(base))
-                    if (!copia) {
-                      toast.error('No se puede copiar', `${elegido.nombre} muestra ${base.muestra === 'ninguno' ? 'solo consultorios' : 'solo ventanillas'} y este televisor no.`)
-                      return
-                    }
-                    setBorradores((b) => ({ ...b, muestra: copia }))
+                    setBorradores((b) => ({ ...b, muestra: borradoresDe(elegido).muestra }))
                     toast.info('Copiado', `Lo que muestra ${elegido.nombre}. Revísalo y pulsa «Guardar cambios».`)
                   } else if (pestana === 'contenido') {
                     setBorradores((b) => ({ ...b, contenido: contenidoCopiadoDe(elegido.contenido) }))
@@ -468,7 +461,6 @@ export default function EditorDelTelevisor({
               <fieldset disabled={publicidad} className={cn('min-w-0', publicidad && 'pointer-events-none select-none opacity-50')} aria-hidden={publicidad || undefined}>
                 <QueMuestra
                   valor={borradores.muestra}
-                  tiene={loQueTiene(base)}
                   onChange={(muestra) => setBorradores((b) => ({ ...b, muestra }))}
                   sala={salaElegida ?? null}
                   consultorios={consultorios}

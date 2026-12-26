@@ -196,7 +196,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-57 Barra de arriba, sin menú lateral, para admisionista, portero y médico | hecha y probada en local; falta que el dueño la revise en su base |
 | SPEC-56 Ficha del usuario en dos pasos | hecha y probada en local; falta que el dueño la revise en su base |
 | SPEC-55 Admisión y Atención en pestañas, «Ventanillas», y copia vieja en el televisor | hecha y probada en local; al Backend solo se le piden textos; falta que el dueño la revise con una admisionista |
-| SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; el 3010 ya está en la fase 2; falta que el dueño la pruebe en su base |
+| SPEC-50 Módulo de Admisiones y flujos sin duplicar | hecha y probada en local; v2: lo que muestra un televisor se cambia siempre, necesita la SPEC-44 v2 del Backend (el 3010 ya la tiene); falta que el dueño la pruebe en su base |
 | SPEC-39 Admisiones (admisionista y portero) | en progreso: conectada; falta la prueba por el túnel con `admin`; D-1 (campos de `/users`) |
 
 ## Tablero de tareas
@@ -475,6 +475,13 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-50 v2 (pedido del dueño, con capturas): lo que muestra un televisor ya no queda
+  bloqueado. En «Qué muestra», consultorios y ventanillas se encienden y se apagan cuando se quiera; solo no
+  se guarda con las dos cosas apagadas, y «Copiar de otro televisor» copia todo. Necesita la SPEC-44 v2 del
+  Backend (el 3010 ya la tiene); con uno anterior, agregar lo que faltaba da su mensaje de error. 1515
+  pruebas, build, navegador y la API en una copia de la base. Pendiente de decidir con el dueño: unir en el
+  televisor la gestión de consultorios y ventanillas, que hoy está repartida entre la sala y el televisor.
 
 - 25-dic-2026 — SPEC-59 T-59.9 (pedido del dueño, con capturas): en Ajustes, Sala de espera es una sola
   fila, porque las tres vistas ya van como pestañas adentro; y Cartelera queda con Fondo y Logo, sin

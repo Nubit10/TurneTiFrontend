@@ -6,6 +6,11 @@ Alcance: Ajustes > Sala, Televisores, Usuarios, Consultorios, el menú, la panta
 de la admisionista y una pantalla nueva, Admisiones.
 Contrato con el Backend: su SPEC-44 (`docs/prompts/SPEC-44-frontend.md` allá).
 
+> v2 (25-dic-2026, pedido del dueño): el punto 3 se deshace. Lo que muestra un
+> televisor se puede cambiar siempre: consultorios y ventanillas se encienden y se
+> apagan en «Qué muestra» cuando se quiera, y «Copiar de otro televisor» copia todo.
+> Solo no se guarda con las dos cosas apagadas. Backend: su SPEC-44 v2.
+
 ## Problema
 
 1. Las fotos y los videos se subían en dos lugares: el fondo de la cartelera y el
@@ -22,7 +27,7 @@ Contrato con el Backend: su SPEC-44 (`docs/prompts/SPEC-44-frontend.md` allá).
    fondo de la cartelera ofrece de fábrica o liso.
 2. Se quita «Entregar turno».
 3. Al vincular se elige «Solo consultorios», «Solo admisiones» o «Las dos cosas».
-   Lo que no se eligió sale bloqueado en el editor.
+   Lo que no se eligió sale bloqueado en el editor (ya no, v2).
 4. Pantalla `/admin/admisiones` (solo administrador): módulos, ventanillas y quién
    atiende cada una. Un módulo es una sala del Backend con ventanillas.
 
@@ -47,6 +52,7 @@ Contrato con el Backend: su SPEC-44 (`docs/prompts/SPEC-44-frontend.md` allá).
 - [x] T-50.6 Usuarios y Consultorios sin duplicar las ventanillas
 - [x] T-50.7 Probar en vivo contra la API
 - [ ] T-50.8 Repetir por el túnel cuando el 3010 pase a la fase 2
+- [x] T-50.9 Lo que muestra un televisor se cambia siempre (v2)
 
 ## Resultado (22-dic-2026)
 
