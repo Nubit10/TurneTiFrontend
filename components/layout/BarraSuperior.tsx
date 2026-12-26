@@ -36,7 +36,7 @@ export default function BarraSuperior({
         <div className={estilos.marca}>
           <LogoTurnetix subtitulo="Panel" alto={26} className="shrink-0" />
           {institucion ? (
-            <p className={cn(estilos.institucion, 'truncate text-sm font-medium text-slate-600')} title={institucion}>
+            <p className={cn(estilos.institucion, 'text-sm font-medium text-slate-600')} title={institucion}>
               {institucion}
             </p>
           ) : null}

@@ -178,7 +178,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
-| SPEC-76 Admisión en dos pasos: quién llegó y a dónde va | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
+| SPEC-76 Admisión por pasos: quién llegó, a dónde va y confirmar | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
 | SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
 | SPEC-73 Una sola lista por televisor: consultorios y ventanillas | reemplazada por la SPEC-74: el televisor ya no marca lugares uno por uno, marca salas de espera de su piso |
@@ -479,6 +479,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 26-dic-2026 — SPEC-76 v2 (pedido del dueño): el portero confirma antes de registrar. Tocar la ventanilla ya no manda
+  a la persona: sale un tercer paso con quién es y a dónde va, cada dato con «Cambiar», y solo «Confirmar» registra.
+  En el celular y la tableta los botones quedan pegados abajo. Un doble toque no registra ni repite. En la tableta, la
+  barra de arriba ya no corta el nombre de la institución. No pide nada al Backend. Pruebas, build y navegador (375 a
+  1366) con datos de muestra.
 
 - 26-dic-2026 — SPEC-02 T-02.5 (pedido del dueño, con captura): al quitarle permisos a la admisionista, el menú
   seguía mostrando «Agenda de citas» hasta que volvía a entrar. Ahora cada pantalla lee los permisos del momento

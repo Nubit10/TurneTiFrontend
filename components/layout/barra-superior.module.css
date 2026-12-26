@@ -41,8 +41,11 @@
   display: none;
 }
 
+/* El nombre se lee completo: si no cabe, en dos lineas. */
 .institucion {
   min-width: 0;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
   border-left: 1px solid #e2e8f0;
   padding-left: 0.75rem;
 }
@@ -88,6 +91,10 @@
     display: block;
   }
 
+}
+
+/* En la tableta, «Soporte» y «Cerrar sesión» van solo con su icono: el ancho es para los nombres. */
+@media (min-width: 1024px) {
   .textoSalir {
     display: inline;
   }

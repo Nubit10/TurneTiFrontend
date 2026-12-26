@@ -57,7 +57,7 @@ export function PasosDeVentana({
           const hecho = numero < actual
           const enCurso = numero === actual
           const clase = cn(
-            'flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2.5 transition-colors duration-[var(--suave)]',
+            'flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 sm:px-2.5 transition-colors duration-[var(--suave)]',
             hecho && 'border-brand-600 bg-brand-600 text-white',
             enCurso && 'border-brand-600 bg-brand-50 text-brand-700 ring-1 ring-brand-600',
             !hecho && !enCurso && 'border-slate-200 bg-slate-50 text-slate-400',

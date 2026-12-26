@@ -83,7 +83,7 @@ export default function RegistrarClient() {
 
   return (
     <div className={cn(estilos.escritorio, estilos.parejo)}>
-      <div className="min-w-0 rounded-2xl border border-borde bg-superficie p-5 sm:p-6">
+      <div className="min-w-0 rounded-2xl border border-borde bg-superficie p-4 sm:p-6">
         <FormularioDeRegistro salas={salas} alCambiar={recargar} estado={<IndicadorConexion estado={conexion} />} />
       </div>
       <MisRegistros personas={mios} salas={salas} alCambiar={recargar} />

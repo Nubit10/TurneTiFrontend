@@ -1,32 +1,31 @@
 'use client'
 
 /**
- * Registrar a quien llega sin cita (SPEC-39, SPEC-53) en dos pasos (SPEC-76):
- * quién llegó y a qué ventanilla va. Objetivo: menos de 5 segundos por persona.
+ * Registrar a quien llega sin cita (SPEC-39, SPEC-53) por pasos (SPEC-76):
+ * quién llegó, a qué ventanilla va y confirmar. Nada se registra sin confirmar.
  *
- * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido, y en Apellido, al paso 2.
- * - En el paso 2, tocar la ventanilla registra. Ninguna viene marcada ni con el
- *   foco: un Enter de más no elige por nadie.
- * - Con una sola, o si la sala de la cuenta tiene una sola, no hay paso 2:
- *   Enter en Apellido registra, y se puede elegir otra.
+ * - Foco en Nombre al abrir; Enter en Nombre pasa a Apellido, y en Apellido, al paso que sigue.
+ * - Tocar la ventanilla la elige y pasa a confirmar. Ninguna viene con el foco:
+ *   un Enter de más no elige por nadie.
+ * - Con una sola, o si la sala de la cuenta tiene una sola, se pasa derecho a
+ *   confirmar, y allí se puede cambiar si hay otras.
  * - Los errores van junto a su campo y lo escrito nunca se borra por un error.
- * - Al registrar vuelve al paso 1, limpio y con el foco en Nombre, y dice a dónde
- *   va la persona, en grande, con Deshacer (20 s, llama a anular).
+ * - Al registrar vuelve al primer paso, limpio, y dice a dónde va la persona, en
+ *   grande, con Deshacer (20 s, llama a anular).
  * - Repetido (409 `already_waiting`): una ventana con [No] enfocado y
  *   [Sí, registrar] que reenvia con `confirmDuplicate`.
  */
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { ArrowCounterClockwise, ArrowRight, CheckCircle, MapPin, PencilSimple, UserPlus } from '@phosphor-icons/react/dist/ssr'
+import { ArrowCounterClockwise, ArrowRight, CheckCircle, PencilSimple } from '@phosphor-icons/react/dist/ssr'
 import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
 import { toast } from '@/components/ui/toast'
 import { ErrorApi, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { iniciales } from '@/lib/consultorio/vista-del-medico'
-import { pisoYSala } from '@/lib/pantallas/pisos'
 import CampoGrande from './CampoGrande'
-import ChipsDeFunciones from './ChipsDeFunciones'
+import ConfirmarRegistro from './ConfirmarRegistro'
 import ElegirVentanilla from './ElegirVentanilla'
 import { RUTA_REGISTRAR_PERSONA, rutaParaAnular } from '@/lib/contratos/admisiones'
 import {
@@ -39,7 +38,6 @@ import {
   problemaDelNombre,
   registroDesdeBackend,
   repetidoDesdeError,
-  type DestinoDeRegistro,
   type PersonaEnAdmision,
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
@@ -50,7 +48,14 @@ const MS_PARA_DESHACER = 20_000
 /** El [No] del repetido: recibe el foco para que un Enter de mas no registre dos veces. */
 const ID_BOTON_NO = 'registro-repetido-no'
 
-const PASOS = ['Datos', 'Ventanilla'] as const
+/** Un doble toque en la ventanilla, o un Enter que se queda hundido, no alcanza a confirmar. */
+const MS_SIN_CONFIRMAR = 500
+
+type Paso = 'datos' | 'ventanilla' | 'confirmar'
+const NOMBRE_DEL_PASO: Record<Paso, string> = { datos: 'Datos', ventanilla: 'Ventanilla', confirmar: 'Confirmar' }
+
+/** En una pantalla táctil, enfocar un campo abre el teclado y tapa lo que se acaba de registrar. */
+const esTactil = () => window.matchMedia('(pointer: coarse)').matches
 
 type Errores = { nombre?: string; apellido?: string; destino?: string; general?: string }
 
@@ -67,36 +72,60 @@ export default function FormularioDeRegistro({
 }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
-  const [paso, setPaso] = useState<1 | 2>(1)
+  const [pasoPedido, setPasoPedido] = useState<Paso>('datos')
+  /** La clave de la ventanilla elegida: lo demás se lee de `salas`, que cambia en vivo. */
+  const [clave, setClave] = useState<string | null>(null)
   const [errores, setErrores] = useState<Errores>({})
   const [enviando, setEnviando] = useState(false)
-  /** El destino que se tocó y se está registrando (o espera el «ya está registrado»). */
-  const [tocado, setTocado] = useState<DestinoDeRegistro | null>(null)
   const [repetido, setRepetido] = useState<PersonaEnAdmision | null>(null)
   const [ultimo, setUltimo] = useState<{ persona: PersonaEnAdmision; antes: number } | null>(null)
   const [deshaciendo, setDeshaciendo] = useState(false)
   const campoNombre = useRef<HTMLInputElement>(null)
   const campoApellido = useRef<HTMLInputElement>(null)
-  const tituloDelPaso2 = useRef<HTMLHeadingElement>(null)
-  /** El campo que recibe el foco al volver al paso 1. */
-  const alVolver = useRef<'nombre' | 'apellido'>('nombre')
+  const tituloDeVentanilla = useRef<HTMLHeadingElement>(null)
+  const botonConfirmar = useRef<HTMLButtonElement>(null)
+  const formulario = useRef<HTMLFormElement>(null)
+  const avisoDeRegistro = useRef<HTMLDivElement>(null)
+  /** El campo que recibe el foco al volver a los datos; `null`, ninguno. */
+  const alVolver = useRef<'nombre' | 'apellido' | null>('nombre')
+  const anterior = useRef<Paso>('datos')
+  const llegoAConfirmar = useRef(0)
+  /** Dos toques seguidos llegan antes de que `enviando` se repinte. */
+  const ocupado = useRef(false)
 
   const destinos = destinosDeRegistro(salas)
-  /** A donde va sin preguntar; con null, se elige en el paso 2. */
+  /** A donde va sin preguntar; con null, se elige. */
   const directo = destinoSinPreguntar(salas)
-  // Si mientras tanto quedó una sola, el paso 2 ya no hace falta.
-  const enPaso2 = paso === 2 && destinos.length > 1
+  const hayQueElegir = destinos.length > 1
+  const elegido = destinos.find((d) => d.clave === clave) ?? null
+  // Si mientras tanto apagaron la elegida, se elige otra; si quedó una sola, no hay qué elegir.
+  const conVentanilla: Paso = pasoPedido === 'confirmar' && !elegido ? 'ventanilla' : pasoPedido
+  const paso: Paso = conVentanilla === 'ventanilla' && !hayQueElegir ? 'datos' : conVentanilla
+  const pasos: Paso[] = hayQueElegir ? ['datos', 'ventanilla', 'confirmar'] : ['datos', 'confirmar']
+  /** Si apagan la elegida mientras tanto, el paso cambia solo: se dice por qué. */
+  const avisoDelDestino = errores.destino ?? (clave && !elegido ? 'La ventanilla elegida ya no está disponible.' : null)
   const nombreCompleto = `${nombre.trim()} ${apellido.trim()}`
 
   useEffect(() => {
-    if (enPaso2) tituloDelPaso2.current?.focus()
-    else (alVolver.current === 'apellido' ? campoApellido : campoNombre).current?.focus()
+    if (anterior.current !== paso) {
+      anterior.current = paso
+      // El paso se ve desde su comienzo si se venía de más abajo, y al confirmar, si no cabe entero:
+      // los botones de abajo no pueden tapar a dónde va la persona.
+      const caja = formulario.current?.getBoundingClientRect()
+      if (caja && (caja.top < 0 || (paso === 'confirmar' && caja.bottom > window.innerHeight))) formulario.current?.scrollIntoView({ block: 'start' })
+    }
+    if (paso === 'ventanilla') tituloDeVentanilla.current?.focus({ preventScroll: true })
+    else if (paso === 'confirmar') {
+      llegoAConfirmar.current = Date.now()
+      botonConfirmar.current?.focus({ preventScroll: true })
+    } else if (alVolver.current) (alVolver.current === 'apellido' ? campoApellido : campoNombre).current?.focus()
     alVolver.current = 'nombre'
-  }, [enPaso2])
+  }, [paso])
 
-  // El aviso con Deshacer se va solo.
+  // El aviso con Deshacer queda a la vista, también en un celular pequeño, y se va solo.
   useEffect(() => {
     if (!ultimo) return
+    avisoDeRegistro.current?.scrollIntoView({ block: 'nearest' })
     const reloj = window.setTimeout(() => setUltimo(null), MS_PARA_DESHACER)
     return () => window.clearTimeout(reloj)
   }, [ultimo])
@@ -119,28 +148,43 @@ export default function FormularioDeRegistro({
     return !e.nombre && !e.apellido
   }
 
-  function irAlPaso1(campo: 'nombre' | 'apellido' = 'nombre') {
+  function irADatos(campo: 'nombre' | 'apellido' | null = 'nombre') {
     alVolver.current = campo
-    setPaso(1)
-    // Si ya estaba en el paso 1, el efecto no corre: el foco va aqui.
-    ;(campo === 'apellido' ? campoApellido : campoNombre).current?.focus()
+    setPasoPedido('datos')
   }
 
-  function irAlPaso2() {
-    if (listos()) setPaso(2)
+  function irAVentanilla() {
+    if (!listos()) return
+    setPasoPedido('ventanilla')
+  }
+
+  /** Con la ventanilla ya sabida (se eligió antes, o hay una sola), derecho a confirmar. */
+  function continuar() {
+    if (!listos()) return
+    const destino = elegido ?? directo
+    setClave(destino?.clave ?? null)
+    setPasoPedido(destino ? 'confirmar' : 'ventanilla')
+  }
+
+  function irA(destino: Paso) {
+    if (destino === 'datos') irADatos()
+    else if (destino === 'ventanilla') irAVentanilla()
+    else if (paso !== 'confirmar') continuar()
   }
 
   /** Limpio y listo para la siguiente persona. */
   function otraPersona() {
     setNombre('')
     setApellido('')
+    setClave(null)
     setErrores({})
-    irAlPaso1()
+    irADatos(esTactil() ? null : 'nombre')
   }
 
-  async function registrar(a: DestinoDeRegistro, confirmarRepetido = false) {
-    if (enviando || !listos()) return
-    setTocado(a)
+  async function registrar(confirmarRepetido = false) {
+    const a = elegido
+    if (ocupado.current || !a || !listos()) return
+    ocupado.current = true
     setEnviando(true)
     try {
       const r = registroDesdeBackend(
@@ -156,20 +200,23 @@ export default function FormularioDeRegistro({
         setRepetido(ya)
         return
       }
-      // El mensaje de la API va junto al campo que nombra; si no nombra ninguno, abajo.
+      // El mensaje de la API va junto a lo que nombra; si no nombra nada, en el resumen.
       const mensaje = mensajeDeError(err) ?? 'No se pudo registrar. Intenta de nuevo.'
       if (/apellido/i.test(mensaje)) {
         setErrores({ apellido: mensaje })
-        irAlPaso1('apellido')
+        irADatos('apellido')
       } else if (/nombre/i.test(mensaje)) {
         setErrores({ nombre: mensaje })
-        irAlPaso1()
-      } else if (enPaso2 && /sala|ventanilla|admisi[oó]n/i.test(mensaje)) {
+        irADatos()
+      } else if (hayQueElegir && /sala|ventanilla|admisi[oó]n/i.test(mensaje)) {
         setErrores({ destino: mensaje })
-        // La que se tocó ya no sirve (la apagaron o la movieron): se releen.
+        // La elegida ya no sirve (la apagaron o la movieron): se releen.
+        setClave(null)
+        setPasoPedido('ventanilla')
         alCambiar?.()
       } else setErrores({ general: mensaje })
     } finally {
+      ocupado.current = false
       setEnviando(false)
     }
   }
@@ -186,7 +233,7 @@ export default function FormularioDeRegistro({
       toast.error('No se pudo deshacer', mensajeDeError(err))
     } finally {
       setDeshaciendo(false)
-      campoNombre.current?.focus()
+      if (!esTactil()) campoNombre.current?.focus()
     }
   }
 
@@ -199,9 +246,7 @@ export default function FormularioDeRegistro({
   /** Enter en Apellido, o el botón. */
   function enviar(e: FormEvent) {
     e.preventDefault()
-    if (enPaso2) return
-    if (directo) void registrar(directo)
-    else irAlPaso2()
+    if (paso === 'datos') continuar()
   }
 
   if (destinos.length === 0) {
@@ -214,54 +259,67 @@ export default function FormularioDeRegistro({
   }
 
   return (
-    <form onSubmit={enviar} noValidate className="space-y-6">
-      {destinos.length > 1 && (enPaso2 || !directo) ? (
-        <div className="flex items-center justify-between gap-3">
-          <PasosDeVentana pasos={PASOS} actual={enPaso2 ? 2 : 1} alElegir={enviando ? undefined : (n) => (n === 1 ? irAlPaso1() : irAlPaso2())} className="min-w-0 flex-1 sm:max-w-sm" />
-          <div className="shrink-0">{estado}</div>
-        </div>
-      ) : (
-        <div className="flex justify-end">{estado}</div>
-      )}
+    <form ref={formulario} onSubmit={enviar} noValidate className="scroll-mt-20 space-y-6">
+      <div className="flex flex-col-reverse items-end gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <PasosDeVentana
+          pasos={pasos.map((p) => NOMBRE_DEL_PASO[p])}
+          actual={pasos.indexOf(paso) + 1}
+          alElegir={enviando ? undefined : (n) => irA(pasos[n - 1])}
+          className="w-full min-w-0 sm:max-w-md sm:flex-1"
+        />
+        <div className="shrink-0">{estado}</div>
+      </div>
 
-      {enPaso2 ? (
+      {paso === 'ventanilla' ? (
         <div className="space-y-5">
           <div className="flex items-start gap-3 sm:items-center">
             <span aria-hidden="true" className="hidden h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-600 text-base font-bold text-white sm:grid">
               {iniciales(nombreCompleto)}
             </span>
             <div className="min-w-0 flex-1">
-              <h2 ref={tituloDelPaso2} tabIndex={-1} className="break-words text-xl font-semibold leading-7 tracking-[-0.01em] text-tinta focus:outline-none">
+              <h2 ref={tituloDeVentanilla} tabIndex={-1} className="break-words text-xl font-semibold leading-7 tracking-[-0.01em] text-tinta focus:outline-none">
                 ¿A dónde va {nombreCompleto}?
               </h2>
-              <p className="text-sm text-slate-500">Toca la ventanilla y queda registrada.</p>
+              <p className="text-sm text-slate-500">Toca la ventanilla. Luego la confirmas.</p>
             </div>
-            <Button type="button" variant="secondary" onClick={() => irAlPaso1()} disabled={enviando} className="shrink-0">
+            <Button type="button" variant="secondary" onClick={() => irADatos()} className="min-h-11 shrink-0">
               <PencilSimple size={16} weight="bold" aria-hidden="true" />
               Cambiar<span className="max-sm:sr-only"> datos</span>
             </Button>
           </div>
-          {errores.destino ? (
-            <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
-              {errores.destino}
-            </p>
-          ) : null}
+          <AvisoDelDestino texto={avisoDelDestino} />
           <ElegirVentanilla
             destinos={destinos}
-            registrando={enviando ? (tocado?.clave ?? null) : null}
-            deshabilitado={enviando}
+            elegida={clave}
             alElegir={(d) => {
               setErrores({})
-              void registrar(d)
+              setRepetido(null)
+              setClave(d.clave)
+              setPasoPedido('confirmar')
             }}
           />
         </div>
+      ) : paso === 'confirmar' && elegido ? (
+        <ConfirmarRegistro
+          nombreCompleto={nombreCompleto}
+          destino={elegido}
+          enviando={enviando}
+          error={errores.general}
+          boton={botonConfirmar}
+          alCambiarDatos={() => irADatos()}
+          alCambiarVentanilla={hayQueElegir ? irAVentanilla : undefined}
+          alVolver={() => irA(pasos[pasos.length - 2])}
+          alConfirmar={() => {
+            if (Date.now() - llegoAConfirmar.current >= MS_SIN_CONFIRMAR) void registrar()
+          }}
+        />
       ) : (
         <div className="space-y-5">
           <div>
             <h2 className="text-2xl font-semibold tracking-[-0.01em] text-tinta">¿Quién llegó?</h2>
             <p className="mt-0.5 text-sm text-slate-500">Escribe el nombre y el apellido de la persona.</p>
           </div>
+          <AvisoDelDestino texto={avisoDelDestino} />
           <CampoGrande
             id="registro-nombre"
             etiqueta="Nombre"
@@ -287,48 +345,19 @@ export default function FormularioDeRegistro({
             error={errores.apellido}
             campo={campoApellido}
             autoComplete="off"
-            enterKeyHint={directo ? 'done' : 'next'}
+            enterKeyHint="next"
           />
-          {directo ? (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl bg-slate-100/70 px-4 py-3 text-sm text-slate-600">
-              <MapPin size={16} weight="fill" className="shrink-0 text-brand-600" aria-hidden="true" />
-              <span className="min-w-0">
-                Va a <strong className="font-semibold text-tinta">{[pisoYSala(directo.sala.piso, directo.sala.nombre), directo.ventanilla?.nombre].filter(Boolean).join(' · ')}</strong>
-              </span>
-              {directo.ventanilla ? <ChipsDeFunciones funciones={directo.ventanilla.funciones} /> : null}
-              {destinos.length > 1 ? (
-                <button type="button" onClick={irAlPaso2} className="min-h-8 rounded font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-                  Elegir otra ventanilla
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-          <Button type="submit" size="lg" loading={enviando} className="h-14 w-full text-lg">
-            {directo ? (
-              <>
-                <UserPlus size={20} weight="bold" aria-hidden="true" />
-                Registrar
-              </>
-            ) : (
-              <>
-                Continuar
-                <ArrowRight size={20} weight="bold" aria-hidden="true" />
-              </>
-            )}
+          <Button type="submit" size="lg" className="h-14 w-full text-lg">
+            Continuar
+            <ArrowRight size={20} weight="bold" aria-hidden="true" />
           </Button>
         </div>
       )}
 
-      {errores.general ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
-          {errores.general}
-        </p>
-      ) : null}
-
-      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. En el paso 2 ya se está con
-          otra: no se muestra, y se puede anular en «Mis registros». */}
-      <div aria-live="polite" className={ultimo && !enPaso2 ? undefined : 'sr-only'}>
-        {ultimo && !enPaso2 ? (
+      {/* A dónde va la última persona, en grande, con Deshacer unos segundos. En los demás pasos ya se está
+          con otra: no se muestra, y se puede anular en «Mis registros». */}
+      <div ref={avisoDeRegistro} aria-live="polite" className={ultimo && paso === 'datos' ? 'scroll-mb-4' : 'sr-only'}>
+        {ultimo && paso === 'datos' ? (
           <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-emerald-200 sm:flex-row sm:items-center bg-emerald-50 px-5 py-4">
             <div className="min-w-0 text-emerald-900">
               <p className="flex items-center gap-2 text-base font-medium">
@@ -348,16 +377,25 @@ export default function FormularioDeRegistro({
       </div>
 
       <VentanaDeRepetido
-        persona={repetido}
+        persona={elegido ? repetido : null}
         enviando={enviando}
         onNo={() => {
           // Ya estaba en la fila: no hay nada que registrar.
           setRepetido(null)
           otraPersona()
         }}
-        onSi={() => tocado && void registrar(tocado, true)}
+        onSi={() => void registrar(true)}
       />
     </form>
+  )
+}
+
+function AvisoDelDestino({ texto }: { texto: string | null }) {
+  if (!texto) return null
+  return (
+    <p role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+      {texto}
+    </p>
   )
 }
 
