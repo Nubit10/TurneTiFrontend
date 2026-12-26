@@ -4,7 +4,7 @@
  * "Sala de espera" de Ajustes (SPEC-27): TODO lo del televisor de la sala en
  * una sola pagina, en tres pestanas:
  *
- * - Cartelera (`ParteCartelera`): los datos de cada turno, abreviaturas, fondo y logo.
+ * - Cartelera (`ParteCartelera`): el fondo y el logo.
  * - Sonido y voz (`ParteSonido`): el tipo de aviso, la voz y el texto del anuncio.
  * - Televisores: las salas, sus televisores y sus dispositivos.
  *

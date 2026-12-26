@@ -45,7 +45,7 @@ export function PanelPorApartados<T extends string>({ idBase, etiqueta, apartado
   )
   return (
     <section className="overflow-hidden rounded-2xl border border-borde bg-superficie">
-      <div role="tablist" aria-label={etiqueta} className={cn('grid grid-cols-2 border-b border-borde', apartados.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4')}>
+      <div role="tablist" aria-label={etiqueta} className={cn('grid grid-cols-2 border-b border-borde', COLUMNAS[apartados.length])}>
         {apartados.map((apartado, indice) => {
           const elegido = apartado.id === activo
           const Icono = apartado.icono
@@ -98,6 +98,9 @@ export function PanelPorApartados<T extends string>({ idBase, etiqueta, apartado
     </section>
   )
 }
+
+/** Una columna por apartado: escritas enteras para que Tailwind las encuentre. */
+const COLUMNAS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' }
 
 /** La guia: el apartado abierto, para que sirve, y anterior / siguiente. No tapa nada. */
 function FranjaDeLaGuia<T extends string>({ apartados, activo, alCambiar, alCerrar }: Pick<PanelPorApartadosProps<T>, 'apartados' | 'activo' | 'alCambiar'> & { alCerrar: () => void }) {

@@ -2,10 +2,9 @@
 
 /**
  * Una lista corta que se ordena (SPEC-59): arriba lo elegido, en su orden, con
- * subir, bajar y quitar; debajo, lo que se puede agregar de un toque. La usan
- * los datos del turno (Cartelera) y el texto del anuncio (Sonido y voz). Las
- * filas se deslizan a su sitio y avisan cual se señala, para resaltarla en la
- * vista previa.
+ * subir, bajar y quitar; debajo, lo que se puede agregar de un toque. La usa el
+ * texto del anuncio (Sonido y voz). Las filas se deslizan a su sitio y avisan
+ * cual se señala, para resaltarla en la vista previa.
  */
 import { ArrowDown, ArrowUp, Plus, X } from '@phosphor-icons/react'
 import { useMovimiento } from './useMovimiento'
@@ -16,16 +15,14 @@ export interface ElementoDeLaLista<T extends string> {
   detalle?: string
 }
 
-interface ListaOrdenableProps<T extends string, F extends string> {
+interface ListaOrdenableProps<T extends string> {
   /** Todos los que hay, en el orden en que se ofrecen. */
   opciones: readonly ElementoDeLaLista<T>[]
   elegidos: readonly T[]
   /** `tocado`: el que se agrego o se movio; al quitar, ninguno. */
   alCambiar: (elegidos: T[], tocado?: T) => void
-  /** Los que van siempre, antes de los elegidos: se ven, no se tocan. */
-  fijos?: readonly ElementoDeLaLista<F>[]
   /** La fila bajo el mouse o con el foco; `null` al salir. */
-  alSenalar?: (id: T | F | null) => void
+  alSenalar?: (id: T | null) => void
   minimo?: number
   maximo?: number
 }
@@ -33,12 +30,12 @@ interface ListaOrdenableProps<T extends string, F extends string> {
 const BOTON =
   'grid h-9 w-9 place-items-center rounded-lg text-slate-500 outline-none transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent'
 
-export function ListaOrdenable<T extends string, F extends string = never>({ opciones, elegidos, alCambiar, fijos = [], alSenalar, minimo = 0, maximo = Infinity }: ListaOrdenableProps<T, F>) {
+export function ListaOrdenable<T extends string>({ opciones, elegidos, alCambiar, alSenalar, minimo = 0, maximo = Infinity }: ListaOrdenableProps<T>) {
   const deLaLista = (id: T) => opciones.find((opcion) => opcion.id === id)
   const disponibles = opciones.filter((opcion) => !elegidos.includes(opcion.id))
   const lleno = elegidos.length >= maximo
   const lista = useMovimiento<HTMLOListElement>(elegidos.join())
-  const senales = (id: T | F) => ({
+  const senales = (id: T) => ({
     onMouseEnter: () => alSenalar?.(id),
     onMouseLeave: () => alSenalar?.(null),
     onFocus: () => alSenalar?.(id),
@@ -54,19 +51,12 @@ export function ListaOrdenable<T extends string, F extends string = never>({ opc
   return (
     <div>
       <ol ref={lista} className="relative divide-y divide-borde border-y border-borde">
-        {fijos.map((fijo, i) => (
-          <li key={fijo.id} {...senales(fijo.id)} className="flex min-h-[3.25rem] items-center gap-3 py-1.5 transition-colors hover:bg-slate-50">
-            <Numero valor={i + 1} />
-            <Textos nombre={fijo.nombre} detalle={fijo.detalle} />
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Siempre visible</span>
-          </li>
-        ))}
         {elegidos.map((id, i) => {
           const elemento = deLaLista(id)
           if (!elemento) return null
           return (
             <li key={id} data-mueve={id} {...senales(id)} className="flex min-h-[3.25rem] items-center gap-3 bg-white py-1.5 transition-colors hover:bg-slate-50">
-              <Numero valor={fijos.length + i + 1} />
+              <Numero valor={i + 1} />
               <Textos nombre={elemento.nombre} detalle={elemento.detalle} />
               <span className="flex shrink-0">
                 {elegidos.length > 1 ? (

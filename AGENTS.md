@@ -191,7 +191,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-62 Simulación de la sala para el usuario de prueba | hecha y probada en local; falta que el dueño la oiga en Chrome o Edge |
 | SPEC-61 Cartelera liviana en `/tv` | en progreso: hecha y vista contra el Backend real; faltan vincularla con `admin` y un televisor real |
 | SPEC-60 App del televisor y cartelera fija | en progreso: hecha, con el parche de Android aplicado; faltan compilar la app y el televisor real |
-| SPEC-59 Ajustes: Cartelera y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
+| SPEC-59 Ajustes: Cartelera (Fondo y Logo) y Sonido y voz por apartados | hecha; probada con el Backend simulado; falta que el dueño la revise en su base |
 | SPEC-58 Formatos de carga y citas sin documento | hecha; probada con el Backend simulado; falta la prueba con el real (SPEC-49 del Backend) |
 | SPEC-57 Barra de arriba, sin menú lateral, para admisionista, portero y médico | hecha y probada en local; falta que el dueño la revise en su base |
 | SPEC-56 Ficha del usuario en dos pasos | hecha y probada en local; falta que el dueño la revise en su base |
@@ -358,6 +358,8 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
   (no la tiene el agente); el log `[auth] login 200 ...` lo confirma.
 
 ### Pendientes
+- Logo, fotos y videos: el Backend de este equipo no los recibe porque `CLOUDINARY_*` está vacío en su
+  `.env` (SPEC-29). Lo pone el dueño; luego, reiniciar el 3010.
 - SPEC-69 T-69.8 y T-69.9: probar `deploy/nginx/turnos.conf` con `nginx -t` en la VPS (aquí no hay
   nginx) y ver un televisor real en vertical. La lista para salir a internet: `docs/despliegue.md`.
 - SPEC-67 T-67.6, SPEC-68 T-68.5 y SPEC-72: que el dueño revise su panel, el alta en dos pasos, «Mis sedes» y «Mi plan».
@@ -473,6 +475,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 25-dic-2026 — SPEC-59 T-59.9 (pedido del dueño, con capturas): en Ajustes, Sala de espera es una sola
+  fila, porque las tres vistas ya van como pestañas adentro; y Cartelera queda con Fondo y Logo, sin
+  «Datos del turno» ni «Abreviaturas». Lo guardado se conserva. El panel de una pestaña ya no se rodea con
+  un marco negro. «Subir logo» estaba apagado porque al Backend de este equipo le faltan las llaves de
+  Cloudinary (SPEC-29). No pide nada al Backend. 1516 pruebas, build y navegador.
 
 - 25-dic-2026 — SPEC-72 (pedido del dueño, con captura), con la SPEC-60 del Backend. **Tickets:** el nombre de
   la institución se lee completo, con su sede, el rol de quien escribe y la hora abajo. **Alta de una

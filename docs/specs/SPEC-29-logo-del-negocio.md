@@ -48,6 +48,13 @@ negocio ya tiene su logo en Cloudinary a través del Backend.
    de guardar `/api/marca/logo`, el PDF pide `GET /api/brand` y baja la
    imagen de Cloudinary, y el proxy ya no responde `/api/marca/logo`.
 
+### Si «Subir logo» está apagado
+
+Es el Backend quien responde `configured: false`: le faltan `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY` o `CLOUDINARY_API_SECRET` en su `.env`. Las tres están en el panel de Cloudinary;
+al ponerlas hay que reiniciarlo. Sin ellas tampoco se suben fotos ni videos en los televisores. Visto el
+25-dic-2026 en el equipo del dueño: las tres estaban vacías.
+
 ## Contrato
 
 ```

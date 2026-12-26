@@ -2,7 +2,9 @@
 
 Estado: hecha y probada en local (22-dic-2026); falta que el dueño la revise en su base. Pedida por el dueño ese día: las dos pestañas estaban
 desorganizadas, eran largas y no se entendían. No cambia el contrato ni pide nada al Backend.
-Televisores no se toca.
+Televisores no se toca. Desde el 25-dic-2026 (T-59.9), Cartelera tiene solo Fondo y Logo, y Sala de
+espera es una sola fila en Ajustes: donde esta spec hable de «Datos del turno», «Abreviaturas» o «Un
+turno», vale lo que dice T-59.9.
 
 ## Prueba de usabilidad (antes, a 1366 × 768)
 
@@ -83,10 +85,27 @@ Lo que se encontró:
   el televisor».
 - Lógica pura en `lib/voz/frase-del-consultorio.ts`. No pide nada al Backend.
 
+### Menos opciones (T-59.9, pedido del dueño, 25-dic-2026)
+
+- **Una sola fila en Ajustes.** «Cartelera», «Sonido y voz» y «Televisores» eran tres filas que
+  abrían la misma página, donde ya están como pestañas. Queda «Cartelera, sonido y televisores», que
+  abre en Cartelera y avisa si los televisores están sin sonido. «Sistema» pasa debajo, para que las
+  dos columnas queden parejas.
+- **Cartelera: solo Fondo y Logo.** Se quitan «Datos del turno» y, con él, «Abreviaturas», que solo
+  salía si se mostraba el programa o la especialidad. Cada turno muestra el lugar y el nombre. La
+  vista previa es siempre la pantalla completa, con 2, 5 o 10 turnos.
+- **Lo guardado no se pierde.** Guardar el fondo devuelve al Backend las columnas y las abreviaturas
+  tal como estaban, y el televisor las sigue aplicando. En la base local ninguna institución tenía
+  datos agregados ni abreviaturas propias. Si en otra base alguna los tiene, seguirán saliendo y ya
+  no se cambian desde Ajustes.
+- El panel de una pestaña ya no se rodea con el marco negro del navegador: con el teclado se ve el
+  mismo aro azul de los demás campos (`components/ui/Pestanas.tsx`).
+- Se borraron `EditorAbreviaturas`, `TurnoDeCerca`, `useRealce`, `useNombresDelNegocio`,
+  `lib/cartelera/datos-de-la-tarjeta.ts`, `lib/cartelera/abreviaturas-por-nombre.ts`,
+  `lib/turnos/sugerir-abreviatura.ts` y sus pruebas (15).
+
 ## Reglas
 
-- Tocar un dato deja encendidas las columnas del lugar y del nombre. Si no se toca nada, no se
-  cambia lo guardado.
 - «Sin sonido» solo apaga el sonido (`soundEnabled`): la voz elegida vuelve al encenderlo.
 - «Probar en los televisores» necesita el sonido encendido y guardado.
 - La vista previa no pide ni guarda nada: usa la misma `Cartelera` del televisor y, de cerca, los
@@ -107,6 +126,7 @@ Lo que se encontró:
 - [x] T-59.5 Repetir la prueba (1366, 1920 y 390 px)
 - [x] T-59.7 Interactivas, con guía y mejores términos
 - [x] T-59.8 Consultorios por frase, servicio y consultorio, y Texto del anuncio
+- [x] T-59.9 Una sola fila en Ajustes y Cartelera solo con Fondo y Logo
 - [ ] T-59.6 Que el dueño la revise en su base
 
 ## Resultado (T-59.5, a 1366 × 768, con el Backend simulado)
@@ -140,3 +160,6 @@ Archivos: `PanelPorApartados`, `ListaOrdenable`, `OpcionesDeAjuste`, `ParteCarte
   «Ana Pérez, consultorio número 3, odontología»; Consultorio 2 con «sala rosa» y con el número 12
   se oye y se ve al lado; guardar y recargar lo conserva; «Descartar» lo devuelve; en blanco dice
   qué se usará. Nada por fuera a 390.
+- T-59.9 (1366 y 390, con la muestra): la fila abre las tres pestañas; «Sin imagen» se ve al momento y
+  al guardar manda las mismas columnas y abreviaturas; subir un logo lo cambia; la guía dice «2 de 2»;
+  en Sonido y voz se siguen ordenando los datos del anuncio. Nada por fuera a 390.

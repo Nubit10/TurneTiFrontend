@@ -150,7 +150,8 @@ export function PanelDePestana({ idBase, id, activa, children }: PanelDePestanaP
       aria-labelledby={idDePestana(idBase, id)}
       hidden={id !== activa}
       tabIndex={0}
-      className="pt-5"
+      // Con el teclado, el foco se ve como en el resto del sistema y no con el marco negro del navegador.
+      className="rounded-xl pt-5 outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
     >
       {children}
     </div>

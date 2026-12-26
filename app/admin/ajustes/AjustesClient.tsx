@@ -11,9 +11,9 @@
  * vuelve al indice, recargar deja la misma seccion y el enlace se comparte.
  *
  * Lo que va junto esta junto (prueba de usabilidad de SPEC-27):
- * - Sala de espera: cartelera (datos, abreviaturas, fondo, logo), sonido y
- *   voz (campana, volumen, voz del llamado) y televisores, en tres pestanas
- *   de una pagina (`SeccionSala`).
+ * - Sala de espera: cartelera (fondo y logo), sonido y voz (campana, volumen,
+ *   voz del llamado) y televisores, en tres pestanas de una pagina
+ *   (`SeccionSala`). En el indice es UNA sola fila (SPEC-59, T-59.9).
  * - Agenda: horarios de atencion, cierre automatico de turnos y formatos de
  *   archivo de citas.
  * - Sistema: nombres del sistema.
@@ -34,23 +34,17 @@ import {
   ClockCountdown,
   FileXls,
   MonitorPlay,
-  SpeakerHigh,
-  SpeakerSlash,
-  Television,
   Textbox,
 } from '@phosphor-icons/react/dist/ssr'
 import Link from 'next/link'
 import { Skeleton } from '@/components/ui/Loader'
 import { toast } from '@/components/ui/toast'
 import { Isotipo } from '@/components/brand/Marca'
-import { resumenDeLosDatos } from '@/lib/cartelera/datos-de-la-tarjeta'
-import type { ColumnaCartelera } from '@/lib/turnos/columnas-cartelera'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
 import type { ConfiguracionSistema } from '@/lib/turnos/types'
 import { direccionDeSeccion, leerSeccion, type ParteDeLaSala, type SeccionDeAjustes } from '@/lib/ajustes/secciones'
 import { useAjustesDelNegocio } from './useAjustesDelNegocio'
 import { useCarteleraDelNegocio } from './useCarteleraDelNegocio'
-import { resumenDelFondo } from './PanelFondoDeLaCartelera'
 import SeccionSala, { BotonVerCartelera } from './SeccionSala'
 import SeccionHorarios from './SeccionHorarios'
 import SeccionNombres from './SeccionNombres'
@@ -88,8 +82,8 @@ export default function AjustesClient({ esDemostracion, negocio, codigoDelNegoci
   const pedida = leerSeccion(consulta)
   const abierta = pedida && esDemostracion && SOLO_DEL_HOSPITAL.has(pedida.seccion) ? null : pedida
 
-  function ir(seccion: SeccionDeAjustes | null, parte?: ParteDeLaSala) {
-    window.history.pushState(null, '', direccionDeSeccion(seccion, parte))
+  function ir(seccion: SeccionDeAjustes | null) {
+    window.history.pushState(null, '', direccionDeSeccion(seccion))
     window.scrollTo({ top: 0 })
   }
 
@@ -105,10 +99,6 @@ export default function AjustesClient({ esDemostracion, negocio, codigoDelNegoci
       <Indice
         negocio={negocio}
         configuracion={configuracion}
-        columnas={cartelera?.columnas ?? null}
-        abreviaturas={cartelera?.abreviaturas.length ?? null}
-        fondo={cartelera?.fondo ?? null}
-        errorDeCartelera={errorDeCartelera}
         esDemostracion={esDemostracion}
         ir={ir}
       />
@@ -157,15 +147,11 @@ export default function AjustesClient({ esDemostracion, negocio, codigoDelNegoci
 type IndiceProps = {
   negocio: string
   configuracion: ConfiguracionSistema
-  columnas: ColumnaCartelera[] | null
-  abreviaturas: number | null
-  fondo: string | null
-  errorDeCartelera: string | null
   esDemostracion: boolean
-  ir: (seccion: SeccionDeAjustes, parte?: ParteDeLaSala) => void
+  ir: (seccion: SeccionDeAjustes) => void
 }
 
-function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDeCartelera, esDemostracion, ir }: IndiceProps) {
+function Indice({ negocio, configuracion, esDemostracion, ir }: IndiceProps) {
   const soloDelHospital = (seccion: SeccionDeAjustes, que: string) => () =>
     esDemostracion ? toast.info('No disponible en la demostración', `${que} solo se cambian en un negocio real.`) : ir(seccion)
 
@@ -174,57 +160,13 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
       <Resumen negocio={negocio} configuracion={configuracion} />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <GrupoDelIndice titulo="Sala de espera" descripcion="El televisor de la sala: lo que se ve, lo que se oye y los equipos vinculados">
-          <OpcionDelIndice
-            icono={<MonitorPlay size={19} />}
-            titulo="Cartelera"
-            detalle={
-              columnas && abreviaturas !== null && fondo !== null
-                ? `Turno: ${resumenDeLosDatos(columnas).toLocaleLowerCase('es')} · Fondo: ${resumenDelFondo(fondo).toLocaleLowerCase('es')} · Logo`
-                : errorDeCartelera
-                  ? `No se pudo leer: ${errorDeCartelera}`
-                  : 'Datos del turno, fondo y logo'
-            }
-            onClick={() => ir('sala', 'cartelera')}
-          />
-          <OpcionDelIndice
-            icono={configuracion.audioActivo ? <SpeakerHigh size={19} /> : <SpeakerSlash size={19} />}
-            titulo="Sonido y voz"
-            detalle={
-              configuracion.audioActivo
-                ? 'Tipo de aviso, voz y texto del anuncio'
-                : 'Los televisores están sin sonido'
-            }
-            apagado={!configuracion.audioActivo}
-            onClick={() => ir('sala', 'sonido')}
-          />
-          <OpcionDelIndice
-            icono={<Television size={19} />}
-            titulo="Televisores"
-            detalle="Salas, televisores vinculados y qué muestra cada uno"
-            onClick={() => ir('sala', 'televisores')}
-          />
-        </GrupoDelIndice>
-
         <div className="space-y-6">
-          <GrupoDelIndice titulo="Agenda" descripcion="Horario de atención, cierre del día y archivos de citas">
+          <GrupoDelIndice titulo="Sala de espera" descripcion="Lo que ven y oyen los pacientes en el televisor">
             <OpcionDelIndice
-              icono={<Clock size={19} />}
-              titulo="Horarios de atención"
-              detalle={`Mañana ${configuracion.jornadaMananaInicio}–${configuracion.jornadaMananaFin} · Tarde ${configuracion.jornadaTardeInicio}–${configuracion.jornadaTardeFin} · consultas de ${configuracion.duracionCitaMinutos} min`}
-              onClick={() => ir('horarios')}
-            />
-            <OpcionDelIndice
-              icono={<ClockCountdown size={19} />}
-              titulo="Cierre automático de turnos"
-              detalle="Los turnos abiertos al terminar la jornada se cierran solos como Sin confirmar"
-              onClick={() => ir('cierre')}
-            />
-            <OpcionDelIndice
-              icono={<FileXls size={19} />}
-              titulo="Formatos de archivo"
-              detalle="Los archivos de citas de otros sistemas que ya configuraste"
-              onClick={() => ir('formatos')}
+              icono={<MonitorPlay size={19} />}
+              titulo="Cartelera, sonido y televisores"
+              detalle={configuracion.audioActivo ? 'Fondo, logo, voz del llamado y televisores vinculados' : 'Los televisores están sin sonido'}
+              onClick={() => ir('sala')}
             />
           </GrupoDelIndice>
 
@@ -238,6 +180,27 @@ function Indice({ negocio, configuracion, columnas, abreviaturas, fondo, errorDe
             />
           </GrupoDelIndice>
         </div>
+
+        <GrupoDelIndice titulo="Agenda" descripcion="Horario de atención, cierre del día y archivos de citas">
+          <OpcionDelIndice
+            icono={<Clock size={19} />}
+            titulo="Horarios de atención"
+            detalle={`Mañana ${configuracion.jornadaMananaInicio}–${configuracion.jornadaMananaFin} · Tarde ${configuracion.jornadaTardeInicio}–${configuracion.jornadaTardeFin} · consultas de ${configuracion.duracionCitaMinutos} min`}
+            onClick={() => ir('horarios')}
+          />
+          <OpcionDelIndice
+            icono={<ClockCountdown size={19} />}
+            titulo="Cierre automático de turnos"
+            detalle="Los turnos abiertos al terminar la jornada se cierran solos como Sin confirmar"
+            onClick={() => ir('cierre')}
+          />
+          <OpcionDelIndice
+            icono={<FileXls size={19} />}
+            titulo="Formatos de archivo"
+            detalle="Los archivos de citas de otros sistemas que ya configuraste"
+            onClick={() => ir('formatos')}
+          />
+        </GrupoDelIndice>
       </div>
     </div>
   )
@@ -282,7 +245,7 @@ function AjustesCargando() {
     <div className="max-w-[1180px] space-y-7" aria-busy="true" aria-label="Cargando ajustes">
       <Skeleton className="h-[88px] w-full rounded-lg" />
       <div className="grid gap-6 lg:grid-cols-2">
-        {[3, 2].map((filas, columna) => (
+        {[2, 3].map((filas, columna) => (
           <div key={columna}>
             <Skeleton className="mb-3 h-3 w-36" />
             <div className="space-y-px overflow-hidden rounded-lg border border-slate-200/70 bg-white">

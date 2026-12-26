@@ -35,15 +35,15 @@ puede volver con "atrás" ni compartir el enlace de una sección.
   título y para qué sirve. Ninguna ventana (solo las de confirmar).
 - **Grupos del índice:**
   - **Sala de espera** — una sola sección con tres partes (pestañas):
-    - *Cartelera:* logo, columnas, abreviaturas y fondo en una página. Columnas,
-      abreviaturas y fondo se guardan juntos con UNA barra "Guardar cambios"
+    - *Cartelera:* fondo y logo (las columnas y las abreviaturas se quitaron en
+      la SPEC-59, T-59.9). El fondo se guarda con una barra "Guardar cambios"
       que aparece solo con cambios. El logo se guarda al subirlo, como antes.
     - *Sonido y voz:* sonido encendido, volumen de la campana y "Probar
       sonido" (una tarjeta, un Guardar) y la voz del llamado (su tarjeta con
       vista previa, "Probar en los TV" y su Guardar).
     - *Televisores:* los televisores vinculados, grupos y PIN.
-    El índice muestra tres filas (una por parte) que abren la misma página en
-    su pestaña: se llega directo y todo queda junto.
+    El índice muestra UNA fila que abre la página con las tres pestañas
+    (SPEC-59, T-59.9; antes eran tres filas, una por parte).
   - **Agenda** — Horarios de atención; Cierre automático de turnos.
   - **Sistema** — Nombres del sistema; Red del hospital (antes "Interfaz" y
     "Seguridad", de una fila cada uno).

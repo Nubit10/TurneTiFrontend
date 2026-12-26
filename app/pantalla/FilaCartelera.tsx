@@ -38,7 +38,7 @@ type FilaProps = {
 }
 
 /** La franja de arriba: del azul vivo al profundo, como en la imagen. */
-export const FRANJA = 'linear-gradient(90deg, #1668D9 0%, #0F4FAE 55%, #0B3B8C 100%)'
+const FRANJA = 'linear-gradient(90deg, #1668D9 0%, #0F4FAE 55%, #0B3B8C 100%)'
 const FRANJA_LLAMADA = 'linear-gradient(90deg, #0F4FAE 0%, #0B3B7A 100%)'
 
 /**
@@ -59,7 +59,7 @@ function lugarDe(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[]
 const SIN_NOMBRE = 'Paciente en atención'
 
 /** Los demas datos de la tarjeta, en el orden elegido y sin los que vienen vacios. */
-export function detallesDeLaTarjeta(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): { campo: CampoCartelera; texto: string }[] {
+function detallesDeLaTarjeta(casilla: CasillaPantalla, columnas: readonly ColumnaCartelera[], abreviaturas: readonly Abreviatura[]): { campo: CampoCartelera; texto: string }[] {
   if (casilla.esAdmision) return []
   return columnas
     .filter((c) => c.campo !== 'consultorio' && c.campo !== 'paciente')

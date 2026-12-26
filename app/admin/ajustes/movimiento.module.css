@@ -1,24 +1,8 @@
 /*
- * Los movimientos de Ajustes → Sala de espera (SPEC-59): la vista previa que se
- * acerca y se aleja, lo que se acaba de agregar y el anuncio mientras suena.
+ * Los movimientos de Ajustes → Sala de espera (SPEC-59): lo que se acaba de
+ * agregar y el anuncio mientras suena.
  * Aqui, y no en Tailwind: son de esta pantalla y dependen unos de otros.
  */
-.acercar {
-  animation: acercar 420ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-.alejar {
-  animation: alejar 420ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-@keyframes acercar {
-  from {
-    transform: scale(0.62);
-  }
-}
-@keyframes alejar {
-  from {
-    transform: scale(1.4);
-  }
-}
 
 /* Lo que se agrego o cambio: se resalta y se apaga solo. */
 .nuevo {
@@ -100,8 +84,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .acercar,
-  .alejar,
   .campana > svg,
   .campana::after,
   .barras > span {
