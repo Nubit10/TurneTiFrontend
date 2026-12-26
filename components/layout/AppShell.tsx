@@ -2,21 +2,24 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { CaretLeft, CaretRight, CaretUpDown, Headset, List, SealCheck, SignOut } from '@phosphor-icons/react'
+import { Fragment, useEffect, useState } from 'react'
+import { CaretLeft, CaretRight, Headset, List, SealCheck, SignOut } from '@phosphor-icons/react'
 import { Isotipo } from '@/components/brand/Marca'
 import { LogoTurnetix, MarcaTurnetix } from '@/components/brand/Turnetix'
 import type { RolUsuario } from '@/lib/usuarios/types'
 import type { ModoAccesoProfesional } from '@/lib/turnos/types'
 import type { NombresSecciones } from '@/lib/permissions/nombres-secciones'
-import { PAGINA_DE_MI_PLAN, SECCION_MIS_SEDES, sinMenuLateral } from '@/lib/permissions/rutas'
+import { esDeTodasLasSedes, PAGINA_DE_MI_PLAN, SECCION_MIS_SEDES, sinMenuLateral } from '@/lib/permissions/rutas'
+import { fechaCorta } from '@/lib/plataforma/textos'
 import { useCambioDeSede, useMiPlan } from '@/lib/api/plataforma'
 import { bloqueoDeDesplazamiento } from '@/lib/ui/bloqueo-de-desplazamiento'
 import { navDelUsuario, rolLabels, type NavSection } from './navigation'
 import MarcoOperativo from './MarcoOperativo'
+import MenuDeInicio from './MenuDeInicio'
+import { ContextoDeSedes, useSedesDeLaCuenta } from '@/components/sedes/useSedesDeLaCuenta'
 import { FechaYHora, esActiva, rutaActivaDe, useCerrarSesion, useRedDeSeguridadDelDesplazamiento } from './piezas-del-marco'
 import { cn } from '@/lib/ui'
-import { PAGINA_DE_SOPORTE, PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
+import { PAGINA_DE_SOPORTE, PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA, SOPORTE_DESDE_INICIO, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
 import VigiaDeInactividad from './VigiaDeInactividad'
 import AvisoBloqueosDePin, { veBloqueosDePin } from './AvisoBloqueosDePin'
 import AvisoDelConector from './AvisoDelConector'
@@ -34,8 +37,12 @@ export type AppShellProps = {
   demostracion?: boolean
   /** Ve la Simulacion (SPEC-62). */
   usuarioDePrueba?: boolean
-  /** Dueño de la institucion: su tarjeta de arriba lleva a «Mis sedes» (SPEC-68). */
-  esDueno?: boolean
+  /** Administra varias sedes: tiene «Inicio» y, dentro de una, «Todas las sedes» (SPEC-79). */
+  llevaVariasSedes?: boolean
+  /** La sede en la que esta la sesion. */
+  negocioId?: string | null
+  /** La pantalla se abrio desde «Inicio» y no es de una sede. Las que lo son siempre se reconocen por su ruta. */
+  deTodasLasSedes?: boolean
   /** Como entran los medicos: decide si el menu muestra Enlaces o PIN. */
   modoAcceso?: ModoAccesoProfesional
   /** Los nombres que el hospital le puso a las secciones en Ajustes. */
@@ -100,7 +107,9 @@ function MarcoConMenu({
   secciones,
   demostracion = false,
   usuarioDePrueba = false,
-  esDueno = false,
+  llevaVariasSedes = false,
+  negocioId = null,
+  deTodasLasSedes = false,
   modoAcceso,
   nombresSecciones,
   negocio,
@@ -124,7 +133,10 @@ function MarcoConMenu({
   }, [pathname])
 
   useRedDeSeguridadDelDesplazamiento(pathname)
-  useCambioDeSede(esDueno)
+  const enInicio = llevaVariasSedes && (deTodasLasSedes || esDeTodasLasSedes(pathname))
+  const enUnaSede = llevaVariasSedes && !enInicio
+  const sedes = useSedesDeLaCuenta(enInicio)
+  useCambioDeSede(llevaVariasSedes, enInicio ? null : negocioId, negocio ?? null)
 
   useEffect(() => {
     if (!menuMovilAbierto) return
@@ -141,7 +153,7 @@ function MarcoConMenu({
 
   const iniciales = (nombreUsuario || rolLabels[rol]).slice(0, 2).toUpperCase()
 
-  const seccionesNav = navDelUsuario({ rol, secciones, usuarioDePrueba, esDueno, modoAcceso, nombresSecciones })
+  const seccionesNav = navDelUsuario({ rol, secciones, usuarioDePrueba, modoAcceso, nombresSecciones })
   const hrefActivo = rutaActivaDe(
     rutaActiva ?? pathname,
     seccionesNav.flatMap((seccionNav) => seccionNav.items),
@@ -271,6 +283,7 @@ function MarcoConMenu({
     una seccion del sistema, y sin esa separacion "Cerrar sesion"
     se leia como una seccion mas del menu, justo debajo de la ultima.
   */
+  const paginaDeSoporte = enInicio ? SOPORTE_DESDE_INICIO : PAGINA_DE_SOPORTE
   const pieDeBarra = (
     <div
       className={cn(
@@ -293,7 +306,7 @@ function MarcoConMenu({
       </div>
       {rol === 'PLATAFORMA' ? null : (
         <Link
-          href={PAGINA_DE_SOPORTE}
+          href={paginaDeSoporte}
           aria-current={pathname === PAGINA_DE_SOPORTE ? 'page' : undefined}
           title={sidebarColapsado ? 'Soporte técnico' : undefined}
           className={cn(
@@ -311,38 +324,38 @@ function MarcoConMenu({
     </div>
   )
 
-  const datosDeLaInstitucion = (
-    <>
+  /** El nombre de la institucion; con una sola sede es el del negocio. */
+  const institucion = sedes.datos?.institution ?? miPlan?.institution ?? null
+  const municipio = enUnaSede ? miPlan?.sites.find((s) => s.isCurrent)?.city : null
+  const nombreDeArriba = enInicio ? institucion : negocio
+
+  /** Siempre en el mismo sitio, tambien con la barra plegada (SPEC-79). */
+  const volverATodas = enUnaSede ? (
+    <Link
+      href={SECCION_MIS_SEDES}
+      title={sidebarColapsado ? 'Todas las sedes' : undefined}
+      className={cn(
+        'mt-3 flex min-h-9 items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium text-brand-700 transition-colors hover:bg-brand-50 active:scale-[.98] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-500/20',
+        sidebarColapsado && 'lg:h-10 lg:w-10 lg:justify-center lg:gap-0 lg:self-center lg:px-0 lg:py-0',
+      )}
+    >
+      <CaretLeft size={16} weight="bold" aria-hidden="true" className="shrink-0" />
+      <span className={cn(sidebarColapsado && 'lg:sr-only')}>Todas las sedes</span>
+    </Link>
+  ) : null
+
+  /** La institucion de la cuenta, como la "Organizacion" de Terram; o la sede en la que esta. */
+  const tarjetaInstitucion = nombreDeArriba ? (
+    <div className={cn('flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', enUnaSede ? 'mt-1' : 'mt-3', sidebarColapsado && 'lg:hidden')} title={nombreDeArriba}>
       {/* El logo del negocio (SPEC-29, `GET /api/brand`); sin logo subido, el de fabrica. */}
       <Isotipo size={28} className="ring-1 ring-slate-200" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-400">{esDueno && miPlan?.institution !== negocio ? 'Sede' : 'Institución'}</span>
-        <span className="block break-words text-sm font-medium leading-5 text-slate-900">{negocio}</span>
+        <span className="block text-[10.5px] font-medium uppercase tracking-wider text-slate-500">{enUnaSede ? 'Sede' : 'Institución'}</span>
+        <span className="block break-words text-sm font-medium leading-5 text-slate-900">{nombreDeArriba}</span>
+        {municipio ? <span className="block break-words text-xs leading-4 text-slate-500">{municipio}</span> : null}
       </span>
-    </>
-  )
-
-  /** La institucion de la cuenta, como la "Organizacion" de Terram. Al dueño le abre «Mis sedes». */
-  const tarjetaInstitucion = negocio ? (
-    esDueno ? (
-      <Link
-        href={SECCION_MIS_SEDES}
-        className={cn(
-          'mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand-500/20',
-          sidebarColapsado && 'lg:hidden',
-        )}
-        title={`${negocio}. Cambiar de sede`}
-      >
-        {datosDeLaInstitucion}
-        <CaretUpDown size={16} aria-hidden="true" className="shrink-0 text-slate-400" />
-        <span className="sr-only">Cambiar de sede</span>
-      </Link>
-    ) : (
-      <div className={cn('mt-3 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2', sidebarColapsado && 'lg:hidden')} title={negocio}>
-        {datosDeLaInstitucion}
-      </div>
-    )
-  ) : negocio === undefined ? (
+    </div>
+  ) : negocio === undefined || enInicio ? (
     <div aria-hidden="true" className={cn('mt-3 h-[52px] animate-pulse rounded-lg bg-slate-50', sidebarColapsado && 'lg:hidden')} />
   ) : null
 
@@ -360,12 +373,23 @@ function MarcoConMenu({
       )}
     >
       <SealCheck size={18} weight="fill" aria-hidden="true" className="shrink-0 text-brand-600" />
-      <span className={cn('min-w-0 flex-1 break-words leading-5', sidebarColapsado && 'lg:hidden')}>{miPlan?.plan ? `Plan ${miPlan.plan.name}` : 'Mi plan'}</span>
+      <span className={cn('min-w-0 flex-1 break-words leading-5', sidebarColapsado && 'lg:hidden')}>
+        {miPlan?.plan ? `Plan ${miPlan.plan.name}` : 'Mi plan'}
+        {miPlan?.status === 'TRIAL' ? <span className="block text-xs font-medium text-brand-700">Gratis hasta el {fechaCorta(miPlan.expiresOn)}</span> : null}
+      </span>
       <CaretRight size={13} weight="bold" aria-hidden="true" className={cn('shrink-0 text-slate-400', sidebarColapsado && 'lg:hidden')} />
     </Link>
   ) : null
 
-  return (
+  const menu = (prefijo: string) =>
+    enInicio ? <MenuDeInicio prefijo={prefijo} plegada={sidebarColapsado} sedes={sedes} plan={planDeLaInstitucion} /> : navegacion(prefijo)
+
+  /** Donde esta: quien lleva varias sedes lee siempre en cual. Si la sede se llama como la institucion, se dice una vez. */
+  const migas = llevaVariasSedes
+    ? [institucion, enUnaSede && negocio !== institucion ? negocio : null].filter((m): m is string => Boolean(m))
+    : [rolLabels[rol], area].filter((m): m is string => Boolean(m))
+
+  const marco = (
     <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">
       <button
         type="button"
@@ -398,9 +422,10 @@ function MarcoConMenu({
           </button>
         </div>
 
+        {volverATodas}
         {tarjetaInstitucion}
-        {planDeLaInstitucion}
-        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1">{navegacion('nav-movil')}</nav>
+        {llevaVariasSedes ? null : planDeLaInstitucion}
+        <nav aria-label="Menú" className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-1">{menu('nav-movil')}</nav>
         {pieDeBarra}
       </aside>
 
@@ -418,10 +443,11 @@ function MarcoConMenu({
         <div className={cn('flex h-10 items-center px-1', sidebarColapsado && 'justify-center px-0')}>
           {sidebarColapsado ? <MarcaTurnetix className="size-9" /> : <LogoTurnetix subtitulo="Panel" />}
         </div>
+        {volverATodas}
         {tarjetaInstitucion}
-        {planDeLaInstitucion}
+        {llevaVariasSedes ? null : planDeLaInstitucion}
 
-        <nav className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-0.5">{navegacion('nav-escritorio')}</nav>
+        <nav aria-label="Menú" className="sidebar-scrollbar mt-4 flex-1 space-y-4 overflow-y-auto overflow-x-hidden pr-0.5">{menu('nav-escritorio')}</nav>
         {pieDeBarra}
       </aside>
 
@@ -443,11 +469,14 @@ function MarcoConMenu({
               <List size={22} />
             </button>
             <MarcaTurnetix className="size-7 shrink-0" />
-            <span className="truncate text-sm font-semibold">{title}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold leading-5">{title}</span>
+              {enUnaSede ? <span className="block truncate text-xs leading-4 text-slate-500">{negocio}</span> : null}
+            </span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
-              href={rol === 'PLATAFORMA' ? PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA : PAGINA_DE_SOPORTE}
+              href={rol === 'PLATAFORMA' ? PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA : paginaDeSoporte}
               aria-label={sinLeer ? `Soporte técnico, ${sinLeer} sin leer` : 'Soporte técnico'}
               className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-600 transition hover:bg-slate-100"
             >
@@ -478,15 +507,15 @@ function MarcoConMenu({
             </button>
             <span aria-hidden="true" className="h-5 w-px bg-slate-200" />
             <nav aria-label="Ubicación" className="flex min-w-0 items-center gap-1.5 text-[13px] text-slate-500">
-              <span>{rolLabels[rol]}</span>
-              {area ? (
-                <>
-                  <CaretRight size={12} className="shrink-0 text-slate-300" />
-                  <span className="truncate">{area}</span>
-                </>
-              ) : null}
-              <CaretRight size={12} className="shrink-0 text-slate-300" />
-              <span className="truncate font-medium text-slate-900">{title}</span>
+              {migas.map((miga) => (
+                <Fragment key={miga}>
+                  <span className="truncate" title={miga}>
+                    {miga}
+                  </span>
+                  <CaretRight size={12} aria-hidden="true" className="shrink-0 text-slate-300" />
+                </Fragment>
+              ))}
+              <span className="shrink-0 font-medium text-slate-900">{title}</span>
             </nav>
             <span className="flex-1" />
             <FechaYHora />
@@ -503,12 +532,15 @@ function MarcoConMenu({
         </header>
 
         <div className="mx-auto w-full max-w-[1520px] px-4 py-5 pb-10 md:px-7 md:py-6 xl:px-8">
-          {veBloqueosDePin(rol, demostracion) ? <AvisoBloqueosDePin /> : null}
-          {veSuPlan && !enMiPlan ? <AvisoDelPlan plan={miPlan} /> : null}
-          {veBloqueosDePin(rol, demostracion) ? <AvisoDelConector /> : null}
+          {/* Los equipos y el conector son de una sede: en «Inicio» no se sabria de cual. */}
+          {veBloqueosDePin(rol, demostracion) && !enInicio ? <AvisoBloqueosDePin /> : null}
+          {veSuPlan && !enMiPlan ? <AvisoDelPlan plan={miPlan} dentroDeUnaSede={enUnaSede} /> : null}
+          {veBloqueosDePin(rol, demostracion) && !enInicio ? <AvisoDelConector /> : null}
           {children}
         </div>
       </section>
     </main>
   )
+
+  return enInicio ? <ContextoDeSedes.Provider value={sedes}>{marco}</ContextoDeSedes.Provider> : marco
 }

@@ -37,8 +37,8 @@ export interface UsuarioDeLaSesion {
   /** Nombre del negocio de la cuenta (`business.name`); `null` = super administrador. */
   negocio: string | null
   negocioId: string | null
-  /** El dueño de la institucion: ve «Mis sedes» y entra a todas (SPEC-68). */
-  esDueno: boolean
+  /** Administra dos o mas (`managesSites`): entra a «Inicio» y elige cual abrir (SPEC-79). */
+  llevaVariasSedes: boolean
 }
 
 export interface RespuestaDeIngreso {

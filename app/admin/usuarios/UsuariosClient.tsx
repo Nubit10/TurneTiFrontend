@@ -404,11 +404,13 @@ export default function UsuariosClient({
               <Tabla columnas={COLUMNAS}>
                 {pagina.visibles.map((usuario) => {
                   const esYo = usuario.id === usuarioActualId
+                  const seCambia = usuario.sePuedeCambiar !== false
                   return (
-                    <tr key={usuario.id} onClick={() => abrirEdicion(usuario)} className="cursor-pointer hover:bg-slate-50">
+                    <tr key={usuario.id} onClick={seCambia ? () => abrirEdicion(usuario) : undefined} className={seCambia ? 'cursor-pointer hover:bg-slate-50' : undefined}>
                       <td className="px-4 py-3 font-semibold text-slate-900">
                         {usuario.nombre}
                         {esYo ? <span className="ml-2 text-xs font-bold text-slate-400">(tu cuenta)</span> : null}
+                        {usuario.llevaVariasSedes ? <span className="mt-0.5 block text-xs font-medium text-slate-500">Lleva varias sedes{seCambia ? '' : '. Su cuenta la cambia Turnetix.'}</span> : null}
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-700">
                         {usuario.usuario}
@@ -454,7 +456,7 @@ export default function UsuariosClient({
                       <td className="px-4 py-3 text-slate-500">{fechaCorta(usuario.fechaCreacion)}</td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-3">
-                          <Interruptor activo={usuario.activo} onChange={(valor) => cambiarEstado(usuario, valor)} etiqueta={`Activar ${usuario.nombre}`} disabled={esYo} />
+                          {seCambia ? <Interruptor activo={usuario.activo} onChange={(valor) => cambiarEstado(usuario, valor)} etiqueta={`Activar ${usuario.nombre}`} disabled={esYo} /> : null}
                           <Badge tone={usuario.activo ? 'green' : 'slate'}>{usuario.activo ? 'Activo' : 'Inactivo'}</Badge>
                         </div>
                       </td>

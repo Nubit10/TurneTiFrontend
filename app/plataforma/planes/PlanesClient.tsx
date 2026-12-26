@@ -15,7 +15,7 @@ import { mensajeDeError } from '@/lib/api/cliente'
 import { useLectura } from '@/lib/api/plataforma'
 import { RUTA_PLANES, type Plan, type PlanesYCobro } from '@/lib/contratos/plataforma'
 import { cotizar, descuentoDe, MESES_DEL_PERIODO, PERIODOS, pesos } from '@/lib/plataforma/precios'
-import { cuantos, NOMBRE_DEL_PERIODO } from '@/lib/plataforma/textos'
+import { cuantos, loQueRecibe, NOMBRE_DEL_PERIODO } from '@/lib/plataforma/textos'
 import { cn } from '@/lib/utils'
 import Cotizador from './Cotizador'
 import { EditarCobro, EditarPlanDeVenta } from './VentanasDePlanes'
@@ -48,17 +48,13 @@ function TarjetaDelPlan({ plan, alEditar }: { plan: Plan; alEditar: () => void }
       <CardContent className="flex flex-1 flex-col p-5">
         <p className="text-3xl font-semibold tracking-[-0.03em] tabular-nums text-slate-900">
           {pesos(plan.monthlyPrice)}
-          <span className="ml-1.5 text-sm font-normal tracking-normal text-slate-500">al mes, con un televisor</span>
+          <span className="ml-1.5 text-sm font-normal tracking-normal text-slate-500">al mes</span>
         </p>
         {plan.description ? <p className="mt-2 text-sm leading-6 text-slate-600">{plan.description}</p> : null}
-        <LoQueIncluye puntos={plan.features} className="mt-4 flex-1" />
+        <LoQueIncluye puntos={loQueRecibe(plan)} className="mt-4 flex-1" />
         <dl className="mt-5 divide-y divide-slate-100 border-t border-slate-100">
           <Dato etiqueta="Televisor adicional">{pesos(plan.extraScreenPrice)} al mes</Dato>
-          <Dato etiqueta="Máximo por sede">{cuantos(plan.maxScreens, 'televisor', 'televisores')}</Dato>
-          <Dato etiqueta="Publicidad">{plan.adsPrice ? `${pesos(plan.adsPrice)} al mes` : 'Incluida'}</Dato>
-          <Dato etiqueta="Puesta en marcha">{pesos(plan.setupPrice)}</Dato>
-          <Dato etiqueta="Sede adicional">{pesos(plan.extraSitePrice)} al mes</Dato>
-          <Dato etiqueta="Puesta en marcha de otra sede">{pesos(plan.siteSetupPrice)}</Dato>
+          <Dato etiqueta={`Sede adicional, con ${cuantos(plan.siteIncludedScreens, 'televisor', 'televisores')}`}>{pesos(plan.extraSitePrice)} al mes</Dato>
           <Dato etiqueta="No bajar de">{plan.minimumMonthlyPrice ? `${pesos(plan.minimumMonthlyPrice)} al mes` : 'Sin mínimo'}</Dato>
         </dl>
       </CardContent>
@@ -131,7 +127,7 @@ export default function PlanesClient() {
               <div className="min-w-0">
                 <CardTitle>Pago por periodo</CardTitle>
                 <CardDescription>
-                  Con un televisor. Después de vencer, el plazo es de {cuantos(settings.privateGraceDays, 'día', 'días')} para una IPS privada y {settings.publicGraceDays} para un hospital público.
+                  Con una sede y sus televisores incluidos. Después de vencer, el plazo es de {cuantos(settings.privateGraceDays, 'día', 'días')} para una IPS privada y {settings.publicGraceDays} para un hospital público.
                 </CardDescription>
               </div>
               <Button size="sm" variant="secondary" onClick={() => setEditando('cobro')}>
@@ -151,7 +147,7 @@ export default function PlanesClient() {
                       </td>
                       <td className="px-4 py-3">{descuento ? <Badge tone="green">{`${descuento} %`}</Badge> : <span className="text-slate-500">Sin descuento</span>}</td>
                       {ofrecidos.map((p) => {
-                        const cuenta = cotizar(p, { televisores: [1], publicidad: false, periodo }, settings)
+                        const cuenta = cotizar(p, { adicionales: [0], periodo }, settings)
                         return (
                           <td key={p.id} className="px-4 py-3 font-semibold tabular-nums text-slate-900">
                             {pesos(cuenta.total)}

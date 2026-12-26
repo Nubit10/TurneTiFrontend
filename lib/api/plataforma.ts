@@ -1,5 +1,6 @@
-/** Las lecturas del panel del dueño y de «Mis sedes» (SPEC-67, SPEC-68). */
+/** Las lecturas del panel del dueño y de quien administra varias sedes (SPEC-67, SPEC-68, SPEC-79). */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from '@/components/ui/toast'
 import { esCancelacion, mensajeDeError, pedir } from '@/lib/api/cliente'
 import { RUTA_MI_PLAN, type MiPlan } from '@/lib/contratos/plataforma'
 import { CLAVE_DE_LA_SEDE } from '@/lib/plataforma/mis-sedes'
@@ -79,29 +80,52 @@ export const enviar = <T>(ruta: string, method: 'POST' | 'PATCH' | 'PUT', cuerpo
   pedir<T>(ruta, { method, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
 
 /** Carga completa y no `router.push`: el logo, el menu, los permisos y el canal en vivo son los de la otra sede. */
-function abrirLaSede() {
-  window.location.href = new URL('/admin/turnos', window.location.origin).toString()
+function abrirLaSede(ruta = '/admin/turnos') {
+  window.location.href = new URL(ruta, window.location.origin).toString()
 }
 
 /** La sesion ya paso a otra sede: esta pestaña la abre y las demas de este navegador se enteran. */
-export function abrirLaOtraSede(sedeId: string) {
+export function abrirLaOtraSede(sedeId: string, ruta?: string) {
   localStorage.setItem(CLAVE_DE_LA_SEDE, `${sedeId}|${Date.now()}`)
-  abrirLaSede()
+  abrirLaSede(ruta)
 }
 
+const CLAVE_DEL_AVISO = 'turnetix-cambio-de-sede'
+
 /**
- * El dueño cambio de sede en otra pestaña (SPEC-68). Las dos comparten la
- * sesion: esta seguiria mostrando una sede y guardando en la otra.
+ * Se abrio otra sede en otra pestaña (SPEC-68, SPEC-79). Las dos comparten la
+ * sesion: esta seguiria mostrando una sede y guardando en la otra. Se recarga y
+ * lo dice. `sedeId` en `null`: no esta dentro de ninguna («Inicio») y no se mueve.
  */
-export function useCambioDeSede(esDueno: boolean) {
+export function useCambioDeSede(llevaVarias: boolean, sedeId: string | null, nombre: string | null) {
   useEffect(() => {
-    if (!esDueno) return
+    if (!llevaVarias || !sedeId || !nombre || !sessionStorage.getItem(CLAVE_DEL_AVISO)) return
+    // La pagina acaba de cargar: un instante, a que exista el lugar donde salen los avisos.
+    const id = setTimeout(() => {
+      sessionStorage.removeItem(CLAVE_DEL_AVISO)
+      toast.info(`Ahora estás en ${nombre}`, 'La abriste en otra pestaña.')
+    }, 400)
+    return () => clearTimeout(id)
+  }, [llevaVarias, sedeId, nombre])
+
+  useEffect(() => {
+    if (!llevaVarias) return
     const alCambiar = (e: StorageEvent) => {
-      if (e.key === CLAVE_DE_LA_SEDE && e.newValue) abrirLaSede()
+      if (!sedeId || e.key !== CLAVE_DE_LA_SEDE || !e.newValue || e.newValue.startsWith(`${sedeId}|`)) return
+      sessionStorage.setItem(CLAVE_DEL_AVISO, '1')
+      abrirLaSede()
+    }
+    // «Atras» puede devolver la pagina tal como quedo, de cuando la sesion estaba en otra sede.
+    const alVolver = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload()
     }
     window.addEventListener('storage', alCambiar)
-    return () => window.removeEventListener('storage', alCambiar)
-  }, [esDueno])
+    window.addEventListener('pageshow', alVolver)
+    return () => {
+      window.removeEventListener('storage', alCambiar)
+      window.removeEventListener('pageshow', alVolver)
+    }
+  }, [llevaVarias, sedeId])
 }
 
 /** `?a=1&b=2` sin lo que va vacio. */

@@ -1,32 +1,46 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const { conPuntos, cotizar, diasEntre, hoyEnColombia, numeroDe, pesos, sumarMeses, valorDeLosMeses } = await import('@/lib/plataforma/precios')
+const { conPuntos, cotizar, diasEntre, hoyEnColombia, numeroDe, pesos, renglonesDeLaCuenta, sumarDias, sumarMeses, valorDeLosMeses } = await import('@/lib/plataforma/precios')
 const { contrasenaNueva } = await import('@/lib/plataforma/contrasena')
+const { admitePeriodoGratuito, desdeCuandoEsGratis, periodoGratuitoDe, terminaLoGratis } = await import('@/lib/plataforma/periodo-gratuito')
 const { resumenDeLasSedes } = await import('@/lib/plataforma/mis-sedes')
 const { avisoDeMiPlan, cuandoVence, fechaCorta, institucionYSede, situacionDelCliente, ultimoIngreso, usuarioSugerido, vigenciaDeMiPlan } = await import('@/lib/plataforma/textos')
 
-const ESENCIAL = { monthlyPrice: 400000, extraScreenPrice: 50000, extraSitePrice: 200000, adsPrice: 60000 }
-const INTEGRADO = { monthlyPrice: 600000, extraScreenPrice: 50000, extraSitePrice: 300000, adsPrice: 0 }
+const ESENCIAL = { monthlyPrice: 400000, extraScreenPrice: 50000, extraSitePrice: 250000, includedScreens: 3, siteIncludedScreens: 2 }
+const INTEGRADO = { monthlyPrice: 600000, extraScreenPrice: 50000, extraSitePrice: 300000, includedScreens: 4, siteIncludedScreens: 2 }
 const COBRO = { quarterlyDiscount: 3, semiannualDiscount: 6, annualDiscount: 10 }
-const total = (plan, televisores, periodo = 'MONTHLY', mas = {}) => cotizar(plan, { televisores, periodo, publicidad: false, ...mas }, COBRO).total
+/** `adicionales`: los de mas de cada sede. */
+const total = (plan, adicionales, periodo = 'MONTHLY', mas = {}) => cotizar(plan, { adicionales, periodo, ...mas }, COBRO).total
 
 test('los precios que fijo el dueño', () => {
-  assert.equal(total(ESENCIAL, [1]), 400000)
-  assert.equal(total(ESENCIAL, [3]), 500000)
-  assert.equal(total(INTEGRADO, [1]), 600000)
-  assert.equal(total(INTEGRADO, [4]), 750000)
-  assert.equal(total(ESENCIAL, [3, 2]), 750000)
-  assert.equal(total(ESENCIAL, [3, 2], 'ANNUAL'), 8100000)
-  assert.equal(total(ESENCIAL, [1], 'QUARTERLY'), 1164000)
-  assert.equal(total(INTEGRADO, [1], 'SEMIANNUAL'), 3384000)
+  assert.equal(total(ESENCIAL, [0]), 400000)
+  assert.equal(total(ESENCIAL, [2]), 500000)
+  assert.equal(total(INTEGRADO, [0]), 600000)
+  assert.equal(total(INTEGRADO, [3]), 750000)
+  assert.equal(total(ESENCIAL, [2, 1]), 800000)
+  assert.equal(total(ESENCIAL, [2, 1], 'ANNUAL'), 8640000)
+  assert.equal(total(ESENCIAL, [0], 'QUARTERLY'), 1164000)
+  assert.equal(total(INTEGRADO, [0], 'SEMIANNUAL'), 3384000)
 })
 
-test('la publicidad suma solo donde no va incluida, y el precio acordado manda', () => {
-  assert.equal(total(ESENCIAL, [1], 'MONTHLY', { publicidad: true }), 460000)
-  assert.equal(total(INTEGRADO, [1], 'MONTHLY', { publicidad: true }), 600000)
-  const acordado = cotizar(ESENCIAL, { televisores: [1], periodo: 'ANNUAL', publicidad: false, acordado: 350000 }, COBRO)
+test('el precio acordado manda, y ningun plan cobra la publicidad (SPEC-80)', () => {
+  assert.equal(cotizar({ ...ESENCIAL, adsPrice: 60000 }, { adicionales: [0], periodo: 'MONTHLY', publicidad: true }, COBRO).total, 400000)
+  const acordado = cotizar(ESENCIAL, { adicionales: [0], periodo: 'ANNUAL', acordado: 350000 }, COBRO)
   assert.deepEqual([acordado.listMonthly, acordado.monthly, acordado.discount, acordado.total], [400000, 350000, 420000, 3780000])
+})
+
+test('la cuenta explica cada peso, y suma lo mismo que el total', () => {
+  const plan = { ...ESENCIAL, name: 'Esencial' }
+  const sedes = [{ nombre: 'Principal', adicionales: 0 }, { nombre: 'Sede Norte', adicionales: 1 }]
+  const cuenta = renglonesDeLaCuenta(plan, sedes)
+  assert.deepEqual(cuenta, [
+    { rotulo: 'Plan Esencial, con 3 televisores', valor: 400000 },
+    { rotulo: 'Sede Norte, con 2 televisores', valor: 250000 },
+    { rotulo: '1 televisor adicional', valor: 50000 },
+  ])
+  assert.equal(cuenta.reduce((n, r) => n + r.valor, 0), total(ESENCIAL, [0, 1]))
+  assert.deepEqual(renglonesDeLaCuenta({ ...INTEGRADO, name: 'Integrado' }, [sedes[0]]), [{ rotulo: 'Plan Integrado, con 4 televisores', valor: 600000 }])
 })
 
 test('la plata se escribe y se lee en pesos colombianos', () => {
@@ -70,6 +84,43 @@ test('«Mi plan» dice hasta cuando esta pagado', () => {
   assert.deepEqual(vigenciaDeMiPlan({ ...plan, status: 'ACTIVE' }), { estado: 'Al día', tono: 'green', titulo: 'Pagado hasta el 15 ene 2027', detalle: 'Vence en 20 días.' })
   assert.equal(vigenciaDeMiPlan({ ...plan, status: 'OVERDUE', daysLeft: -2 }).titulo, 'Estuvo pagado hasta el 15 ene 2027')
   assert.equal(vigenciaDeMiPlan({ ...plan, status: 'OVERDUE', daysLeft: -2 }).detalle, 'Todo funciona hasta el 30 ene 2027.')
+})
+
+test('el periodo gratuito dura 15 dias, un mes o hasta el dia que se elija (SPEC-78)', () => {
+  assert.equal(sumarDias('2026-12-26', 15), '2027-01-10')
+  assert.equal(terminaLoGratis({ duracion: 'QUINCE', hasta: '' }, '2026-12-26'), '2027-01-10')
+  assert.equal(terminaLoGratis({ duracion: 'MES', hasta: '' }, '2027-01-31'), '2027-02-28')
+  assert.equal(terminaLoGratis({ duracion: 'OTRA', hasta: '2027-03-05' }, '2026-12-26'), '2027-03-05')
+})
+
+test('el periodo gratuito se da, se cambia o se quita solo antes del primer pago', () => {
+  const nuevo = { startsOn: '2026-12-26', expiresOn: '2026-12-26', trialEndsOn: null, isTrial: false, awaitingFirstPayment: true }
+  const gratis = { ...nuevo, expiresOn: '2027-01-10', trialEndsOn: '2027-01-10', isTrial: true, awaitingFirstPayment: false }
+  const pagado = { ...gratis, expiresOn: '2027-02-10', isTrial: false }
+  assert.deepEqual([nuevo, gratis, pagado].map(admitePeriodoGratuito), [true, true, false])
+  assert.deepEqual([nuevo, gratis, pagado].map((c) => periodoGratuitoDe(c)?.duracion), [undefined, 'QUINCE', undefined])
+  assert.equal(periodoGratuitoDe({ ...gratis, trialEndsOn: '2027-01-26' }).duracion, 'MES')
+  assert.deepEqual(periodoGratuitoDe({ ...gratis, trialEndsOn: '2027-01-20' }), { duracion: 'OTRA', hasta: '2027-01-20' })
+  // A quien lleva dias sin pagar, los gratis le cuentan desde hoy; al que ya los tiene, desde que empezo.
+  assert.equal(desdeCuandoEsGratis(nuevo, '2026-12-01', '2026-12-26'), '2026-12-26')
+  assert.equal(desdeCuandoEsGratis(nuevo, '2027-01-05', '2026-12-26'), '2027-01-05')
+  assert.equal(desdeCuandoEsGratis(gratis, '2026-12-01', '2026-12-26'), '2026-12-01')
+})
+
+test('la institucion sabe que esta en su periodo gratuito y cuando termina', () => {
+  const plan = { status: 'TRIAL', daysLeft: 12, expiresOn: '2027-01-10', graceEndsOn: '2027-01-25', awaitingFirstPayment: false, isTrial: true }
+  assert.deepEqual(avisoDeMiPlan(plan), { titulo: 'Estás en tu periodo gratuito', descripcion: 'Usa todo tu plan sin pagar hasta el 10 ene 2027. Termina en 12 días.', informa: true })
+  assert.deepEqual(vigenciaDeMiPlan(plan), { estado: 'Periodo gratuito', tono: 'blue', titulo: 'Gratis hasta el 10 ene 2027', detalle: 'Termina en 12 días.' })
+  const alFinal = avisoDeMiPlan({ ...plan, daysLeft: 1 })
+  assert.deepEqual([alFinal.titulo, alFinal.informa], ['Tu periodo gratuito termina mañana', undefined])
+  const vencido = { ...plan, status: 'OVERDUE', daysLeft: -2 }
+  assert.equal(avisoDeMiPlan(vencido).titulo, 'Tu periodo gratuito terminó hace 2 días')
+  assert.match(avisoDeMiPlan(vencido).descripcion, /hasta el 25 ene 2027/)
+  assert.equal(vigenciaDeMiPlan(vencido).titulo, 'Fue gratis hasta el 10 ene 2027')
+  assert.match(avisoDeMiPlan({ ...vencido, status: 'RESTRICTED' }).descripcion, /seguir llamando/)
+  assert.equal(avisoDeMiPlan({ ...plan, status: 'SUSPENDED' }), null)
+  assert.equal(situacionDelCliente(plan), 'Su periodo gratuito termina en 12 días.')
+  assert.equal(situacionDelCliente(vencido), 'Su periodo gratuito terminó hace 2 días. Todo le funciona hasta el 25 ene 2027.')
 })
 
 test('la sede solo se dice cuando no se llama igual que la institucion', () => {

@@ -15,6 +15,8 @@ import type { RolUsuario } from '@/lib/usuarios/types'
 import { useResumenDeSoporte } from './useSoporte'
 
 export const PAGINA_DE_SOPORTE = '/soporte'
+/** Desde Inicio, para quien lleva varias sedes: conserva el menú de toda la institución. */
+export const SOPORTE_DESDE_INICIO = `${PAGINA_DE_SOPORTE}?desde=inicio`
 export const PAGINA_DE_SOPORTE_DEL_MEDICO = '/medico/soporte'
 export const PAGINA_DE_SOPORTE_DE_LA_PLATAFORMA = SECCION_SOPORTE
 
@@ -40,9 +42,12 @@ function useSoporteDeLaPlataforma(activo: boolean): number {
   return resumen?.unread ?? 0
 }
 
+/** El dueño de una institucion no escribe tickets: los lleva quien administra la sede. */
+export const tieneSoporte = (rol: RolUsuario) => rol !== 'DUENO'
+
 export function useSoporteDelMarco(rol: RolUsuario): number {
   const deLaPlataforma = rol === 'PLATAFORMA'
-  const propios = useSoporteDelUsuario(deLaPlataforma ? null : RUTA_SOPORTE)
+  const propios = useSoporteDelUsuario(tieneSoporte(rol) && !deLaPlataforma ? RUTA_SOPORTE : null)
   const deTodos = useSoporteDeLaPlataforma(deLaPlataforma)
   return deLaPlataforma ? deTodos : propios
 }

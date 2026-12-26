@@ -12,16 +12,17 @@ import { RUTA_COBRO, RUTA_PLANES, rutaDelPlan, type Cobro, type Plan, type Plane
 import { cuantos } from '@/lib/plataforma/textos'
 import { cn } from '@/lib/utils'
 
-type Precios = Pick<Plan, 'monthlyPrice' | 'extraScreenPrice' | 'extraSitePrice' | 'setupPrice' | 'siteSetupPrice' | 'adsPrice' | 'minimumMonthlyPrice'>
+type Precios = Pick<Plan, 'monthlyPrice' | 'extraScreenPrice' | 'extraSitePrice' | 'minimumMonthlyPrice'>
 
-const VACIO = { monthlyPrice: 0, extraScreenPrice: 50_000, extraSitePrice: 200_000, setupPrice: 0, siteSetupPrice: 0, adsPrice: 0, minimumMonthlyPrice: 0 }
+const VACIO = { monthlyPrice: 0, extraScreenPrice: 50_000, extraSitePrice: 250_000, minimumMonthlyPrice: 0 }
 
 export function EditarPlanDeVenta({ plan, onClose, onGuardado }: { plan: Plan | null; onClose: () => void; onGuardado: (datos: PlanesYCobro) => void }) {
   const [nombre, setNombre] = useState(plan?.name ?? '')
   const [descripcion, setDescripcion] = useState(plan?.description ?? '')
   const [integracion, setIntegracion] = useState(plan?.integration ?? false)
   const [precios, setPrecios] = useState<Precios>(plan ?? VACIO)
-  const [maximo, setMaximo] = useState(String(plan?.maxScreens ?? 3))
+  const [incluidos, setIncluidos] = useState(String(plan?.includedScreens ?? 3))
+  const [deLaAdicional, setDeLaAdicional] = useState(String(plan?.siteIncludedScreens ?? 2))
   const [incluye, setIncluye] = useState((plan?.features ?? []).join('\n'))
   const [seOfrece, setSeOfrece] = useState(plan?.isActive ?? true)
   const { guardando, error, guardar } = useGuardar('No se pudo guardar el plan.')
@@ -36,11 +37,9 @@ export function EditarPlanDeVenta({ plan, onClose, onGuardado }: { plan: Plan | 
       monthlyPrice: precios.monthlyPrice,
       extraScreenPrice: precios.extraScreenPrice,
       extraSitePrice: precios.extraSitePrice,
-      setupPrice: precios.setupPrice,
-      siteSetupPrice: precios.siteSetupPrice,
-      adsPrice: precios.adsPrice,
       minimumMonthlyPrice: precios.minimumMonthlyPrice,
-      maxScreens: Number(maximo),
+      includedScreens: Number(incluidos),
+      siteIncludedScreens: Number(deLaAdicional),
       features: lineas,
       isActive: seOfrece,
     })
@@ -68,40 +67,30 @@ export function EditarPlanDeVenta({ plan, onClose, onGuardado }: { plan: Plan | 
             <Campo etiqueta="Para quién es">
               <Entrada value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={200} autoComplete="off" />
             </Campo>
-            <Campo etiqueta="Qué incluye" ayuda={`Una cosa por renglón, hasta 12. Llevas ${lineas.length}.`}>
+            <Campo etiqueta="Qué incluye" ayuda={`Una cosa por renglón, hasta 12. Llevas ${lineas.length}. Los televisores salen solos, no los escribas.`}>
               <textarea value={incluye} onChange={(e) => setIncluye(e.target.value)} rows={6} className={cn(CONTROL, 'h-auto min-h-32 resize-y py-2.5 leading-6')} />
             </Campo>
           </div>
         </SeccionDeVentana>
-        <SeccionDeVentana titulo="Cada mes" descripcion="Con un televisor en la sede principal.">
+        <SeccionDeVentana titulo="El plan, cada mes" descripcion="Con la sede principal y sus televisores incluidos.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo etiqueta="Valor del plan">
               <CampoDePesos {...precio('monthlyPrice')} required />
             </Campo>
-            <Campo etiqueta="Televisor adicional">
-              <CampoDePesos {...precio('extraScreenPrice')} />
+            <Campo etiqueta="Televisores incluidos" ayuda="En la sede principal, dentro de ese valor.">
+              <Entrada type="number" min={1} max={100} value={incluidos} onChange={(e) => setIncluidos(e.target.value)} required />
             </Campo>
-            <Campo etiqueta="Máximo de televisores por sede">
-              <Entrada type="number" min={1} max={100} value={maximo} onChange={(e) => setMaximo(e.target.value)} required />
-            </Campo>
-            <Campo etiqueta="Sede adicional">
+            <Campo etiqueta="Sede adicional" ayuda="Lo que suma cada una.">
               <CampoDePesos {...precio('extraSitePrice')} />
             </Campo>
-            <Campo etiqueta="Publicidad" ayuda="0 si va incluida.">
-              <CampoDePesos {...precio('adsPrice')} />
+            <Campo etiqueta="Televisores de la sede adicional" ayuda="Ya van dentro de su valor.">
+              <Entrada type="number" min={1} max={100} value={deLaAdicional} onChange={(e) => setDeLaAdicional(e.target.value)} required />
+            </Campo>
+            <Campo etiqueta="Televisor adicional" ayuda="Cada uno por encima de los incluidos, en cualquier sede.">
+              <CampoDePesos {...precio('extraScreenPrice')} />
             </Campo>
             <Campo etiqueta="No bajar de" ayuda="Te avisa al acordar un precio menor. El cliente no lo ve.">
               <CampoDePesos {...precio('minimumMonthlyPrice')} />
-            </Campo>
-          </div>
-        </SeccionDeVentana>
-        <SeccionDeVentana titulo="Una sola vez" descripcion="La instalación y la capacitación.">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Puesta en marcha">
-              <CampoDePesos {...precio('setupPrice')} />
-            </Campo>
-            <Campo etiqueta="Puesta en marcha de otra sede">
-              <CampoDePesos {...precio('siteSetupPrice')} />
             </Campo>
           </div>
         </SeccionDeVentana>

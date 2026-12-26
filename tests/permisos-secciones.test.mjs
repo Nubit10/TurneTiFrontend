@@ -143,11 +143,12 @@ test('una llave de accion se reparte desde Usuarios pero no sale en el menu ni e
   assert.equal(primeraRutaPermitida('ADMISIONISTA', [ACCION_CAMBIAR_PROFESIONAL, '/operador/agenda']), '/operador/agenda')
 })
 
-test('«Mis sedes» es solo del dueño: ni una lista vieja ni otro rol la abren (SPEC-68)', async () => {
-  const { puedeVerSeccion, SECCION_MIS_SEDES, seccionesRepartibles } = await import('@/lib/permissions/rutas')
+test('el «Inicio» de las sedes es solo de quien administra varias: ni una lista vieja ni otro rol lo abren (SPEC-79)', async () => {
+  const { puedeVerSeccion, SECCION_MIS_SEDES, seccionesDelMenu, seccionesRepartibles } = await import('@/lib/permissions/rutas')
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, SECCION_MIS_SEDES, false, true), true)
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, SECCION_MIS_SEDES), false)
   assert.equal(puedeVerSeccion('ADMINISTRADOR', [SECCION_MIS_SEDES], SECCION_MIS_SEDES), false)
   assert.equal(puedeVerSeccion('ADMISIONISTA', null, SECCION_MIS_SEDES, false, true), false)
   assert.equal(seccionesRepartibles.some((s) => s.href === SECCION_MIS_SEDES), false)
+  assert.equal(seccionesDelMenu('ADMINISTRADOR').some((s) => s.href === SECCION_MIS_SEDES), false)
 })

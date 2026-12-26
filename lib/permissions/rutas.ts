@@ -54,10 +54,11 @@ export type SeccionSistema = {
    */
   soloUsuarioDePrueba?: boolean
   /**
-   * Solo la ve el DUEÑO DE LA INSTITUCION (SPEC-68, `isOwner` del Backend),
-   * por mucho que otro administrador la tenga en su lista. No se reparte.
+   * Solo la ve quien administra VARIAS SEDES (SPEC-79, `managesSites` del
+   * Backend), por mucho que otro la tenga en su lista. No se reparte ni sale
+   * en el menu de una sede: se llega con «Todas las sedes».
    */
-  soloDueno?: boolean
+  soloVariasSedes?: boolean
   /**
    * Solo aparece con ESE modo de entrada de los medicos (ver
    * `accesoProfesionales`): con enlace se ven los enlaces, con PIN los PIN.
@@ -119,11 +120,14 @@ export const SECCION_PLANES = '/plataforma/planes'
 export const SECCION_CUENTAS = '/plataforma/usuarios'
 export const SECCION_SOPORTE = '/plataforma/soporte'
 
-/** Las sedes de la institucion, solo de su dueño (SPEC-68). */
+/** El «Inicio» de quien administra varias sedes: como va cada una y cual abrir (SPEC-79). */
 export const SECCION_MIS_SEDES = '/admin/sedes'
 
 /** El plan de la institucion (SPEC-72). No es del catalogo: la abre todo administrador y no se reparte ni se renombra. */
 export const PAGINA_DE_MI_PLAN = '/admin/plan'
+
+/** Lo que es de toda la institucion y no de una sede: quien lleva varias lo ve con el menu de «Inicio». */
+export const esDeTodasLasSedes = (ruta: string) => ruta === SECCION_MIS_SEDES || ruta === PAGINA_DE_MI_PLAN
 
 export const secciones: SeccionSistema[] = [
   // --- Super administrador ---
@@ -142,7 +146,7 @@ export const secciones: SeccionSistema[] = [
   { href: '/admin/turnos', label: 'Turnos en curso', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve en vivo quién espera y quién está siendo atendido en cada consultorio.' },
   { href: '/admin/citas', label: 'Citas', grupo: 'Operación', rol: 'ADMINISTRADOR', descripcion: 'Ve las citas de todos los médicos, las agenda, las cambia y carga el archivo de la agenda.' },
   // Va despues de lo del dia: la primera seccion es la entrada del administrador.
-  { href: SECCION_MIS_SEDES, label: 'Mis sedes', grupo: 'Operación', rol: 'ADMINISTRADOR', soloDueno: true },
+  { href: SECCION_MIS_SEDES, label: 'Inicio', grupo: 'Operación', rol: 'ADMINISTRADOR', soloVariasSedes: true },
   { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los servicios, sus programas y sus especialidades.' },
   { href: '/admin/consultorios', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los consultorios: su número, su servicio y su nombre en la pantalla.' },
   // Las ventanillas de cada sala y quien atiende cada una
@@ -298,9 +302,9 @@ export function seccionDelModo(href: string, modo?: ModoAccesoProfesional | stri
   return !seccion?.soloConAcceso || seccion.soloConAcceso === vigente
 }
 
-/** Las que se pueden repartir desde Usuarios: todas menos las del usuario de prueba, las del dueño, las del administrador y las del super administrador. */
+/** Las que se pueden repartir desde Usuarios: todas menos las del usuario de prueba, la de quien lleva varias sedes, las del administrador y las del super administrador. */
 export const seccionesRepartibles: SeccionSistema[] = secciones.filter(
-  (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloDueno && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
+  (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloVariasSedes && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
 )
 
 const esDelRol = (seccion: SeccionSistema, rol: RolUsuario) => seccion.rol === rol || seccion.tambienDe?.includes(rol) === true
@@ -321,14 +325,16 @@ export function puedeVerSeccion(
   seccionesDelUsuario: string[] | null | undefined,
   href: string,
   usuarioDePrueba = false,
-  esDueno = false,
+  llevaVariasSedes = false,
 ) {
+  // El dueño no trabaja en ninguna sede: solo tiene «Mi plan», que no es una seccion.
+  if (rol === 'DUENO') return false
   // El super administrador y las cuentas de un negocio no comparten ninguna
   // pantalla: el Backend le respondería 403 a uno en las del otro.
   const esDeLaPlataforma = secciones.some((seccion) => seccion.href === href && seccion.rol === 'PLATAFORMA')
   if ((rol === 'PLATAFORMA') !== esDeLaPlataforma) return false
   if (secciones.some((seccion) => seccion.href === href && seccion.soloUsuarioDePrueba)) return usuarioDePrueba && rol === 'ADMINISTRADOR'
-  if (secciones.some((seccion) => seccion.href === href && seccion.soloDueno)) return esDueno && rol === 'ADMINISTRADOR'
+  if (secciones.some((seccion) => seccion.href === href && seccion.soloVariasSedes)) return llevaVariasSedes && rol === 'ADMINISTRADOR'
   // Va antes que la lista del usuario: una lista vieja que la incluya no basta.
   if (secciones.some((seccion) => seccion.href === href && seccion.soloAdministrador)) return rol === 'ADMINISTRADOR'
   if (seccionesDelUsuario) return seccionesDelUsuario.includes(href)
@@ -419,13 +425,12 @@ export function seccionesDelMenu(
   seccionesDelUsuario?: string[] | null,
   usuarioDePrueba = false,
   modoAcceso?: ModoAccesoProfesional,
-  esDueno = false,
 ): SeccionSistema[] {
   const usuario = { rol, secciones: seccionesDelUsuario }
   const suyas = secciones.filter(
     (seccion) =>
       !seccion.esAccion &&
-      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba, esDueno) &&
+      puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba) &&
       seccionDelModo(seccion.href, modoAcceso) &&
       destinoEnAjustes(usuario, seccion.href) === null,
   )
@@ -437,10 +442,10 @@ export function seccionesDelMenu(
 /**
  * Quien opera (admisionista y portero) trabaja sin menu lateral (SPEC-57,
  * pedido del dueño): tiene una o pocas pantallas y van en la barra de arriba.
- * El medico tampoco lo tiene; su vista no pasa por aqui.
+ * El medico tampoco lo tiene; su vista no pasa por aqui. El dueño solo tiene «Mi plan».
  */
 export function sinMenuLateral(rol: RolUsuario): boolean {
-  return rol === 'ADMISIONISTA' || rol === 'PORTERO'
+  return rol === 'ADMISIONISTA' || rol === 'PORTERO' || rol === 'DUENO'
 }
 
 /** Las pantallas de la barra de arriba: primero las de Atención, que son su trabajo, y despues las que le hayan dado de administracion. */
@@ -451,6 +456,7 @@ export function seccionesDeLaBarra(...usuario: Parameters<typeof seccionesDelMen
 
 /** Primera seccion a la que el usuario si tiene acceso; su pantalla de entrada. */
 export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: string[] | null) {
+  if (rol === 'DUENO') return PAGINA_DE_MI_PLAN
   // Se recorre el catalogo (no la lista del usuario) para respetar el orden del
   // menu: la entrada deberia ser la primera seccion que ve, no la primera que
   // marcaron al crearlo.

@@ -137,7 +137,7 @@ function ponerEnElToken(token: JWT, { token: accessToken, expiraEn, usuario }: R
   token.usuario = usuario.usuario
   token.negocio = usuario.negocio
   token.negocioId = usuario.negocioId
-  token.esDueno = usuario.esDueno
+  token.llevaVariasSedes = usuario.llevaVariasSedes
 }
 
 /**
@@ -152,6 +152,7 @@ async function entrarALaSede(token: JWT, sedeId: string) {
     )
     if (ingreso) ponerEnElToken(token, ingreso)
   } catch (error) {
+    token.falloDeLaSede = error instanceof ErrorDelBackend && error.status < 500 ? error.message : 'El servidor no responde. Intenta de nuevo en un momento.'
     if (error instanceof ErrorDelBackend) console.warn(`[auth] no se pudo entrar a la sede: ${error.status} ${error.message}`)
   }
 }
@@ -218,7 +219,7 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
           esDemostracion: usuario.esDemostracion,
           negocio: usuario.negocio,
           negocioId: usuario.negocioId,
-          esDueno: usuario.esDueno,
+          llevaVariasSedes: usuario.llevaVariasSedes,
           accessToken: ingreso.token,
           expiraEn: ingreso.expiraEn,
         }
@@ -236,15 +237,17 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
         token.demostracion = user.esDemostracion ?? false
         token.negocio = user.negocio ?? null
         token.negocioId = user.negocioId ?? null
-        token.esDueno = user.esDueno ?? false
+        token.llevaVariasSedes = user.llevaVariasSedes ?? false
         token.accessToken = user.accessToken
         token.expiraEn = user.expiraEn
         Object.assign(token, marcasDeInicio(Date.now()))
       }
 
       // `releerLaCuenta` solo pide volver a preguntarle al Backend quien es: no trae datos.
+      // Era de un intento anterior: no se repite.
+      delete token.falloDeLaSede
       if (!user) await renovarEnElBackend(token, trigger === 'update' && session?.releerLaCuenta === true)
-      if (trigger === 'update' && typeof session?.entrarASede === 'string' && token.esDueno) await entrarALaSede(token, session.entrarASede)
+      if (trigger === 'update' && typeof session?.entrarASede === 'string') await entrarALaSede(token, session.entrarASede)
 
       // El token del Backend vencido: no hay sesion que valga aunque la cookie siga viva.
       if (typeof token.expiraEn === 'number' && token.expiraEn <= Date.now()) return null
@@ -267,9 +270,10 @@ export const { handlers, auth, signIn, signOut, unstable_update: actualizarSesio
       session.user.usuarioDePrueba = esUsuarioDePrueba(session.user.usuario, process.env.TURNOS_USUARIOS_DE_PRUEBA)
       session.user.negocio = typeof token.negocio === 'string' ? token.negocio : null
       session.user.negocioId = typeof token.negocioId === 'string' ? token.negocioId : null
-      session.user.esDueno = token.esDueno === true
+      session.user.llevaVariasSedes = token.llevaVariasSedes === true
       session.vigenteHasta = sonMarcasValidas(token) ? vigenteHasta(token, inactividadDelRol(token.rol)) : Date.now()
       session.ingreso = token.iniciada ?? 0
+      if (token.falloDeLaSede) session.falloDeLaSede = token.falloDeLaSede
       // `token.accessToken` NO se copia aqui: no debe llegar al navegador.
       return session
     },

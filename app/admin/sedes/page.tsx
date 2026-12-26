@@ -1,14 +1,19 @@
 import RoleShell from '@/components/layout/RoleShell'
+import { codigoDeLaDireccion } from '@/lib/pantallas/vinculacion'
 import { SECCION_MIS_SEDES } from '@/lib/permissions/rutas'
-import MisSedesClient from './MisSedesClient'
+import InicioDeLasSedes from './InicioDeLasSedes'
 
-export const metadata = { title: 'Mis sedes' }
+export const metadata = { title: 'Inicio' }
 
-/** El dueño de la institucion ve como va cada sede y entra a cualquiera (SPEC-68). */
-export default function Pagina() {
+/**
+ * A donde llega quien administra varias sedes (SPEC-79): como va cada una y
+ * cual abrir. Con `?vincular=` viene del QR de un televisor y elige en cual esta.
+ */
+export default async function Pagina({ searchParams }: { searchParams: Promise<{ vincular?: string | string[] }> }) {
+  const { vincular } = await searchParams
   return (
-    <RoleShell rol="ADMINISTRADOR" seccion={SECCION_MIS_SEDES} title="Mis sedes" description="Cómo va cada sede hoy. Entra a cualquiera sin cerrar tu sesión.">
-      <MisSedesClient />
+    <RoleShell rol="ADMINISTRADOR" seccion={SECCION_MIS_SEDES} title="Inicio" description="Cómo va cada sede hoy. Abre cualquiera sin cerrar tu sesión.">
+      <InicioDeLasSedes vinculando={vincular === undefined ? null : { codigo: codigoDeLaDireccion(vincular) }} />
     </RoleShell>
   )
 }

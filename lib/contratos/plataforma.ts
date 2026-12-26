@@ -5,7 +5,7 @@
  * Solo `SUPER_ADMIN`:
  *   GET   /api/platform/overview             -> ResumenDeLaPlataforma
  *   GET   /api/platform/clients?q&status     -> { total, clients: Cliente[] }
- *   POST  /api/platform/clients              -> Cliente (con su primera sede y su dueño)
+ *   POST  /api/platform/clients              -> Cliente (con sus sedes y sus administradores)
  *   GET   /api/platform/clients/:id          -> ClienteConPagos
  *   PATCH /api/platform/clients/:id          -> ClienteConPagos
  *   POST  /api/platform/clients/:id/suspend|resume
@@ -13,13 +13,19 @@
  *   POST  /api/platform/clients/:id/payments ·  POST /api/platform/payments/:id/void { reason }
  *   GET   /api/platform/payments?clientId&from&to&timing&limit&offset
  *   GET   /api/platform/plans · POST · PATCH /:id · PUT /api/platform/billing-settings
- *   GET   /api/platform/users?q&clientId&role&owners&state&limit&offset · POST · PATCH /:id
+ *   GET   /api/platform/users?q&clientId&role&severalSites&state&limit&offset · POST · PATCH /:id
  *
- * Mas televisores que los del plan: 400 `{ code: 'above_plan_screens' }`; se
- * repite con `authorizeExtraScreens: true`.
+ * Periodo gratuito (SPEC-64 del Backend): `trialEndsOn` al crear y en el PATCH, solo antes del primer pago;
+ * `null` lo quita. El vencimiento queda en esa fecha y el primer pago cuenta desde ahi.
  *
- * Administradores: `GET /api/my-plan` -> MiPlan (sin precios; SPEC-60 del Backend). Solo el dueño de la
- * institucion: `GET /api/my-sites` y `POST /api/my-sites/:id/enter`.
+ * Sedes y administradores (SPEC-65 del Backend): cada sede ya trae los suyos y solo se cobran los
+ * adicionales (`extraScreens`). Al crear van `owner` (el dueño: tiene su cuenta y no administra sedes), `sites[]` y
+ * `admins[]` (`allSites` o `sites: [posiciones]`), cada uno con su usuario y su contraseña. Un 400 trae `field`
+ * (`owner.username`, `admins.1.username`) y, si una sede queda sin quien la administre,
+ * `code: 'site_without_admin'`.
+ *
+ * Administradores y dueño: `GET /api/my-plan` -> MiPlan (sin precios; SPEC-60 del Backend). Quien administra varias sedes:
+ * `GET /api/my-sites` y `POST /api/my-sites/:id/enter`.
  */
 const BASE = '/api/platform'
 export const RUTA_RESUMEN = `${BASE}/overview`
@@ -43,10 +49,10 @@ export const rutaEntrarALaSede = (id: string) => `/api/my-sites/${id}/enter`
 
 export type Periodo = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'ANNUAL'
 export type TipoDeCliente = 'PRIVATE' | 'PUBLIC'
-export type EstadoDelCliente = 'NO_PLAN' | 'ACTIVE' | 'EXPIRING' | 'OVERDUE' | 'RESTRICTED' | 'SUSPENDED'
-export type ConceptoDelPago = 'SUBSCRIPTION' | 'SETUP' | 'OTHER'
+export type EstadoDelCliente = 'NO_PLAN' | 'TRIAL' | 'ACTIVE' | 'EXPIRING' | 'OVERDUE' | 'RESTRICTED' | 'SUSPENDED'
+export type ConceptoDelPago = 'SUBSCRIPTION' | 'OTHER'
 export type MomentoDelPago = 'ADVANCE' | 'ON_TIME' | 'LATE'
-export type RolDeLaCuenta = 'ADMIN' | 'ADMISSIONS' | 'PORTER'
+export type RolDeLaCuenta = 'OWNER' | 'ADMIN' | 'ADMISSIONS' | 'PORTER'
 
 export interface Plan {
   id: string
@@ -55,12 +61,11 @@ export interface Plan {
   integration: boolean
   monthlyPrice: number
   extraScreenPrice: number
-  maxScreens: number
+  /** Los que trae el plan en la sede principal, sin sumar nada. */
+  includedScreens: number
+  /** Lo que vale cada sede adicional, con sus propios televisores incluidos. */
   extraSitePrice: number
-  setupPrice: number
-  siteSetupPrice: number
-  /** 0: la publicidad va incluida. */
-  adsPrice: number
+  siteIncludedScreens: number
   minimumMonthlyPrice: number
   features: string[]
   isActive: boolean
@@ -99,15 +104,33 @@ export interface SedeDelCliente {
   department: string | null
   isActive: boolean
   isMain: boolean
-  contractedScreens: number
+  /** Los que ya trae esta sede; `null` sin plan. */
+  includedScreens: number | null
+  extraScreens: number
+  /** Incluidos mas adicionales; `null` sin plan: no hay tope. */
+  totalScreens: number | null
   linkedScreens: number
   connectedScreens: number
-  abovePlan: boolean
   monthlyPrice: number | null
   users: number
   activeUsers: number
   recentUsers: number
   createdAt: string
+}
+
+/** El dueño: entra a ver su plan y no administra ninguna sede. */
+export interface DuenoDelCliente {
+  id: string
+  fullName: string
+  username: string
+  isActive: boolean
+  lastLoginAt: string | null
+}
+
+export interface AdministradorDelCliente extends DuenoDelCliente {
+  /** Todas, tambien las que se abran despues. */
+  allSites: boolean
+  siteIds: string[]
 }
 
 export interface Cliente {
@@ -120,13 +143,16 @@ export interface Cliente {
   contactEmail: string | null
   contractNumber: string | null
   notes: string | null
-  plan: Pick<Plan, 'id' | 'name' | 'integration' | 'maxScreens' | 'minimumMonthlyPrice'> | null
+  plan: Pick<Plan, 'id' | 'name' | 'integration' | 'includedScreens' | 'siteIncludedScreens' | 'minimumMonthlyPrice'> | null
   period: Periodo
-  hasAds: boolean
   agreedMonthlyPrice: number | null
   startsOn: string | null
   expiresOn: string | null
   awaitingFirstPayment: boolean
+  /** Hasta cuando fue o es gratis; `null` si no se le dio. */
+  trialEndsOn: string | null
+  /** Esta en su periodo gratuito, o se le acabo y todavia no paga. */
+  isTrial: boolean
   status: EstadoDelCliente
   /** Negativo: dias de atraso. */
   daysLeft: number | null
@@ -134,7 +160,8 @@ export interface Cliente {
   suspendedAt: string | null
   quote: Cotizacion | null
   sites: SedeDelCliente[]
-  owners: { id: string; fullName: string; username: string; isActive: boolean; lastLoginAt: string | null }[]
+  owners: DuenoDelCliente[]
+  admins: AdministradorDelCliente[]
   users: { total: number; active: number; recent: number }
   createdAt: string
 }
@@ -176,6 +203,7 @@ export interface PendienteDelResumen {
   expiresOn: string | null
   graceEndsOn: string | null
   awaitingFirstPayment: boolean
+  isTrial: boolean
   planName: string | null
   amount: number | null
 }
@@ -198,7 +226,10 @@ export interface CuentaDeLaPlataforma {
   username: string
   role: RolDeLaCuenta
   isActive: boolean
-  isOwner: boolean
+  /** Administra todas las sedes del cliente, tambien las que se abran despues. */
+  allSites: boolean
+  /** Todas las que alcanza, con la suya. */
+  sites: { id: string; name: string }[]
   lastLoginAt: string | null
   createdAt: string
   site: { id: string; name: string; city: string | null; isActive: boolean }
@@ -219,18 +250,21 @@ export interface MiPlan {
   expiresOn: string | null
   graceEndsOn: string | null
   awaitingFirstPayment: boolean
+  /** Lo que tiene es su periodo gratuito; termina en `expiresOn`. */
+  isTrial: boolean
   plan: {
     name: string
     description: string
     integration: boolean
-    maxScreens: number
-    hasAds: boolean
+    /** En la sede principal, y en cada sede adicional. */
+    includedScreens: number
+    siteIncludedScreens: number
     features: string[]
     /** El plan que este trae completo («todo lo del plan Esencial»), con lo suyo. */
     base: { name: string; features: string[] } | null
   } | null
-  /** El dueño, todas las suyas; otro administrador, la suya. */
-  sites: { id: string; name: string; city: string | null; isCurrent: boolean; contractedScreens: number; linkedScreens: number; activeUsers: number }[]
+  /** Las que administra y estan encendidas. */
+  sites: { id: string; name: string; city: string | null; isCurrent: boolean; totalScreens: number | null; linkedScreens: number; activeUsers: number }[]
 }
 
 export interface MiSede {
@@ -240,7 +274,7 @@ export interface MiSede {
   department: string | null
   isActive: boolean
   isCurrent: boolean
-  contractedScreens: number
+  totalScreens: number | null
   linkedScreens: number
   connectedScreens: number
   activeUsers: number

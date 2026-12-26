@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * El marco de la admisionista y el portero (SPEC-57): sin menu lateral. La
+ * El marco de la admisionista, el portero y el dueño (SPEC-57): sin menu lateral. La
  * marca y la cuenta van en la barra de arriba; sus pantallas, que son una o
  * pocas, como pestañas en la cabecera de la pagina.
  *
@@ -12,7 +12,7 @@ import { usePathname } from 'next/navigation'
 import { CaretDown } from '@phosphor-icons/react'
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/ui'
-import { PAGINA_DE_SOPORTE, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
+import { PAGINA_DE_SOPORTE, tieneSoporte, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
 import type { AppShellProps } from './AppShell'
 import BarraSuperior from './BarraSuperior'
 import PermisosAlDia from './PermisosAlDia'
@@ -114,7 +114,7 @@ export default function MarcoOperativo({
         detalle={rolLabels[rol]}
         alSalir={() => void cerrarSesion()}
         saliendo={cerrandoSesion}
-        soporte={{ href: PAGINA_DE_SOPORTE, sinLeer, abierto: enSoporte }}
+        soporte={tieneSoporte(rol) ? { href: PAGINA_DE_SOPORTE, sinLeer, abierto: enSoporte } : undefined}
       />
       <h1 className="sr-only">{title}</h1>
       <p className="sr-only">{description}</p>

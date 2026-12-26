@@ -47,6 +47,8 @@ function primerTexto(origen: Objeto, llaves: string[]): string | null {
 const ROLES: Record<string, RolUsuario> = {
   ADMIN: 'ADMINISTRADOR',
   ADMINISTRADOR: 'ADMINISTRADOR',
+  // El dueño de una institucion: ve su plan y no administra sedes (SPEC-79).
+  OWNER: 'DUENO',
   // Administra los negocios, no uno: no tiene turnos ni citas (SPEC-49).
   SUPER_ADMIN: 'PLATAFORMA',
   SUPERADMIN: 'PLATAFORMA',
@@ -136,7 +138,7 @@ export function leerRespuestaDeIngreso(cuerpo: unknown, ahora = Date.now()): Res
     esDemostracion: datos.isDemo === true || datos.esDemostracion === true,
     negocio: nombreDelNegocio(cuerpo),
     negocioId: typeof datos.businessId === 'string' ? datos.businessId : null,
-    esDueno: rol === 'ADMINISTRADOR' && datos.isOwner === true,
+    llevaVariasSedes: rol === 'ADMINISTRADOR' && datos.managesSites === true,
   }
   return { token, expiraEn, usuario: sesion }
 }

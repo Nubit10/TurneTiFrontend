@@ -116,9 +116,9 @@ nombre de su servicio.
 
 ```sh
 # La última APK firmada del GitHub Release:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
+sudo bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api
 # Una en concreto:
-sudo bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND tv-107
+sudo bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api tv-107
 ```
 
 El script deja la APK en su sitio, anota `SCREEN_APK_VERSION_CODE`,
@@ -135,14 +135,14 @@ del Frontend ya no se usan: se pueden borrar.
 
   ```sh
   read -rs TURNOS_GITHUB_TOKEN; export TURNOS_GITHUB_TOKEN
-  sudo --preserve-env=TURNOS_GITHUB_TOKEN bash /srv/turnos/deploy/actualizar-apk.sh RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
+  sudo --preserve-env=TURNOS_GITHUB_TOKEN bash /srv/turnos/deploy/actualizar-apk.sh /srv/turnos-api/.env turnos-api
   unset TURNOS_GITHUB_TOKEN
   ```
 
 - **A mano**, con un archivo ya descargado:
 
   ```sh
-  sudo bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 RUTA-DEL-.env-DEL-BACKEND SERVICIO-DEL-BACKEND
+  sudo bash /srv/turnos/deploy/publicar-apk.sh /tmp/turnos-tv-107-firmada.apk 107 1.3.107 /srv/turnos-api/.env turnos-api
   ```
 
 La dirección es siempre `https://SU-DOMINIO/descargas/turnos-tv.apk`. **El código

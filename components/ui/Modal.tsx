@@ -179,7 +179,7 @@ export default function Modal({ open, onClose, title, description, headerIcon, h
         {children ? (
           <div
             className={cn(
-              'custom-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden',
+              'custom-scrollbar relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden',
               cuerpo === 'lleno' ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'px-6 py-5',
             )}
           >

@@ -25,7 +25,9 @@ const COLUMNAS = ['Institución', 'Estado', 'Plan', 'Vence', 'Televisores', 'Cue
 function Fila({ cliente }: { cliente: Cliente }) {
   const router = useRouter()
   const destino = `${SECCION_CLIENTES}/${cliente.id}`
-  const [contratados, vinculados] = cliente.sites.reduce(([c, v], s) => [c + s.contractedScreens, v + s.linkedScreens], [0, 0])
+  const vinculados = cliente.sites.reduce((n, s) => n + s.linkedScreens, 0)
+  // Una sede apagada no se cobra: su cupo no cuenta.
+  const cupo = cliente.plan ? cliente.sites.reduce((n, s) => n + (s.isActive ? (s.totalScreens ?? 0) : 0), 0) : null
   const municipios = [...new Set(cliente.sites.map((s) => s.city).filter(Boolean))]
   return (
     <tr onClick={() => router.push(destino)} className="cursor-pointer">
@@ -57,14 +59,14 @@ function Fila({ cliente }: { cliente: Cliente }) {
         ) : cliente.expiresOn ? (
           <>
             {fechaCorta(cliente.expiresOn)}
-            <span className="block text-xs text-slate-500">{cuandoVence(cliente.daysLeft)}</span>
+            <span className="block text-xs text-slate-500">{cuandoVence(cliente.daysLeft, cliente.isTrial)}</span>
           </>
         ) : (
           <span className="text-slate-400">—</span>
         )}
       </td>
       <td className="px-4 py-3 tabular-nums text-slate-700">
-        {vinculados} de {contratados}
+        {cupo === null ? vinculados : `${vinculados} de ${cupo}`}
       </td>
       <td className="px-4 py-3 tabular-nums text-slate-700">
         {cliente.users.active} de {cliente.users.total}
@@ -77,7 +79,7 @@ function Fila({ cliente }: { cliente: Cliente }) {
 /** En el celular y la tableta: lo que hace falta para elegir uno, sin siete rotulos por cliente. */
 function Renglon({ cliente }: { cliente: Cliente }) {
   const plan = cliente.plan ? `${cliente.plan.name}, ${NOMBRE_DEL_PERIODO[cliente.period].toLowerCase()}` : null
-  const vencimiento = cliente.awaitingFirstPayment ? 'Falta el primer pago' : cliente.expiresOn ? cuandoVence(cliente.daysLeft) : null
+  const vencimiento = cliente.awaitingFirstPayment ? 'Falta el primer pago' : cliente.expiresOn ? cuandoVence(cliente.daysLeft, cliente.isTrial) : null
   return (
     <li>
       <Link href={`${SECCION_CLIENTES}/${cliente.id}`} className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none">
@@ -129,7 +131,7 @@ export default function ClientesClient() {
         <EmptyState
           icon={Buildings}
           title={conFiltro ? 'Ningún cliente coincide' : 'Todavía no hay clientes'}
-          description={conFiltro ? 'Prueba con otro nombre, municipio o estado.' : 'Crea el primero con su plan y la cuenta de su dueño.'}
+          description={conFiltro ? 'Prueba con otro nombre, municipio o estado.' : 'Crea el primero con su dueño, su plan y sus sedes.'}
           action={
             conFiltro ? (
               <Button variant="secondary" onClick={limpiar}>

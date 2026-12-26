@@ -5,10 +5,11 @@ import SoporteDelPersonalClient from './SoporteDelPersonalClient'
 export const metadata = { title: 'Soporte técnico' }
 
 /** Tickets con el equipo de Turnetix (SPEC-66): la ven todas las cuentas de una institucion. */
-export default async function Pagina() {
+export default async function Pagina({ searchParams }: { searchParams: Promise<{ desde?: string | string[] }> }) {
+  const { desde } = await searchParams
   const sesion = await sesionAlDia()
   return (
-    <RoleShell rol="ADMINISTRADOR" paraTodaLaInstitucion title="Soporte técnico" description="Pide ayuda al equipo de Turnetix y sigue la conversación.">
+    <RoleShell rol="ADMINISTRADOR" paraTodaLaInstitucion deTodasLasSedes={desde === 'inicio'} title="Soporte técnico" description="Pide ayuda al equipo de Turnetix y sigue la conversación.">
       <SoporteDelPersonalClient veTodaLaInstitucion={sesion?.user?.rol === 'ADMINISTRADOR'} />
     </RoleShell>
   )

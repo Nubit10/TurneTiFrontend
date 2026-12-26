@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeSlash, Fingerprint, LockKey, User } from
 import { AuthShell, COLORES_INGRESO, FieldIcon, MarcaTurnetix } from '@/components/auth/AuthBrandPanel'
 import { loginSchema, type LoginInput } from '@/lib/validators/auth'
 import { ingresar } from '@/lib/auth-ingreso'
-import { destinoTrasEntrar } from '@/lib/auth-routing'
+import { pasoTrasEntrar } from '@/lib/auth-routing'
 
 export default function LoginClient({ conPin }: { conPin: boolean }) {
   const router = useRouter()
@@ -53,7 +53,7 @@ export default function LoginClient({ conPin }: { conPin: boolean }) {
     // Se vuelve a la pantalla donde le caduco la sesion, si venia de una. Solo
     // rutas del mismo sitio (ver `destinoTrasEntrar`): un enlace preparado no
     // puede mandar al funcionario a otro sitio despues de entrar.
-    const destino = destinoTrasEntrar(parametros.get('volverA'), window.location.origin)
+    const destino = pasoTrasEntrar(parametros.get('volverA'), window.location.origin)
 
     router.replace(destino)
     router.refresh()

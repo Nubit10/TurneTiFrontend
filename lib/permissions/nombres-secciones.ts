@@ -89,7 +89,7 @@ export function conNombresPersonalizados<T extends Pick<SeccionSistema, 'href' |
 }
 
 /** Las que el administrador puede renombrar: todas menos las del usuario de prueba y las del dueño. */
-export const seccionesRenombrables: SeccionSistema[] = secciones.filter((seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloDueno)
+export const seccionesRenombrables: SeccionSistema[] = secciones.filter((seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloVariasSedes)
 
 /** Lo que impide guardar los nombres, con las mismas reglas que el servidor, o null. */
 export function problemaDeNombres(nombres: NombresSecciones): string | null {

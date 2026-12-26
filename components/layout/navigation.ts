@@ -49,6 +49,7 @@ export const rolLabels: Record<RolUsuario, string> = {
   ADMINISTRADOR: 'Administrador',
   ADMISIONISTA: 'Admisionista',
   PORTERO: 'Portero',
+  DUENO: 'Dueño',
   PLATAFORMA: 'Super administrador',
 }
 
@@ -111,7 +112,6 @@ export type UsuarioDelMenu = {
   rol: RolUsuario
   secciones?: string[] | null
   usuarioDePrueba?: boolean
-  esDueno?: boolean
   modoAcceso?: ModoAccesoProfesional
   nombresSecciones?: NombresSecciones
 }
@@ -125,8 +125,8 @@ export type UsuarioDelMenu = {
  * quedan vacios no se devuelven.
  */
 export function navDelUsuario(usuario: UsuarioDelMenu): NavSection[] {
-  const { rol, secciones, usuarioDePrueba = false, esDueno = false, modoAcceso, nombresSecciones } = usuario
-  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, usuarioDePrueba, modoAcceso, esDueno), nombresSecciones)
+  const { rol, secciones, usuarioDePrueba = false, modoAcceso, nombresSecciones } = usuario
+  const visibles = conNombresPersonalizados(seccionesDelMenu(rol, secciones, usuarioDePrueba, modoAcceso), nombresSecciones)
   return agruparSecciones(visibles).map(({ grupo, items }) => ({
     label: grupo,
     icon: iconosDeGrupo[grupo],

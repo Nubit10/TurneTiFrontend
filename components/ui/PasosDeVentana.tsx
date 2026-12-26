@@ -43,6 +43,7 @@ export function PasosDeVentana({
   // se puede arrastrar: la posicion la decide el paso en curso.
   const indiceActivo = Math.max(0, Math.min(actual - 1, pasos.length - 1))
   const corrimiento = Math.max(0, Math.min(indiceActivo - 1, pasos.length - PASOS_VISIBLES))
+  const cabenTodos = pasos.length <= PASOS_VISIBLES
   const ancho = 100 / Math.min(PASOS_VISIBLES, pasos.length)
 
   return (
@@ -77,8 +78,9 @@ export function PasosDeVentana({
             <li
               key={titulo}
               aria-current={enCurso ? 'step' : undefined}
-              className="shrink-0 px-1"
-              style={{ flexBasis: `${ancho}%` }}
+              // Si caben todos, en el celular cada uno mide lo que dice su nombre; en ancho, todos iguales.
+              className={cn('px-1', cabenTodos ? 'min-w-0 flex-auto sm:flex-1' : 'shrink-0')}
+              style={cabenTodos ? undefined : { flexBasis: `${ancho}%` }}
             >
               {alElegir ? (
                 <button

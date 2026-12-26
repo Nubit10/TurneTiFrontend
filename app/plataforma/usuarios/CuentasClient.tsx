@@ -19,12 +19,15 @@ import { consulta, useLectura } from '@/lib/api/plataforma'
 import { RUTA_CLIENTES, RUTA_USUARIOS_DE_LA_PLATAFORMA, type Cliente, type CuentaDeLaPlataforma, type EstadoDeLaCuenta, type ListaDeCuentas, type RolDeLaCuenta } from '@/lib/contratos/plataforma'
 import { useValorConRetraso } from '@/lib/hooks'
 import { SECCION_CUENTAS } from '@/lib/permissions/rutas'
-import { lugar, ROL_DE_LA_CUENTA, ultimoIngreso } from '@/lib/plataforma/textos'
+import { cuantos, lugar, ROL_DE_LA_CUENTA, ultimoIngreso } from '@/lib/plataforma/textos'
 import ClienteNuevo from '../clientes/ClienteNuevo'
 
 const COLUMNAS = ['Persona', 'Rol', 'Institución', 'Último ingreso', 'Cuenta', '']
-type FiltroDeRol = RolDeLaCuenta | 'OWNER' | ''
+type FiltroDeRol = RolDeLaCuenta | 'VARIAS' | ''
 const ESTADOS: Record<EstadoDeLaCuenta, string> = { in: 'Entraron hace poco', out: 'Sin entrar en 30 días', off: 'Apagadas' }
+
+/** «Todas las sedes» o «3 sedes»; nada si es de una sola. */
+const sedesDeLaCuenta = (u: CuentaDeLaPlataforma) => (u.allSites ? 'Todas las sedes' : u.sites.length > 1 ? cuantos(u.sites.length, 'sede', 'sedes') : null)
 
 export default function CuentasClient() {
   const router = useRouter()
@@ -36,7 +39,7 @@ export default function CuentasClient() {
   const pagina = usePaginacionDelServidor([q, cliente, rol, estado])
   const { datos, error, releer } = useLectura<ListaDeCuentas>(
     RUTA_USUARIOS_DE_LA_PLATAFORMA +
-      consulta({ q, clientId: cliente, role: rol === 'OWNER' ? '' : rol, owners: rol === 'OWNER' ? 'true' : '', state: estado, limit: pagina.limit, offset: pagina.offset }),
+      consulta({ q, clientId: cliente, role: rol === 'VARIAS' ? '' : rol, severalSites: rol === 'VARIAS', state: estado, limit: pagina.limit, offset: pagina.offset }),
   )
   const { datos: clientes, releer: releerClientes } = useLectura<{ clients: Cliente[] }>(RUTA_CLIENTES)
   const [creando, setCreando] = useState<'cuenta' | 'cliente' | null>(null)
@@ -82,11 +85,11 @@ export default function CuentasClient() {
                 </td>
                 <td className="px-4 py-3 text-slate-700">
                   {ROL_DE_LA_CUENTA[u.role]}
-                  {u.isOwner ? <span className="block text-xs font-medium text-brand-700">Dueño de la institución</span> : null}
+                  {sedesDeLaCuenta(u) ? <span className="block text-xs font-medium text-brand-700">{sedesDeLaCuenta(u)}</span> : null}
                 </td>
                 <td className="px-4 py-3 text-slate-700">
                   {u.client?.name ?? u.site.name}
-                  <span className="block text-xs text-slate-500">{[u.client && u.client.name !== u.site.name ? u.site.name : null, lugar(u.site)].filter(Boolean).join(' · ')}</span>
+                  <span className="block text-xs text-slate-500">{(u.role === 'OWNER' ? ['Toda la institución'] : [u.client && u.client.name !== u.site.name ? u.site.name : null, lugar(u.site)]).filter(Boolean).join(' · ')}</span>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-700">{ultimoIngreso(u.lastLoginAt)}</td>
                 <td className="px-4 py-3">
@@ -111,7 +114,7 @@ export default function CuentasClient() {
                 </p>
                 <p className="mt-0.5 text-[13px] leading-5 text-slate-500">
                   {u.username} · {ROL_DE_LA_CUENTA[u.role]}
-                  {u.isOwner ? ', dueño' : ''}
+                  {sedesDeLaCuenta(u) ? `, ${sedesDeLaCuenta(u)?.toLowerCase()}` : ''}
                 </p>
                 <p className="text-[13px] leading-5 text-slate-500">
                   {u.client?.name ?? u.site.name} · Último ingreso: {ultimoIngreso(u.lastLoginAt).toLowerCase()}
@@ -170,7 +173,7 @@ export default function CuentasClient() {
           </Seleccion>
           <Seleccion value={rol} aria-label="Rol" onChange={(e) => setRol(e.target.value as FiltroDeRol)}>
             <option value="">Todos los roles</option>
-            <option value="OWNER">Dueños de institución</option>
+            <option value="VARIAS">Administran varias sedes</option>
             {(Object.keys(ROL_DE_LA_CUENTA) as RolDeLaCuenta[]).map((r) => (
               <option key={r} value={r}>
                 {ROL_DE_LA_CUENTA[r]}
@@ -201,7 +204,7 @@ export default function CuentasClient() {
           }}
         />
       ) : null}
-      {editando ? <EditarCuenta cuenta={editando} onClose={() => setEditando(null)} onGuardada={guardada} /> : null}
+      {editando ? <EditarCuenta cuenta={editando} sedes={clientes?.clients.find((c) => c.id === editando.client?.id)?.sites ?? []} onClose={() => setEditando(null)} onGuardada={guardada} /> : null}
       {conContrasena ? <CambiarMiContrasena onClose={() => setConContrasena(false)} /> : null}
     </div>
   )

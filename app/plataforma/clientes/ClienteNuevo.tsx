@@ -1,65 +1,95 @@
 'use client'
 
 /**
- * Un cliente nuevo en dos pasos (SPEC-67; SPEC-72): quien es y con que cuenta
- * entra, y su plan con lo que recibe y lo que paga a la vista. Lo que casi nunca
- * hace falta va plegado. Al final deja a la mano los datos para entrar: la
- * contraseña no se vuelve a ver.
+ * Un cliente nuevo en tres pasos (SPEC-79): la institucion y su dueño, el plan con sus sedes, y el pago. La sede
+ * principal existe siempre, con su administrador; las demas son opcionales. El dueño tiene su cuenta y no administra sedes.
+ * Lo que recibe y lo que paga se ve siempre al lado. Al final deja a la mano cada cuenta: las contraseñas no se vuelven a ver.
  */
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Campo, Entrada } from '@/components/admin/Campos'
-import { ControlSegmentado } from '@/components/admin/ControlSegmentado'
-import { CampoDeTelevisores, CamposDeLugar, cuerpoDeLaSede, faltaAutorizar, SEDE_VACIA, type DatosDeLaSede } from '@/components/plataforma/CamposDeLaSede'
-import { EleccionDelPlan, LaCuenta, type PlanElegido } from '@/components/plataforma/EleccionDelPlan'
+import type { PlanElegido } from '@/components/plataforma/EleccionDelPlan'
 import { EntregaDeAcceso } from '@/components/plataforma/EntregaDeAcceso'
-import { CamposDeLaCuenta, cuentaPorCrear, ErrorDelFormulario, useGuardar } from '@/components/plataforma/formularios'
-import { LoQueIncluye } from '@/components/plataforma/LoQueIncluye'
+import { cuentaPorCrear, ErrorDelFormulario, useGuardar } from '@/components/plataforma/formularios'
 import { Button } from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
 import { PasosDeVentana } from '@/components/ui/PasosDeVentana'
-import SeccionPlegable from '@/components/ui/SeccionPlegable'
-import { mensajeDeError } from '@/lib/api/cliente'
+import { ErrorApi } from '@/lib/api/cliente'
 import { enviar, useLectura } from '@/lib/api/plataforma'
-import { RUTA_CLIENTES, RUTA_PLANES, type Cliente, type PlanesYCobro, type TipoDeCliente } from '@/lib/contratos/plataforma'
+import { RUTA_CLIENTES, RUTA_PLANES, type Cliente, type PlanesYCobro } from '@/lib/contratos/plataforma'
 import { SECCION_CLIENTES } from '@/lib/permissions/rutas'
-import { hoyEnColombia, pesos } from '@/lib/plataforma/precios'
-import { fechaCorta, TIPO_DE_CLIENTE, usuarioSugerido } from '@/lib/plataforma/textos'
+import { administradores, cuerpoDeLaSede, dondeFallo, nombreDeLaSede, problemaDeLasSedes, sedeNueva, usuarioDe, type ErrorDeCampo, type SedeNueva } from '@/lib/plataforma/cliente-nuevo'
+import { terminaLoGratis, type PeriodoGratuito } from '@/lib/plataforma/periodo-gratuito'
+import { hoyEnColombia } from '@/lib/plataforma/precios'
+import { enLista } from '@/lib/plataforma/textos'
+import { INSTITUCION_VACIA, PasoInstitucion } from './nuevo/PasoInstitucion'
+import { PasoPago } from './nuevo/PasoPago'
+import { PasoSedes } from './nuevo/PasoSedes'
+import { BarraDelResumen, TarjetaDelResumen } from './nuevo/ResumenDelCliente'
 
-const PASOS = ['Institución y cuenta', 'Plan']
-
-/** El Backend rechazo algo del primer paso: se vuelve alla, donde se corrige. */
-const ES_DEL_PRIMER_PASO = /usuario|NIT|contraseña|nombre|correo|municipio/i
+const PASOS = ['Institución y dueño', 'Plan y sedes', 'Pago']
+type Paso = ErrorDeCampo['paso']
 
 export default function ClienteNuevo({ onClose, onCreado }: { onClose: () => void; onCreado: () => void }) {
   const router = useRouter()
+  const principio = useRef<HTMLDivElement>(null)
   const formulario = useRef<HTMLFormElement>(null)
   const { datos: planes, error: falloDePlanes } = useLectura<PlanesYCobro>(RUTA_PLANES)
-  const [paso, setPaso] = useState(1)
-  const [institucion, setInstitucion] = useState({ nombre: '', nit: '', tipo: 'PRIVATE' as TipoDeCliente, contacto: '', telefono: '', correo: '' })
-  const [sede, setSede] = useState<DatosDeLaSede>(SEDE_VACIA)
-  const [plan, setPlan] = useState<PlanElegido>({ planId: null, periodo: 'MONTHLY', publicidad: false, acordado: null })
-  const [empieza, setEmpieza] = useState(hoyEnColombia())
+  const [paso, setPaso] = useState<Paso>(1)
+  const [institucion, setInstitucion] = useState(INSTITUCION_VACIA)
+  const [dueno, setDueno] = useState(cuentaPorCrear)
+  const [elegido, setPlan] = useState<PlanElegido>({ planId: null, periodo: 'MONTHLY', acordado: null })
+  const [sedes, setSedes] = useState<SedeNueva[]>(() => [sedeNueva(1, cuentaPorCrear())])
+  const [gratis, setGratis] = useState<PeriodoGratuito | null>(null)
+  const [empieza, setEmpieza] = useState(hoyEnColombia)
   const [contrato, setContrato] = useState('')
-  const [cuenta, setCuenta] = useState(cuentaPorCrear)
+  const [malo, setMalo] = useState<ErrorDeCampo | null>(null)
+  /** A donde va el foco al cambiar de paso: a su comienzo, o al campo con el error. */
+  const [foco, setFoco] = useState<{ campo: string | null } | null>(null)
   const [creado, setCreado] = useState<Cliente | null>(null)
   const { guardando, error, setError, guardar } = useGuardar('No se pudo crear el cliente.')
 
-  const elDelPlan = planes?.plans.find((p) => p.id === plan.planId) ?? null
-  const maximo = elDelPlan?.maxScreens ?? null
-  const usuario = cuenta.usuario ?? usuarioSugerido(cuenta.nombre)
-  const poner = (cambio: Partial<typeof institucion>) => setInstitucion((i) => ({ ...i, ...cambio }))
+  useLayoutEffect(() => {
+    if (!foco) return
+    const lugar = formulario.current?.querySelector<HTMLElement>(foco.campo ? `[data-campo="${foco.campo}"]` : '[data-inicio]')
+    const control = lugar?.matches('input, h3') ? lugar : lugar?.querySelector<HTMLElement>('input, button')
+    // Lo que esta en una seccion plegada no recibe el foco: su mensaje queda junto al campo.
+    control?.focus({ preventScroll: true })
+    ;(foco.campo ? lugar : principio.current)?.scrollIntoView({ block: foco.campo ? 'center' : 'start' })
+  }, [foco])
 
-  function irAlPaso(numero: number) {
+  // El primero que se ofrece viene marcado: se ve siempre en la tarjeta y se cambia en el segundo paso.
+  const plan: PlanElegido = { ...elegido, planId: elegido.planId ?? planes?.plans.find((p) => p.isActive)?.id ?? null }
+  const elDelPlan = planes?.plans.find((p) => p.id === plan.planId) ?? null
+  const gratisHasta = gratis ? terminaLoGratis(gratis, empieza) || null : null
+  const conNombre = sedes.map((s, i) => ({ ...s, nombre: nombreDeLaSede(s, i, institucion.nombre) }))
+  const personas = administradores(sedes)
+
+  function irAlPaso(numero: Paso) {
     setError(null)
+    setMalo(null)
     setPaso(numero)
+    setFoco({ campo: null })
   }
 
+  function llevarAlError(problema: ErrorDeCampo) {
+    setError(null)
+    setMalo(problema)
+    setPaso(problema.paso)
+    setFoco({ campo: problema.campo })
+  }
+
+  /** Cambiar algo quita el aviso: ya se esta corrigiendo. */
+  const alEditar =
+    <T,>(guardarlo: (valor: T) => void) =>
+    (valor: T) => {
+      setMalo(null)
+      guardarlo(valor)
+    }
+
   async function crear() {
-    const nombre = institucion.nombre.trim()
     try {
       const cliente = await enviar<Cliente>(RUTA_CLIENTES, 'POST', {
-        name: nombre,
+        name: institucion.nombre.trim(),
         taxId: institucion.nit.trim() || null,
         kind: institucion.tipo,
         contactName: institucion.contacto.trim() || null,
@@ -67,24 +97,38 @@ export default function ClienteNuevo({ onClose, onCreado }: { onClose: () => voi
         contactEmail: institucion.correo.trim() || null,
         planId: plan.planId,
         period: plan.periodo,
-        hasAds: plan.publicidad,
         agreedMonthlyPrice: plan.acordado,
         contractNumber: contrato.trim() || null,
         startsOn: empieza,
-        site: cuerpoDeLaSede({ ...sede, nombre: sede.nombre.trim() || nombre }, maximo),
-        owner: { fullName: cuenta.nombre.trim(), username: usuario, password: cuenta.password },
+        trialEndsOn: gratisHasta,
+        sites: conNombre.map(cuerpoDeLaSede),
+        owner: { fullName: dueno.nombre.trim(), username: usuarioDe(dueno), password: dueno.password },
+        admins: personas.map((p) => ({
+          fullName: p.cuenta.nombre.trim(),
+          username: usuarioDe(p.cuenta),
+          password: p.cuenta.password,
+          sites: p.sedes,
+        })),
       })
       setCreado(cliente)
       onCreado()
     } catch (falla) {
-      if (ES_DEL_PRIMER_PASO.test(mensajeDeError(falla) ?? '')) setPaso(1)
-      throw falla
+      const problema = falla instanceof ErrorApi ? dondeFallo(falla.cuerpo, falla.message, personas) : null
+      // El tercer paso no tiene donde ponerlo junto al campo: va abajo.
+      if (!problema || problema.paso === 3) throw falla
+      llevarAlError(problema)
     }
   }
 
   function alEnviar(evento: React.FormEvent) {
     evento.preventDefault()
-    if (paso === 1) irAlPaso(2)
+    if (paso === 1) {
+      irAlPaso(2)
+      return
+    }
+    const problema = problemaDeLasSedes(sedes, institucion.nombre, dueno)
+    if (problema) llevarAlError(problema)
+    else if (paso === 2) irAlPaso(3)
     else void guardar(null, crear)
   }
 
@@ -92,152 +136,102 @@ export default function ClienteNuevo({ onClose, onCreado }: { onClose: () => voi
     return (
       <EntregaDeAcceso
         titulo="Cliente creado"
-        descripcion="Mándale estos datos a su dueño. Al entrar ve su plan y lo que incluye. La contraseña no se vuelve a ver."
-        acceso={{ lugar: creado.name, plan: creado.plan?.name, usuario, contrasena: cuenta.password }}
+        descripcion={`Mándale sus datos al dueño y ${personas.length > 1 ? 'a cada administrador' : 'al administrador'}. Las contraseñas no se vuelven a ver.`}
+        lugar={creado.name}
+        plan={creado.plan?.name}
+        gratisHasta={creado.trialEndsOn}
+        accesos={[
+          { nombre: dueno.nombre.trim(), rol: 'Dueño de la institución', usuario: usuarioDe(dueno), contrasena: dueno.password },
+          ...personas.map((p) => ({
+            nombre: p.cuenta.nombre.trim(),
+            rol: 'Administrador',
+            administra: enLista(p.sedes.map((i) => conNombre[i].nombre)),
+            usuario: usuarioDe(p.cuenta),
+            contrasena: p.cuenta.password,
+          })),
+        ]}
         onClose={onClose}
         secundario={{ texto: 'Ver el cliente', alTocar: () => router.push(`${SECCION_CLIENTES}/${creado.id}`) }}
       />
     )
 
+  const resumen = planes ? { institucion: institucion.nombre, plan: elDelPlan, elegido: plan, planes, sedes: conNombre, gratisHasta } : null
   return (
     <Modal
       open
       onClose={guardando ? () => {} : onClose}
       size="2xl"
       title="Nuevo cliente"
-      description="Al terminar, la institución queda lista para entrar, con su plan y su primera sede."
+      description="Al terminar, la institución queda lista para entrar, con su dueño, su plan y quien administra cada sede."
       footer={
-        <div className="flex w-full items-center justify-between gap-2">
-          <Button type="button" variant="secondary" disabled={guardando} onClick={() => (paso === 1 ? onClose() : irAlPaso(1))}>
-            {paso === 1 ? 'Cancelar' : 'Atrás'}
-          </Button>
-          <Button type="submit" form="cliente-nuevo" loading={guardando} disabled={paso === 2 && (!elDelPlan || faltaAutorizar(sede, maximo))}>
-            {paso === 2 ? 'Crear cliente' : 'Elegir el plan'}
-          </Button>
+        <div className="space-y-3">
+          {resumen ? <BarraDelResumen {...resumen} /> : null}
+          <div className="flex w-full items-center justify-between gap-3">
+            <Button type="button" variant="secondary" disabled={guardando} onClick={() => (paso === 1 ? onClose() : irAlPaso(paso === 3 ? 2 : 1))}>
+              {paso === 1 ? 'Cancelar' : 'Atrás'}
+            </Button>
+            <Button type="submit" form="cliente-nuevo" loading={guardando} disabled={!elDelPlan}>
+              {paso === 1 ? 'Seguir al plan y las sedes' : paso === 2 ? 'Seguir al pago' : 'Crear cliente'}
+            </Button>
+          </div>
         </div>
       }
     >
-      <PasosDeVentana
-        pasos={PASOS}
-        actual={paso}
-        // Hacia adelante pasa por el formulario: revisa lo escrito antes de seguir.
-        alElegir={(numero) => {
-          if (guardando || numero === paso) return
-          if (numero < paso) irAlPaso(numero)
-          else formulario.current?.requestSubmit()
-        }}
-        className="mb-6"
-      />
-      <form id="cliente-nuevo" ref={formulario} onSubmit={alEnviar} className="space-y-5">
-        {paso === 1 ? (
-          <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-2">
-            <section className="space-y-4">
-              <h3 className="text-sm font-semibold text-slate-900">La institución</h3>
-              <Campo etiqueta="Nombre completo de la institución">
-                <Entrada
-                  value={institucion.nombre}
-                  onChange={(e) => poner({ nombre: e.target.value })}
-                  required
-                  minLength={3}
-                  maxLength={120}
-                  placeholder="ESE Hospital San José"
-                  autoComplete="off"
-                  autoFocus
-                />
-              </Campo>
-              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <Campo etiqueta="NIT (opcional)">
-                  <Entrada value={institucion.nit} onChange={(e) => poner({ nit: e.target.value })} maxLength={17} pattern="[0-9][0-9.]{4,14}(-[0-9])?" title="Solo números, puntos y el dígito tras un guion: 900123456-7" placeholder="900123456-7" autoComplete="off" />
-                </Campo>
-                <div>
-                  <p className="mb-1.5 text-[13px] font-medium leading-5 text-slate-700">Tipo</p>
-                  <ControlSegmentado
-                    etiqueta="Tipo de institución"
-                    opciones={(['PRIVATE', 'PUBLIC'] as const).map((valor) => ({ valor, texto: TIPO_DE_CLIENTE[valor] }))}
-                    valor={institucion.tipo}
-                    alElegir={(tipo) => poner({ tipo })}
-                  />
-                </div>
-              </div>
-              <CamposDeLugar sede={sede} alCambiar={setSede} />
-              <SeccionPlegable titulo="Contacto y nombre de la sede" detalle="Opcional. También se agrega después, en su ficha.">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Campo etiqueta="Persona de contacto" className="sm:col-span-2">
-                    <Entrada value={institucion.contacto} onChange={(e) => poner({ contacto: e.target.value })} maxLength={80} autoComplete="off" />
-                  </Campo>
-                  <Campo etiqueta="Teléfono">
-                    <Entrada type="tel" value={institucion.telefono} onChange={(e) => poner({ telefono: e.target.value })} maxLength={30} autoComplete="off" />
-                  </Campo>
-                  <Campo etiqueta="Correo">
-                    <Entrada type="email" value={institucion.correo} onChange={(e) => poner({ correo: e.target.value })} maxLength={120} autoComplete="off" />
-                  </Campo>
-                  <Campo etiqueta="Nombre de su primera sede" ayuda="Es el que ven los pacientes en el televisor. Vacío, el de la institución." className="sm:col-span-2">
-                    <Entrada
-                      value={sede.nombre}
-                      onChange={(e) => setSede({ ...sede, nombre: e.target.value })}
-                      placeholder={institucion.nombre.trim() || 'El de la institución'}
-                      minLength={3}
-                      maxLength={120}
-                      autoComplete="off"
-                    />
-                  </Campo>
-                </div>
-              </SeccionPlegable>
-            </section>
-            <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">La cuenta de su dueño</h3>
-                <p className="mt-0.5 text-[13px] leading-5 text-slate-600">Quien administra la institución: entra a todas sus sedes y crea las cuentas de su personal.</p>
-              </div>
-              <CamposDeLaCuenta cuenta={cuenta} alCambiar={setCuenta} sugerido={usuarioSugerido(cuenta.nombre)} enUnaColumna />
-            </section>
-          </div>
-        ) : planes ? (
+      <div ref={principio} className="scroll-mt-5">
+        <PasosDeVentana
+          pasos={PASOS}
+          actual={paso}
+          // Hacia adelante pasa por el formulario: revisa lo escrito antes de seguir.
+          alElegir={(numero) => {
+            if (guardando || numero === paso) return
+            if (numero < paso) irAlPaso(numero as Paso)
+            else formulario.current?.requestSubmit()
+          }}
+          className="mb-5"
+        />
+        {planes && resumen ? (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-            <EleccionDelPlan
-              elegido={plan}
-              alCambiar={setPlan}
-              planes={planes}
-              televisores={[sede.televisores]}
-              sinCuenta
-              opcional={{
-                titulo: 'Precio acordado, inicio y contrato',
-                detalle: `Opcional. ${plan.acordado === null ? 'Paga el precio de lista' : `Paga ${pesos(plan.acordado)} al mes`} y empieza ${empieza === hoyEnColombia() ? 'hoy' : `el ${fechaCorta(empieza)}`}.`,
-                campos: (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Campo etiqueta="Empieza el" ayuda="Desde ese día corre su primer pago.">
-                      <Entrada type="date" value={empieza} onChange={(e) => setEmpieza(e.target.value)} />
-                    </Campo>
-                    <Campo etiqueta="Número de contrato">
-                      <Entrada value={contrato} onChange={(e) => setContrato(e.target.value)} maxLength={60} autoComplete="off" />
-                    </Campo>
-                  </div>
-                ),
-              }}
-            >
-              <CampoDeTelevisores sede={sede} alCambiar={setSede} maximo={maximo} />
-            </EleccionDelPlan>
-            <aside className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 lg:sticky lg:top-0">
-              <h3 className="break-words text-sm font-semibold leading-5 text-slate-900">{institucion.nombre.trim()}</h3>
-              {elDelPlan ? (
-                <>
-                  <div>
-                    <p className="mb-2 text-[13px] font-medium text-slate-700">Recibe con el plan {elDelPlan.name}</p>
-                    <LoQueIncluye puntos={elDelPlan.features} />
-                  </div>
-                  <LaCuenta plan={elDelPlan} elegido={plan} planes={planes} televisores={[sede.televisores]} />
-                  {elDelPlan.setupPrice ? <p className="text-[13px] leading-5 text-slate-600">Puesta en marcha: {pesos(elDelPlan.setupPrice)}, una sola vez.</p> : null}
-                </>
-              ) : (
-                <p className="text-[13px] leading-5 text-slate-600">Elige un plan para ver lo que recibe y cuánto paga.</p>
-              )}
-            </aside>
+            <form id="cliente-nuevo" ref={formulario} onSubmit={alEnviar} className="min-w-0 space-y-5">
+              {paso === 1 ? (
+                <PasoInstitucion institucion={institucion} alCambiar={alEditar(setInstitucion)} dueno={dueno} alCambiarDueno={alEditar(setDueno)} error={malo} />
+              ) : paso === 2 && elDelPlan ? (
+                <PasoSedes
+                  elegido={plan}
+                  alElegirPlan={alEditar(setPlan)}
+                  planes={planes.plans}
+                  plan={elDelPlan}
+                  sedes={sedes}
+                  alCambiar={alEditar(setSedes)}
+                  alAgregar={() => {
+                    // Casi siempre es del mismo departamento: no se elige otra vez.
+                    setSedes([...sedes, { ...sedeNueva(Math.max(...sedes.map((s) => s.id)) + 1, cuentaPorCrear(), sedes[0].id), departamento: sedes[sedes.length - 1].departamento }])
+                    setFoco({ campo: `sites.${sedes.length}.name` })
+                  }}
+                  institucion={institucion.nombre.trim()}
+                  error={malo}
+                />
+              ) : elDelPlan ? (
+                <PasoPago
+                  elegido={plan}
+                  alCambiar={setPlan}
+                  plan={elDelPlan}
+                  cobro={planes.settings}
+                  gratis={gratis}
+                  alDarGratis={setGratis}
+                  empieza={empieza}
+                  alEmpezar={setEmpieza}
+                  contrato={contrato}
+                  alPonerContrato={setContrato}
+                />
+              ) : null}
+              <ErrorDelFormulario mensaje={error} />
+            </form>
+            <TarjetaDelResumen {...resumen} />
           </div>
         ) : (
           <ErrorDelFormulario mensaje={falloDePlanes ?? 'Cargando los planes…'} />
         )}
-        <ErrorDelFormulario mensaje={error} />
-      </form>
+      </div>
     </Modal>
   )
 }

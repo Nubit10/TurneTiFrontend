@@ -1,5 +1,6 @@
 import type { RutaInicialRol } from '@/types/auth'
-import { primeraRutaPermitida } from '@/lib/permissions/rutas'
+import { RUTA_VINCULAR_EN_EL_PANEL } from '@/lib/pantallas/vinculacion'
+import { esDeTodasLasSedes, primeraRutaPermitida, SECCION_MIS_SEDES } from '@/lib/permissions/rutas'
 
 /**
  * Pantalla inicial de cada rol tras iniciar sesion (requerimiento seccion 6).
@@ -17,10 +18,13 @@ import { primeraRutaPermitida } from '@/lib/permissions/rutas'
 export function rutaInicialPorRol(
   rol?: string | null,
   secciones?: string[] | null,
+  llevaVariasSedes = false,
 ): RutaInicialRol | '/auth/login' {
+  if (rol === 'ADMINISTRADOR' && llevaVariasSedes) return SECCION_MIS_SEDES
   if (rol === 'ADMINISTRADOR') return primeraRutaPermitida('ADMINISTRADOR', secciones) as RutaInicialRol
   if (rol === 'ADMISIONISTA') return primeraRutaPermitida('ADMISIONISTA', secciones) as RutaInicialRol
   if (rol === 'PORTERO') return primeraRutaPermitida('PORTERO', secciones) as RutaInicialRol
+  if (rol === 'DUENO') return primeraRutaPermitida('DUENO', secciones) as RutaInicialRol
   if (rol === 'PLATAFORMA') return primeraRutaPermitida('PLATAFORMA', secciones) as RutaInicialRol
   return '/auth/login'
 }
@@ -53,6 +57,32 @@ export function destinoTrasEntrar(volverA: string | null, origen: string): strin
   } catch {
     return DESTINO_POR_DEFECTO
   }
+}
+
+/** Lo que lee el login al terminar: la pantalla de su rol, con la que pidio en `volverA` si era valida. */
+export function pasoTrasEntrar(volverA: string | null, origen: string): string {
+  const destino = destinoTrasEntrar(volverA, origen)
+  return destino === DESTINO_POR_DEFECTO ? destino : `${DESTINO_POR_DEFECTO}?volverA=${encodeURIComponent(destino)}`
+}
+
+/**
+ * A donde va una cuenta que acaba de entrar (SPEC-79). Quien administra varias
+ * sedes no vuelve a la pantalla en la que estaba: el ingreso abre su sede de
+ * siempre, y podria cambiar citas de una creyendo estar en otra.
+ */
+export function destinoDeLaCuenta(
+  cuenta: { rol?: string | null; secciones?: string[] | null; llevaVariasSedes?: boolean } | null | undefined,
+  volverA: string | null,
+): string {
+  const inicial = rutaInicialPorRol(cuenta?.rol, cuenta?.secciones, cuenta?.llevaVariasSedes)
+  // El dueño tiene una sola pantalla.
+  if (!cuenta || inicial === '/auth/login' || cuenta.rol === 'DUENO') return inicial
+  const destino = destinoTrasEntrar(volverA, 'https://turnetix.invalid')
+  const ruta = destino.split('?')[0]
+  if (ruta.startsWith('/auth/')) return inicial
+  // Vincular un televisor pregunta la sede por su cuenta.
+  if (cuenta.llevaVariasSedes && !esDeTodasLasSedes(ruta) && ruta !== RUTA_VINCULAR_EN_EL_PANEL) return inicial
+  return destino
 }
 
 /** Una ruta que el navegador leeria como "otro sitio": dos barras, o barra y barra invertida. */

@@ -339,6 +339,9 @@ export function irAlLoginPorSesionVencida() {
   window.location.href = new URL(`/auth/login?sesion=expirada&volverA=${volverA}`, window.location.origin).toString()
 }
 
+/** NestJS antepone donde esta un dato anidado («admins.1.La contraseña debe…»): eso no se le muestra a nadie. */
+const sinRutaDelCampo = (mensaje: string) => mensaje.replace(/^(?:[a-z]\w*\.(?:\d+\.)?)+(?=[A-ZÁÉÍÓÚÑ¿¡])/, '')
+
 /**
  * El mensaje que escribio la API, si la respuesta fue JSON y lo trae.
  *
@@ -352,7 +355,7 @@ export function mensajeDeLaApi(cuerpo: unknown): string | null {
   if ('message' in cuerpo) {
     const { message } = cuerpo
     if (typeof message === 'string' && message) return message
-    if (Array.isArray(message) && message.length && message.every((m) => typeof m === 'string')) return message.join(' ')
+    if (Array.isArray(message) && message.length && message.every((m) => typeof m === 'string')) return message.map(sinRutaDelCampo).join(' ')
   }
   if ('error' in cuerpo && typeof cuerpo.error === 'string' && cuerpo.error) return cuerpo.error
   return null

@@ -24,6 +24,6 @@ export const sesionAlDia = cache(async () => {
     .then((cuerpo) => leerRespuestaDeIngreso(cuerpo)?.usuario ?? null)
     .catch(() => null)
   if (cuenta?.id !== sesion.user.id) return sesion
-  const { nombre, rol, area, secciones, esDueno } = cuenta
-  return { ...sesion, user: { ...sesion.user, name: nombre, rol, area, secciones, esDueno: esDueno === true } }
+  const { nombre, rol, area, secciones, llevaVariasSedes } = cuenta
+  return { ...sesion, user: { ...sesion.user, name: nombre, rol, area, secciones, llevaVariasSedes: llevaVariasSedes === true } }
 })

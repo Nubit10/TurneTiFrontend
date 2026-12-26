@@ -29,10 +29,10 @@ export const ROL_PARA_EL_BACKEND: Readonly<Record<RolDelNegocioLocal, RolDelNego
   PORTERO: 'PORTER',
 }
 
-/** Un rol de las cuentas de un negocio; el super administrador no es una de ellas. */
+/** Un rol de las cuentas de un negocio; el super administrador y el dueño no son de ellas. */
 function rolDelNegocio(v: unknown): RolDelNegocioLocal | null {
   const rol: RolUsuario | null = rolDelBackend(v)
-  return rol === 'PLATAFORMA' ? null : rol
+  return rol === 'PLATAFORMA' || rol === 'DUENO' ? null : rol
 }
 
 function salaDelUsuario(v: unknown): SalaDelUsuario | null {
@@ -58,6 +58,8 @@ export function usuarioDesdeBackend(v: unknown): Usuario | null {
     rol,
     area: texto(v.area),
     activo: v.isActive !== false && v.activo !== false,
+    llevaVariasSedes: v.managesSites === true,
+    sePuedeCambiar: v.canEdit !== false,
     fechaCreacion: texto(v.createdAt) ?? texto(v.fechaCreacion) ?? '',
     secciones: seccionesDesdeLlaves(v.sections ?? v.secciones),
     sala: rol === 'ADMINISTRADOR' ? null : sala,

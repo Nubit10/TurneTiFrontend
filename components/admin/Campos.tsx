@@ -12,17 +12,25 @@ import { cn } from '@/lib/utils'
 type EtiquetaProps = {
   etiqueta: string
   ayuda?: string
+  /** Lo que esta mal en este campo, en vez de la ayuda. */
+  error?: string
   className?: string
   children: React.ReactNode
 }
 
 
-export function Campo({ etiqueta, ayuda, className, children }: EtiquetaProps) {
+export function Campo({ etiqueta, ayuda, error, className, children }: EtiquetaProps) {
   return (
     <label className={cn('block', className)}>
       <span className={ROTULO_DE_CAMPO}>{etiqueta}</span>
       {children}
-      {ayuda ? <span className="mt-1.5 block text-xs leading-5 text-slate-500">{ayuda}</span> : null}
+      {error ? (
+        <span role="alert" className="mt-1.5 block text-xs font-medium leading-5 text-red-700">
+          {error}
+        </span>
+      ) : ayuda ? (
+        <span className="mt-1.5 block text-xs leading-5 text-slate-500">{ayuda}</span>
+      ) : null}
     </label>
   )
 }

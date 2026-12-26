@@ -27,6 +27,7 @@ export const permisosPorRol: Record<RolUsuario, ModulePermission[]> = {
   ],
   ADMISIONISTA: ['turnos:llamar', 'historico:consultar'],
   PORTERO: [],
+  DUENO: [],
   PLATAFORMA: [],
 }
 

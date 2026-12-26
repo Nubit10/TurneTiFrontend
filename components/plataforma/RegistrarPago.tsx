@@ -19,7 +19,6 @@ import { CampoDePesos, ErrorDelFormulario, OpcionesEnTarjetas, useGuardar, Venta
 const MEDIOS = ['Transferencia', 'Consignación', 'PSE', 'Nequi', 'Daviplata', 'Efectivo', 'Cheque', 'Otro']
 const CONCEPTOS: { valor: ConceptoDelPago; texto: string }[] = [
   { valor: 'SUBSCRIPTION', texto: CONCEPTO_DEL_PAGO.SUBSCRIPTION },
-  { valor: 'SETUP', texto: CONCEPTO_DEL_PAGO.SETUP },
   { valor: 'OTHER', texto: 'Otro cobro' },
 ]
 
@@ -79,7 +78,6 @@ export default function RegistrarPago({ clienteId, onClose, onGuardado }: { clie
 
 function Formulario({ cliente, planes, selector, onClose, onGuardado }: { cliente: Cliente | null; planes: PlanesYCobro; selector: React.ReactNode; onClose: () => void; onGuardado: () => void }) {
   const conPlan = Boolean(cliente?.quote && cliente.expiresOn)
-  const plan = planes.plans.find((p) => p.id === cliente?.plan?.id)
   const [concepto, setConcepto] = useState<ConceptoDelPago>(conPlan || !cliente ? 'SUBSCRIPTION' : 'OTHER')
   const [meses, setMeses] = useState(cliente?.quote?.months ?? 1)
   /** `null` = no lo han tocado: sigue al plan y a los meses. */
@@ -91,7 +89,7 @@ function Formulario({ cliente, planes, selector, onClose, onGuardado }: { client
   const { guardando, error, guardar } = useGuardar('No se pudo registrar el pago.')
 
   const mensual = cliente?.quote?.monthly ?? 0
-  const sugerido = concepto === 'SUBSCRIPTION' ? (conPlan ? valorDeLosMeses(mensual, meses, planes.settings) : null) : concepto === 'SETUP' ? (plan?.setupPrice ?? null) : null
+  const sugerido = concepto === 'SUBSCRIPTION' && conPlan ? valorDeLosMeses(mensual, meses, planes.settings) : null
   const valor = escrito ? escrito.valor : sugerido
   const opciones = useMemo(
     () =>
@@ -102,7 +100,9 @@ function Formulario({ cliente, planes, selector, onClose, onGuardado }: { client
       }),
     [mensual, planes.settings],
   )
-  const ancla = cliente?.startsOn ? Number(cliente.startsOn.slice(8, 10)) : undefined
+  // Con periodo gratuito, los meses pagados se cuentan desde que termino.
+  const inicioDelCobro = cliente?.trialEndsOn ?? cliente?.startsOn
+  const ancla = inicioDelCobro ? Number(inicioDelCobro.slice(8, 10)) : undefined
   const pagadoHasta = cliente?.expiresOn ? sumarMeses(cliente.expiresOn, meses, ancla) : null
 
   async function registrar() {
@@ -168,7 +168,9 @@ function Formulario({ cliente, planes, selector, onClose, onGuardado }: { client
                       <span className="block text-[13px] text-brand-900/80">
                         {cliente.awaitingFirstPayment
                           ? `Es su primer pago: cuenta desde el ${fechaCorta(cliente.expiresOn)}.`
-                          : `${comoLlega(pagadoEl, cliente.expiresOn)}. Estaba pagado hasta el ${fechaCorta(cliente.expiresOn)}.`}
+                          : cliente.isTrial
+                            ? `Es su primer pago: cuenta desde el ${fechaCorta(cliente.expiresOn)}, cuando termina su periodo gratuito.`
+                            : `${comoLlega(pagadoEl, cliente.expiresOn)}. Estaba pagado hasta el ${fechaCorta(cliente.expiresOn)}.`}
                       </span>
                     </span>
                   </p>

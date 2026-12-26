@@ -178,6 +178,9 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-80 La publicidad no se cobra, y la guía de la VPS | hecha y probada en local; necesita la SPEC-66 del Backend (el 3010 ya la tiene); falta correr la guía en la VPS |
+| SPEC-79 Alta de un cliente por pasos con sus sedes y administradores, y «Tus sedes» para quien administra varias | hecha y probada en local; necesita la SPEC-65 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
+| SPEC-78 Periodo gratuito | hecha y probada en local; necesita la SPEC-64 del Backend; falta que el dueño la revise |
 | SPEC-77 Cada dirección con el nombre de su pantalla, y Admisión para el administrador | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
 | SPEC-76 Admisión por pasos: quién llegó, a dónde va y confirmar | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
 | SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
@@ -411,8 +414,7 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 - T-04.0 Resolver D-1 (paleta), D-2 (íconos), D-3 (Tailwind 4) de SPEC-04.
 - T-04.1 … T-04.6 Migración visual por fases (SPEC-04).
 - T-02.4 Refresh token, si el Backend lo ofrece.
-- Despliegue: revisar lo de systemd y el APK en `deploy/`. nginx y la guía ya están
-  (`docs/despliegue.md`, SPEC-69).
+- Despliegue: correr `docs/despliegue.md` en la VPS (SPEC-80 T-80.4).
 
 ### En progreso
 - T-03.2 Quitar las rutas del monolito en español (`/api/turnos/*`,
@@ -480,6 +482,26 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 26-dic-2026 — SPEC-80 (pedido del dueño, con captura), con la SPEC-66 del Backend: la publicidad en los televisores no
+  se cobra ni sale en los planes, el cotizador, las fichas, «Mi plan» o el PDF. Guía nueva para la VPS en
+  `docs/despliegue.md`, con los dos proyectos, la base, las voces, HTTPS y copias. **El Backend nuevo exige correr su
+  `scripts/sql/spec66-…` antes de arrancar.** 1555 pruebas, build y una instalación de ensayo en modo producción.
+
+- 26-dic-2026 — SPEC-79 (pedido del dueño, con capturas), con la SPEC-65 del Backend. **«Nuevo cliente» en tres pasos**
+  (institución y dueño, plan y sedes, pago), con lo que trae el plan y la cuenta siempre a la derecha. **v4, corregida por
+  el dueño:** el dueño de la institución no administra nada: tiene su cuenta (rol `DUENO`) y solo ve «Mi plan». Todo
+  cliente tiene una sede principal, incluida en el plan con sus televisores (3 en Esencial) y con su administrador. Las
+  demás son opcionales: cada una es un paquete de $250.000 con 2 televisores (Esencial), y la administra la misma persona
+  de la principal u otra. Solo suman los televisores de más. **Fuera la puesta en marcha.** Quien administra
+  varias sedes entra a «Inicio», con «Tus sedes» en el menú; toca una, trabaja en ella y vuelve con «‹ Todas las
+  sedes», sin entrar otra vez. **El Backend nuevo exige correr su `scripts/sql/spec65-…` antes de arrancar.** 1555
+  pruebas, build, navegador (1366 y 390) y la API en una copia de la base. Las dos se publican juntas.
+
+- 26-dic-2026 — SPEC-78 (pedido del dueño, con captura): al crear un cliente se le puede dar un periodo gratuito
+  (15 días, 1 mes u otra fecha), con un interruptor apagado de fábrica; se cambia después en «Cambiar el plan»,
+  mientras no haya pagos. La institución lo ve en una franja de Turnos en curso y Mis sedes, en el menú y en «Mi
+  plan». Necesita la SPEC-64 del Backend. 1539 pruebas, build y navegador (1366 y 390), en una copia de la base.
 
 - 26-dic-2026 — SPEC-77 (pedido del dueño, con captura): la pantalla Ventanillas abre en `/admin/ventanillas` y no en
   `/admin/admisiones`. De paso, cada dirección dice lo que abre: `/admin/consultorios`, `/operador/admision`,

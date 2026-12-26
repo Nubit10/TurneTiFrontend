@@ -14,8 +14,11 @@
  *
  * `PLATAFORMA` es el `SUPER_ADMIN`: administra los negocios y no pertenece a
  * ninguno (SPEC-49). No se reparte desde Usuarios.
+ *
+ * `DUENO` es el `OWNER`: el dueño de una institucion. No administra ninguna sede;
+ * hoy solo ve «Mi plan» (SPEC-79). Lo crea la plataforma, no sale en Usuarios.
  */
-export type RolUsuario = RolDelNegocioLocal | 'PLATAFORMA'
+export type RolUsuario = RolDelNegocioLocal | 'DUENO' | 'PLATAFORMA'
 
 /** Los roles que tiene la cuenta de un negocio. */
 export type RolDelNegocioLocal = 'ADMINISTRADOR' | 'ADMISIONISTA' | 'PORTERO'
@@ -38,6 +41,10 @@ export interface Usuario {
   /** Area a la que pertenece el funcionario (ej: Facturacion, SIAU). */
   area: string | null
   activo: boolean
+  /** Administra mas de una sede: su cuenta es la misma en todas (SPEC-79). */
+  llevaVariasSedes?: boolean
+  /** `false`: lleva sedes que quien mira no administra, y el Backend no deja tocar su cuenta. */
+  sePuedeCambiar?: boolean
   fechaCreacion: string
   /** Sala fija (admisionista y portero); `null` = sin sala fija. */
   sala?: SalaDelUsuario | null

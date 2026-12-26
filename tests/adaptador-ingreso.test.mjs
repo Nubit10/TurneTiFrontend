@@ -49,7 +49,7 @@ test('respuesta con usuario anidado y vencimiento del JWT', () => {
       esDemostracion: false,
       negocio: null,
       negocioId: null,
-      esDueno: false,
+      llevaVariasSedes: false,
     },
   })
 })
@@ -66,11 +66,11 @@ test('el nombre del negocio llega a la sesion, y el super administrador entra co
   assert.equal(superAdmin.usuario.negocio, null)
 })
 
-test('el dueño de la institucion llega marcado, con la sede en la que esta (SPEC-68)', () => {
+test('quien administra varias sedes llega marcado, con la sede en la que esta (SPEC-79)', () => {
   const cuerpo = { token: jwt({ exp: 1_800_003_600 }), id: 'u1', username: 'marta', role: 'ADMIN', sections: null, businessId: 'b7', business: { id: 'b7', name: 'Sede Cereté', code: 'c' } }
-  const dueno = leerRespuestaDeIngreso({ ...cuerpo, isOwner: true }, AHORA)
-  assert.deepEqual([dueno.usuario.esDueno, dueno.usuario.negocioId], [true, 'b7'])
-  assert.equal(leerRespuestaDeIngreso(cuerpo, AHORA).usuario.esDueno, false)
+  const dueno = leerRespuestaDeIngreso({ ...cuerpo, managesSites: true }, AHORA)
+  assert.deepEqual([dueno.usuario.llevaVariasSedes, dueno.usuario.negocioId], [true, 'b7'])
+  assert.equal(leerRespuestaDeIngreso(cuerpo, AHORA).usuario.llevaVariasSedes, false)
 })
 
 test('respuesta del Backend real: usuario plano con expiresAt ISO y negocio', () => {

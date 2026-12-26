@@ -60,14 +60,15 @@ export default function ResumenClient() {
   if (!datos) return <CargandoPanel />
 
   const { clients, attention, income, users, screens, support } = datos
-  const conPlan = clients.byPlan.reduce((n, p) => n + p.clients, 0)
+  const gratis = clients.byStatus.TRIAL
+  const conPlan = clients.byPlan.reduce((n, p) => n + p.clients, 0) - gratis
   const pagosDelMes = [income.advance && cuantos(income.advance, 'anticipado', 'anticipados'), income.onTime && `${income.onTime} a tiempo`, income.late && cuantos(income.late, 'atrasado', 'atrasados')].filter(Boolean)
   const estados = ESTADOS_DEL_CLIENTE.filter((e) => clients.byStatus[e] > 0)
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <TarjetaIndicador icono={TrendUp} etiqueta="Ingreso mensual" valor={pesos(income.monthly)} detalle={`De ${cuantos(conPlan, 'cliente con plan', 'clientes con plan')}`} tono={TONOS_INDICADOR.acento} />
+        <TarjetaIndicador icono={TrendUp} etiqueta="Ingreso mensual" valor={pesos(income.monthly)} detalle={gratis ? `${cuantos(conPlan, 'paga', 'pagan')} · ${gratis} gratis` : `De ${cuantos(conPlan, 'cliente con plan', 'clientes con plan')}`} tono={TONOS_INDICADOR.acento} />
         <TarjetaIndicador icono={Wallet} etiqueta="Recibido este mes" valor={pesos(income.receivedThisMonth)} detalle={pagosDelMes.join(', ') || 'Todavía no hay pagos este mes'} tono={TONOS_INDICADOR.verde} />
         <TarjetaIndicador
           icono={HandCoins}
@@ -85,7 +86,7 @@ export default function ResumenClient() {
             <CardHeader className="px-5">
               <div className="min-w-0">
                 <CardTitle>Por atender{attention.length ? ` (${attention.length})` : ''}</CardTitle>
-                <CardDescription>Planes vencidos o por vencer, lo más urgente primero</CardDescription>
+                <CardDescription>Planes y periodos gratuitos vencidos o por vencer, lo más urgente primero</CardDescription>
               </div>
               <VerMas href={SECCION_CLIENTES}>Ver clientes</VerMas>
             </CardHeader>

@@ -5,7 +5,7 @@
 import { jsPDF } from 'jspdf'
 import type { Cobro, Plan, PlanesYCobro } from '@/lib/contratos/plataforma'
 import { cotizar, MESES_DEL_PERIODO, PERIODOS, descuentoDe, pesos, precioDeLaSede } from '@/lib/plataforma/precios'
-import { cuantos, NOMBRE_DEL_PERIODO } from '@/lib/plataforma/textos'
+import { cuantos, loQueRecibe, NOMBRE_DEL_PERIODO } from '@/lib/plataforma/textos'
 
 /** El logo como data URL y las dos fuentes en base64. */
 export interface RecursosDelPdf {
@@ -118,7 +118,7 @@ export function crearPdfDePlanes({ plans, settings }: PlanesYCobro, recursos: Re
   // Primero se mide la mas alta: las dos tarjetas quedan iguales.
   const interior = anchoDeTarjeta - 36
   const altoDe = (p: Plan) =>
-    110 + partir(p.description, interior, 9.5).length * 13.5 + p.features.reduce((n, f) => n + partir(f, interior - 16, 9.8).length * 13.4 + 5, 0) + 90
+    110 + partir(p.description, interior, 9.5).length * 13.5 + loQueRecibe(p).reduce((n, f) => n + partir(f, interior - 16, 9.8).length * 13.4 + 5, 0) + 56.5
   const altoDeTarjeta = Math.max(...planes.map(altoDe), 0)
   planes.forEach((p, i) => {
     const x = MARGEN + i * (anchoDeTarjeta + HUECO)
@@ -136,16 +136,16 @@ export function crearPdfDePlanes({ plans, settings }: PlanesYCobro, recursos: Re
     const precio = pesos(p.monthlyPrice)
     texto(precio, dentro, y, { tam: 28, fuerte: true, color: AZUL_OSCURO })
     y += 15
-    texto('al mes, con un televisor', dentro, y, { tam: 9.5, color: SUAVE })
+    texto('al mes', dentro, y, { tam: 9.5, color: SUAVE })
     y += 24
-    for (const f of p.features) {
+    for (const f of loQueRecibe(p)) {
       const lineas = partir(f, interior - 16, 9.8)
       chulo(dentro, y)
       texto(lineas, dentro + 16, y, { tam: 9.8, interlinea: 1.37 })
       y += lineas.length * 13.4 + 5
     }
     // Lo que se suma, pegado al fondo de la tarjeta para que las dos coincidan.
-    y = arriba + altoDeTarjeta - 72
+    y = arriba + altoDeTarjeta - 38.5
     doc.setDrawColor(LINEA)
     doc.setLineWidth(0.8)
     doc.line(dentro, y - 14, x + anchoDeTarjeta - 18, y - 14)
@@ -154,22 +154,20 @@ export function crearPdfDePlanes({ plans, settings }: PlanesYCobro, recursos: Re
       texto(valor, x + anchoDeTarjeta - 18, y, { tam: 9.5, fuerte: true, alinear: 'right' })
       y += 16.5
     }
-    extra(`Televisor adicional (máx. ${p.maxScreens})`, `${pesos(p.extraScreenPrice)} al mes`)
-    extra('Publicidad en los televisores', p.adsPrice ? `${pesos(p.adsPrice)} al mes` : 'Incluida')
-    extra('Sede adicional', `${pesos(p.extraSitePrice)} al mes`)
-    extra('Puesta en marcha, una vez', pesos(p.setupPrice))
+    extra('Televisor adicional', `${pesos(p.extraScreenPrice)} al mes`)
+    extra(`Sede adicional (${cuantos(p.siteIncludedScreens, 'televisor', 'televisores')})`, `${pesos(p.extraSitePrice)} al mes`)
   })
 
   y = arriba + altoDeTarjeta + 32
   subtitulo('Paga por adelantado y ahorra')
   tabla(
-    ['Con un televisor', ...planes.map((p) => p.name), 'Descuento'],
+    ['Con una sede', ...planes.map((p) => p.name), 'Descuento'],
     PERIODOS.map((periodo) => {
       const meses = MESES_DEL_PERIODO[periodo]
       const descuento = descuentoDe(periodo, settings)
       return [
         `${NOMBRE_DEL_PERIODO[periodo]}${meses > 1 ? ` (${meses} meses)` : ''}`,
-        ...planes.map((p) => pesos(cotizar(p, { televisores: [1], publicidad: false, periodo }, settings).total)),
+        ...planes.map((p) => pesos(cotizar(p, { adicionales: [0], periodo }, settings).total)),
         descuento ? `${descuento} %` : '—',
       ]
     }),
@@ -178,32 +176,32 @@ export function crearPdfDePlanes({ plans, settings }: PlanesYCobro, recursos: Re
   // ------------------------------------------------------------ pagina 2
   doc.addPage()
   encabezado()
-  subtitulo('Cuánto vale al mes según los televisores')
-  const maximo = Math.max(...planes.map((p) => p.maxScreens), 1)
+  subtitulo('Los televisores del plan ya van incluidos', 'Solo se suman los que quieras tener de más.')
   tabla(
-    ['Televisores', ...planes.map((p) => p.name)],
-    Array.from({ length: maximo }, (_, i) => [cuantos(i + 1, 'televisor', 'televisores'), ...planes.map((p) => (i < p.maxScreens ? pesos(precioDeLaSede(p, i + 1, true)) : '—'))]),
+    ['Al mes, con una sede', ...planes.map((p) => p.name)],
+    [
+      ['Televisores incluidos', ...planes.map((p) => String(p.includedScreens))],
+      ...Array.from({ length: 3 }, (_, i) => [i ? `Con ${cuantos(i, 'adicional', 'adicionales')}` : 'Con los incluidos', ...planes.map((p) => pesos(precioDeLaSede(p, i, true)))]),
+    ],
   )
 
-  y += 34
-  subtitulo('Si tienes varias sedes', 'La primera sede paga el valor del plan. Cada sede adicional paga menos, y el dueño entra a todas con su misma cuenta.')
+  y += 28
+  subtitulo('Si tienes varias sedes', 'La sede principal va en el valor del plan. Cada sede adicional tiene su propio valor, que ya trae sus televisores, y puede tener su propio administrador o compartirlo.')
   tabla(
     ['Cada sede adicional', ...planes.map((p) => p.name)],
     [
-      ['Con un televisor', ...planes.map((p) => `${pesos(p.extraSitePrice)} al mes`)],
-      ['Cada televisor de más', ...planes.map((p) => `${pesos(p.extraScreenPrice)} al mes`)],
-      ['Puesta en marcha, una vez', ...planes.map((p) => pesos(p.siteSetupPrice))],
+      ['Valor de la sede', ...planes.map((p) => `${pesos(p.extraSitePrice)} al mes`)],
+      ['Televisores incluidos en ese valor', ...planes.map((p) => String(p.siteIncludedScreens))],
+      ['Cada televisor adicional', ...planes.map((p) => `${pesos(p.extraScreenPrice)} al mes`)],
     ],
   )
   if (planes[0]) {
     y += 12
     const p = planes[0]
-    const primera = Math.min(3, p.maxScreens)
-    const segunda = Math.min(2, p.maxScreens)
-    const alMes = precioDeLaSede(p, primera, true) + precioDeLaSede(p, segunda, false)
-    const anual = cotizar(p, { televisores: [primera, segunda], publicidad: false, periodo: 'ANNUAL' }, settings)
+    const alMes = precioDeLaSede(p, 0, true) + precioDeLaSede(p, 1, false)
+    const anual = cotizar(p, { adicionales: [0, 1], periodo: 'ANNUAL' }, settings)
     const lineas = partir(
-      `Ejemplo: plan ${p.name} con ${cuantos(primera, 'televisor', 'televisores')} en la sede principal (${pesos(precioDeLaSede(p, primera, true))}) y otra sede con ${segunda} (${pesos(precioDeLaSede(p, segunda, false))}): ${pesos(alMes)} al mes. Pagando el año completo son ${pesos(anual.total)}, ${pesos(anual.discount)} menos.`,
+      `Ejemplo: plan ${p.name} con la sede principal (${pesos(precioDeLaSede(p, 0, true))}) y otra sede con un televisor adicional (${pesos(precioDeLaSede(p, 1, false))}): ${pesos(alMes)} al mes. Pagando el año completo son ${pesos(anual.total)}, ${pesos(anual.discount)} menos.`,
       UTIL - 28,
       9.8,
     )
@@ -216,7 +214,7 @@ export function crearPdfDePlanes({ plans, settings }: PlanesYCobro, recursos: Re
     y += alto
   }
 
-  y += 34
+  y += 28
   subtitulo('Incluido en todos los planes')
   y += 4
   const INCLUIDO = [
@@ -253,9 +251,9 @@ function condiciones(planes: Plan[], cobro: Cobro): string[] {
   const conIntegracion = planes.find((p) => p.integration)
   return [
     'Precios en pesos colombianos. Pueden variar según la institución y el municipio.',
-    ...(cobro.annualDiscount ? ['El descuento se aplica a toda la mensualidad, con sus televisores y sedes. La puesta en marcha no tiene descuento.'] : []),
+    ...(cobro.annualDiscount ? ['El descuento se aplica a toda la mensualidad, con sus televisores y sedes.'] : []),
     'Una sede adicional es de la misma institución, con el mismo NIT.',
-    ...(conIntegracion ? [`La puesta en marcha del plan ${conIntegracion.name} es para Salud Plus. La conexión con otro sistema se cotiza.`] : []),
+    ...(conIntegracion ? [`La integración del plan ${conIntegracion.name} es con Salud Plus. La conexión con otro sistema se cotiza.`] : []),
     '«Televisor» es cada pantalla conectada a Turnetix. El aparato lo pone la institución; el alquiler de equipos se cotiza.',
     'Las visitas fuera de la ciudad se cotizan aparte.',
   ]

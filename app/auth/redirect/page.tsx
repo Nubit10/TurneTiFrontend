@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation'
 import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
-import { rutaInicialPorRol } from '@/lib/auth-routing'
+import { destinoDeLaCuenta } from '@/lib/auth-routing'
 
-export default async function AuthRedirectPage() {
+export default async function AuthRedirectPage({ searchParams }: { searchParams: Promise<{ volverA?: string | string[] }> }) {
   const session = await sesionAlDia()
-  redirect(rutaInicialPorRol(session?.user?.rol, session?.user?.secciones))
+  const { volverA } = await searchParams
+  redirect(destinoDeLaCuenta(session?.user, typeof volverA === 'string' ? volverA : null))
 }

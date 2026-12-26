@@ -20,7 +20,7 @@ async function rechazadaPorElBackend(): Promise<boolean> {
 
 export default async function LoginLayout({ children }: { children: React.ReactNode }) {
   const session = await sesionAlDia()
-  const destino = rutaInicialPorRol(session?.user?.rol, session?.user?.secciones)
+  const destino = rutaInicialPorRol(session?.user?.rol, session?.user?.secciones, session?.user?.llevaVariasSedes)
 
   if (destino !== '/auth/login' && !(await rechazadaPorElBackend())) {
     redirect(destino)

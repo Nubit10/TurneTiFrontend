@@ -9,6 +9,7 @@ import Modal from '@/components/ui/Modal'
 import { CONTROL } from '@/components/ui/estilos'
 import { toast } from '@/components/ui/toast'
 import { mensajeDeError } from '@/lib/api/cliente'
+import type { CuentaNueva } from '@/lib/plataforma/cliente-nuevo'
 import { contrasenaNueva } from '@/lib/plataforma/contrasena'
 import { conPuntos, numeroDe } from '@/lib/plataforma/precios'
 import { cn } from '@/lib/utils'
@@ -142,14 +143,19 @@ export function CampoDeContrasena({
   valor,
   alCambiar,
   etiqueta = 'Contraseña',
-  ayuda = 'Mínimo 8 caracteres. Cópiala: después no se vuelve a ver.',
+  ayuda = 'Mínimo 8 caracteres. Al terminar la tendrás para mandarla.',
   opcional = false,
+  campo,
+  error,
 }: {
   valor: string
   alCambiar: (valor: string) => void
   etiqueta?: string
   ayuda?: string
   opcional?: boolean
+  /** Como lo nombra el Backend, para enfocarlo si lo rechaza. */
+  campo?: string
+  error?: string
 }) {
   const id = useId()
   // La que nace propuesta se ve de una vez: hay que copiarla.
@@ -176,6 +182,8 @@ export function CampoDeContrasena({
       <span className="relative block">
         <input
           id={id}
+          data-campo={campo}
+          aria-invalid={error ? true : undefined}
           type={aLaVista ? 'text' : 'password'}
           value={valor}
           onChange={(e) => alCambiar(e.target.value)}
@@ -196,7 +204,13 @@ export function CampoDeContrasena({
           </button>
         </span>
       </span>
-      {ayuda ? <p className="mt-1.5 text-xs leading-5 text-slate-500">{ayuda}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-1.5 text-xs font-medium leading-5 text-red-700">
+          {error}
+        </p>
+      ) : ayuda ? (
+        <p className="mt-1.5 text-xs leading-5 text-slate-500">{ayuda}</p>
+      ) : null}
     </div>
   )
 }
@@ -249,45 +263,45 @@ export function OpcionesEnTarjetas<V extends string | number>({
 /** Una cuenta por crear, con su contraseña ya propuesta. Va en `useState(cuentaPorCrear)`. */
 export const cuentaPorCrear = (): CuentaNueva => ({ nombre: '', usuario: null, password: contrasenaNueva() })
 
-/** Nombre, usuario y contraseña de una cuenta nueva. El usuario se propone con el nombre hasta que lo cambien. */
-export interface CuentaNueva {
-  nombre: string
-  /** `null` = no lo han tocado: sigue al nombre. */
-  usuario: string | null
-  password: string
-}
-
 export function CamposDeLaCuenta({
   cuenta,
   alCambiar,
   sugerido,
-  enUnaColumna = false,
+  campo = 'admin',
+  error,
 }: {
   cuenta: CuentaNueva
   alCambiar: (cuenta: CuentaNueva) => void
   sugerido: string
-  /** Al lado de otros datos no caben el usuario y la contraseña juntos. */
-  enUnaColumna?: boolean
+  /** Como lo nombra el Backend: `admins.0`. */
+  campo?: string
+  /** El campo rechazado y por que. */
+  error?: { campo: string; mensaje: string } | null
 }) {
+  const de = (dato: string) => (error?.campo === `${campo}.${dato}` ? error.mensaje : undefined)
   return (
     <div className="space-y-4">
-      <Campo etiqueta="Nombre completo">
-        <Entrada value={cuenta.nombre} onChange={(e) => alCambiar({ ...cuenta, nombre: e.target.value })} required minLength={3} maxLength={80} autoComplete="off" />
+      <Campo etiqueta="Nombre completo" error={de('fullName')}>
+        <Entrada data-campo={`${campo}.fullName`} aria-invalid={de('fullName') ? true : undefined} value={cuenta.nombre} onChange={(e) => alCambiar({ ...cuenta, nombre: e.target.value })} required minLength={3} maxLength={80} autoComplete="off" />
       </Campo>
-      <div className={cn('grid gap-4', !enUnaColumna && 'sm:grid-cols-2')}>
-        <Campo etiqueta="Usuario" ayuda="Con este entra. No puede repetirse.">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Campo etiqueta="Usuario" ayuda="Con este entra. No puede repetirse." error={de('username')}>
           <Entrada
+            data-campo={`${campo}.username`}
+            aria-invalid={de('username') ? true : undefined}
             value={cuenta.usuario ?? sugerido}
             onChange={(e) => alCambiar({ ...cuenta, usuario: e.target.value.toLowerCase().replace(/\s/g, '') })}
             required
             minLength={3}
             maxLength={40}
+            pattern="[a-zA-Z0-9._\-]+"
+            title="Solo letras sin tilde, números, punto, guion y guion bajo"
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
           />
         </Campo>
-        <CampoDeContrasena valor={cuenta.password} alCambiar={(password) => alCambiar({ ...cuenta, password })} />
+        <CampoDeContrasena valor={cuenta.password} alCambiar={(password) => alCambiar({ ...cuenta, password })} campo={`${campo}.password`} error={de('password')} />
       </div>
     </div>
   )

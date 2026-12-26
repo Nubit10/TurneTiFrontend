@@ -15,33 +15,35 @@ type RoleShellProps = {
    * administracion (ver `lib/permissions/rutas.ts`).
    */
   seccion?: string
-  /** La ven todas las cuentas de una institucion, tengan el rol que tengan (Soporte). La plataforma, no. */
+  /** La ven todas las cuentas de una institucion, tengan el rol que tengan (Soporte). La plataforma y el dueño, no. */
   paraTodaLaInstitucion?: boolean
+  /** Quien administra varias sedes la abrio desde «Inicio»: conserva ese menu (SPEC-79). */
+  deTodasLasSedes?: boolean
   title: string
   description: string
   children: React.ReactNode
 }
 
 /** Envoltura de las pantallas internas: verifica sesion y permisos (seccion 17). */
-export default async function RoleShell({ rol, seccion, paraTodaLaInstitucion = false, title, description, children }: RoleShellProps) {
+export default async function RoleShell({ rol, seccion, paraTodaLaInstitucion = false, deTodasLasSedes = false, title, description, children }: RoleShellProps) {
   const session = await sesionAlDia()
 
   if (!session?.user) redirect('/auth/login')
 
-  const { rol: rolUsuario, secciones, demostracion, usuarioDePrueba, esDueno } = session.user
+  const { rol: rolUsuario, secciones, demostracion, usuarioDePrueba, llevaVariasSedes } = session.user
 
   // El modo de entrada de los medicos oculta Enlaces o PIN (ver `soloConAcceso`).
   // Si no se pudiera leer, se muestran las dos: mejor que dejar al
   // administrador sin la pantalla que necesita.
-  // El super administrador no tiene negocio: nada de esto le aplica.
-  const sinNegocio = rolUsuario === 'PLATAFORMA'
+  // El super administrador no tiene negocio y el dueño no trabaja en ninguno: nada de esto les aplica.
+  const sinNegocio = rolUsuario === 'PLATAFORMA' || rolUsuario === 'DUENO'
   const configuracion = sinNegocio ? null : await configuracionDeLaPeticion()
   const modoAcceso = configuracion?.accesoProfesionales
   // El titulo sigue al nombre que el hospital le puso a la seccion en Ajustes.
   const nombresSecciones = sinNegocio ? {} : await nombresDeSeccionesDeLaPeticion()
 
   const permitido =
-    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, usuarioDePrueba, esDueno) : paraTodaLaInstitucion ? !sinNegocio : rolUsuario === rol) &&
+    (seccion ? puedeVerSeccion(rolUsuario, secciones, seccion, usuarioDePrueba, llevaVariasSedes) : paraTodaLaInstitucion ? !sinNegocio : rolUsuario === rol) &&
     (!seccion || seccionDelModo(seccion, modoAcceso))
   if (!permitido) redirect(primeraRutaPermitida(rolUsuario, secciones))
 
@@ -55,10 +57,13 @@ export default async function RoleShell({ rol, seccion, paraTodaLaInstitucion = 
       secciones={secciones}
       demostracion={demostracion}
       usuarioDePrueba={usuarioDePrueba}
-      esDueno={esDueno}
+      llevaVariasSedes={llevaVariasSedes}
+      negocioId={session.user.negocioId}
+      deTodasLasSedes={deTodasLasSedes}
       modoAcceso={modoAcceso}
       nombresSecciones={nombresSecciones}
-      negocio={session.user.negocio}
+      // El dueño es de toda la institucion: su pantalla ya la nombra, y aqui saldria una de sus sedes.
+      negocio={rolUsuario === 'DUENO' ? null : session.user.negocio}
     >
       {children}
     </AppShell>
