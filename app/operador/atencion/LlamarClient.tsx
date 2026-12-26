@@ -71,7 +71,7 @@ import {
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
 import { AvisoDeEnvio, FilaDeLaSala, SinConexionAlPuesto, TarjetaDeLaPersona, type AccionDeAdmision } from './PiezasDeAdmisiones'
-import estilos from './admisiones.module.css'
+import estilos from './atencion.module.css'
 
 const LLAVE_SONIDO = 'turnos-admisiones-sonido'
 const MS_RELECTURA_DE_LA_VENTANILLA = 60_000

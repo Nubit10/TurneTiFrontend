@@ -71,7 +71,7 @@ type Ventana =
 
 type CambiarVentanilla = (ventanilla: PuestoDeLaSala, cuerpo: Record<string, unknown> | null, aviso: string) => Promise<void>
 
-export default function ModulosDeAdmisionesClient() {
+export default function VentanillasClient() {
   const { estado, salas, televisores, recargar } = useSalas()
   const catalogo = useFunciones()
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)

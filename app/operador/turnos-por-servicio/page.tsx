@@ -7,7 +7,7 @@ export default function VentanillaPage() {
   return (
     <RoleShell
       rol="ADMISIONISTA"
-      seccion="/operador/ventanilla"
+      seccion="/operador/turnos-por-servicio"
       title="Turnos por servicio"
       description="Llama, repite y cierra los turnos de un servicio por orden de llegada."
     >

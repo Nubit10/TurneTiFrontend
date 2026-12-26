@@ -15,22 +15,22 @@ import {
   ACCION_ADMISIONES_EN_CUALQUIER_ORDEN,
   ACCION_CAMBIAR_PROFESIONAL,
   ACCION_GESTIONAR_PINES,
-  SECCION_ADMISIONES,
+  SECCION_ATENCION,
   seccionesRepartibles,
   type SeccionSistema,
 } from '@/lib/permissions/rutas'
 
 /** «Registro de llegada»: pasa a la fila de su medico a quien ya tiene cita. No usa ventanilla. */
-export const SECCION_REGISTRO_DE_LLEGADA = '/operador/admisiones'
+export const SECCION_REGISTRO_DE_LLEGADA = '/operador/llegada'
 
 /** En que pantallas sirve cada llave de accion; sin ninguna de ellas no hace nada. */
 const PANTALLAS_DE_LA_ACCION: Readonly<Record<string, readonly string[]>> = {
-  [ACCION_ADMISIONES_EN_CUALQUIER_ORDEN]: [SECCION_ADMISIONES],
+  [ACCION_ADMISIONES_EN_CUALQUIER_ORDEN]: [SECCION_ATENCION],
   [ACCION_CAMBIAR_PROFESIONAL]: ['/operador/agenda', '/admin/citas'],
   [ACCION_GESTIONAR_PINES]: ['/admin/pines'],
 }
 
-export const atiendeEnVentanilla = (secciones: readonly string[]): boolean => secciones.includes(SECCION_ADMISIONES)
+export const atiendeEnVentanilla = (secciones: readonly string[]): boolean => secciones.includes(SECCION_ATENCION)
 
 /** En el orden del catalogo, sin repetidas. */
 function ordenadas(elegidas: ReadonlySet<string>): string[] {
@@ -62,7 +62,7 @@ export function conPermiso(secciones: readonly string[], href: string, activo: b
  * su medico sin ventanilla.
  */
 export function conVentanilla(secciones: readonly string[], atiende: boolean): string[] {
-  const siguientes = conPermiso(secciones, SECCION_ADMISIONES, atiende)
+  const siguientes = conPermiso(secciones, SECCION_ATENCION, atiende)
   return atiende || siguientes.includes(SECCION_REGISTRO_DE_LLEGADA) ? siguientes : conPermiso(siguientes, SECCION_REGISTRO_DE_LLEGADA, true)
 }
 
@@ -86,7 +86,7 @@ export interface PermisosDeLaFicha {
  * «Atención» y su orden de llamado van en «Dónde atiende».
  */
 export function permisosDeLaFicha(disponibles: readonly SeccionSistema[], marcadas: readonly string[]): PermisosDeLaFicha {
-  const pantallas = disponibles.filter((s) => !s.esAccion && s.href !== SECCION_ADMISIONES)
+  const pantallas = disponibles.filter((s) => !s.esAccion && s.href !== SECCION_ATENCION)
   const extrasDe = (href: string) =>
     disponibles.filter((s) => {
       // Una sola vez: bajo la primera de sus pantallas que este encendida.

@@ -39,7 +39,7 @@ test('el televisor es /pantalla y /tv; el consultorio, /consultorio; lo demas es
   assert.equal(tipoDePantalla('/consultorio'), 'consultorio')
   assert.equal(tipoDePantalla('/consultorio/abc'), 'consultorio')
   assert.equal(tipoDePantalla('/consultorios-algo'), 'funcionario')
-  assert.equal(tipoDePantalla('/operador/admisiones'), 'funcionario')
+  assert.equal(tipoDePantalla('/operador/llegada'), 'funcionario')
   assert.equal(tipoDePantalla('/admin/turnos'), 'funcionario')
   assert.equal(tipoDePantalla('/pantallas-algo'), 'funcionario')
 })

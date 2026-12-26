@@ -91,7 +91,7 @@ export interface RolDisponible {
 export const ROLES_DE_RESPALDO: readonly RolDisponible[] = [
   { rol: 'ADMINISTRADOR', etiqueta: 'Administrador', descripcion: 'Configura el negocio y ve todo el sistema.', usaSala: false, enviaAConsultorios: false, seccionesPorDefecto: [] },
   { rol: 'ADMISIONISTA', etiqueta: 'Admisionista', descripcion: 'Llama desde una ventanilla de admisiones a quien llega sin cita.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: [] },
-  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y elige a qué sala va.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: ['/operador/registrar'] },
+  { rol: 'PORTERO', etiqueta: 'Portero', descripcion: 'Registra con nombre y apellido a quien llega y elige a qué ventanilla va.', usaSala: true, enviaAConsultorios: false, seccionesPorDefecto: ['/operador/admision'] },
 ]
 
 export function rolesDesdeBackend(v: unknown): RolDisponible[] {

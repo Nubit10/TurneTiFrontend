@@ -18,13 +18,13 @@ test('al quitarle la agenda deja de verla sin volver a entrar', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => cuenta({ sections: ['admissions'] }))
   const { user, ingreso } = await sesionAlDia()
   assert.equal(puedeVerSeccion(user.rol, user.secciones, '/operador/agenda'), false)
-  assert.equal(puedeVerSeccion(user.rol, user.secciones, '/operador/llamar'), true)
+  assert.equal(puedeVerSeccion(user.rol, user.secciones, '/operador/atencion'), true)
   assert.equal(user.negocio, 'Hospital')
   assert.equal(ingreso, 7)
 })
 
 test('al darsela aparece', async (t) => {
-  sesion = { ...delIngreso(), user: { ...delIngreso().user, secciones: ['/operador/llamar'] } }
+  sesion = { ...delIngreso(), user: { ...delIngreso().user, secciones: ['/operador/atencion'] } }
   t.mock.method(globalThis, 'fetch', async () => cuenta({ sections: ['admissions', 'agenda'] }))
   const { user } = await sesionAlDia()
   assert.equal(puedeVerSeccion(user.rol, user.secciones, '/operador/agenda'), true)

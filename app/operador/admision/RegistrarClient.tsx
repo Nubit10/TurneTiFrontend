@@ -26,7 +26,7 @@ import {
   type PersonaEnAdmision,
   type SalaParaRegistrar,
 } from '@/lib/admisiones/backend'
-import estilos from '../llamar/admisiones.module.css'
+import estilos from '../atencion/atencion.module.css'
 
 export default function RegistrarClient() {
   const [salas, setSalas] = useState<SalaParaRegistrar[] | null>(null)

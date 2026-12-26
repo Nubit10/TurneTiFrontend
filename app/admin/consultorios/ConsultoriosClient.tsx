@@ -51,7 +51,7 @@ const COLUMNAS = ['Consultorio', 'Servicio', 'Sala de espera', 'Médico en la jo
 
 const CONSULTORIOS_OCUPADOS = { singular: 'consultorio ocupado', plural: 'consultorios ocupados' }
 
-export default function ModulosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
+export default function ConsultoriosClient({ jornadas }: { jornadas: readonly RangoDePestana[] }) {
   const [todos, setModulos] = useState<Modulo[]>([])
   const [servicios, setServicios] = useState<Servicio[]>([])
   // Donde esperan sus pacientes (SPEC-74). null = no se pudieron leer.

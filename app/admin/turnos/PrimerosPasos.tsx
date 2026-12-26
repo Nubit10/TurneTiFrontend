@@ -18,16 +18,16 @@ import { pedirUsuarios } from '@/lib/api/usuarios-del-backend'
 import { RUTA_PINES_DE_MEDICOS, pinesDesdeBackend } from '@/lib/consultorio/pines-del-backend'
 import { RUTA_SALAS } from '@/lib/contratos/salas'
 import { pisosDesdeElBackend } from '@/lib/pantallas/salas-del-backend'
-import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
+import { SECCION_VENTANILLAS } from '@/lib/permissions/rutas'
 import { faltaParaAtender, pasoQueSigue, primerosPasos, type ClaveDelPaso, type LoQueHay, type PasoInicial } from '@/lib/turnos/primeros-pasos'
 import { cn } from '@/lib/ui'
 
 const DONDE: Record<ClaveDelPaso, string> = {
   servicio: '/admin/servicios',
-  consultorio: '/admin/modulos',
+  consultorio: '/admin/consultorios',
   medico: '/admin/profesionales',
   pin: '/admin/pines',
-  admision: SECCION_MODULOS_DE_ADMISIONES,
+  admision: SECCION_VENTANILLAS,
   cuentas: '/admin/usuarios',
   televisor: direccionDeSeccion('sala', 'televisores'),
 }

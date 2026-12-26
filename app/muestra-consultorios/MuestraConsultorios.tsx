@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import ModulosClient from '@/app/admin/modulos/ModulosClient'
+import ConsultoriosClient from '@/app/admin/consultorios/ConsultoriosClient'
 import { instalarBackendDePrueba } from '@/components/modo-prueba/backend-de-prueba'
 import { rangosDeLasJornadas } from '@/lib/turnos/pestanas-de-jornada'
 
@@ -15,5 +15,5 @@ export default function MuestraConsultorios() {
     instalarBackendDePrueba()
     setListo(true)
   }, [])
-  return listo ? <ModulosClient jornadas={rangosDeLasJornadas(null)} /> : null
+  return listo ? <ConsultoriosClient jornadas={rangosDeLasJornadas(null)} /> : null
 }

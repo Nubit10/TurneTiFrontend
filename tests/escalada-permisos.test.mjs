@@ -77,7 +77,7 @@ test('a una cuenta que no alcanza mas lejos que la propia si se le puede cambiar
 // ---------------------------------------------------------------------------
 
 test('crear una cuenta con secciones nulas no sirve para colar las del rol operador', () => {
-  // `null` da /operador/agenda, /operador/admisiones y /operador/pantalla, que
+  // `null` da /operador/agenda, /operador/llegada y /operador/pantalla, que
   // el encargado de cuentas no tiene. El filtro viejo hacia `(secciones ?? [])`
   // y con null no tenia nada que comparar, asi que pasaba limpio.
   const rechazo = revisarAlta(ENCARGADO_DE_CUENTAS, { rol: 'ADMISIONISTA', secciones: null })
@@ -189,7 +189,7 @@ test('el alcance de una cuenta sin lista son las secciones de su rol', () => {
   const alcance = alcanceDe('ADMISIONISTA', null)
 
   assert.ok(alcance.has('/operador/agenda'))
-  assert.ok(alcance.has('/operador/admisiones'))
+  assert.ok(alcance.has('/operador/llegada'))
   assert.equal(alcance.has('/admin/usuarios'), false)
 })
 
@@ -231,10 +231,10 @@ test('la llave de cambiar paciente de profesional solo la da o la quita un admin
 })
 
 test('el encargado de cuentas puede editar otras secciones sin tocar la llave que ya tiene la cuenta', () => {
-  const encargadoConLlave = { ...ENCARGADO_DE_CUENTAS, secciones: ['/admin/usuarios', '/operador/agenda', '/operador/admisiones', LLAVE] }
+  const encargadoConLlave = { ...ENCARGADO_DE_CUENTAS, secciones: ['/admin/usuarios', '/operador/agenda', '/operador/llegada', LLAVE] }
   const operador = cuenta({ secciones: ['/operador/agenda', LLAVE] })
 
-  assert.equal(revisarCambio(encargadoConLlave, operador, { secciones: ['/operador/agenda', '/operador/admisiones', LLAVE] }), null)
+  assert.equal(revisarCambio(encargadoConLlave, operador, { secciones: ['/operador/agenda', '/operador/llegada', LLAVE] }), null)
 })
 
 test('una cuenta con solo llaves de accion no tiene a donde entrar', () => {

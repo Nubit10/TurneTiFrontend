@@ -148,7 +148,7 @@ export default function PantallasClient({ codigoDelNegocio }: { codigoDelNegocio
           titulo={sinSala.length === 1 ? '1 consultorio no tiene sala de espera' : `${sinSala.length} consultorios no tienen sala de espera`}
           descripcion="Sus llamados no salen en ningún televisor hasta que le elijas una en Consultorios."
           elementos={sinSala.map((c) => c.nombre)}
-          accion={{ texto: 'Ir a Consultorios', onClick: () => router.push('/admin/modulos') }}
+          accion={{ texto: 'Ir a Consultorios', onClick: () => router.push('/admin/consultorios') }}
         />
       ) : null}
 

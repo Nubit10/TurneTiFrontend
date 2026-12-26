@@ -11,6 +11,7 @@ import { cn } from '@/lib/ui'
 import { agruparPorPiso, nombreDelPiso } from '@/lib/pantallas/pisos'
 import { ocupacionDelModulo, type DestinoDeRegistro } from '@/lib/admisiones/backend'
 import ChipsDeFunciones from './ChipsDeFunciones'
+import estilos from './elegir-ventanilla.module.css'
 
 /** Hasta aquí se ven todas de una vez; con más, se puede dejar un solo piso. */
 const VENTANILLAS_SIN_FILTRO = 6
@@ -39,7 +40,7 @@ export default function ElegirVentanilla({
   const enPareja = visibles.flatMap((g) => g.elementos).filter((s) => cuantas(s.id) === 1).length > 1
 
   return (
-    <div className="space-y-4">
+    <div className={cn(estilos.marco, 'space-y-4')}>
       {filtra ? (
         <div role="group" aria-label="Ver un piso" className="flex flex-wrap gap-2">
           {[{ piso: null, texto: 'Todos' }, ...pisos.filter((g) => g.piso !== null).map((g) => ({ piso: g.piso, texto: textoDelPiso(g.piso) }))].map((o) => {
@@ -62,7 +63,7 @@ export default function ElegirVentanilla({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className={cn(estilos.columnas, 'gap-4')}>
         {visibles.flatMap((g) =>
           g.elementos.map((sala) => {
             const suyas = destinos.filter((d) => d.sala.id === sala.id)
@@ -70,7 +71,7 @@ export default function ElegirVentanilla({
               <section
                 key={sala.id}
                 aria-label={`${textoDelPiso(sala.piso)}, ${sala.nombre}`}
-                className={cn('min-w-0 rounded-2xl bg-slate-100/70 p-3', (suyas.length > 1 || !enPareja) && 'sm:col-span-2')}
+                className={cn('min-w-0 rounded-2xl bg-slate-100/70 p-3', (suyas.length > 1 || !enPareja) && estilos.entera)}
               >
                 <header className="mb-2.5 flex items-start justify-between gap-2 px-1">
                   <h4 className="flex min-w-0 items-start gap-1.5 text-sm font-semibold leading-6 text-tinta">
@@ -79,7 +80,7 @@ export default function ElegirVentanilla({
                   </h4>
                   <span className="shrink-0 rounded-md bg-white px-2 text-xs font-bold leading-6 text-slate-700 shadow-sm">{textoDelPiso(sala.piso)}</span>
                 </header>
-                <div className={cn('grid grid-cols-1 gap-2.5', suyas.length > 1 && 'sm:grid-cols-2')}>
+                <div className={cn(suyas.length > 1 ? estilos.columnas : 'grid grid-cols-1', 'gap-2.5')}>
                   {suyas.map((d) => (
                     <TarjetaDeVentanilla key={d.clave} destino={d} elegida={elegida === d.clave} onTocar={() => alElegir(d)} />
                   ))}

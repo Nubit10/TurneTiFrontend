@@ -7,7 +7,7 @@ export default function AdmisionesPage() {
   return (
     <RoleShell
       rol="ADMISIONISTA"
-      seccion="/operador/admisiones"
+      seccion="/operador/llegada"
       title="Registro de llegada"
       description="Busca al paciente por su documento y confirma que llegó. Desde ese momento aparece en la fila de su profesional."
     >

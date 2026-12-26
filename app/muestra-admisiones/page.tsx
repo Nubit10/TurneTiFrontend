@@ -9,11 +9,11 @@
  */
 import { notFound } from 'next/navigation'
 import AppShell from '@/components/layout/AppShell'
-import { SECCION_ADMISIONES, SECCION_REGISTRAR_PERSONA } from '@/lib/permissions/rutas'
+import { SECCION_ATENCION, SECCION_ADMISION } from '@/lib/permissions/rutas'
 import MuestraAdmisiones, { type VistaDeLaMuestra } from './MuestraAdmisiones'
 
 /** Las pantallas que se le suman a la admisionista de la muestra. */
-const DE_MAS = ['/operador/agenda', '/operador/admisiones', '/operador/pantalla', '/admin/reportes']
+const DE_MAS = ['/operador/agenda', '/operador/llegada', '/operador/pantalla', '/admin/reportes']
 
 const VISTAS: readonly VistaDeLaMuestra[] = ['llamar', 'registrar', 'ventanillas', 'usuarios', 'salas']
 
@@ -25,10 +25,10 @@ export default async function MuestraDeAdmisiones({ searchParams }: { searchPara
   return (
     <AppShell
       rol={!deLaAdmisionista ? 'ADMINISTRADOR' : portero ? 'PORTERO' : 'ADMISIONISTA'}
-      secciones={deLaAdmisionista && !portero ? [SECCION_ADMISIONES, SECCION_REGISTRAR_PERSONA, ...(muchas ? DE_MAS : agenda ? DE_MAS.slice(0, 1) : [])] : null}
+      secciones={deLaAdmisionista && !portero ? [SECCION_ATENCION, SECCION_ADMISION, ...(muchas ? DE_MAS : agenda ? DE_MAS.slice(0, 1) : [])] : null}
       nombreUsuario={!deLaAdmisionista ? 'Administrador de prueba' : portero ? 'Pedro Salcedo' : 'Marcela Ortega'}
       negocio="ESE Hospital San Rafael de Chinú"
-      rutaActiva={elegida === 'llamar' ? SECCION_ADMISIONES : elegida === 'registrar' ? SECCION_REGISTRAR_PERSONA : undefined}
+      rutaActiva={elegida === 'llamar' ? SECCION_ATENCION : elegida === 'registrar' ? SECCION_ADMISION : undefined}
       title={elegida === 'llamar' ? 'Atención' : elegida === 'registrar' ? 'Admisión' : elegida === 'ventanillas' ? 'Ventanillas' : 'Muestra'}
       description="Muestra con datos de mentira."
     >

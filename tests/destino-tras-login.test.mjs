@@ -15,7 +15,7 @@ const BARRA_INVERTIDA = String.fromCharCode(92)
 const TABULADOR = String.fromCharCode(9)
 
 test('una ruta interna se respeta, con su consulta', () => {
-  assert.equal(destinoTrasEntrar('/operador/admisiones?x=1', ORIGEN), '/operador/admisiones?x=1')
+  assert.equal(destinoTrasEntrar('/operador/llegada?x=1', ORIGEN), '/operador/llegada?x=1')
 })
 
 test('los trucos de barra invertida y tabulador no sacan del sitio', () => {

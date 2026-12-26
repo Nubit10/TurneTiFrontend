@@ -1,7 +1,7 @@
 import RoleShell from '@/components/layout/RoleShell'
 import { configuracionDeLaPeticion } from '@/lib/backend/configuracion'
 import { rangosDeLasJornadas } from '@/lib/turnos/pestanas-de-jornada'
-import ModulosClient from './ModulosClient'
+import ConsultoriosClient from './ConsultoriosClient'
 
 export const metadata = { title: 'Consultorios' }
 
@@ -11,8 +11,8 @@ export default async function Pagina() {
   // dejar sin pantalla al administrador.
   const jornadas = rangosDeLasJornadas(await configuracionDeLaPeticion())
   return (
-    <RoleShell rol="ADMINISTRADOR" seccion="/admin/modulos" title="Consultorios" description="Dónde se atiende y a qué servicio pertenece cada consultorio.">
-      <ModulosClient jornadas={jornadas} />
+    <RoleShell rol="ADMINISTRADOR" seccion="/admin/consultorios" title="Consultorios" description="Dónde se atiende y a qué servicio pertenece cada consultorio.">
+      <ConsultoriosClient jornadas={jornadas} />
     </RoleShell>
   )
 }

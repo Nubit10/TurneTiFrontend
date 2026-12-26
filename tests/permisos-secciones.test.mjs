@@ -10,24 +10,24 @@ const { secciones, seccionesDelRol, puedeVerSeccion, primeraRutaPermitida } = aw
 
 test('sin lista explicita, cada rol ve exactamente las secciones de su rol', () => {
   // El operador no entra a administracion por defecto...
-  assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/operador/admisiones'), true)
+  assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/operador/llegada'), true)
   assert.equal(puedeVerSeccion('ADMISIONISTA', null, '/admin/usuarios'), false)
 
   // ...y el administrador no hereda las pantallas de operador.
   assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/admin/usuarios'), true)
-  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/operador/admisiones'), false)
+  assert.equal(puedeVerSeccion('ADMINISTRADOR', null, '/operador/llegada'), false)
 })
 
 test('una lista explicita manda sobre el rol, en ambos sentidos', () => {
-  const soloLlegadas = ['/operador/admisiones']
+  const soloLlegadas = ['/operador/llegada']
 
-  assert.equal(puedeVerSeccion('ADMISIONISTA', soloLlegadas, '/operador/admisiones'), true)
+  assert.equal(puedeVerSeccion('ADMISIONISTA', soloLlegadas, '/operador/llegada'), true)
   // Le recortaron el resto de su propio menu.
   assert.equal(puedeVerSeccion('ADMISIONISTA', soloLlegadas, '/operador/agenda'), false)
 })
 
 test('a un operador se le puede dar una seccion de administracion', () => {
-  const conCitas = ['/operador/admisiones', '/admin/citas']
+  const conCitas = ['/operador/llegada', '/admin/citas']
 
   assert.equal(puedeVerSeccion('ADMISIONISTA', conCitas, '/admin/citas'), true)
   // Pero solo esa: no se le abre el resto de administracion.
@@ -52,13 +52,13 @@ test('reportes volvio al menu del administrador', () => {
 })
 
 test('la lista vacia deja al usuario sin ninguna seccion', () => {
-  assert.equal(puedeVerSeccion('ADMISIONISTA', [], '/operador/admisiones'), false)
+  assert.equal(puedeVerSeccion('ADMISIONISTA', [], '/operador/llegada'), false)
   assert.equal(primeraRutaPermitida('ADMISIONISTA', []), '/auth/login')
 })
 
 test('la ruta de entrada respeta el orden del menu, no el orden de la lista', () => {
   // Aunque se marcaron al reves, entra por la primera del menu.
-  const ruta = primeraRutaPermitida('ADMISIONISTA', ['/operador/admisiones', '/operador/agenda'])
+  const ruta = primeraRutaPermitida('ADMISIONISTA', ['/operador/llegada', '/operador/agenda'])
   assert.equal(ruta, '/operador/agenda')
 })
 
@@ -68,8 +68,8 @@ test('la entrada de un operador con solo una seccion de admin es esa seccion', (
 
 test('por defecto cada rol entra a su primera seccion', () => {
   assert.equal(primeraRutaPermitida('ADMINISTRADOR', null), '/admin/turnos')
-  assert.equal(primeraRutaPermitida('ADMISIONISTA', null), '/operador/llamar')
-  assert.equal(primeraRutaPermitida('PORTERO', null), '/operador/registrar')
+  assert.equal(primeraRutaPermitida('ADMISIONISTA', null), '/operador/atencion')
+  assert.equal(primeraRutaPermitida('PORTERO', null), '/operador/admision')
 })
 
 test('el catalogo no tiene hrefs repetidos', () => {

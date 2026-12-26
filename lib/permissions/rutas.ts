@@ -45,6 +45,8 @@ export type SeccionSistema = {
   grupo: GrupoDeSeccion
   /** Rol al que pertenece la seccion por defecto. */
   rol: RolUsuario
+  /** Otros roles que tambien la tienen siempre, sin marcarsela (el `alsoRoles` del Backend). */
+  tambienDe?: readonly RolUsuario[]
   /**
    * Solo la ve el USUARIO DE PRUEBA (SPEC-62, ver
    * `lib/simulacion/usuario-de-prueba.ts`), por mucho que su rol o su lista de
@@ -97,14 +99,14 @@ export const ACCION_GESTIONAR_PINES = '/acciones/gestionar-pines'
 /** Llave de accion: llamar a cualquier persona de la fila de admisiones, no solo a la primera (SPEC-39). */
 export const ACCION_ADMISIONES_EN_CUALQUIER_ORDEN = '/acciones/admisiones-en-cualquier-orden'
 
-/** «Admisión»: registrar a alguien que llega sin cita (portero, o admisionista que tambien registra). */
-export const SECCION_REGISTRAR_PERSONA = '/operador/registrar'
+/** «Admisión»: registrar a alguien que llega sin cita (portero, administrador, o admisionista que tambien registra). */
+export const SECCION_ADMISION = '/operador/admision'
 
 /** «Atención»: llamar desde una ventanilla de admisiones (admisionista). */
-export const SECCION_ADMISIONES = '/operador/llamar'
+export const SECCION_ATENCION = '/operador/atencion'
 
-/** Crear los modulos de admisiones, sus ventanillas y quien atiende cada una (SPEC-50). */
-export const SECCION_MODULOS_DE_ADMISIONES = '/admin/admisiones'
+/** Las ventanillas de cada sala, que hace cada una y quien la atiende (SPEC-50, SPEC-75). */
+export const SECCION_VENTANILLAS = '/admin/ventanillas'
 
 /** La pantalla de la sala con llamados inventados (SPEC-62). */
 export const SECCION_SIMULACION = '/admin/simulacion'
@@ -142,10 +144,10 @@ export const secciones: SeccionSistema[] = [
   // Va despues de lo del dia: la primera seccion es la entrada del administrador.
   { href: SECCION_MIS_SEDES, label: 'Mis sedes', grupo: 'Operación', rol: 'ADMINISTRADOR', soloDueno: true },
   { href: '/admin/servicios', label: 'Servicios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los servicios, sus programas y sus especialidades.' },
-  { href: '/admin/modulos', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los consultorios: su número, su servicio y su nombre en la pantalla.' },
-  // Los modulos de admisiones con sus ventanillas y quien atiende cada una
+  { href: '/admin/consultorios', label: 'Consultorios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los consultorios: su número, su servicio y su nombre en la pantalla.' },
+  // Las ventanillas de cada sala y quien atiende cada una
   // (SPEC-50). Usa `/rooms` y `/desks` del Backend, que son del administrador.
-  { href: SECCION_MODULOS_DE_ADMISIONES, label: 'Ventanillas', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
+  { href: SECCION_VENTANILLAS, label: 'Ventanillas', grupo: 'Administración', rol: 'ADMINISTRADOR', soloAdministrador: true },
   { href: '/admin/profesionales', label: 'Profesionales', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita los médicos, con su consultorio y su jornada.' },
   { href: '/admin/usuarios', label: 'Usuarios', grupo: 'Administración', rol: 'ADMINISTRADOR', descripcion: 'Crea y edita las cuentas del personal, sin dar más permisos de los que tiene.' },
   // Los medicos entran SOLO con su PIN (decision del hospital, oct. 2026). Los
@@ -208,21 +210,23 @@ export const secciones: SeccionSistema[] = [
   // del portero, y a la admisionista se le da con "Tambien registra personas" en
   // Usuarios. Las ven como pestañas en la barra de arriba (SPEC-57).
   {
-    href: SECCION_REGISTRAR_PERSONA,
+    href: SECCION_ADMISION,
     label: 'Admisión',
     grupo: 'Atención',
     rol: 'PORTERO',
-    descripcion: 'Registra con nombre y apellido a quien llega sin cita y elige a qué sala va.',
+    // El dueño, 26-dic-2026: el administrador tambien registra a quien llega.
+    tambienDe: ['ADMINISTRADOR'],
+    descripcion: 'Registra con nombre y apellido a quien llega sin cita y elige a qué ventanilla va.',
   },
   {
-    href: SECCION_ADMISIONES,
+    href: SECCION_ATENCION,
     label: 'Atención',
     grupo: 'Atención',
     rol: 'ADMISIONISTA',
     descripcion: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.',
   },
   { href: '/operador/agenda', label: 'Agenda de citas', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Agenda citas, les cambia la fecha o la hora y las cancela.' },
-  { href: '/operador/admisiones', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Confirma que el paciente con cita ya llegó y lo pasa a la fila de su médico.' },
+  { href: '/operador/llegada', label: 'Registro de llegada', grupo: 'Atención', rol: 'ADMISIONISTA', descripcion: 'Confirma que el paciente con cita ya llegó y lo pasa a la fila de su médico.' },
   // Solo poner en marcha el televisor: quien abre la sala en la mañana lo
   // enciende. La configuracion de la pantalla y de la agenda vive aparte, en
   // '/admin/pantalla', que es de administracion porque ahi se cambian
@@ -235,7 +239,7 @@ export const secciones: SeccionSistema[] = [
   // a quien llega sin cita se le registra en Admisiones, y estas filas solo
   // reciben turnos de un sistema conectado por Integraciones.
   {
-    href: '/operador/ventanilla',
+    href: '/operador/turnos-por-servicio',
     label: 'Turnos por servicio',
     grupo: 'Atención',
     rol: 'ADMINISTRADOR',
@@ -299,9 +303,11 @@ export const seccionesRepartibles: SeccionSistema[] = secciones.filter(
   (seccion) => !seccion.soloUsuarioDePrueba && !seccion.soloDueno && !seccion.soloAdministrador && seccion.rol !== 'PLATAFORMA',
 )
 
+const esDelRol = (seccion: SeccionSistema, rol: RolUsuario) => seccion.rol === rol || seccion.tambienDe?.includes(rol) === true
+
 /** Secciones que le corresponden a un rol cuando no se le recorta el acceso. */
 export function seccionesDelRol(rol: RolUsuario): SeccionSistema[] {
-  return secciones.filter((seccion) => seccion.rol === rol)
+  return secciones.filter((seccion) => esDelRol(seccion, rol))
 }
 
 /**
@@ -326,7 +332,7 @@ export function puedeVerSeccion(
   // Va antes que la lista del usuario: una lista vieja que la incluya no basta.
   if (secciones.some((seccion) => seccion.href === href && seccion.soloAdministrador)) return rol === 'ADMINISTRADOR'
   if (seccionesDelUsuario) return seccionesDelUsuario.includes(href)
-  return secciones.some((seccion) => seccion.rol === rol && seccion.href === href)
+  return secciones.some((seccion) => seccion.href === href && esDelRol(seccion, rol))
 }
 
 export const SECCION_AJUSTES = '/admin/ajustes'
@@ -404,7 +410,9 @@ export function destinoEnAjustes(usuario: UsuarioConSecciones, href: string): st
 
 /**
  * Las secciones del menu principal de un usuario, en el orden del catalogo.
- * Las que viven en Ajustes no salen para quien entra a Ajustes.
+ * Las que viven en Ajustes no salen para quien entra a Ajustes. Al administrador,
+ * Atención le va justo despues de Operación (SPEC-77): es lo del dia, y al final
+ * de su menu quedaba fuera de la vista.
  */
 export function seccionesDelMenu(
   rol: RolUsuario,
@@ -414,13 +422,16 @@ export function seccionesDelMenu(
   esDueno = false,
 ): SeccionSistema[] {
   const usuario = { rol, secciones: seccionesDelUsuario }
-  return secciones.filter(
+  const suyas = secciones.filter(
     (seccion) =>
       !seccion.esAccion &&
       puedeVerSeccion(rol, seccionesDelUsuario, seccion.href, usuarioDePrueba, esDueno) &&
       seccionDelModo(seccion.href, modoAcceso) &&
       destinoEnAjustes(usuario, seccion.href) === null,
   )
+  if (rol !== 'ADMINISTRADOR') return suyas
+  const lugar = (s: SeccionSistema) => (s.grupo === 'Operación' ? 0 : s.grupo === 'Atención' ? 1 : 2)
+  return [...suyas].sort((a, b) => lugar(a) - lugar(b))
 }
 
 /**
@@ -447,7 +458,7 @@ export function primeraRutaPermitida(rol: RolUsuario, seccionesDelUsuario?: stri
     (seccion) => !seccion.esAccion && puedeVerSeccion(rol, seccionesDelUsuario, seccion.href),
   )
   // La admisionista que tambien registra entra a su ventanilla, no al registro (SPEC-55).
-  if (permitida?.href === SECCION_REGISTRAR_PERSONA && puedeVerSeccion(rol, seccionesDelUsuario, SECCION_ADMISIONES)) return SECCION_ADMISIONES
+  if (permitida?.href === SECCION_ADMISION && puedeVerSeccion(rol, seccionesDelUsuario, SECCION_ATENCION)) return SECCION_ATENCION
   return permitida?.href ?? '/auth/login'
 }
 

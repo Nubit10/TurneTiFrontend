@@ -288,12 +288,12 @@ test('los roles nuevos del Backend', () => {
     user: { id: 'u', username: 'portero', role: 'PORTER', sections: ['admission-register'] },
   }, 0)
   assert.equal(r.usuario.rol, 'PORTERO')
-  assert.deepEqual(r.usuario.secciones, ['/operador/registrar'])
+  assert.deepEqual(r.usuario.secciones, ['/operador/admision'])
   const b = leerRespuestaDeIngreso({
     token: 'a.b.c', expiresIn: 3600,
     user: { id: 'u', username: 'ana', role: 'ADMISSIONS', sections: ['admissions', 'action:admissions-free-order'] },
   }, 0)
-  assert.deepEqual(b.usuario.secciones, ['/operador/llamar', '/acciones/admisiones-en-cualquier-orden'])
+  assert.deepEqual(b.usuario.secciones, ['/operador/atencion', '/acciones/admisiones-en-cualquier-orden'])
 })
 
 test('el televisor deja el nombre del puesto de admision tal cual', async () => {

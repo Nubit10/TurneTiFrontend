@@ -7,17 +7,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 const { atiendeEnVentanilla, conPermiso, conVentanilla, pantallasEncendidas, permisosDeLaFicha } = await import('@/lib/usuarios/permisos')
-const { ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, ACCION_CAMBIAR_PROFESIONAL, ACCION_GESTIONAR_PINES, SECCION_ADMISIONES, seccionesRepartibles } = await import(
+const { ACCION_ADMISIONES_EN_CUALQUIER_ORDEN, ACCION_CAMBIAR_PROFESIONAL, ACCION_GESTIONAR_PINES, SECCION_ATENCION, seccionesRepartibles } = await import(
   '@/lib/permissions/rutas'
 )
 const { cuerpoDeMiCuenta } = await import('@/lib/usuarios/backend')
 const { admisionistasActivas } = await import('@/lib/admisiones/modulos')
 
-const LLEGADA = '/operador/admisiones'
+const LLEGADA = '/operador/llegada'
 const AGENDA = '/operador/agenda'
 
 test('sin ventanilla queda con los consultorios y pierde el orden de llamado', () => {
-  const antes = [SECCION_ADMISIONES, AGENDA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN]
+  const antes = [SECCION_ATENCION, AGENDA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN]
   const sin = conVentanilla(antes, false)
   assert.equal(atiendeEnVentanilla(sin), false)
   assert.equal(sin.includes(ACCION_ADMISIONES_EN_CUALQUIER_ORDEN), false)
@@ -41,7 +41,7 @@ test('la ficha numera los permisos una sola vez y no repite la ventanilla', () =
   assert.deepEqual(todos.map((p) => p.numero), todos.map((_, i) => i + 1))
   const pintadas = todos.flatMap((p) => [p.seccion.href, ...p.extras.map((e) => e.href)])
   assert.equal(new Set(pintadas).size, pintadas.length)
-  const enDondeAtiende = new Set([SECCION_ADMISIONES, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
+  const enDondeAtiende = new Set([SECCION_ATENCION, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
   assert.deepEqual([...pintadas].sort(), seccionesRepartibles.map((s) => s.href).filter((h) => !enDondeAtiende.has(h)).sort(), 'no se pierde ninguno')
   for (const { seccion, extras } of todos) for (const s of [seccion, ...extras]) assert.ok(s.descripcion, `${s.label} dice para que sirve`)
 })
@@ -81,6 +81,6 @@ test('la cuenta propia solo manda sus datos y la contraseña actual con la nueva
 
 test('en Ventanillas no se ofrece a quien solo trabaja con los consultorios', () => {
   const cuenta = (id, extra = {}) => ({ id, nombre: id, rol: 'ADMISIONISTA', activo: true, ...extra })
-  const lista = [cuenta('a'), cuenta('b', { secciones: [LLEGADA] }), cuenta('c', { secciones: [SECCION_ADMISIONES] }), cuenta('d', { activo: false })]
+  const lista = [cuenta('a'), cuenta('b', { secciones: [LLEGADA] }), cuenta('c', { secciones: [SECCION_ATENCION] }), cuenta('d', { activo: false })]
   assert.deepEqual(admisionistasActivas(lista).map((u) => u.id), ['a', 'c'])
 })

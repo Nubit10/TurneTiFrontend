@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import LlamarClient from '@/app/operador/llamar/LlamarClient'
-import RegistrarClient from '@/app/operador/registrar/RegistrarClient'
-import ModulosDeAdmisionesClient from '@/app/admin/admisiones/ModulosDeAdmisionesClient'
+import LlamarClient from '@/app/operador/atencion/LlamarClient'
+import RegistrarClient from '@/app/operador/admision/RegistrarClient'
+import VentanillasClient from '@/app/admin/ventanillas/VentanillasClient'
 import UsuariosClient from '@/app/admin/usuarios/UsuariosClient'
 import PantallasClient from '@/app/admin/pantallas/PantallasClient'
 import { instalarBackendDePrueba } from '@/components/modo-prueba/backend-de-prueba'
@@ -54,7 +54,7 @@ export default function MuestraAdmisiones({ vista, limpia = false }: { vista: Vi
       ) : vista === 'registrar' ? (
         <RegistrarClient />
       ) : vista === 'ventanillas' ? (
-        <ModulosDeAdmisionesClient />
+        <VentanillasClient />
       ) : vista === 'usuarios' ? (
         <UsuariosClient usuarioActualId="u-admin" esAdministrador seccionesPropias={[]} nombresSecciones={{}} />
       ) : (

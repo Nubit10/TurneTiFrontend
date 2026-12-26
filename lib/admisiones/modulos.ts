@@ -1,13 +1,13 @@
 /**
  * Los MODULOS DE ADMISIONES (SPEC-50): las salas de espera con ventanillas. TypeScript
- * puro; la pantalla es `app/admin/admisiones`.
+ * puro; la pantalla es `app/admin/ventanillas`.
  *
  * Quien atiende cada ventanilla lo guarda el Backend (su SPEC-44). Una API
  * anterior no manda `assignedTo`: ahi `asignadaA` es `undefined` y no se ofrece
  * elegir a la persona.
  */
 import type { Sala } from '@/lib/pantallas/salas-del-backend'
-import { SECCION_ADMISIONES } from '@/lib/permissions/rutas'
+import { SECCION_ATENCION } from '@/lib/permissions/rutas'
 import type { Usuario } from '@/lib/usuarios/types'
 import { siguienteNumeroLibre, type PuestoDeLaSala } from './backend'
 
@@ -39,7 +39,7 @@ export function ventanillaDeCadaPersona(salas: readonly SalaConVentanillas[]): M
  * «Atención». La que solo trabaja con los consultorios no necesita una (SPEC-65).
  */
 export function admisionistasActivas(usuarios: readonly Usuario[]): Usuario[] {
-  const atiende = (u: Usuario) => !u.secciones || u.secciones.includes(SECCION_ADMISIONES) || Boolean(u.ventanilla)
+  const atiende = (u: Usuario) => !u.secciones || u.secciones.includes(SECCION_ATENCION) || Boolean(u.ventanilla)
   return usuarios.filter((u) => u.rol === 'ADMISIONISTA' && u.activo && atiende(u)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 

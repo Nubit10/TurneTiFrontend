@@ -117,7 +117,7 @@ test('cancelar una cita no ofrece dos botones que empiezan por «Cancelar»', ()
 
 test('«ventanilla» es solo de Admisiones: la pantalla por orden de llegada dice «punto de atención»', () => {
   for (const archivo of ['VentanillaClient.tsx', 'PiezasDeLaVentanilla.tsx']) {
-    const codigo = readFileSync(new URL(`../app/operador/ventanilla/${archivo}`, import.meta.url), 'utf8')
+    const codigo = readFileSync(new URL(`../app/operador/turnos-por-servicio/${archivo}`, import.meta.url), 'utf8')
     assert.doesNotMatch(codigo, /(title|description|aria-label)="[^"]*[Vv]entanilla/, archivo)
     assert.doesNotMatch(codigo, />[^<{}]*\b[Vv]entanillas?\b[^<{}]*<\//, archivo)
   }

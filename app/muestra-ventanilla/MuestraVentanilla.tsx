@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import VentanillaClient from '@/app/operador/ventanilla/VentanillaClient'
+import VentanillaClient from '@/app/operador/turnos-por-servicio/VentanillaClient'
 import { instalarBackendDePrueba } from '@/components/modo-prueba/backend-de-prueba'
 
 /** Fila de mentira de "Facturación": vive en memoria, se reinicia al recargar. */

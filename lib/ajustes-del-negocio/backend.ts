@@ -62,7 +62,7 @@ export const URL_NOMBRES_DE_SECCIONES = '/api/settings/section-names'
  */
 export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   services: '/admin/servicios',
-  offices: '/admin/modulos',
+  offices: '/admin/consultorios',
   professionals: '/admin/profesionales',
   appointments: '/admin/citas',
   agenda: '/operador/agenda',
@@ -74,10 +74,10 @@ export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   // SPEC-33.
   statistics: '/admin/estadisticas',
   // SPEC-32: filas por orden de llegada.
-  counter: '/operador/ventanilla',
+  counter: '/operador/turnos-por-servicio',
   // SPEC-39 (SPEC-36 del Backend): admisiones sin cita.
-  'admission-register': '/operador/registrar',
-  admissions: '/operador/llamar',
+  'admission-register': '/operador/admision',
+  admissions: '/operador/atencion',
   // SPEC-49: las que faltaban. Sin ellas, editar a una admisionista le quitaba la seccion.
   tickets: '/admin/turnos',
   users: '/admin/usuarios',
@@ -85,7 +85,7 @@ export const RUTA_DE_LA_LLAVE: Readonly<Record<string, string>> = {
   'blocked-devices': '/admin/equipos-bloqueados',
   integrations: '/admin/integraciones',
   screens: '/admin/pantallas',
-  arrivals: '/operador/admisiones',
+  arrivals: '/operador/llegada',
   'open-screen': '/operador/pantalla',
 }
 
@@ -109,7 +109,7 @@ export const CAMPOS_SIN_BACKEND = [
   'accesoProfesionales',
 ] as const satisfies readonly (keyof ConfiguracionSistema)[]
 
-/** `{ offices: "Salas" }` -> `{ "/admin/modulos": "Salas" }`. Las llaves desconocidas se ignoran. */
+/** `{ offices: "Salas" }` -> `{ "/admin/consultorios": "Salas" }`. Las llaves desconocidas se ignoran. */
 export function nombresDesdeElBackend(sectionNames: unknown): Record<string, string> {
   if (typeof sectionNames !== 'object' || sectionNames === null) return {}
   const nombres: Record<string, string> = {}

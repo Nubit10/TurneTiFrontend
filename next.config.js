@@ -138,6 +138,21 @@ const nextConfig = {
      */
     proxyTimeout: 180_000,
   },
+  /*
+    Direcciones de antes del 26-dic-2026 (SPEC-77): quien las tenga guardadas
+    llega a la pantalla nueva. Son temporales (307) a proposito: un 308 se queda
+    en el navegador y no deja volver a usar la direccion.
+  */
+  async redirects() {
+    return [
+      { source: '/admin/admisiones', destination: '/admin/ventanillas', permanent: false },
+      { source: '/admin/modulos', destination: '/admin/consultorios', permanent: false },
+      { source: '/operador/registrar', destination: '/operador/admision', permanent: false },
+      { source: '/operador/llamar', destination: '/operador/atencion', permanent: false },
+      { source: '/operador/admisiones', destination: '/operador/llegada', permanent: false },
+      { source: '/operador/ventanilla', destination: '/operador/turnos-por-servicio', permanent: false },
+    ]
+  },
   async headers() {
     return [
       {

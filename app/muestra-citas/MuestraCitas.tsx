@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import AjustesClient from '@/app/admin/ajustes/AjustesClient'
-import AdmisionesClient from '@/app/operador/admisiones/AdmisionesClient'
+import AdmisionesClient from '@/app/operador/llegada/AdmisionesClient'
 import AgendaCitasClient from '@/components/citas/AgendaCitasClient'
 import { instalarCitasDePrueba } from './citas-de-prueba'
 

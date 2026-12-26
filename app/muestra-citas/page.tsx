@@ -21,8 +21,8 @@ export default async function MuestraDeCitas({ searchParams }: { searchParams: P
   return (
     <AppShell
       rol={elegida === 'llegada' ? 'ADMISIONISTA' : 'ADMINISTRADOR'}
-      secciones={elegida === 'llegada' ? ['/operador/admisiones', '/operador/agenda'] : null}
-      rutaActiva={elegida === 'llegada' ? '/operador/admisiones' : undefined}
+      secciones={elegida === 'llegada' ? ['/operador/llegada', '/operador/agenda'] : null}
+      rutaActiva={elegida === 'llegada' ? '/operador/llegada' : undefined}
       nombreUsuario={elegida === 'llegada' ? 'Marcela Ortega' : 'Administrador de prueba'}
       negocio="ESE Hospital San Rafael de Chinú"
       title={TITULOS[elegida]}

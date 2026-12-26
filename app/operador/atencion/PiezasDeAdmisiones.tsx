@@ -11,10 +11,10 @@ import { ArrowClockwise, ArrowsLeftRight, Bell, BellSlash, CheckCircle, Megaphon
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/ui'
 import { minutosLegibles } from '@/lib/ventanilla/backend'
-import { useMinutosDesde } from '@/app/operador/ventanilla/PiezasDeLaVentanilla'
+import { useMinutosDesde } from '@/app/operador/turnos-por-servicio/PiezasDeLaVentanilla'
 import { BotonesDePersona, EditarPersona } from '@/components/admisiones/MisRegistros'
 import { avisoDeEnvio, type PersonaEnAdmision, type SalaParaRegistrar } from '@/lib/admisiones/backend'
-import estilos from './admisiones.module.css'
+import estilos from './atencion.module.css'
 
 export type AccionDeAdmision = 'siguiente' | 'repeat' | 'attended' | 'absent'
 

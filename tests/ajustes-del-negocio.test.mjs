@@ -33,7 +33,7 @@ test('traduce los ajustes del Backend y guarda la version', () => {
 })
 
 test('los nombres llegan por ruta del menu y las llaves desconocidas se ignoran', () => {
-  assert.deepEqual(a.ajustesDesdeElBackend(DEL_BACKEND).nombresSecciones, { '/admin/modulos': 'Salas' })
+  assert.deepEqual(a.ajustesDesdeElBackend(DEL_BACKEND).nombresSecciones, { '/admin/consultorios': 'Salas' })
 })
 
 test('el PUT lleva la version y solo lo que cambia, en ingles', () => {
@@ -50,7 +50,7 @@ test('los campos que el Backend no guarda no viajan', () => {
 })
 
 test('sectionNames va entero; vacio restaura los de fabrica', () => {
-  assert.deepEqual(a.cuerpoDeAjustes({ nombresSecciones: { '/admin/modulos': 'Salas', '/admin/reportes': 'Informes' } }, 4), {
+  assert.deepEqual(a.cuerpoDeAjustes({ nombresSecciones: { '/admin/consultorios': 'Salas', '/admin/reportes': 'Informes' } }, 4), {
     version: 4,
     sectionNames: { offices: 'Salas', reports: 'Informes' },
   })

@@ -178,9 +178,10 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 | SPEC-52 Un solo lugar para cada cosa y pantallas que no se contradicen | hecha y probada en local; necesita la SPEC-46 del Backend (el 3010 ya la tiene) |
 | SPEC-53 Del portero al consultorio: admisión obligatoria, admisiones por portero y ventanilla fija o elegida al entrar | hecha y probada en local; necesita la SPEC-47 del Backend (el 3010 ya la tiene) |
 | SPEC-54 Prueba de usabilidad de cada flujo | hecha y probada en local; necesita la SPEC-48 del Backend (el 3010 ya la tiene); «Registro de llegada» y «Agenda de citas» se quedan separadas (el dueño, 22-dic-2026) |
+| SPEC-77 Cada dirección con el nombre de su pantalla, y Admisión para el administrador | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
 | SPEC-76 Admisión por pasos: quién llegó, a dónde va y confirmar | hecha y probada en local; no pide nada al Backend; falta que el dueño la revise |
-| SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
-| SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene; en GitHub todavía no está); falta que el dueño la revise |
+| SPEC-75 Salas como chips en el televisor, funciones de las ventanillas y el portero elige la ventanilla | hecha y probada en local; necesita la SPEC-63 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
+| SPEC-74 Piso, sala de espera, consultorios y ventanillas: «Salas y televisores» por pisos | hecha y probada en local; necesita la SPEC-62 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-73 Una sola lista por televisor: consultorios y ventanillas | reemplazada por la SPEC-74: el televisor ya no marca lugares uno por uno, marca salas de espera de su piso |
 | SPEC-72 Tickets con institución y rol, alta de una institución en dos pasos y «Mi plan» | hecha y probada en local; necesita la SPEC-60 del Backend (el 3010 ya la tiene); falta que el dueño la revise |
 | SPEC-71 El chat del soporte en vivo: escribiendo, en línea y saludo automático | hecha y probada en local; necesita la SPEC-59 del Backend (el 3010 ya la tiene) |
@@ -479,6 +480,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 3. Con SPEC-03 resuelta, decidir SSE o WebSockets (SPEC-05).
 
 ## Registro
+
+- 26-dic-2026 — SPEC-77 (pedido del dueño, con captura): la pantalla Ventanillas abre en `/admin/ventanillas` y no en
+  `/admin/admisiones`. De paso, cada dirección dice lo que abre: `/admin/consultorios`, `/operador/admision`,
+  `/operador/atencion`, `/operador/llegada` y `/operador/turnos-por-servicio`; las de antes llevan a la nueva. El
+  administrador tiene «Admisión» en su menú, después de «Operación». No pide nada al Backend, que se subió a GitHub
+  con sus SPEC-61 a 63. 1536 pruebas, build y navegador (1366, 768 y 390) con cada rol, en una copia de la base.
 
 - 26-dic-2026 — SPEC-75 (pedido del dueño, con captura): en Ventanillas, «Agregar función» deja de ser un texto suelto
   y pasa a botón, del alto de los chips. Con funciones ya puestas, queda un «+» al lado para agregar o quitar.

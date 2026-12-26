@@ -73,8 +73,8 @@ const iconos: Record<string, Icon> = {
   '/admin/historial': ClockCounterClockwise,
 
   '/admin/servicios': Stack,
-  '/admin/modulos': Stethoscope,
-  '/admin/admisiones': Headset,
+  '/admin/consultorios': Stethoscope,
+  '/admin/ventanillas': Headset,
   '/admin/profesionales': User,
   '/admin/usuarios': Users,
   '/admin/pantalla': MonitorPlay,
@@ -83,11 +83,11 @@ const iconos: Record<string, Icon> = {
   '/admin/pantallas': Television,
   '/admin/simulacion': Flask,
   '/operador/agenda': CalendarPlus,
-  '/operador/admisiones': UserFocus,
+  '/operador/llegada': UserFocus,
   '/operador/pantalla': MonitorPlay,
-  '/operador/ventanilla': Storefront,
-  '/operador/llamar': Microphone,
-  '/operador/registrar': UserPlus,
+  '/operador/turnos-por-servicio': Storefront,
+  '/operador/atencion': Microphone,
+  '/operador/admision': UserPlus,
 }
 
 /** Icono de cada grupo del menu: acompana al rotulo, del mismo color. */

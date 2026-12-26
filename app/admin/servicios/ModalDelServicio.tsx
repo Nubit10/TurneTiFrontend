@@ -25,7 +25,7 @@ import { toast } from '@/components/ui/toast'
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import { contarDelServicio, cuantosDelCatalogo } from '@/lib/ui/resumen-plegable'
 import { cambiosDelServicio } from '@/lib/turnos/cambios-del-servicio'
-import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
+import { SECCION_VENTANILLAS } from '@/lib/permissions/rutas'
 import { RUTA_SERVICIOS } from '@/lib/contratos/catalogo-de-servicios'
 import { cuerpoDeServicio, serviciosDesdeBackend } from '@/lib/catalogo-del-medico/backend'
 import type { ElementoDelCatalogo } from '@/lib/catalogo-del-medico/elemento'
@@ -149,7 +149,7 @@ export default function ModalDelServicio({ servicio: inicial, programas, especia
       {esAdmisiones ? (
         <Nota>
           Es el servicio de quienes llegan sin cita. Desde dónde se les llama se configura en{' '}
-          <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
+          <Link href={SECCION_VENTANILLAS} className="font-semibold text-brand-700 hover:underline">
             Ventanillas
           </Link>
           .

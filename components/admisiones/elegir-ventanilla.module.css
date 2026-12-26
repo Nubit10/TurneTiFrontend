@@ -1,0 +1,23 @@
+/*
+ * Una o dos columnas segun el ancho que tenga el formulario, no la pantalla
+ * (SPEC-77): al administrador el menu lateral le quita sitio, y con el corte por
+ * pantalla las tarjetas quedaban angostas y con los nombres partidos.
+ */
+.marco {
+  container-type: inline-size;
+}
+
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (min-width: 34rem) {
+  .columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .entera {
+    grid-column: 1 / -1;
+  }
+}

@@ -24,7 +24,7 @@ test('el super administrador solo ve lo suyo, y nadie mas lo ve', () => {
 test('editar a una admisionista le conserva las llegadas y la pantalla abierta', () => {
   const llaves = ['arrivals', 'open-screen', 'agenda', 'tickets', 'action:manage-pins']
   const usuario = usuarioDesdeBackend({ id: 'u1', username: 'ana', fullName: 'Ana', role: 'ADMISSIONS', sections: llaves, isActive: true })
-  assert.deepEqual(usuario.secciones, ['/operador/admisiones', '/operador/pantalla', '/operador/agenda', '/admin/turnos', '/acciones/gestionar-pines'])
+  assert.deepEqual(usuario.secciones, ['/operador/llegada', '/operador/pantalla', '/operador/agenda', '/admin/turnos', '/acciones/gestionar-pines'])
   const cuerpo = cuerpoDeUsuario({
     nombre: 'Ana', usuario: 'ana', rol: 'ADMISIONISTA', area: '', password: '', secciones: usuario.secciones, salaId: null,
   }, true)

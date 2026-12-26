@@ -19,7 +19,7 @@ import { Casilla, Opcion } from '@/components/ui/casilla'
 import type { ConsultorioQueLlama } from '@/lib/pantallas/que-muestra'
 import { agruparPorPiso, nombreDelPiso, pisoYSala } from '@/lib/pantallas/pisos'
 import { agruparPorServicio, type Sala } from '@/lib/pantallas/salas-del-backend'
-import { SECCION_MODULOS_DE_ADMISIONES } from '@/lib/permissions/rutas'
+import { SECCION_VENTANILLAS } from '@/lib/permissions/rutas'
 import { numeroDelNombre } from '@/lib/turnos/nombre-consultorio'
 import { nombresCortos } from '@/lib/usuarios/nombre-corto'
 import { cn } from '@/lib/ui'
@@ -28,7 +28,7 @@ import { cn } from '@/lib/ui'
 const conVentanillas = (s: Sala) => s.puestos.some((p) => p.activo)
 
 const enlaceAVentanillas = (
-  <Link href={SECCION_MODULOS_DE_ADMISIONES} className="font-semibold text-brand-700 hover:underline">
+  <Link href={SECCION_VENTANILLAS} className="font-semibold text-brand-700 hover:underline">
     Ventanillas
   </Link>
 )

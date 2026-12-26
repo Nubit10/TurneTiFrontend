@@ -323,7 +323,7 @@ export function instalarAdmisionesDePrueba() {
       return json([
         { role: 'ADMIN', label: 'Administrador', description: 'Configura el negocio y ve todo el sistema.', usesRoom: false, usesReferralOffices: false, defaultSections: [] },
         { role: 'ADMISSIONS', label: 'Admisionista', description: 'Llama desde una ventanilla a quien llega sin cita y lo envía a su consultorio.', usesRoom: true, usesReferralOffices: true, defaultSections: ['admissions', 'agenda'] },
-        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y elige a qué sala va.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
+        { role: 'PORTER', label: 'Portero', description: 'Registra con nombre y apellido a quien llega y elige a qué ventanilla va.', usesRoom: true, usesReferralOffices: false, defaultSections: ['admission-register'] },
       ])
     }
     if (ruta === '/api/users' && metodo === 'GET') return json(usuarios)

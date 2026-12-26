@@ -33,8 +33,8 @@ import { Campo, Entrada, Interruptor, InterruptorConAyuda, Tabla, TablaSkeleton 
 import { mensajeDeError, pedir } from '@/lib/api/cliente'
 import {
   ACCION_ADMISIONES_EN_CUALQUIER_ORDEN,
-  SECCION_ADMISIONES,
-  SECCION_REGISTRAR_PERSONA,
+  SECCION_ATENCION,
+  SECCION_ADMISION,
   seccionesRepartibles as catalogoSecciones,
   seccionesDelRol,
 } from '@/lib/permissions/rutas'
@@ -100,7 +100,7 @@ const COLUMNAS = ['Nombre', 'Usuario', 'Rol', 'Dónde atiende', 'Permisos', 'Cre
 const hrefsRepartibles = new Set(catalogoSecciones.map((seccion) => seccion.href))
 
 /** Los que una cuenta nueva no trae encendidos: registrar es del portero, y el orden de llegada es la regla. */
-const APAGADAS_AL_CREAR = new Set([SECCION_REGISTRAR_PERSONA, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
+const APAGADAS_AL_CREAR = new Set([SECCION_ADMISION, ACCION_ADMISIONES_EN_CUALQUIER_ORDEN])
 
 /** Cuantos permisos se nombran en la tabla antes de resumir el resto. */
 const SECCIONES_VISIBLES = 3
@@ -159,7 +159,7 @@ function seccionesIniciales(roles: readonly RolDisponible[], conRegistrar: boole
   const delBackend = roles.find((r) => r.rol === 'ADMISIONISTA')?.seccionesPorDefecto ?? []
   const base = delBackend.length > 0 ? delBackend : seccionesDelRol('ADMISIONISTA').map((s) => s.href)
   const suyas = base.filter((href) => !APAGADAS_AL_CREAR.has(href))
-  return conRegistrar ? [...suyas, SECCION_REGISTRAR_PERSONA] : suyas
+  return conRegistrar ? [...suyas, SECCION_ADMISION] : suyas
 }
 
 export default function UsuariosClient({
@@ -571,7 +571,7 @@ export default function UsuariosClient({
           {!soloLaCuenta && formulario.rol === 'ADMISIONISTA' ? (
             <>
               <div hidden={paso !== 2} className="space-y-6">
-                <ComoAtiende atiende={atiende} puedeAtender={puedeDar(SECCION_ADMISIONES)} onChange={cambiarComoAtiende} />
+                <ComoAtiende atiende={atiende} puedeAtender={puedeDar(SECCION_ATENCION)} onChange={cambiarComoAtiende} />
                 {atiende ? (
                   <>
                     <VentanillaDeLaAdmisionista
@@ -609,7 +609,7 @@ export default function UsuariosClient({
                   marcadas={marcadas}
                   onCambiar={marcar}
                   atiende={atiende}
-                  faltaQuienRegistre={porteros === 0 && !marcadas.includes(SECCION_REGISTRAR_PERSONA)}
+                  faltaQuienRegistre={porteros === 0 && !marcadas.includes(SECCION_ADMISION)}
                 />
               </div>
             </>

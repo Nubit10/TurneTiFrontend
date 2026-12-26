@@ -30,7 +30,7 @@ test('los permisos de pantalla y televisores siguen igual', () => {
 })
 
 test('un operador con Pantalla y sin Ajustes la sigue viendo en su menu y entra por su ruta', () => {
-  const secciones = ['/operador/admisiones', '/admin/pantalla']
+  const secciones = ['/operador/llegada', '/admin/pantalla']
   assert.ok(hrefsDelMenu('ADMISIONISTA', secciones).includes('/admin/pantalla'))
   assert.equal(destinoEnAjustes({ rol: 'ADMISIONISTA', secciones }, '/admin/pantalla'), null)
   assert.equal(primeraRutaPermitida('ADMISIONISTA', ['/admin/pantalla']), '/admin/pantalla', 'sin bucle de redirecciones')
