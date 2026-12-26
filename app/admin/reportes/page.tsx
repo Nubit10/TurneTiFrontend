@@ -1,11 +1,11 @@
 import RoleShell from '@/components/layout/RoleShell'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import ReportesClient from './ReportesClient'
 
 export const metadata = { title: 'Reportes' }
 
 export default async function Pagina() {
-  const negocio = (await auth())?.user?.negocio ?? ''
+  const negocio = (await sesionAlDia())?.user?.negocio ?? ''
   return (
     <RoleShell
       rol="ADMINISTRADOR" seccion="/admin/reportes"

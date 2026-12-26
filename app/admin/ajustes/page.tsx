@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import RoleShell from '@/components/layout/RoleShell'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import AjustesClient from './AjustesClient'
 
 export const metadata = { title: 'Ajustes' }
@@ -11,7 +11,7 @@ export const metadata = { title: 'Ajustes' }
  * (de `/admin/pantalla` y `/admin/pantallas`) siguen abriendo la sala.
  */
 export default async function Pagina() {
-  const usuario = (await auth())?.user
+  const usuario = (await sesionAlDia())?.user
   return (
     <RoleShell
       rol="ADMINISTRADOR"

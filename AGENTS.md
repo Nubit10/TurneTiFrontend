@@ -480,6 +480,12 @@ Variables: `.env.example`. Obligatorias: `TURNOS_API_URL`, `NEXTAUTH_SECRET`.
 
 ## Registro
 
+- 26-dic-2026 — SPEC-02 T-02.5 (pedido del dueño, con captura): al quitarle permisos a la admisionista, el menú
+  seguía mostrando «Agenda de citas» hasta que volvía a entrar. Ahora cada pantalla lee los permisos del momento
+  (`sesionAlDia`) y la que ya estaba abierta se actualiza al volver a ella o cuando el Backend niega algo. Las
+  páginas nuevas que decidan con `rol` o `secciones` usan `sesionAlDia()`, no `auth()`. No pide nada al Backend.
+  1533 pruebas, build y navegador, en una copia de la base.
+
 - 25-dic-2026 — SPEC-76 (pedido del dueño, con captura): Admisión va en dos pasos. En el primero, nombre y
   apellido; en el segundo, una tarjeta por sala con su piso y sus ventanillas, con lo que hace cada una, y
   tocarla registra. Con una sola ventanilla posible no hay segundo paso. No pide nada al Backend. Pruebas, build

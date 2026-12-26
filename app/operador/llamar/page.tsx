@@ -1,12 +1,12 @@
 import RoleShell from '@/components/layout/RoleShell'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { SECCION_ADMISIONES } from '@/lib/permissions/rutas'
 import LlamarClient from './LlamarClient'
 
 export const metadata = { title: 'Atención' }
 
 export default async function LlamarPage() {
-  const sesion = await auth()
+  const sesion = await sesionAlDia()
   return (
     <RoleShell
       rol="ADMISIONISTA"

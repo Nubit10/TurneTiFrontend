@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { primeraRutaPermitida, puedeVerSeccion, seccionDelModo } from '@/lib/permissions/rutas'
 import { nombreDeSeccion } from '@/lib/permissions/nombres-secciones'
 import { configuracionDeLaPeticion, nombresDeSeccionesDeLaPeticion } from '@/lib/backend/configuracion'
@@ -24,7 +24,7 @@ type RoleShellProps = {
 
 /** Envoltura de las pantallas internas: verifica sesion y permisos (seccion 17). */
 export default async function RoleShell({ rol, seccion, paraTodaLaInstitucion = false, title, description, children }: RoleShellProps) {
-  const session = await auth()
+  const session = await sesionAlDia()
 
   if (!session?.user) redirect('/auth/login')
 

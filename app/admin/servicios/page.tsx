@@ -1,12 +1,12 @@
 import RoleShell from '@/components/layout/RoleShell'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { puedeEditarServicios } from '@/lib/catalogo-del-medico/backend'
 import ServiciosClient from './ServiciosClient'
 
 export const metadata = { title: 'Servicios' }
 
 export default async function Pagina() {
-  const session = await auth()
+  const session = await sesionAlDia()
   // Crear, editar y borrar piden la seccion `services` del Backend; sin ella la
   // pantalla queda de solo lectura (SPEC-07).
   const puedeEditar = session?.user ? puedeEditarServicios({ rol: session.user.rol, secciones: session.user.secciones }) : false

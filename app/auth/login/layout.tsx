@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { rutaInicialPorRol } from '@/lib/auth-routing'
 import { ErrorDelBackend, pedirAlBackend } from '@/lib/backend/servidor'
 import { RUTA_RENOVAR_BACKEND } from '@/lib/contratos/autenticacion'
@@ -19,7 +19,7 @@ async function rechazadaPorElBackend(): Promise<boolean> {
 }
 
 export default async function LoginLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth()
+  const session = await sesionAlDia()
   const destino = rutaInicialPorRol(session?.user?.rol, session?.user?.secciones)
 
   if (destino !== '/auth/login' && !(await rechazadaPorElBackend())) {

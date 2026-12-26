@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { destinoEnAjustes, primeraRutaPermitida } from '@/lib/permissions/rutas'
 
 export const metadata = { title: 'Salas y televisores' }
@@ -12,7 +12,7 @@ export const metadata = { title: 'Salas y televisores' }
  * le manda a su primera seccion, como hacia `RoleShell` antes.
  */
 export default async function PantallasPage() {
-  const usuario = (await auth())?.user
+  const usuario = (await sesionAlDia())?.user
   if (!usuario) redirect('/auth/login')
   redirect(destinoEnAjustes(usuario, '/admin/pantallas') ?? primeraRutaPermitida(usuario.rol, usuario.secciones))
 }

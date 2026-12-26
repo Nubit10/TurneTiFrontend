@@ -15,6 +15,7 @@ import { cn } from '@/lib/ui'
 import { PAGINA_DE_SOPORTE, useSoporteDelMarco } from '@/components/soporte/useSoporteEnElMarco'
 import type { AppShellProps } from './AppShell'
 import BarraSuperior from './BarraSuperior'
+import PermisosAlDia from './PermisosAlDia'
 import { rutaActivaDe, useCerrarSesion, useRedDeSeguridadDelDesplazamiento } from './piezas-del-marco'
 import { navDeLaBarra, rolLabels, type NavItem } from './navigation'
 import estilos from './barra-superior.module.css'
@@ -105,6 +106,7 @@ export default function MarcoOperativo({
 
   return (
     <main className="min-h-[100dvh] overflow-x-clip bg-[var(--turnos-bg)] text-slate-950">
+      <PermisosAlDia />
       <BarraSuperior
         institucion={negocio}
         iniciales={nombre.slice(0, 2).toUpperCase()}

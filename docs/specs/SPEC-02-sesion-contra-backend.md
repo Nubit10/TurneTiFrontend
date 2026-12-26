@@ -24,6 +24,10 @@ petición. Todo eso es del Backend.
    (`lib/seguridad/revocados.ts`), `VigiaDeInactividad`.
 5. La sesión cae si vence el token del Backend.
 6. Al salir: `POST /api/auth/logout` con el Bearer (mejor esfuerzo).
+7. **Los permisos son los de ahora, no los del ingreso** (T-02.5). Las páginas que deciden con el rol o las
+   secciones usan `sesionAlDia()` (`lib/backend/sesion-al-dia.ts`), que los vuelve a leer del Backend, y no
+   `auth()`. En la pantalla que ya estaba abierta, `PermisosAlDia` actualiza el menú de la admisionista y el
+   portero al volver a ella o cuando el Backend responde 403.
 
 ## Tareas
 
@@ -31,6 +35,7 @@ petición. Todo eso es del Backend.
 - [x] T-02.2 Tipos de sesión y JWT.
 - [ ] T-02.3 Probar login, salida, inactividad y `401` contra el Backend real.
 - [ ] T-02.4 Si el Backend tiene refresh token, renovar en `jwt` antes de `expiraEn`.
+- [x] T-02.5 Quitar o dar un permiso cambia el menú sin volver a entrar (26-dic-2026).
 
 ## Criterios de aceptación
 

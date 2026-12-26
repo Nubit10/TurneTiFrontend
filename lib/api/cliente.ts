@@ -2,6 +2,7 @@ import type { Turno } from '@/lib/turnos/types'
 import { diaColombia } from '@/lib/turnos/tiempo'
 import { CODIGO_SESION_INACTIVA } from '@/lib/consultorio/inactividad-reglas'
 import { anotarInicioDePeticion, avisarDatosGuardados } from '@/lib/version/actividad'
+import { avisarPermisoNegado } from '@/lib/permissions/aviso-de-permisos'
 import { LecturasCompartidas } from './lecturas-compartidas'
 
 /**
@@ -326,6 +327,7 @@ function cabecerasDe(init: RequestInit): HeadersInit | undefined {
  * actual porque Next avisa de los destinos relativos.
  */
 function irAlLoginSiCaducoLaSesion(status: number, sinRedirigirAlLogin?: boolean) {
+  if (status === 403) avisarPermisoNegado()
   if (status !== 401 || sinRedirigirAlLogin) return
   irAlLoginPorSesionVencida()
 }

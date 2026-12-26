@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import RoleShell from '@/components/layout/RoleShell'
-import { auth } from '@/lib/auth'
+import { sesionAlDia } from '@/lib/backend/sesion-al-dia'
 import { destinoEnAjustes } from '@/lib/permissions/rutas'
 import PantallaConfigClient from './PantallaConfigClient'
 
@@ -13,7 +13,7 @@ export const metadata = { title: 'Pantalla' }
  * redirigirlo a Ajustes lo dejaria sin la pantalla que si tiene permitida.
  */
 export default async function Pagina() {
-  const usuario = (await auth())?.user
+  const usuario = (await sesionAlDia())?.user
   const destino = usuario ? destinoEnAjustes(usuario, '/admin/pantalla') : null
   if (destino) redirect(destino)
   return (
